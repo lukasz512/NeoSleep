@@ -353,6 +353,7 @@
   "user.leads.detail.inviteToPartner": "Invite to collaborate",
   "user.leads.detail.sendOffer": "Send offer",
   "user.leads.detail.sendOfferSuccess": "Offer email sent",
+  "user.leads.detail.sendOfferConfirmText": "The offer email goes to {email}. Choose the language it is written in.",
   "user.leads.detail.sendOfferResendConfirmText": "An offer email was already sent to this lead on {date}. Send it again?",
   "user.leads.detail.convertToPatient": "Convert to patient",
   "user.leads.form.verifyDataInfo": "Please verify that all data is up to date before saving.",

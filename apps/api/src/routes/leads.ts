@@ -184,7 +184,7 @@ leadsRouter.post(
     const id = routeParam(req, "id")?.trim();
     if (!id) throw new ValidationError("Missing lead id");
 
-    const body = req.body as { first_name?: string; last_name?: string; email?: string; national_ids?: unknown };
+    const body = req.body as { first_name?: string; last_name?: string; email?: string; national_ids?: unknown; language?: unknown };
     const nationalIds =
       body.national_ids && typeof body.national_ids === "object" && !Array.isArray(body.national_ids)
         ? Object.fromEntries(
@@ -201,6 +201,7 @@ leadsRouter.post(
         last_name:  typeof body.last_name  === "string" ? body.last_name  : undefined,
         email:      typeof body.email      === "string" ? body.email      : undefined,
         national_ids: nationalIds,
+        language: body.language,
       });
     });
 
@@ -221,7 +222,7 @@ leadsRouter.post(
     const slug = tenantSlugFromHost(req.hostname);
     const lead = await withTenant(slug, async (client) => {
       const ctx = await buildContext(req, client, slug);
-      return SendLeadOfferEmailCommand(ctx, id);
+      return SendLeadOfferEmailCommand(ctx, id, (req.body as { language?: unknown } | undefined)?.language);
     });
 
     if (!lead) { res.status(404).json({ error: "Lead not found" }); return; }

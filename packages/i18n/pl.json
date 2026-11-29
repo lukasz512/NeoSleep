@@ -356,6 +356,7 @@
   "user.leads.detail.inviteToPartner": "Zaproś do współpracy",
   "user.leads.detail.sendOffer": "Wyślij ofertę",
   "user.leads.detail.sendOfferSuccess": "Wysłano mail z ofertą",
+  "user.leads.detail.sendOfferConfirmText": "Mail z ofertą trafi na adres {email}. Wybierz język wiadomości.",
   "user.leads.detail.sendOfferResendConfirmText": "Mail z ofertą został już wysłany do tego leada dnia {date}. Wysłać ponownie?",
   "user.leads.detail.convertToPatient": "Konwertuj na pacjenta",
   "user.leads.form.verifyDataInfo": "Proszę o sprawdzenie czy wszystkie dane są aktualne.",

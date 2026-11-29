@@ -13,7 +13,7 @@ import { insertAuditLog } from "../db.js";
 import { ValidationError } from "../errors.js";
 import { assertTerritoryWriteAccess } from "../middleware/requireScope.js";
 import { sendLeadOfferEmail } from "../mailer.js";
-import { localeForCountry } from "../utils/patientEmailLocale.js";
+import { localeForCountry, resolveSendLanguage } from "../utils/patientEmailLocale.js";
 
 /**
  * COMMANDS — Lead domain.
@@ -305,13 +305,16 @@ const FOR_PROFESSIONALS_URL = "https://neosleepcare.com/for-professionals";
  * so the PWA can warn before a re-send. Returns null if the lead does not
  * exist.
  */
-export async function SendLeadOfferEmailCommand(ctx: TenantContext, id: string): Promise<Lead | null> {
+export async function SendLeadOfferEmailCommand(ctx: TenantContext, id: string, languageOverride?: unknown): Promise<Lead | null> {
   if (!id?.trim()) throw new ValidationError("lead id is required");
+  // CORE-313: a bad language stops the send before anything goes out.
+  resolveSendLanguage(languageOverride, null, null);
 
   const lead = await getLeadById(ctx.client, id);
   if (!lead) return null;
   await assertTerritoryWriteAccess(ctx, lead.territory_id);
   if (!lead.email) throw new ValidationError("Lead has no email address");
+  const mailLanguage = languageOverride ? resolveSendLanguage(languageOverride, null, null).language : localeForCountry(lead.region);
 
   await sendLeadOfferEmail(
     lead.email,
@@ -320,7 +323,7 @@ export async function SendLeadOfferEmailCommand(ctx: TenantContext, id: string):
       title: lead.salutation,
       firstName: lead.first_name,
       lastName: lead.last_name,
-      language: localeForCountry(lead.region),
+      language: mailLanguage,
       region: lead.region,
     },
     // Doctor sees this as coming from the rep who made the call, not a faceless system
