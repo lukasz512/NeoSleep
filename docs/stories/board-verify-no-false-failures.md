@@ -27,7 +27,7 @@
 - [ ] A broken verify run can be voided through the board API: its false marks are cleared, untouched fix tickets it opened are canceled with a comment, and tickets still in Needs Review are verified again. No hand SQL.
 - [ ] After the void, CORE-234 and CORE-297 no longer show a failed mark, and none of the 14 false fix tickets is left in Approved.
 - [ ] A refused light handover leaves no comment on the ticket.
-- [ ] A non-UI change reaches Needs Review through the light handover in one call with one comment.
+- [ ] ~~A non-UI change reaches Needs Review through the light handover in one call with one comment.~~ Retired with the light handover (CORE-278).
 - [ ] CLAUDE.md no longer names a test command that does not exist.
 
 ### Decided by default — a test proves it
@@ -38,13 +38,13 @@
 ### Decided by Łukasz (decision form core300-r1, 2026-11-28)
 - **D1 — cancel and self-clean.** All 14 false fix tickets are canceled. Voiding a run clears its marks and cancels the fix tickets nobody touched, now and for any later broken run.
 - **D2 — CI + smoke, a test per criterion.** Verify reads the dev commit's `CI` run and `Post-deploy smoke test (dev)` instead of running tests. The per-criterion test map on the card is a second, separate change.
-- **D3 — no page, before/after on the card.** A non-UI change reaches Needs Review with a `ci` link and the before/after in the card's own `before_after` field; the work item dialog shows it.
+- **D3 — no page, before/after on the card.** The before/after goes into the card's own `before_after` field and the work item dialog shows it. The "no page" half is superseded: CORE-278 (Łukasz, 2026-11-29) made the full Artifact mandatory for every task, so Needs Review still needs the `artifact` and `ci` links.
 - **D4 — fix ticket after the second failed run.** A first red run keeps the card in Verifying. Only a second, different red run marks it failed and opens the fix ticket in Approved.
 
 ### Acceptance Criteria added by the answers
 - [ ] Verify marks a ticket passed only when `CI` and the dev smoke test are both green for the dev commit; a running check posts nothing.
 - [ ] The same red run reported twice counts once; a second, different red run marks the ticket failed and opens one fix ticket.
-- [ ] An agent may move a ticket to Needs Review with a `ci` link and a `before_after` text, without an artifact link.
+- [ ] A move to Needs Review stores the `before_after` text on the card; the text never replaces the artifact link (CORE-278).
 - [ ] The work item dialog shows the before/after, one row per line.
 
 ### Open Questions

@@ -916,14 +916,15 @@ workBoardRouter.patch(
             );
           }
           if (patch.status === "needs_review") {
-            // A change without a UI states its before/after on the card instead of an Artifact page (CORE-300 D3).
+            // Every task ships the full Artifact (CORE-278); the card's before_after text is an
+            // addition to the page, never a replacement for it.
             const links = [...current.links, ...(patch.add_links ?? [])];
-            const shown =
-              links.some((l) => l.kind === "artifact") ||
-              Boolean(patch.before_after ?? current.before_after);
-            if (!shown || !links.some((l) => l.kind === "ci")) {
+            if (
+              !links.some((l) => l.kind === "artifact") ||
+              !links.some((l) => l.kind === "ci")
+            ) {
               throw new ValidationError(
-                "Needs Review needs a ci (test run) link and either an artifact link or a before_after text",
+                "Needs Review needs an artifact link and a ci (test run) link",
                 "add_links",
               );
             }

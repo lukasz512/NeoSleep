@@ -1834,14 +1834,18 @@ describe("platform work board", () => {
       ).toBe(200);
     });
 
-    it("a before/after on the card stands in for the artifact link, never for the ci link (CORE-300 D3)", async () => {
+    it("a before/after is stored on the card and never stands in for the artifact link (CORE-300 D3, CORE-278)", async () => {
       const mk = async () =>
-        (await create({ title: "Light hand over", status: "building" })).body
-          .item.key as string;
+        (await create({ title: "Hand over with text", status: "building" }))
+          .body.item.key as string;
       const ci = {
         kind: "ci",
         url: "https://github.com/lukasz512/neoSLEEP/actions/runs/10",
         state: "passed",
+      };
+      const artifact = {
+        kind: "artifact",
+        url: "https://claude.ai/artifact/ba",
       };
       const move = (key: string, body: Record<string, unknown>) =>
         asAgent(request(app).patch(`${BASE}/items/${key}`)).send({
@@ -1849,18 +1853,32 @@ describe("platform work board", () => {
           ...body,
         });
       const a = await mk();
+      // The text alone, or with only the ci link, does not replace the Artifact page.
       expect(
         (await move(a, { before_after: "- polls CI → one wait" })).status,
       ).toBe(400);
       expect(
-        (await move(a, { add_links: [ci], before_after: "   " })).status,
+        (
+          await move(a, {
+            add_links: [ci],
+            before_after: "- polls CI → one wait",
+          })
+        ).status,
       ).toBe(400);
       expect(
-        (await move(a, { add_links: [ci], before_after: "x".repeat(2001) }))
+        (await move(a, { add_links: [artifact, ci], before_after: "   " }))
           .status,
       ).toBe(400);
+      expect(
+        (
+          await move(a, {
+            add_links: [artifact, ci],
+            before_after: "x".repeat(2001),
+          })
+        ).status,
+      ).toBe(400);
       const ok = await move(a, {
-        add_links: [ci],
+        add_links: [artifact, ci],
         before_after: "- polls CI → one wait",
       });
       expect(ok.status).toBe(200);
@@ -1875,12 +1893,6 @@ describe("platform work board", () => {
             e.kind === "edit" && e.body?.includes("before_after"),
         ),
       ).toBe(true);
-      // A before/after stored earlier counts at the move.
-      const b = await mk();
-      await asAgent(request(app).patch(`${BASE}/items/${b}`)).send({
-        before_after: "- New: usage report",
-      });
-      expect((await move(b, { add_links: [ci] })).status).toBe(200);
     });
 
     it("close skips a ticket whose verification failed", async () => {
