@@ -11,16 +11,16 @@ FAILS=0
 
 ok() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (got '$2', want '$3')"; FAILS=$((FAILS + 1)); fi; }
 
-echo "change_shape (D2: full Artifact only for UI/feature changes)"
+echo "change_shape (CORE-278: every change gets the full Artifact with before/after)"
 ok "a .vue file is full"            "$(change_shape $'apps/pwa/src/components/A.vue')" full
 ok "a .scss file is full"           "$(change_shape $'packages/ui/src/x.scss')" full
 ok "a new view is full"             "$(change_shape $'apps/pwa/src/views/PatientsView.ts')" full
 ok "an api route is full"           "$(change_shape $'apps/api/src/routes/patients.ts')" full
 ok "a migration is full"            "$(change_shape $'apps/api/migrations/090_x.sql')" full
-ok "a service fix is light"         "$(change_shape $'apps/api/src/services/order.ts\napps/api/src/services/order.spec.ts')" light
-ok "hooks and docs are light"       "$(change_shape $'.claude/hooks/quality-gate.sh\ndocs/CLAUDE_WORKFLOW.md')" light
+ok "a service fix is full"         "$(change_shape $'apps/api/src/services/order.ts\napps/api/src/services/order.spec.ts')" full
+ok "hooks and docs are full"       "$(change_shape $'.claude/hooks/quality-gate.sh\ndocs/CLAUDE_WORKFLOW.md')" full
 ok "a mix with one .vue is full"    "$(change_shape $'docs/a.md\napps/pwa/src/App.vue')" full
-ok "nothing changed is light"       "$(change_shape '')" light
+ok "nothing changed is full"       "$(change_shape '')" full
 
 echo "post-push.sh"
 hook() {
@@ -31,7 +31,6 @@ hook() {
 OUT="$(hook '{"tool_name":"Bash","tool_input":{"command":"git push -u origin worktree-core-1-x"},"tool_response":{"stdout":"","stderr":"","interrupted":false}}')"
 case "$OUT" in *handoff*) ok "a push gets the handover steps" yes yes ;; *) ok "a push gets the handover steps" "$OUT" handoff ;; esac
 case "$OUT" in *"/clear"*) ok "it ends with the /clear line" yes yes ;; *) ok "it ends with the /clear line" no yes ;; esac
-# The hook reads this branch's diff: a UI branch gets the full handover (no --before flag), any other the light one.
 case "$OUT" in *"before/after"*) ok "it asks for before/after on the card" yes yes ;; *) ok "it asks for before/after on the card" no yes ;; esac
 # This test runs on any branch, so both CI answers are valid; a CI branch must get the one wait.
 if on_ci_branch "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"; then
