@@ -149,10 +149,16 @@ export function matchesQuery(item: WorkItem, query: string): boolean {
   return !q || item.key.toLowerCase().includes(q) || item.title.toLowerCase().includes(q);
 }
 
-/** Items per status, each list sorted by priority (urgent first, none last), then the newest move. */
+/**
+ * Items per status, each list sorted by priority (urgent first, none last), then the newest move.
+ * An item whose status this bundle has no column for is left out instead of crashing the board:
+ * dev and prod share the board's DB, so a newer API can write a stage an older client lacks (CORE-289).
+ */
 export function groupByStatus(items: readonly WorkItem[]): Record<WorkStatus, WorkItem[]> {
   const groups = Object.fromEntries(WORK_STATUS_OPTIONS.map((s) => [s, [] as WorkItem[]])) as Record<WorkStatus, WorkItem[]>;
-  for (const item of items) groups[item.status].push(item);
+  for (const item of items) {
+    if (Object.hasOwn(groups, item.status)) groups[item.status].push(item);
+  }
   const rank = (p: number) => (p === 0 ? 5 : p);
   for (const list of Object.values(groups)) {
     list.sort((a, b) => rank(a.priority) - rank(b.priority) || b.status_changed_at.localeCompare(a.status_changed_at));
