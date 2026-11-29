@@ -7,9 +7,9 @@
 --   work_item.verify_failures  failed runs in a row. The first one keeps the ticket in
 --                              Verifying; the second one (a different run) marks it fail
 --                              and creates the fix ticket (D4). A pass or a voided run resets it.
---   work_item.before_after     plain-text before/after of a change without a UI. With a ci
---                              link it lets a session hand over to Needs Review without an
---                              artifact link (D3).
+--   work_item.before_after     plain-text before/after of a change, shown in the work item
+--                              dialog (D3). It never replaces the artifact link, which every
+--                              move to Needs Review still needs (CORE-278).
 --
 -- ROLLBACK (manual): DROP COLUMN verify_failures, before_after.
 -- =============================================================================
