@@ -22,6 +22,8 @@ argument-hint: "[content.json path]"
 
 **TDD is the first rule of every Artifact (Łukasz, 2026-09-28, CORE-44).** The acceptance criteria become failing tests before the code, `verify` mirrors them, and `testCoverageMap` points at them. Anything a test settles is **not** a question for Łukasz: decide it, prove it with the test, and list it in `defaults`.
 
+**Merge gate before handover (CORE-291).** Run `/code-review` on the branch diff and fix its findings before the push. Then list the open code-scanning alerts (`gh api "repos/lukasz512/NeoSleep/code-scanning/alerts?state=open" --jq '.[] | "\(.number) \(.rule.id) \(.most_recent_instance.location.path)"'`) in the Artifact; any new alert on a file this branch touched is fixed or named in "Needs your decision". Never dismiss an alert without a written reason.
+
 ## Step 1 — Write the content JSON (the only judgment part)
 
 Save it to the session scratchpad (not the repo), for example `<scratchpad>/artifact-content.json`:
