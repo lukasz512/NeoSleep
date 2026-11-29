@@ -262,6 +262,13 @@
       <p v-if="rejectionText" class="work-dialog__rejected" role="alert" data-testid="work-item-rejected">{{ rejectionText }}</p>
       <p v-else class="work-dialog__hint">{{ t(dragging ? "workBoard.dialog.dropHere" : "workBoard.dialog.attachHint") }}</p>
 
+      <div v-if="beforeAfterRows.length && !session.creating" class="work-dialog__section" data-testid="work-item-before-after">
+        <span class="work-dialog__label">{{ t("workBoard.beforeAfter.title") }}</span>
+        <ul class="work-dialog__verify-rows">
+          <li v-for="(row, index) in beforeAfterRows" :key="index" class="work-dialog__verify-row" data-testid="work-item-before-after-row">{{ row }}</li>
+        </ul>
+      </div>
+
       <div v-if="verify && !session.creating" class="work-dialog__section" data-testid="work-item-verify-section">
         <span class="work-dialog__label">{{ t("workBoard.verify.title") }}</span>
         <ul v-if="current?.verify_results?.length" class="work-dialog__verify-rows" data-testid="work-item-verify-rows">
@@ -624,6 +631,14 @@ const hiddenSections = computed(() => SECTION_FIELDS.filter((name) => !shown[nam
 const git = computed(() => (current.value ? gitMarker(current.value) : null));
 /** The post-landing test result (CORE-277). */
 const verify = computed(() => (current.value ? verifyMarker(current.value) : null));
+
+/** The handover's before/after (CORE-300): one row per line, the list dash dropped. */
+const beforeAfterRows = computed(() =>
+  (current.value?.before_after ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*-\s*/, "").trim())
+    .filter(Boolean)
+);
 const rerunning = ref(false);
 /** Queues the checks again; the board returns the ticket to Verifying. */
 async function rerun(): Promise<void> {

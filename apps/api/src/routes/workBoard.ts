@@ -44,6 +44,7 @@ import {
   parseWorkItemKey,
   recordWorkVerifyResult,
   requeueWorkVerify,
+  voidWorkVerifyRun,
   revokeSessionToken,
   WorkVerifyConflictError,
   type WorkVerifyResult,
@@ -108,7 +109,13 @@ export const AGENT_MOVES: Readonly<
   building: ["needs_review", "approved"],
 };
 
-const AGENT_FIELDS = new Set(["status", "add_links", "branch"]);
+const AGENT_FIELDS = new Set([
+  "status",
+  "add_links",
+  "branch",
+  "before_after",
+]);
+const BEFORE_AFTER_MAX = 2000;
 
 /**
  * A session picks work up (Building) and hands it over (Needs Review); closed work stays closed.
@@ -749,6 +756,27 @@ workBoardRouter.post(
   }),
 );
 
+// POST /api/v1/platform/work/verify-runs/void { run_url } — takes back everything one verification
+// run reported (CORE-300 D1): marks, results, the run link, and the fix tickets nobody has touched.
+// For people and the agent (board-verify.mjs --void); a session cannot cancel tickets.
+workBoardRouter.post(
+  "/platform/work/verify-runs/void",
+  asyncHandler(async (req, res) => {
+    const actor = actorOf(res);
+    if (actor.kind === "session")
+      throw new ForbiddenError("A session cannot void a verification run");
+    const runUrl = field(req.body, "run_url");
+    if (
+      typeof runUrl !== "string" ||
+      !/^https:\/\/\S+$/.test(runUrl) ||
+      runUrl.length > 500
+    ) {
+      throw new ValidationError("run_url must be an https URL", "run_url");
+    }
+    res.json(await voidWorkVerifyRun(runUrl, actor));
+  }),
+);
+
 // POST /api/v1/platform/work/backlog-review { form, confirm?, decisions: [{ key, decision }] } — the answers
 // Łukasz clicked in a backlog-review decision form (board-upkeep-r1 P3, CORE-234), applied to
 // Backlog tickets only: keep | later | cancel | shipped (closes only what git sees on prod).
@@ -830,6 +858,17 @@ workBoardRouter.patch(
       }
       patch.branch = body.branch as string | null;
     }
+    if (hasField(body, "before_after")) {
+      const text =
+        typeof body.before_after === "string" ? body.before_after.trim() : "";
+      if (!text || text.length > BEFORE_AFTER_MAX) {
+        throw new ValidationError(
+          `before_after must be 1 to ${BEFORE_AFTER_MAX} characters of text`,
+          "before_after",
+        );
+      }
+      patch.before_after = text;
+    }
     if (hasField(body, "status")) patch.status = statusValue(body.status);
     if (hasField(body, "add_links"))
       patch.add_links = linksValue(body.add_links);
@@ -877,13 +916,14 @@ workBoardRouter.patch(
             );
           }
           if (patch.status === "needs_review") {
+            // A change without a UI states its before/after on the card instead of an Artifact page (CORE-300 D3).
             const links = [...current.links, ...(patch.add_links ?? [])];
-            if (
-              !links.some((l) => l.kind === "artifact") ||
-              !links.some((l) => l.kind === "ci")
-            ) {
+            const shown =
+              links.some((l) => l.kind === "artifact") ||
+              Boolean(patch.before_after ?? current.before_after);
+            if (!shown || !links.some((l) => l.kind === "ci")) {
               throw new ValidationError(
-                "Needs Review needs an artifact link and a ci (test run) link",
+                "Needs Review needs a ci (test run) link and either an artifact link or a before_after text",
                 "add_links",
               );
             }

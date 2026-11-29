@@ -1,8 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acceptanceCriteria, overallState, pendingItems, postResult, resultRows } from "./board-verify.mjs";
+import { readFileSync } from "node:fs";
+import {
+  OPTIONAL_WORKFLOWS,
+  REQUIRED_WORKFLOWS,
+  acceptanceCriteria,
+  commitChecks,
+  commitRuns,
+  evidenceUrl,
+  overallState,
+  pendingItems,
+  postResult,
+  resultRows,
+  verifyPending,
+  voidRun,
+  workflowCheck,
+} from "./board-verify.mjs";
 
 const config = { apiUrl: "https://api.example/", agentToken: "tok" };
+const run = (name, conclusion, extra = {}) => ({
+  name,
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  html_url: `https://github.com/o/r/actions/runs/${extra.id ?? 1}`,
+  run_attempt: 1,
+  ...extra,
+});
 
 test("acceptance criteria: one per bullet, markers stripped", () => {
   assert.deepEqual(acceptanceCriteria("- [ ] First\n* [x] Second\n3. Third\n\nplain line"), ["First", "Second", "Third", "plain line"]);
@@ -10,16 +33,14 @@ test("acceptance criteria: one per bullet, markers stripped", () => {
 });
 
 test("result rows carry the checks and a pass or fail per criterion", () => {
-  const ok = [{ name: "Full test suite", ok: true }, { name: "smoke", ok: true }];
+  const ok = [{ name: "CI", outcome: "pass" }, { name: "smoke", outcome: "pass" }];
   assert.deepEqual(resultRows("- A\n- B", ok), [
-    { ac: "A", test: "Full test suite + smoke", status: "pass" },
-    { ac: "B", test: "Full test suite + smoke", status: "pass" },
+    { ac: "A", test: "CI + smoke", status: "pass" },
+    { ac: "B", test: "CI + smoke", status: "pass" },
   ]);
-  const red = [{ name: "Full test suite", ok: false }];
+  const red = [{ name: "CI", outcome: "fail" }];
   assert.equal(resultRows("", red)[0].status, "fail");
   assert.equal(resultRows("", red)[0].ac, "Ticket checks");
-  assert.equal(overallState(red), "fail");
-  assert.equal(overallState(ok), "pass");
 });
 
 test("only pending tickets are picked up, with the agent token", async () => {
@@ -36,7 +57,7 @@ test("only pending tickets are picked up, with the agent token", async () => {
 
 test("posts the result; a 409 is skipped, other errors throw", async () => {
   const item = { key: "CORE-1", done_when: "- A" };
-  const checks = [{ name: "tests", ok: true }];
+  const checks = [{ name: "tests", outcome: "pass" }];
   let body;
   const okFetch = async (url, init) => {
     body = JSON.parse(init.body);
@@ -51,4 +72,133 @@ test("posts the result; a 409 is skipped, other errors throw", async () => {
 
   const boom = async () => ({ ok: false, status: 500, json: async () => ({ error: "x" }) });
   await assert.rejects(postResult({ item, state: "pass", runUrl: "https://ci/1", checks, config, fetchImpl: boom }), /500/);
+});
+
+// CORE-300 D2: the verdict comes from the runs GitHub already has for the dev commit.
+test("a workflow's verdict: green passes, red fails, unfinished or missing waits", () => {
+  assert.deepEqual(workflowCheck("CI", [run("CI", "success")]), { name: "CI", outcome: "pass", url: "https://github.com/o/r/actions/runs/1" });
+  assert.equal(workflowCheck("CI", [run("CI", "failure")]).outcome, "fail");
+  assert.equal(workflowCheck("CI", [run("CI", "timed_out")]).outcome, "fail");
+  assert.equal(workflowCheck("CI", [run("CI", null)]).outcome, "wait");
+  assert.deepEqual(workflowCheck("CI", []), { name: "CI", outcome: "wait" });
+  assert.deepEqual(workflowCheck("CI", [run("Security", "failure")]), { name: "CI", outcome: "wait" });
+});
+
+test("a cancelled or skipped run says nothing; a red run beats a green or running one", () => {
+  assert.equal(workflowCheck("CI", [run("CI", "cancelled")]).outcome, "wait");
+  assert.equal(workflowCheck("CI", [run("CI", "skipped"), run("CI", "success", { id: 2 })]).outcome, "pass");
+  assert.equal(workflowCheck("CI", [run("CI", "success"), run("CI", "failure", { id: 2 })]).outcome, "fail");
+  assert.equal(workflowCheck("CI", [run("CI", null), run("CI", "failure", { id: 2 })]).outcome, "fail");
+  assert.equal(workflowCheck("CI", [run("CI", "success"), run("CI", null, { id: 2 })]).outcome, "wait");
+});
+
+test("a re-run of the same CI run is a new piece of evidence", () => {
+  assert.equal(workflowCheck("CI", [run("CI", "failure", { run_attempt: 2 })]).url, "https://github.com/o/r/actions/runs/1/attempts/2");
+});
+
+test("a deploy workflow is a check only when it ran for the commit", () => {
+  const [ci, smoke] = REQUIRED_WORKFLOWS;
+  const green = [run(ci, "success"), run(smoke, "success", { id: 2 })];
+  assert.deepEqual(commitChecks(green).map((c) => c.name), [ci, smoke]);
+  assert.equal(overallState(commitChecks(green)), "pass");
+
+  const deploying = [...green, run(OPTIONAL_WORKFLOWS[0], null, { id: 3 })];
+  assert.equal(overallState(commitChecks(deploying)), "wait");
+  const deployFailed = [...green, run(OPTIONAL_WORKFLOWS[1], "failure", { id: 4 })];
+  assert.equal(overallState(commitChecks(deployFailed)), "fail");
+  assert.equal(overallState(commitChecks([run(ci, "success")])), "wait");
+});
+
+test("the overall state: error beats fail beats wait beats pass", () => {
+  const c = (outcome) => ({ name: outcome, outcome });
+  assert.equal(overallState([c("pass"), c("error"), c("fail")]), "error");
+  assert.equal(overallState([c("fail"), c("wait")]), "fail");
+  assert.equal(overallState([c("pass"), c("wait")]), "wait");
+  assert.equal(overallState([c("pass")]), "pass");
+  assert.equal(overallState([]), "error");
+});
+
+test("the reported run is the red one for a fail, the first check's for a pass", () => {
+  const checks = [{ name: "CI", outcome: "pass", url: "https://ci/1" }, { name: "smoke", outcome: "fail", url: "https://ci/2" }];
+  assert.equal(evidenceUrl(checks, "fail"), "https://ci/2");
+  assert.equal(evidenceUrl(checks, "pass"), "https://ci/1");
+  assert.equal(evidenceUrl([{ name: "CI", outcome: "wait" }], "wait"), null);
+});
+
+test("GitHub runs are read for the commit; anything but a clean list throws", async () => {
+  let seen;
+  const ok = async (url, init) => {
+    seen = { url, auth: init.headers.Authorization };
+    return { ok: true, status: 200, json: async () => ({ workflow_runs: [run("CI", "success")] }) };
+  };
+  const runs = await commitRuns({ repo: "o/r", sha: "abc", token: "t", fetchImpl: ok });
+  assert.equal(runs.length, 1);
+  assert.equal(seen.url, "https://api.github.com/repos/o/r/actions/runs?head_sha=abc&per_page=100");
+  assert.equal(seen.auth, "Bearer t");
+  await assert.rejects(commitRuns({ repo: "o/r", sha: "abc", token: "t", fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({}) }) }), /403/);
+  await assert.rejects(commitRuns({ repo: "o/r", sha: "abc", token: "t", fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({}) }) }), /200/);
+});
+
+const pendingFetch = (posts) => async (url, init = {}) => {
+  if (init.method === "POST") posts.push({ url, body: JSON.parse(init.body) });
+  return { ok: true, status: 200, json: async () => ({ items: [{ key: "CORE-1", verify_state: "pending", done_when: "- A" }] }) };
+};
+const verify = (posts, runChecks) => verifyPending({ config, runChecks, fetchImpl: pendingFetch(posts), log: () => {} });
+
+test("checks that cannot be read report nothing to the board", async () => {
+  const posts = [];
+  const out = await verify(posts, async () => {
+    throw new Error("GitHub runs → 403");
+  });
+  assert.equal(out.state, "error");
+  assert.deepEqual(posts, []);
+  assert.equal((await verify(posts, () => [{ name: "CI", outcome: "error" }])).state, "error");
+  assert.deepEqual(posts, []);
+});
+
+test("an unfinished check reports nothing: the ticket waits in Verifying", async () => {
+  const posts = [];
+  const out = await verify(posts, () => [{ name: "CI", outcome: "pass", url: "https://ci/1" }, { name: "smoke", outcome: "wait" }]);
+  assert.equal(out.state, "wait");
+  assert.deepEqual(out.reported, []);
+  assert.deepEqual(posts, []);
+});
+
+test("a red CI run is reported as fail with that run's link, per ticket", async () => {
+  const posts = [];
+  const out = await verify(posts, () => [{ name: "CI", outcome: "fail", url: "https://ci/9" }, { name: "smoke", outcome: "wait" }]);
+  assert.equal(out.state, "fail");
+  assert.deepEqual(out.reported, ["CORE-1"]);
+  assert.equal(posts[0].body.state, "fail");
+  assert.equal(posts[0].body.run_url, "https://ci/9");
+  assert.deepEqual(posts[0].body.results, [{ ac: "A", test: "CI + smoke", status: "fail" }]);
+});
+
+test("no pending ticket: the checks are not read at all", async () => {
+  let ran = false;
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ items: [] }) });
+  const out = await verifyPending({ config, runChecks: () => { ran = true; return []; }, fetchImpl, log: () => {} });
+  assert.equal(ran, false);
+  assert.equal(out.state, null);
+});
+
+test("voiding a run posts its url to the board", async () => {
+  let seen;
+  const fetchImpl = async (url, init) => {
+    seen = { url, method: init.method, body: JSON.parse(init.body) };
+    return { ok: true, status: 200, json: async () => ({ voided: ["CORE-1"], canceled: ["CORE-2"], kept: [] }) };
+  };
+  const out = await voidRun({ runUrl: "https://ci/1", config, fetchImpl });
+  assert.deepEqual(seen, { url: "https://api.example/api/v1/platform/work/verify-runs/void", method: "POST", body: { run_url: "https://ci/1" } });
+  assert.deepEqual(out.canceled, ["CORE-2"]);
+});
+
+// The names are matched as text, so a renamed workflow would make every ticket wait forever.
+test("every workflow the verdict reads exists under that name, and re-triggers the verify run", () => {
+  const dir = new URL("../../.github/workflows/", import.meta.url);
+  const names = ["ci.yml", "post-deploy-smoke.yml", "deploy-pwa.yml", "deploy-api.yml"].map((f) => /^name: (.+)$/m.exec(readFileSync(new URL(f, dir), "utf-8"))[1].trim());
+  for (const name of [...REQUIRED_WORKFLOWS, ...OPTIONAL_WORKFLOWS]) assert.ok(names.includes(name), `${name} is not a workflow name`);
+  const verifyYml = readFileSync(new URL("board-verify.yml", dir), "utf-8");
+  for (const name of REQUIRED_WORKFLOWS) assert.ok(verifyYml.includes(`"${name}"`), `board-verify.yml is not triggered by ${name}`);
+  assert.match(verifyYml, /actions: read/);
 });
