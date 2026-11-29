@@ -155,7 +155,9 @@ export function useAppointments() {
     treatment_plan_id?: string;
     /** CORE-132: the booker confirmed that a doctor outside the patient's care team gets the record. */
     grant_access?: boolean;
-  }): Promise<AppointmentWriteResult> {
+    /** CORE-313: language of the patient mail this booking sends (one send only, never stored). */
+    language?: string;
+  }):Promise<AppointmentWriteResult> {
     return write("/api/v1/appointments", "POST", body);
   }
 

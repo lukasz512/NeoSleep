@@ -161,6 +161,8 @@ export interface CreateAppointmentInput {
   treatment_plan_id?: string;
   /** CORE-132 D4: the booker confirms that a doctor outside the care team gets the patient's record. */
   grant_access?: boolean;
+  /** CORE-313: language of the patient mail for this one send (en|pl|mx); never stored. */
+  language?: unknown;
 }
 
 export async function CreateAppointmentCommand(ctx: TenantContext, input: CreateAppointmentInput, effects?: AppointmentEffects): Promise<AppointmentView> {
@@ -229,7 +231,7 @@ export async function CreateAppointmentCommand(ctx: TenantContext, input: Create
     await addCareTeamMember(ctx, { patientId: patient.id, practitionerId, source: "appointment", appointmentId: appointment.id });
   }
   if (viewer.practitionerId !== appointment.practitioner_id) await notifyDoctor(ctx, appointment, "appointment_booked");
-  if (effects) effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, appointment, "booked", ctx.user.id));
+  if (effects) effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, appointment, "booked", ctx.user.id, undefined, undefined, input.language));
 
   return redactForViewer(viewer, appointment);
 }
@@ -246,6 +248,8 @@ export interface UpdateAppointmentInput {
   treatment_plan_id?: string | null;
   /** Only "confirmed": staff record the patient will come after all (NEO-254). */
   patient_response?: string;
+  /** CORE-313: language of the patient mail for this one send (en|pl|mx); never stored. */
+  language?: unknown;
 }
 
 export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, input: UpdateAppointmentInput, effects?: AppointmentEffects): Promise<AppointmentView> {
@@ -316,7 +320,7 @@ export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, i
   }
   // A reschedule of a cancelled appointment tells the patient nothing new.
   if (change && effects && (change === "cancelled" || after.status === "scheduled")) {
-    effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, after, change, ctx.user.id));
+    effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, after, change, ctx.user.id, undefined, undefined, input.language));
   }
 
   const latest = change && effects ? await getAppointmentById(ctx.client, id) : after;
