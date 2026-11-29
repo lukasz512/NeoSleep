@@ -28,6 +28,7 @@
     "depcruise:packages": "depcruise packages apps --config .dependency-cruiser.cjs --ts-config \"$PWD/apps/pwa/tsconfig.json\"",
     "depcruise": "pnpm depcruise:pwa && pnpm depcruise:web && pnpm depcruise:api && pnpm depcruise:packages",
     "ci": "pnpm -r lint && pnpm -r typecheck && pnpm -r test",
+    "test": "pnpm -r test",
     "prepare": "husky || true",
     "start": "./infrastructure/scripts/start.sh",
     "worker:test": "./infrastructure/scripts/worker-test.sh",
