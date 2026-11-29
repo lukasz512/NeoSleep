@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import AppIcon from "./AppIcon.vue";
@@ -23,8 +23,7 @@ const { visibleNavItems } = useVisibleNavRoutes();
 const search = useGlobalSearch();
 const ai = useAiConversation();
 
-const uid = Math.random().toString(36).slice(2, 8);
-const listboxId = `gs-list-${uid}`;
+const listboxId = `gs-list-${useId()}`;
 const COUNTER_FROM = 400;
 
 const role = computed(() => rolePreviewStore.previewRole ?? authStore.user?.role);
