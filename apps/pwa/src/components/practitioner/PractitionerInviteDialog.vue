@@ -194,7 +194,7 @@ onBeforeUnmount(stopTimer);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), 0.6);
+  color: rgba(var(--v-theme-on-surface), 0.87);
   margin: 0 0 4px;
 }
 .invite__muted {

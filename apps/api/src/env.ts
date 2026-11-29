@@ -135,3 +135,11 @@ export const PARTNER_DOCS_CC_EMAIL: string | undefined = process.env.PARTNER_DOC
 export const INVITE_COOLDOWN_SECONDS: number = Number(process.env.INVITE_COOLDOWN_SECONDS ?? 300);
 /** NEO-273: most invite emails of one kind per recipient in 24 h. */
 export const INVITE_MAX_PER_DAY: number = Number(process.env.INVITE_MAX_PER_DAY ?? 5);
+
+/**
+ * NeoSleep AI (CORE-274) — Anthropic Messages API, called only from this server
+ * (never from a frontend). Optional: without the key POST /api/v1/ai/chat answers 503.
+ * AI_MODEL picks the model; default is the Sonnet tier, set an Opus id for hard questions.
+ */
+export const ANTHROPIC_API_KEY: string | undefined = process.env.ANTHROPIC_API_KEY;
+export const AI_MODEL: string = process.env.AI_MODEL?.trim() || "claude-sonnet-5-5";

@@ -30,24 +30,35 @@ const tone = computed<"ok" | "warn" | "bad" | "neutral">(() => {
 </script>
 
 <style scoped>
+/* Text stays on-surface (readable in light and dark); the tone shows as border and dot. */
 .email-status {
+  --tone: var(--v-theme-on-surface);
   align-self: center;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
-  background: rgba(var(--v-theme-on-surface), 0.08);
+  color: rgba(var(--v-theme-on-surface), 0.87);
+  background: rgba(var(--tone), 0.12);
+  border: 1px solid rgba(var(--tone), 0.6);
+}
+.email-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--tone));
 }
 .email-status--ok {
-  background: rgba(var(--v-theme-success), 0.14);
-  color: rgb(var(--v-theme-success));
+  --tone: var(--v-theme-success);
 }
 .email-status--warn {
-  background: rgba(var(--v-theme-warning), 0.16);
-  color: rgb(var(--v-theme-warning));
+  --tone: var(--v-theme-warning);
 }
 .email-status--bad {
-  background: rgba(var(--v-theme-error), 0.14);
-  color: rgb(var(--v-theme-error));
+  --tone: var(--v-theme-error);
 }
 </style>
