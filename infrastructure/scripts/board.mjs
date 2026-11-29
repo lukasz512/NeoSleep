@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // board — the work board from the terminal (CORE-187). Claude Code sessions create,
-// comment on and hand over their tickets here instead of Linear (decision D2); hooks
+// comment on and hand over their tickets here (decision D2); hooks
 // and /ship-artifact call it too. Auth: a session token issued on the board
 // (/platform/board → Session tokens), one per device.
 //
@@ -237,7 +237,7 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       log(`${item.key} ${cardUrl(item.key, config)}`);
       // A ticket for later is not this session's work: the tab keeps its title.
       if (flags.later) return item;
-      // Replaces the old Linear PostToolUse reminder: the session tab should lead with the key.
+      // The session tab should lead with the key.
       log(`New ticket ${item.key}: tell Łukasz to run /rename so the tab title leads with [${item.key}], and prefix your next reply with [${item.key}].`);
       return item;
     }

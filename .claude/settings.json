@@ -88,17 +88,6 @@
             "statusMessage": "Checking edit target is inside a worktree..."
           }
         ]
-      },
-      {
-        "matcher": "mcp__claude_ai_Linear__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/pre-tool-linear-readonly.sh",
-            "timeout": 10,
-            "statusMessage": "Linear is read-only (CORE-187)..."
-          }
-        ]
       }
     ],
     "PostToolUse": [

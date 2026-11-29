@@ -25,9 +25,9 @@
 // carries the same 3 links (Artifact, board ticket, VS Code session); texts are short — the
 // limits below reject padded content instead of rendering it.
 //
-// CORE-187: tickets live on the work board, not Linear. Linking and commenting go through
+// CORE-187: tickets live on the work board. Linking and commenting go through
 // `pnpm board` (infrastructure/scripts/board.mjs); markers written before the switch keep
-// their linear* fields and still pass the quality gate.
+// the old `linear*` marker fields are no longer read.
 //
 // No dependencies beyond Node. English only (CLAUDE.md).
 
