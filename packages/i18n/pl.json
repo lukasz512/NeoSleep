@@ -665,6 +665,8 @@
   "notify.appointment_patient_unconfirmed.body": "Wysłaliśmy mu ponowną prośbę e-mailem. Zadzwoń do niego albo zwolnij termin.",
   "notify.partner_order_status_changed.title": "Zmienił się status zamówienia urządzenia",
   "notify.partner_order_status_changed.body": "Otwórz NeoSleep, aby zobaczyć nowy status.",
+  "notify.patient_email_bounced.title": "E-mail nie dotarł",
+  "notify.patient_email_bounced.body": "E-mail do pacjenta nie dotarł. Otwórz pacjenta, sprawdź adres i wyślij ponownie.",
   "notify.questionnaire_submitted.title": "Wypełniono kwestionariusz",
   "notify.questionnaire_submitted.body": "Pacjent wypełnił kwestionariusz. Otwórz NeoSleep, aby zobaczyć szczegóły.",
   "notify.practitioner_invite_accepted.title": "Lekarz przystąpił do platformy",

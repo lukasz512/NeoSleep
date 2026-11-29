@@ -59,9 +59,16 @@ export async function insertPatientEmailSend(
   return rows[0]!;
 }
 
-export async function patientEmailSendExists(client: PoolClient, providerMessageId: string): Promise<boolean> {
-  const { rowCount } = await client.query("SELECT 1 FROM patient_email_send WHERE provider_message_id = $1", [providerMessageId]);
-  return (rowCount ?? 0) > 0;
+/** The row a delivery event belongs to, with who sent it and for which patient. */
+export async function getPatientEmailSendByMessageId(
+  client: PoolClient,
+  providerMessageId: string
+): Promise<{ id: string; patient_id: string; sent_by: string | null } | null> {
+  const { rows } = await client.query<{ id: string; patient_id: string; sent_by: string | null }>(
+    "SELECT id, patient_id, sent_by FROM patient_email_send WHERE provider_message_id = $1",
+    [providerMessageId]
+  );
+  return rows[0] ?? null;
 }
 
 /** Applies a delivery event; returns false when no row has this message id or the status would move back. */

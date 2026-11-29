@@ -84,6 +84,7 @@ export const NOTIFICATION_TYPES = [
   "questionnaire_submitted",
   "practitioner_invite_accepted",
   "device_order_placed",
+  "patient_email_bounced",
   "problem_report_received",
   "problem_report_new",
   "problem_report_in_progress",
@@ -179,6 +180,14 @@ export const NOTIFICATION_CATALOG: Readonly<Record<NotificationType, Notificatio
     entityType: "TreatmentPlan",
   },
   /** Trackable reports: the reporter's own receipt, so a report never vanishes without a trace. */
+  patient_email_bounced: {
+    category: "operational",
+    priority: "normal",
+    channels: ["in_app", "push"],
+    escalateAfterMin: null,
+    link: patientLink,
+    entityType: "PatientEmailSend",
+  },
   problem_report_received: {
     category: "operational",
     priority: "normal",
