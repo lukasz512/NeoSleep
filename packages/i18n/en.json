@@ -666,6 +666,8 @@
   "notify.appointment_patient_unconfirmed.body": "They were asked again by email. Call them or free the slot.",
   "notify.partner_order_status_changed.title": "Device order status updated",
   "notify.partner_order_status_changed.body": "Open NeoSleep to see the new status.",
+  "notify.patient_email_bounced.title": "Email not delivered",
+  "notify.patient_email_bounced.body": "An email to a patient bounced. Open the patient to check the address and resend.",
   "notify.questionnaire_submitted.title": "Questionnaire submitted",
   "notify.questionnaire_submitted.body": "A patient completed a questionnaire. Open NeoSleep to see the details.",
   "notify.practitioner_invite_accepted.title": "Doctor joined the platform",
