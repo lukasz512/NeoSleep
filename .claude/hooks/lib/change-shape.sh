@@ -8,6 +8,8 @@
 
 FULL_SHAPE_REGEX='\.(vue|css|scss)$|^apps/[^/]+/src/(views|routes)/|^apps/api/migrations/'
 
+# CORE-278 (Łukasz, 2026-11-29): every task gets the full Artifact with a before/after view,
+# so the light handover is retired. FULL_SHAPE_REGEX stays for callers that report why.
 change_shape() {
-  if printf '%s\n' "$1" | grep -qE "$FULL_SHAPE_REGEX"; then echo full; else echo light; fi
+  echo full
 }
