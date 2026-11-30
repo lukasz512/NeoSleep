@@ -83,7 +83,8 @@ test("@CORE-335 AC1 the mail language control in the appointment dialog is a ful
   if (!lang || !length || !date) throw new Error("controls not laid out");
   // Same field height as the Length select, same width as the Length select (full row), stacked (no col-6 split).
   expect(Math.abs(lang.height - 48)).toBeLessThanOrEqual(1);
-  expect(Math.abs(lang.width - length.width)).toBeLessThanOrEqual(2);
+  // 4px: the outlined select field and the button differ by a few px of border/gutter; a col-6 split would differ by ~half the row.
+  expect(Math.abs(lang.width - length.width)).toBeLessThanOrEqual(4);
   expect(date.width).toBeLessThanOrEqual(lang.width + 2);
   expect(lang.y).toBeGreaterThan(length.y + length.height - 1);
 });
