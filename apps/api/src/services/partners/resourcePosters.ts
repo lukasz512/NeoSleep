@@ -233,7 +233,7 @@ async function loadOrMake(resourceId: string, locale: string): Promise<Poster | 
       "application/json"
     );
   } catch (err) {
-    console.warn(`[posters] storage upload failed for video '${resourceId}':`, err);
+    console.warn("[posters] storage upload failed for video '%s':", resourceId, err);
   }
   return poster;
 }
@@ -256,7 +256,7 @@ export function getPoster(resourceId: string, locale: string): Promise<Poster | 
   const p = loadOrMake(resourceId, locale)
     .catch((err) => {
       failedAt.set(resourceId, Date.now());
-      console.warn(`[posters] no poster for video '${resourceId}':`, err instanceof Error ? err.message : err);
+      console.warn("[posters] no poster for video '%s':", resourceId, err instanceof Error ? err.message : err);
       return null;
     })
     .finally(() => inFlight.delete(flightKey));
