@@ -9,7 +9,7 @@
 - 👤 User: Solely Łukasz, in his role as the human reviewer/gatekeeper of `linear-worker` output — not a rep/KAM/FFM/MSL. Today he has to manually `git fetch`, figure out the branch name from the ticket, `git worktree add`, `pnpm install`, `pnpm build`, then open VSCode himself — this automates that into one copy-paste command.
 - 🏢 Client: No direct tenant impact — this is internal engineering tooling, not something a pharma tenant sees or pays for.
 - 🩺 Patient: No downstream effect on patient safety or clinical outcome — purely a local dev-workflow convenience.
-- 🚀 NeoCRM/Platform: Not white-label-relevant; doesn't generalize to tenants. It does harden the existing `linear-worker` skill (`.claude/skills/linear-worker/SKILL.md`), which is part of this repo's own delivery process, not the product.
+- 🚀 NeoCRM/Platform: Not white-label-relevant; doesn't generalize to tenants. It does harden the existing `board-worker` skill (`.claude/skills/board-worker/SKILL.md`, formerly `linear-worker`), which is part of this repo's own delivery process, not the product.
 - ⚖️ Compliance: No early flags — no patient/tenant data involved, purely local git/build tooling running against Łukasz's own machine.
 
 ### Medical-Industry Trend Check

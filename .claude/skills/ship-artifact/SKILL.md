@@ -10,7 +10,7 @@ argument-hint: "[content.json path]"
 
 Łukasz's standing rule (2026-09-25): after every session the Artifact is **the** deliverable — on the board ticket (`/platform/board`, CORE-187) and in the chat. He needs nothing else. This skill makes it the same shape every time, so he learns where to look. Rules behind it: docs/CLAUDE_WORKFLOW.md "Standing decisions"; `.claude/hooks/quality-gate.sh` enforces the marker.
 
-**Before anything: a board ticket and a branch named after it (NEO-84).** No ticket → `pnpm board create --team CORE|NEO|AJM --title … --body '## Problem … ## Change … ## Done when …'` (≤1500 chars; the CLI and the API reject anything else; it lands in Building with the `session` label) and rename the branch. Linear is read-only since CORE-187. `render` refuses a branch without `<key>-<n>` (keys in `.claude/ticket-teams`).
+**Before anything: a board ticket and a branch named after it (NEO-84).** No ticket → `pnpm board create --team CORE|NEO|AJM --title … --body '## Problem … ## Change … ## Done when …'` (≤1500 chars; the CLI and the API reject anything else; it lands in Building with the `session` label) and rename the branch. `render` refuses a branch without `<key>-<n>` (keys in `.claude/ticket-teams`).
 
 **The Create PR link carries the full PR template (CORE-188).** `pr-body.mjs` fills Summary, Type of change, Changes, Testing (`verify`), Compliance, Rollback and Related; GitHub skips the template whenever a `body=` is passed, so never hand over a bare compare URL. CI's `pr-description` job fails a PR whose Summary is empty.
 
@@ -63,7 +63,7 @@ Save it to the session scratchpad (not the repo), for example `<scratchpad>/arti
   "verifyNote": "Where the evidence is (e.g. 'the deny tests fail on the old code').",
   "rollback": "Only when a plain revert isn't enough (migration, partner state, secrets) — else derived.",
   "hoisting": "platform",
-  "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],
+  "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],  // the light handover also stores it on the board card as ac_map (status pass), CORE-329
   "visualComparison": "Only when UI changed: what before/after evidence exists."
 }
 ```

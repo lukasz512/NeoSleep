@@ -214,3 +214,39 @@ describe("WorkItemCard verify badge (CORE-277)", () => {
     expect(badge(renderVerify("fail", true)).exists()).toBe(true);
   });
 });
+
+describe("WorkItemCard AC map (CORE-329)", () => {
+  function render(overrides: Partial<WorkItem>) {
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
+    const vuetify = createVuetify({ components: vuetifyComponents });
+    return mount(WorkItemCard, {
+      props: { item: { ...item(null), ...overrides } },
+      global: {
+        plugins: [i18n, vuetify],
+        provide: { [WORK_BOARD_CONTEXT as symbol]: { colors: ref({}), dense: ref(false), now: ref(Date.now()) } },
+      },
+    });
+  }
+  const test = (status: "pass" | "fail") => ({ name: "t", file: "a.spec.ts", status });
+
+  it("@CORE-329 AC6 shows how many ACs have tests and marks a failing one as an alert", () => {
+    const wrapper = render({
+      ac_map: [
+        { ac: "one", tests: [test("pass")] },
+        { ac: "two", tests: [test("fail")] },
+        { ac: "three", tests: [] },
+      ],
+    });
+    const chip = wrapper.get("[data-testid='work-card-ac-map']");
+    expect(chip.text()).toBe("AC tested 2/3");
+    expect(chip.classes()).toContain("work-card__git--alert");
+  });
+
+  it("@CORE-329 AC6 flags ACs without tests and shows nothing for a ticket without a map", () => {
+    const flagged = render({ ac_map: [{ ac: "one", tests: [] }], missing_tests: ["one"] });
+    expect(flagged.get("[data-testid='work-card-missing-tests']").text()).toBe("1 AC without tests");
+    const plain = render({});
+    expect(plain.find("[data-testid='work-card-ac-map']").exists()).toBe(false);
+    expect(plain.find("[data-testid='work-card-missing-tests']").exists()).toBe(false);
+  });
+});

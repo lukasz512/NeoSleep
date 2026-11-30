@@ -463,6 +463,44 @@ describe("WorkItemDialog verification (CORE-277)", () => {
   });
 });
 
+describe("WorkItemDialog AC map (CORE-329)", () => {
+  const mapped = () =>
+    item({
+      status: "needs_review",
+      ac_map: [
+        { ac: "Rejects a bad move", tests: [{ name: "rejects", file: "workBoard.spec.ts", status: "pass" }] },
+        { ac: "Shows the chip", tests: [] },
+      ],
+      missing_tests: ["Shows the chip"],
+    });
+
+  it("@CORE-329 AC6 lists each AC with its tests and their status", async () => {
+    serve(mapped());
+    await render({ itemKey: "CORE-9", creating: false });
+    expect(q("work-item-ac-map")).not.toBeNull();
+    const rows = Array.from(document.querySelectorAll("[data-testid='work-item-ac-row']"));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain("Rejects a bad move");
+    const t = rows[0].querySelector("[data-testid='work-item-ac-test']");
+    expect(t?.textContent).toContain("workBoard.spec.ts");
+    expect(t?.getAttribute("data-status")).toBe("pass");
+    expect(rows[1].textContent).toContain("No test yet");
+  });
+
+  it("@CORE-329 AC6 alerts about ACs with no test", async () => {
+    serve(mapped());
+    await render({ itemKey: "CORE-9", creating: false });
+    expect(q("work-item-missing-tests")?.textContent).toContain("Shows the chip");
+  });
+
+  it("@CORE-329 AC6 shows nothing for a ticket without a map", async () => {
+    serve(item({ status: "needs_review" }));
+    await render({ itemKey: "CORE-9", creating: false });
+    expect(q("work-item-ac-map")).toBeNull();
+    expect(q("work-item-missing-tests")).toBeNull();
+  });
+});
+
 describe("WorkItemDialog Done-when checklist (CORE-195)", () => {
   const boxes = () => Array.from(document.querySelectorAll("[data-testid='work-item-check'] input[type='checkbox']")) as HTMLInputElement[];
 
