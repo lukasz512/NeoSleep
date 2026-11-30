@@ -1,14 +1,14 @@
 ---
-name: linear-worker
-description: Nightly autonomous ticket worker — reads one "Approved for dev" ticket from the work board, runs it through /enrich-user-story and implementation, self-checks against quality-gate.sh's own criteria, and pushes a branch (never a PR, never dev/prod) with a comment back on the ticket. Use when running the nightly Linear worker routine, or when Łukasz wants to manually test/dry-run this flow against a specific ticket.
+name: board-worker
+description: Nightly autonomous ticket worker — reads one "Approved for dev" ticket from the work board, runs it through /enrich-user-story and implementation, self-checks against quality-gate.sh's own criteria, and pushes a branch (never a PR, never dev/prod) with a comment back on the ticket. Use when running the nightly board worker routine, or when Łukasz wants to manually test/dry-run this flow against a specific ticket.
 argument-hint: "[ticket-id | dry-run]"
 ---
 
-# Linear Worker
+# Board Worker
 
 > **Focus**: $ARGUMENTS — a specific ticket ID to process instead of auto-selecting (useful for a manual validation run), or empty for the normal auto-select flow.
 
-You process **exactly one** board ticket per run, unattended. Nobody is watching this happen — every step below exists to make sure that if anything is even slightly uncertain, you stop and leave a clear note instead of guessing on a medical-grade, compliance-sensitive codebase. See [docs/ADR-019-nightly-linear-worker.md](../../../docs/ADR-019-nightly-linear-worker.md) for why this exists and [docs/stories/nightly-linear-worker.md](../../../docs/stories/nightly-linear-worker.md) for the original story.
+You process **exactly one** board ticket per run, unattended. Nobody is watching this happen — every step below exists to make sure that if anything is even slightly uncertain, you stop and leave a clear note instead of guessing on a medical-grade, compliance-sensitive codebase. See [docs/ADR-019-nightly-board-worker.md](../../../docs/ADR-019-nightly-board-worker.md) for why this exists and [docs/stories/nightly-linear-worker.md](../../../docs/stories/nightly-linear-worker.md) for the original story.
 
 > **IMPORTANT**: All output — English only, including board comments and commit messages.
 
@@ -16,7 +16,7 @@ You process **exactly one** board ticket per run, unattended. Nobody is watching
 
 ## Ticket Contract
 
-> **The work board replaced Linear (CORE-187).** Read and write tickets only through the board API, `/api/v1/platform/work/*` on the prod API, with the agent token in the `X-Agent-Token` header (`WORK_BOARD_AGENT_TOKEN_SHA256` on the API holds its hash). Linear is read-only and its MCP writes are denied. Status mapping: `Ready for Worker` = `approved` ("Approved for dev"), `Worker: In Progress` = `building`, `Needs Review` = `needs_review`. The agent may only move `approved → building` and `building → needs_review | approved` (see `AGENT_MOVES` in `apps/api/src/routes/workBoard.ts`); it never sees Triage and never closes. There is no `Blocked` column: a stop condition leaves the card in `building` with a comment that starts with `Blocked:`, and Łukasz moves it. The scheduled run takes every `approved` ticket (CORE-257 D1, which lifts the `auto-error`-only limit of CORE-190 D5); moving a card to Approved is Łukasz's gate.
+> **The work board replaced Linear (CORE-187).** Read and write tickets only through the board API, `/api/v1/platform/work/*` on the prod API, with the agent token in the `X-Agent-Token` header (`WORK_BOARD_AGENT_TOKEN_SHA256` on the API holds its hash). Status mapping: `Ready for Worker` = `approved` ("Approved for dev"), `Worker: In Progress` = `building`, `Needs Review` = `needs_review`. The agent may only move `approved → building` and `building → needs_review | approved` (see `AGENT_MOVES` in `apps/api/src/routes/workBoard.ts`); it never sees Triage and never closes. There is no `Blocked` column: a stop condition leaves the card in `building` with a comment that starts with `Blocked:`, and Łukasz moves it. The scheduled run takes every `approved` ticket (CORE-257 D1, which lifts the `auto-error`-only limit of CORE-190 D5); moving a card to Approved is Łukasz's gate.
 
 - **Trigger state**: board status `approved` (Approved for dev).
 - **Selection** (CORE-190, decision core190-r1 D3/D5): a CI-fix ticket first (CI-fix mode, one per run). Otherwise `approved` tickets (`GET /items?status=approved`), `auto-error` ones first, then by priority (1 = most users affected), then oldest `created_at`, up to **3 per run**, one after another, each through steps 3–9 on its own branch. Tickets in the compliance-sensitive scope (step 4) still end as `Blocked:`. A manual `$ARGUMENTS` run still takes exactly the named ticket.
@@ -51,7 +51,7 @@ Details for each step live in `references/`; read the matching file when you rea
 
 **Może bez pytania:** everything in the Procedure above, including pushing the `worker/*` branch — that's the entire point of this skill running unattended.
 
-**Wymaga potwierdzenia:** nothing, when run as the scheduled nightly routine. When Łukasz invokes this skill manually in an interactive session (e.g. `/linear-worker dry-run` against a specific ticket to validate the flow), treat it as a normal interactive session — confirm before the push step if he's watching, since he can just say go ahead.
+**Wymaga potwierdzenia:** nothing, when run as the scheduled nightly routine. When Łukasz invokes this skill manually in an interactive session (e.g. `/board-worker dry-run` against a specific ticket to validate the flow), treat it as a normal interactive session — confirm before the push step if he's watching, since he can just say go ahead.
 
 ---
 
@@ -60,7 +60,7 @@ Details for each step live in `references/`; read the matching file when you rea
 | Trigger | Delegate to |
 |---|---|
 | Ticket needs compliance-sensitive changes | Defer to a human session — do not implement, see Step 4 |
-| Ticket implementation isn't an obvious single path | `/arch assess [feature]`, see Step 5's ambiguity check and [_contracts/arch→linear-worker.md](../_contracts/arch→linear-worker.md) |
+| Ticket implementation isn't an obvious single path | `/arch assess [feature]`, see Step 5's ambiguity check and [_contracts/arch→board-worker.md](../_contracts/arch→board-worker.md) |
 | Self-check fails (including Step 7.5's backward consistency check) | `Blocked` + comment, see Step 8 — never a fix attempt within this run |
 | GitHub CI red on a ticket branch (`<!-- ci-autofix -->` comment) | CI-fix mode, bounded by `.claude/ci-autofix.json` — the only sanctioned fix loop |
 | `quality-gate.sh`'s hardcoded `127.0.0.1:5432` check being stale for normal local dev (no docker-compose exists in this repo; local dev uses remote Supabase) | Known pre-existing issue, out of scope for this skill — flag to `/devops` separately if it becomes a real blocker for human sessions too |

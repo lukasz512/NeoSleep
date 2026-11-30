@@ -10,10 +10,10 @@
 # feature-shaped changes need a saved /enrich-user-story output. Partner-API integrations
 # (OrthoApnea etc.) are explicitly NOT gated here yet.
 #
-# 2026-09-20: added a visual-artifact check (Łukasz was getting Linear tickets with nothing
+# 2026-09-20: added a visual-artifact check (Łukasz was getting tickets with nothing
 # but text — "AI slop" — and wanted a forced visual summary he can actually look at). Same
 # self-reported pattern as the docs/stories check below: this script can't call the Artifact
-# tool or the Linear MCP itself (it's a shell script, not Claude), so it can only verify that
+# tool or the board itself (it's a shell script, not Claude), so it can only verify that
 # a marker file was written recording that an artifact was published and attached. See the
 # ARTIFACT MARKER block for what Claude is expected to do when this fires.
 #
@@ -108,8 +108,8 @@ branch_artifact_check() {
   if [ -n "$ticket" ] && [ "$(change_shape "$BRANCH_CHANGED")" = light ] \
     && jq -e '.light == true' ".claude/local/artifacts/${ticket}.json" >/dev/null 2>&1; then
     marker=".claude/local/artifacts/${ticket}.json"
-    # CORE-187: the board replaced Linear; markers written before the switch keep their linear* fields.
-    jq -e '(.boardCommented == true or .linearCommented == true) and ((.prUrl // "") | test("^https://github.com/"))' "$marker" >/dev/null 2>&1 \
+    # CORE-187: the board is the ticket system.
+    jq -e '.boardCommented == true and ((.prUrl // "") | test("^https://github.com/"))' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker (light): the board comment is missing — one command posts it and moves the ticket: node .claude/skills/ship-artifact/build.mjs light --title … --summary … --before … --after … (or --new …) --post.")
     dev_mergeable_check
     ci_green_check "$marker"
@@ -150,15 +150,15 @@ branch_artifact_check() {
   fi
   # 2026-09-25 (Łukasz, NEO-47/48): the Artifact is the one deliverable, and it has to be
   # ON the ticket, not only in chat — "zawsze ma byc po sesji w tasku albo tutaj". A ticket
-  # branch needs it linked and commented on the work board (CORE-187; Linear before that,
-  # so older markers keep their linear* fields). The ship-artifact skill does both and
+  # branch needs it linked and commented on the work board (CORE-187). The
+  # ship-artifact skill does both and
   # records them via `build.mjs finalize`.
   if [ -n "$ticket" ] && [ "$marker" = ".claude/local/artifacts/${ticket}.json" ]; then
-    jq -e '(.boardLinked == true and .boardCommented == true) or (.linearAttached == true and .linearCommented == true)' "$marker" >/dev/null 2>&1 \
+    jq -e '.boardLinked == true and .boardCommented == true' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker: the Artifact isn't linked to and commented on ${ticket} on the board yet. Run pnpm board link ${ticket} --kind artifact --url <artifact> and pnpm board comment ${ticket} …, then record both — see .claude/skills/ship-artifact/SKILL.md Steps 4-5.")
     # NEO-84: the 3 fixed links (Artifact, ticket, VS Code session) on the Artifact and the
     # ticket, and the change listed in the shared artifact index.
-    jq -e '(.url // "") != "" and ((.boardUrl // .linearUrl // "") != "") and ((.vscodeUrl // "") | startswith("vscode://"))' "$marker" >/dev/null 2>&1 \
+    jq -e '(.url // "") != "" and ((.boardUrl // "") != "") and ((.vscodeUrl // "") | startswith("vscode://"))' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker is missing one of the 3 links (url = Artifact, boardUrl, vscodeUrl). Re-run .claude/skills/ship-artifact/build.mjs render + finalize from this Claude session.")
     jq -e '.indexed == true' "$marker" >/dev/null 2>&1 \
       || FAILS+=("${ticket} isn't in the artifact index yet: node .claude/skills/ship-artifact/build.mjs index, store the row it prints via ArtifactData (no page republish), then build.mjs index --published <url> — ship-artifact Step 5b.")
@@ -170,7 +170,7 @@ branch_artifact_check() {
 # 2026-09-28 (Łukasz, NEO-182): a pushed branch isn't done until GitHub's CI is green on
 # its HEAD — NEO-132 went out with green local tests and red e2e on GitHub, and nobody
 # was told. Rules (attempt limit, allowed fix scope) live in .claude/ci-autofix.json and
-# are shared with the GitHub handoff and the nightly linear-worker; the verdict comes from
+# are shared with the GitHub handoff and the nightly board worker; the verdict comes from
 # infrastructure/scripts/ci-status.mjs. Pending blocks (wait — the PR link is handed over
 # only once green); red blocks with the failing tests (fix + push, max maxFixAttempts);
 # red after the limit blocks until the escalation to Łukasz is recorded as

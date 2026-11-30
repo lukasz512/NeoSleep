@@ -14,7 +14,7 @@ Platform vs client: platform (every tenant; the screen and the worker are cross-
 - Dev errors (29 groups) are recorded but never shown: the screen has no dev view.
 - User reports: 2 rows in total (1 resolved, 1 dismissed). "New" is empty because nothing new was reported.
 - The Errors tab does not show the board ticket, the branch or the Artifact of an error. The flow error → ticket → fix is invisible from the screen.
-- The worker that fixes `auto-error` tickets (`.claude/skills/linear-worker`) is off: it needs `WORK_BOARD_AGENT_TOKEN_SHA256` on Cloud Run and its routine re-enabled.
+- The worker that fixes `auto-error` tickets (`.claude/skills/board-worker`) is off: it needs `WORK_BOARD_AGENT_TOKEN_SHA256` on Cloud Run and its routine re-enabled.
 - A status change on a user report leaves no `platform.audit` row (CORE-213 audits error-ticket status only).
 
 ### Stakeholder Notes

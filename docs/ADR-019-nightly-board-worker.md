@@ -1,4 +1,6 @@
-# ADR-019: Nightly autonomous Linear worker via RemoteTrigger
+# ADR-019: Nightly autonomous board worker via RemoteTrigger
+
+> Renamed in CORE-305 (2026-11-29): the worker was built against Linear and now runs on the work board (CORE-187). Wherever the text below says "Linear", read "the board"; `linear-worker` is today `board-worker`.
 
 ## Status
 Accepted
@@ -22,7 +24,7 @@ report, covers this use case without inventing new infrastructure.
 
 ## Decision
 Add a nightly `RemoteTrigger` routine that processes **one** Linear ticket per
-run, following a new `.claude/skills/linear-worker/SKILL.md` (see that file for
+run, following a new `.claude/skills/board-worker/SKILL.md` (see that file for
 the full procedure). Four policy decisions were made explicitly with Łukasz
 rather than assumed:
 
