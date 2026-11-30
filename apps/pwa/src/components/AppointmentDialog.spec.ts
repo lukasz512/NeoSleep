@@ -78,7 +78,7 @@ describe("AppointmentDialog (NEO-34)", () => {
     expect(notify).toHaveBeenCalledWith("Appointment booked", "success", undefined, expect.objectContaining({ icon: "nav-appointments" }));
   });
 
-  it("CORE-313: shows the mail language picker preselected from the patient and sends it with the booking", async () => {
+  it("@CORE-335 AC4 CORE-313: shows the mail language picker preselected from the patient and sends it with the booking", async () => {
     apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [{ id: "doc-1", name: "Dra. Ruiz" }] }));
     await open("admin", { patient: { ...PATIENT, language: "mx" } });
     expect(byTestId("email-language")).not.toBeNull();
@@ -88,7 +88,7 @@ describe("AppointmentDialog (NEO-34)", () => {
     expect(lastPostBody().language).toBe("mx");
   });
 
-  it("CORE-335: the mail language sits in the Duration row, field-sized, with the globe icon", async () => {
+  it("@CORE-335 AC1 AC2 the mail language sits in the Duration row, field-sized, with the globe icon", async () => {
     apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [{ id: "doc-1", name: "Dra. Ruiz" }] }));
     await open("admin");
     const field = byTestId("email-language")!.closest(".email-language-field");

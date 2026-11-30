@@ -39,7 +39,7 @@ describe("form control density is consistent per file", () => {
     }
     if (densities.size > 1) offenders.push(`${rel}: ${[...densities].join(" + ")}`);
   }
-  it("has no file mixing field densities", () => {
+  it("@CORE-335 AC3 has no file mixing field densities", () => {
     expect(offenders).toEqual([]);
   });
 });

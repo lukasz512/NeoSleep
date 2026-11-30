@@ -69,3 +69,19 @@ test("@CORE-181 AC2 renaming the patient on the card shows the new name in the h
   await page.waitForURL("**/patients");
   await expect(page.getByRole("row", { name: new RegExp(`Pablo ${surname}`) })).toBeVisible();
 });
+
+test("@CORE-335 AC1 the mail language control in the appointment dialog is as tall as the Length field and shares its row", async ({ page }) => {
+  await login(page);
+  await page.goto(`/patients/${patientId()}`);
+  await page.getByTestId("patient-book-appointment").click();
+
+  const language = page.getByTestId("email-language");
+  await expect(language).toBeVisible();
+  const lang = await language.boundingBox();
+  const length = await language.locator("xpath=ancestor::div[contains(@class,'v-row')][1]").locator(".v-select .v-field").first().boundingBox();
+  if (!lang || !length) throw new Error("controls not laid out");
+  expect(Math.abs(lang.height - length.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(lang.y - length.y)).toBeLessThanOrEqual(1);
+  // col-6: roughly half of the row each, side by side.
+  expect(lang.x).toBeGreaterThan(length.x + length.width - 1);
+});
