@@ -16,7 +16,7 @@
 - n/a — internal change
 
 ### Acceptance Criteria (testable)
-- [ ] AC1: In the appointment dialog the mail-language control sits in the same row as Length, at half width, and is as tall as the Length field.
+- [ ] AC1: In the appointment dialog the mail-language control is a full-width row like Length and Date, and is as tall as the Length field.
 - [ ] AC2: The control shows the globe icon, the flag and the language name.
 - [ ] AC3: No .vue file mixes Vuetify field densities unless listed with a reason (static guard).
 - [ ] AC4: The chosen language is still sent as `body.language` when the appointment is saved.
