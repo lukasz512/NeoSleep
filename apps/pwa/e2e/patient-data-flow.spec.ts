@@ -81,8 +81,9 @@ test("@CORE-335 AC1 the mail language control in the appointment dialog is a ful
   const length = await page.locator(".v-select .v-field").filter({ hasText: /./ }).last().boundingBox();
   const date = await page.getByTestId("appointment-start").boundingBox();
   if (!lang || !length || !date) throw new Error("controls not laid out");
-  // Same field height as the Length select, same width as the Date field, stacked (no col-6 split).
+  // Same field height as the Length select, same width as the Length select (full row), stacked (no col-6 split).
   expect(Math.abs(lang.height - 48)).toBeLessThanOrEqual(1);
-  expect(Math.abs(lang.width - date.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(lang.width - length.width)).toBeLessThanOrEqual(2);
+  expect(date.width).toBeLessThanOrEqual(lang.width + 2);
   expect(lang.y).toBeGreaterThan(length.y + length.height - 1);
 });
