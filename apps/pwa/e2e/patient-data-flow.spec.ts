@@ -77,11 +77,14 @@ test("@CORE-335 AC1 the mail language control in the appointment dialog is a ful
 
   const language = page.getByTestId("email-language");
   await expect(language).toBeVisible();
+  // The dialog scales in; measuring mid-animation shrinks every box by a few percent. Wait until the control is at full size.
+  await expect.poll(async () => (await language.boundingBox())?.height ?? 0, { timeout: 5000 }).toBeGreaterThanOrEqual(47);
   const lang = await language.boundingBox();
-  const length = await page.locator(".v-select .v-field").filter({ hasText: /./ }).last().boundingBox();
+  const length = await page.getByTestId("appointment-duration").locator(".v-field").boundingBox();
   const date = await page.getByTestId("appointment-start").boundingBox();
   if (!lang || !length || !date) throw new Error("controls not laid out");
-  // Same field height as the Length select, same width as the Length select (full row), stacked (no col-6 split).
+  // Same height as the Length select field, same width (full row), stacked (no col-6 split).
+  expect(Math.abs(lang.height - length.height)).toBeLessThanOrEqual(1);
   expect(Math.abs(lang.height - 48)).toBeLessThanOrEqual(1);
   // 4px: the outlined select field and the button differ by a few px of border/gutter; a col-6 split would differ by ~half the row.
   expect(Math.abs(lang.width - length.width)).toBeLessThanOrEqual(4);

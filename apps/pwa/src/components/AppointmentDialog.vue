@@ -110,6 +110,7 @@
             density="comfortable"
             hide-details="auto"
             class="mb-3"
+            data-testid="appointment-duration"
           />
           <EmailLanguageSelect v-model="emailLanguage" field-like class="mb-3" />
 
