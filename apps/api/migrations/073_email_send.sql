@@ -3155,5 +3155,9 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE webauthn_credentials
     ADD CONSTRAINT webauthn_credentials_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;$tenant_ddl$;
 
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS identity_name_search_idx ON identities USING gin (extensions.f_unaccent(lower(((first_name || ' '::text) || last_name))) extensions.gin_trgm_ops);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS organization_name_search_idx ON organization USING gin (extensions.f_unaccent(lower(name)) extensions.gin_trgm_ops);$tenant_ddl$;
+
 END;
 $$;
