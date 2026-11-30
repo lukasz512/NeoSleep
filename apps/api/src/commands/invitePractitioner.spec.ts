@@ -125,6 +125,54 @@ describe("InvitePractitionerCommand", () => {
     });
   }, 15000);
 
+  // CORE-313: the sender may pick the language of the thank-you mail.
+  it("sends the thank-you mail in the language the sender picked", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      const ctx = await buildTestContext(client);
+      const lead = await CreateLeadCommand(ctx, {
+        first_name: "Anna", last_name: "Lang", type: "doctor",
+        email: `qa-invite-lang-${uniqueSuffix()}@neosleepcare.com`, phone: "600100200", region: "PL", metadata: { institution: "Acme Clinic" },
+      });
+
+      await InvitePractitionerCommand(ctx, lead.id, "https://pwa-dev.neosleepcare.com", { language: "en" });
+
+      expect(sendPartnerJoinThankYouEmailMock).toHaveBeenCalledTimes(1);
+      expect(sendPartnerJoinThankYouEmailMock.mock.calls[0]![1]).toEqual(expect.objectContaining({ language: "en" }));
+    });
+  }, 15000);
+
+  it("without a picked language the thank-you mail follows the lead's country", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      const ctx = await buildTestContext(client);
+      const lead = await CreateLeadCommand(ctx, {
+        first_name: "Anna", last_name: "Default", type: "doctor",
+        email: `qa-invite-default-${uniqueSuffix()}@neosleepcare.com`, phone: "600100200", region: "PL", metadata: { institution: "Acme Clinic" },
+      });
+
+      await InvitePractitionerCommand(ctx, lead.id, "https://pwa-dev.neosleepcare.com", {});
+
+      expect(sendPartnerJoinThankYouEmailMock.mock.calls[0]![1]).toEqual(expect.objectContaining({ language: "pl" }));
+    });
+  }, 15000);
+
+  it("rejects an unsupported language before any login or practitioner is created", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      const ctx = await buildTestContext(client);
+      const email = `qa-invite-bad-${uniqueSuffix()}@neosleepcare.com`;
+      const lead = await CreateLeadCommand(ctx, {
+        first_name: "Anna", last_name: "Bad", type: "doctor", email, phone: "600100200", region: "PL", metadata: { institution: "Acme Clinic" },
+      });
+
+      await expect(
+        InvitePractitionerCommand(ctx, lead.id, "https://pwa-dev.neosleepcare.com", { language: "xx" }),
+      ).rejects.toThrow(ValidationError);
+
+      expect(sendPartnerJoinThankYouEmailMock).not.toHaveBeenCalled();
+      const { rows } = await client.query(`SELECT 1 FROM identities WHERE email = $1 AND id IN (SELECT identity_id FROM practitioner)`, [email]);
+      expect(rows).toHaveLength(0);
+    });
+  }, 15000);
+
   it("carries the lead's licence number over to the new practitioner (NEO-51)", async () => {
     await withTenant(TENANT_SLUG, async (client) => {
       const ctx = await buildTestContext(client);

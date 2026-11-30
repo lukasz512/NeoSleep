@@ -1,5 +1,5 @@
 {
-  "$comment": "NEO-182 — one rule set for every CI fix loop: the VS Code session (quality-gate.sh), the GitHub handoff (ci-failure-handoff.yml) and the nightly linear-worker (board since CORE-188). Decided by Łukasz 2026-09-28 (form ci-autofix-2026-09). Change rules here, not in the readers.",
+  "$comment": "NEO-182 — one rule set for every CI fix loop: the VS Code session (quality-gate.sh), the GitHub handoff (ci-failure-handoff.yml) and the nightly board worker. Decided by Łukasz 2026-09-28 (form ci-autofix-2026-09). Change rules here, not in the readers.",
   "workflow": "CI",
   "maxFixAttempts": 2,
   "waitForGreenBeforePrLink": true,

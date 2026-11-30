@@ -165,6 +165,10 @@ export interface WorkItemRow {
   verify_results: WorkVerifyResult[] | null;
   /** Key of the fix ticket a failed verification created. */
   fix_item: string | null;
+  /** Failed runs in a row; the second one creates the fix ticket (CORE-300). */
+  verify_failures: number;
+  /** Plain-text before/after of a change without a UI (CORE-300). */
+  before_after: string | null;
 }
 
 export interface WorkItemEventRow {
@@ -182,7 +186,7 @@ const ITEM_COLUMNS = `id, team_key || '-' || number AS key, team_key, number, ti
   done_when, status, priority, labels, links, branch, assignee, to_char(due_date, 'YYYY-MM-DD') AS due_date,
   source, linear_identifier, external_ref, created_by,
   created_at, updated_at, status_changed_at, completed_at, git_state, git_sha, git_checked_at,
-  verify_state, verify_checked_at, verify_run_url, verify_results, fix_item,
+  verify_state, verify_checked_at, verify_run_url, verify_results, fix_item, verify_failures, before_after,
   (SELECT max(e.created_at) FROM platform.work_item_event e
     WHERE e.item_id = work_item.id AND e.actor_kind = 'session') AS session_active_at`;
 
@@ -461,12 +465,14 @@ export interface WorkItemPatch {
   branch?: string | null;
   assignee?: string | null;
   due_date?: string | null;
+  before_after?: string | null;
   status?: WorkStatus;
   add_links?: WorkLink[];
   remove_links?: string[];
 }
 
 const EDITABLE_FIELDS = [
+  "before_after",
   "title",
   "problem",
   "change",
@@ -542,7 +548,7 @@ export async function updateWorkItem(
     const { rows } = await client.query<WorkItemRow>(
       `UPDATE platform.work_item SET
          title = $3, problem = $4, change = $5, done_when = $6, priority = $7, labels = $8, branch = $9,
-         links = $10::jsonb, status = $11, assignee = $13, due_date = $14, updated_at = now(),
+         links = $10::jsonb, status = $11, assignee = $13, due_date = $14, before_after = $15, updated_at = now(),
          status_changed_at = CASE WHEN $12 THEN now() ELSE status_changed_at END,
          completed_at = CASE WHEN $12 THEN (CASE WHEN $11 IN ('done', 'canceled') THEN now() END) ELSE completed_at END
        WHERE team_key = $1 AND number = $2
@@ -562,6 +568,7 @@ export async function updateWorkItem(
         moved,
         next.assignee,
         next.due_date,
+        next.before_after,
       ],
     );
     if (moved)
@@ -820,7 +827,7 @@ export async function requeueWorkVerify(
       );
     }
     const { rows } = await client.query<WorkItemRow>(
-      `UPDATE platform.work_item SET status = 'verifying', verify_state = 'pending',
+      `UPDATE platform.work_item SET status = 'verifying', verify_state = 'pending', verify_failures = 0,
               status_changed_at = CASE WHEN status = 'verifying' THEN status_changed_at ELSE now() END, updated_at = now()
         WHERE id = $1 RETURNING ${ITEM_COLUMNS}`,
       [current.id],
@@ -881,6 +888,30 @@ export async function recordWorkVerifyResult(
           { kind: "ci" as const, url: outcome.run_url, state: ciState },
         ];
 
+    // One red run proves little (a flaky test, a deploy still rolling out): the ticket waits in
+    // Verifying for the next run, and only a second red run marks it and opens a fix ticket (CORE-300 D4).
+    if (outcome.state === "fail" && current.verify_failures === 0) {
+      const { rows } = await client.query<WorkItemRow>(
+        `UPDATE platform.work_item SET verify_failures = 1, verify_run_url = $2, verify_results = $3::jsonb,
+                verify_checked_at = now(), links = $4::jsonb, updated_at = now()
+          WHERE id = $1 RETURNING ${ITEM_COLUMNS}`,
+        [
+          current.id,
+          outcome.run_url,
+          JSON.stringify(outcome.results),
+          JSON.stringify(links),
+        ],
+      );
+      await insertEvent(client, current.id, actor, {
+        kind: "comment",
+        body: `Verification failed once (${outcome.run_url}). It runs once more before the ticket is marked and a fix ticket is created.`,
+      });
+      return rows[0]!;
+    }
+    // The same run reported again is not a second failure.
+    if (outcome.state === "fail" && current.verify_run_url === outcome.run_url)
+      return current;
+
     let fixKey = current.fix_item;
     if (outcome.state === "fail" && !fixKey) {
       const failing = outcome.results.filter((r) => r.status === "fail");
@@ -912,6 +943,7 @@ export async function recordWorkVerifyResult(
     const { rows } = await client.query<WorkItemRow>(
       `UPDATE platform.work_item SET status = 'needs_review', verify_state = $2, verify_run_url = $3,
               verify_results = $4::jsonb, verify_checked_at = now(), fix_item = $5, links = $6::jsonb,
+              verify_failures = CASE WHEN $2 = 'pass' THEN 0 ELSE verify_failures + 1 END,
               status_changed_at = now(), updated_at = now()
         WHERE id = $1 RETURNING ${ITEM_COLUMNS}`,
       [
@@ -936,6 +968,83 @@ export async function recordWorkVerifyResult(
           : `Verification failed (${outcome.run_url}). Fix ticket: ${fixKey}.`,
     });
     return rows[0]!;
+  });
+}
+
+export interface WorkVerifyVoid {
+  /** Tickets whose mark from this run was cleared. */
+  voided: string[];
+  /** Fix tickets nobody had touched: canceled. */
+  canceled: string[];
+  /** Fix tickets somebody already works on: left alone, with a comment. */
+  kept: string[];
+}
+
+/**
+ * Takes back everything one verification run reported (CORE-300 D1): a run whose checks were
+ * broken says nothing about the tickets. Every ticket it marked loses the mark, the result and
+ * the run link; a ticket still in Needs Review is queued again by the next git report. The fix
+ * ticket the run created is canceled when nobody has touched it (still Approved, no branch).
+ */
+export async function voidWorkVerifyRun(
+  runUrl: string,
+  actor: WorkActor,
+): Promise<WorkVerifyVoid> {
+  return inPlatformTransaction(async (client) => {
+    const { rows: marked } = await client.query<WorkItemRow>(
+      `SELECT ${ITEM_COLUMNS} FROM platform.work_item WHERE verify_run_url = $1 ORDER BY team_key, number FOR UPDATE`,
+      [runUrl],
+    );
+    const out: WorkVerifyVoid = { voided: [], canceled: [], kept: [] };
+    for (const item of marked) {
+      await client.query(
+        `UPDATE platform.work_item SET
+                verify_state = CASE WHEN status = 'verifying' THEN 'pending' END,
+                verify_run_url = NULL, verify_results = NULL, verify_checked_at = NULL,
+                verify_failures = 0, fix_item = NULL, links = $2::jsonb, updated_at = now()
+          WHERE id = $1`,
+        [item.id, JSON.stringify(item.links.filter((l) => l.url !== runUrl))],
+      );
+      await insertEvent(client, item.id, actor, {
+        kind: "comment",
+        body: `Verification run ${runUrl} was voided: its result said nothing about this ticket. The mark is cleared.`,
+      });
+      out.voided.push(item.key);
+
+      const fixKey = item.fix_item && parseWorkItemKey(item.fix_item);
+      if (!fixKey) continue;
+      const fix = (
+        await client.query<WorkItemRow>(
+          `SELECT ${ITEM_COLUMNS} FROM platform.work_item WHERE team_key = $1 AND number = $2 FOR UPDATE`,
+          [fixKey.team, fixKey.number],
+        )
+      ).rows[0];
+      if (!fix || fix.status === "done" || fix.status === "canceled") continue;
+      if (fix.status !== "approved" || fix.branch) {
+        await insertEvent(client, fix.id, actor, {
+          kind: "comment",
+          body: `Verification run ${runUrl} was voided, so ${item.key} may never have failed. Somebody already works on this ticket, so it stays open: check whether it is still needed.`,
+        });
+        out.kept.push(fix.key);
+        continue;
+      }
+      await client.query(
+        `UPDATE platform.work_item SET status = 'canceled', status_changed_at = now(), completed_at = now(), updated_at = now()
+          WHERE id = $1`,
+        [fix.id],
+      );
+      await insertEvent(client, fix.id, actor, {
+        kind: "status",
+        from_status: fix.status,
+        to_status: "canceled",
+      });
+      await insertEvent(client, fix.id, actor, {
+        kind: "comment",
+        body: `Canceled: verification run ${runUrl} was voided, so ${item.key} never failed.`,
+      });
+      out.canceled.push(fix.key);
+    }
+    return out;
   });
 }
 

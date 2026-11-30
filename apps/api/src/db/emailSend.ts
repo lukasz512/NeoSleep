@@ -128,9 +128,16 @@ export function insertPatientEmailSend(
   return insertEmailSend(client, { ...rest, recipientKind: "patient", recipientId: patientId });
 }
 
-export async function emailSendExists(client: PoolClient, providerMessageId: string): Promise<boolean> {
-  const { rowCount } = await client.query("SELECT 1 FROM email_send WHERE provider_message_id = $1", [providerMessageId]);
-  return (rowCount ?? 0) > 0;
+/** The email a Resend message id belongs to (null when it isn't ours), for the webhook and the bounce alert. */
+export async function getEmailSendByMessageId(
+  client: PoolClient,
+  providerMessageId: string
+): Promise<Pick<EmailSend, "id" | "recipient_kind" | "recipient_id" | "sent_by"> | null> {
+  const { rows } = await client.query<Pick<EmailSend, "id" | "recipient_kind" | "recipient_id" | "sent_by">>(
+    "SELECT id, recipient_kind, recipient_id, sent_by FROM email_send WHERE provider_message_id = $1",
+    [providerMessageId]
+  );
+  return rows[0] ?? null;
 }
 
 function lowerRanks(status: EmailStatus): string[] {

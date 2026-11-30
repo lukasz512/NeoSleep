@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
 import type { WebhookEventPayload } from "resend";
 import { withTenant, getActiveTenantSlugs, tenantSlugFromHost } from "../db/tenant.js";
-import { applyEmailStatus, emailSendExists, type EmailStatus } from "../db/emailSend.js";
+import { applyEmailStatus, getEmailSendByMessageId, type EmailStatus } from "../db/emailSend.js";
+import { notify } from "../notifications/notify.js";
 import { claimWebhookEvent, finishWebhookEvent } from "../db/webhookEvent.js";
 
 /**
@@ -49,10 +50,40 @@ async function applyToEmailSend(client: PoolClient, event: WebhookEventPayload, 
   if (!status || !("email_id" in event.data)) return "ignored_event";
   if (!tenant) return "no_tenant";
   const emailId = (event.data as { email_id: string }).email_id;
-  if (!(await emailSendExists(client, emailId))) return "unknown_email";
+  const send = await getEmailSendByMessageId(client, emailId);
+  if (!send) return "unknown_email";
   const at = new Date(event.created_at);
   const moved = await applyEmailStatus(client, emailId, status, statusDetail(event), Number.isNaN(at.getTime()) ? new Date() : at);
+  if (moved && status === "bounced" && send.recipient_kind === "patient") {
+    await alertBounce(client, { id: send.id, patient_id: send.recipient_id, sent_by: send.sent_by });
+  }
   return moved ? "applied" : "stale";
+}
+
+/**
+ * NEO-279: a bounce tells the sender, or the patient's primary doctor when there is no
+ * active sender, so someone can fix the address. No one to tell is not an error.
+ * The copy carries no patient data. Runs inside the apply savepoint: a failure rolls
+ * back with the status change and Resend retries.
+ */
+async function alertBounce(client: PoolClient, send: { id: string; patient_id: string; sent_by: string | null }): Promise<void> {
+  let recipient: string | undefined;
+  if (send.sent_by) {
+    const { rows } = await client.query<{ identity_id: string }>(
+      "SELECT identity_id FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL",
+      [send.sent_by]
+    );
+    recipient = rows[0]?.identity_id;
+  }
+  if (!recipient) {
+    const { rows } = await client.query<{ identity_id: string }>(
+      "SELECT pr.identity_id FROM patient p JOIN practitioner pr ON pr.id = p.practitioner_id WHERE p.id = $1",
+      [send.patient_id]
+    );
+    recipient = rows[0]?.identity_id;
+  }
+  if (!recipient) return;
+  await notify(client, { type: "patient_email_bounced", recipients: [recipient], entityId: send.id, link: { patientId: send.patient_id } });
 }
 
 /**

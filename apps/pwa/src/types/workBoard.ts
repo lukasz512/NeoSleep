@@ -82,6 +82,8 @@ export interface WorkItem {
   verify_results: WorkVerifyResult[] | null;
   /** Key of the fix ticket a failed run created. */
   fix_item: string | null;
+  /** What changed, one line per element, written at the handover (CORE-300). Optional: older fixtures and API builds lack it. */
+  before_after?: string | null;
 }
 
 export type WorkGitState = "none" | "dev" | "prod";

@@ -363,3 +363,36 @@ describe("doctor follow-up after 'I can't come' (NEO-254)", () => {
     expect(res.status).toBe(400);
   });
 });
+
+// CORE-313: the sender may pick the language of this one appointment mail.
+describe("appointment mail language picked by the sender (CORE-313)", () => {
+  beforeEach(() => sendMock.mockClear());
+
+  it("booking with language 'en' mails in English and leaves the patient's stored language alone", async () => {
+    const a = await admin();
+    const s = await setup();
+    const read = () => withTenant(TENANT_SLUG, async (client) => (await client.query<{ language: string | null }>(`SELECT language FROM identities WHERE id = $1`, [s.patientIdentityId])).rows[0]?.language ?? null);
+    await withTenant(TENANT_SLUG, (client) => client.query(`UPDATE identities SET language = 'pl' WHERE id = $1`, [s.patientIdentityId]));
+    const res = await book(a.auth, { patient_id: s.patientId, start_at: futureSlot(), language: "en" });
+    expect(res.status).toBe(201);
+    expect((sendMock.mock.calls.at(-1)![1] as { language: string }).language).toBe("en");
+    expect(await read()).toBe("pl");
+  });
+
+  it("booking without a language keeps the patient's own", async () => {
+    const a = await admin();
+    const s = await setup();
+    await book(a.auth, { patient_id: s.patientId, start_at: futureSlot() });
+    expect((sendMock.mock.calls.at(-1)![1] as { language: string }).language).toBe("mx");
+  });
+
+  it("an unsupported language is a 400 with no appointment stored and no mail", async () => {
+    const a = await admin();
+    const s = await setup();
+    const res = await book(a.auth, { patient_id: s.patientId, start_at: futureSlot(), language: "xx" });
+    expect(res.status).toBe(400);
+    expect(sendMock).not.toHaveBeenCalled();
+    const rows = await withTenant(TENANT_SLUG, (client) => client.query(`SELECT 1 FROM appointment WHERE patient_id = $1`, [s.patientId]));
+    expect(rows.rows).toHaveLength(0);
+  });
+});

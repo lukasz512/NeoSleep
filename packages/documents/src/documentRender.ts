@@ -161,6 +161,8 @@ function getDocThemeCss(): string {
 }
 
 function loadTemplate(name: string): string {
+  // Template names are internal constants; refuse anything that could climb out of TEMPLATES_DIR.
+  if (!/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/.test(name)) throw new Error(`Invalid template name: ${name}`);
   return fs.readFileSync(path.join(TEMPLATES_DIR, `${name}.html`), "utf-8");
 }
 

@@ -42,7 +42,7 @@ import {
 } from "../errors.js";
 import { assertEmailNotTaken } from "../db/identityEmail.js";
 import { hashToken } from "../utils/hashToken.js";
-import { localeForCountry } from "../utils/patientEmailLocale.js";
+import { localeForCountry, resolveSendLanguage } from "../utils/patientEmailLocale.js";
 import { normalizeNationalIds } from "../utils/nationalIds.js";
 import { sendPartnerJoinThankYouEmail } from "../mailer.js";
 import { insertEmailSend } from "../db/emailSend.js";
@@ -113,6 +113,8 @@ export interface InvitePractitionerInput {
   /** Licence number (PL pwz / MX cedula) — falls back to the lead's own
    *  metadata.pwz/cedula (leadForm.ts) when not sent (NEO-51). */
   national_ids?: Record<string, string>;
+  /** CORE-313: language of the thank-you mail for this one send (en|pl|mx); never stored. */
+  language?: unknown;
 }
 
 export async function InvitePractitionerCommand(
@@ -124,6 +126,8 @@ export async function InvitePractitionerCommand(
   input: InvitePractitionerInput = {}
 ): Promise<void> {
   if (!leadId?.trim()) throw new ValidationError("lead id is required");
+  // CORE-313: a bad language stops the invite before the login or practitioner is created.
+  const mailOverride = input.language ? resolveSendLanguage(input.language, null, null).language : null;
 
   const lead = await getLeadById(ctx.client, leadId);
   if (!lead) throw new NotFoundError("Lead", leadId);
@@ -210,7 +214,7 @@ export async function InvitePractitionerCommand(
       title: lead.salutation,
       firstName,
       lastName,
-      language: localeForCountry(lead.region),
+      language: mailOverride ?? localeForCountry(lead.region),
       region: lead.region,
     },
     { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email },

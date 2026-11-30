@@ -268,3 +268,73 @@ describe("email clicks (NEO-280)", () => {
     expect(deleted).toBe(1);
   });
 });
+
+const BOUNCE = { bounce: { type: "Permanent", subType: "General", message: "Mailbox does not exist" } };
+
+describe("NEO-279: bounce alert", () => {
+  /** A patient with a primary doctor and one email sent by a real staff user (or nobody). */
+  async function bouncing(withSender: boolean) {
+    return withTenant(TENANT_SLUG, async (client) => {
+      const doctor = await insertPractitioner(client, { first_name: "Bounce", last_name: `Doc-${suffix()}`, email: `bounce-doc-${suffix()}@example.mx` });
+      const patient = await insertPatient(client, { first_name: "Bounce", last_name: `Pat-${suffix()}`, region: "MX", practitioner_id: doctor.id });
+      let senderUserId: string | null = null;
+      let senderIdentityId: string | null = null;
+      if (withSender) {
+        const user = await insertStaffUser(client, `bounce-sender-${suffix()}@neosleepcare.com`, "Send", "Er", "rep", await bcrypt.hash("x", 4), false);
+        senderUserId = user!.id;
+        senderIdentityId = (await client.query<{ identity_id: string }>("SELECT identity_id FROM users WHERE id = $1", [senderUserId])).rows[0]!.identity_id;
+      }
+      const messageId = `re_${randomUUID()}`;
+      await insertPatientEmailSend(client, { patientId: patient.id, sentBy: senderUserId, kind: "questionnaire_link", sentToMasked: "b***@example.mx", providerMessageId: messageId });
+      return { patientId: patient.id, messageId, doctorIdentityId: doctor.identity_id, senderIdentityId };
+    });
+  }
+
+  async function alerts(identityId: string, patientId: string) {
+    const { rows } = await withTenant(TENANT_SLUG, (client) =>
+      client.query<{ type: string; action_url: string | null; title: string | null; body: string | null }>(
+        "SELECT type, action_url, title, body FROM notification WHERE identity_id = $1 AND type = 'patient_email_bounced' AND action_url = $2",
+        [identityId, `/patients/${patientId}`]
+      )
+    );
+    return rows;
+  }
+
+  it("alerts the sender when the email bounces, linking to the patient", async () => {
+    const { patientId, messageId, senderIdentityId, doctorIdentityId } = await bouncing(true);
+    expect((await post(event("email.bounced", messageId, BOUNCE))).body.outcome).toBe("applied");
+    expect(await alerts(senderIdentityId!, patientId)).toHaveLength(1);
+    expect(await alerts(doctorIdentityId, patientId)).toEqual([]);
+  });
+
+  it("alerts the patient's primary doctor when nobody sent it", async () => {
+    const { patientId, messageId, doctorIdentityId } = await bouncing(false);
+    await post(event("email.bounced", messageId, BOUNCE));
+    expect(await alerts(doctorIdentityId, patientId)).toHaveLength(1);
+  });
+
+  it("never alerts on a delay, a delivery or a complaint", async () => {
+    const { patientId, messageId, senderIdentityId } = await bouncing(true);
+    await post(event("email.delivery_delayed", messageId));
+    await post(event("email.delivered", messageId));
+    await post(event("email.complained", messageId));
+    expect(await alerts(senderIdentityId!, patientId)).toEqual([]);
+  });
+
+  it("sends one alert when Resend repeats the bounce", async () => {
+    const { patientId, messageId, senderIdentityId } = await bouncing(true);
+    const body = event("email.bounced", messageId, BOUNCE);
+    const headers = sign(body);
+    await post(body, headers);
+    await post(body, headers);
+    await post(event("email.bounced", messageId, BOUNCE));
+    expect(await alerts(senderIdentityId!, patientId)).toHaveLength(1);
+  });
+
+  it("keeps the alert copy free of patient data", async () => {
+    const { patientId, messageId, senderIdentityId } = await bouncing(true);
+    await post(event("email.bounced", messageId, BOUNCE));
+    const [row] = await alerts(senderIdentityId!, patientId);
+    expect(`${row!.title} ${row!.body}`).not.toMatch(/@|Pat-|Bounce/);
+  });
+});

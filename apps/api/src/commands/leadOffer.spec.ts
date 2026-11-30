@@ -106,6 +106,39 @@ describe("SendLeadOfferEmailCommand", () => {
     });
   });
 
+  // CORE-313: the sender may pick the mail language for this one send.
+  it("sends in the language the sender picked instead of the lead's country default", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      const ctx = await buildTestContext(client);
+      const lead = await CreateLeadCommand(ctx, {
+        first_name: "Anna", last_name: "Dentist", type: "doctor", email: `qa-lang-${uniqueSuffix()}@example.com`, region: "PL", metadata: { institution: "Acme Clinic" },
+      });
+
+      await SendLeadOfferEmailCommand(ctx, lead.id, "en");
+
+      expect(sendLeadOfferEmailMock).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.anything(),
+        expect.objectContaining({ language: "en" }),
+        expect.anything()
+      );
+    });
+  });
+
+  it("rejects an unsupported language before anything is sent or stamped", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      const ctx = await buildTestContext(client);
+      const lead = await CreateLeadCommand(ctx, {
+        first_name: "Anna", last_name: "Dentist", type: "doctor", email: `qa-badlang-${uniqueSuffix()}@example.com`, region: "PL", metadata: { institution: "Acme Clinic" },
+      });
+
+      await expect(SendLeadOfferEmailCommand(ctx, lead.id, "xx")).rejects.toThrow(ValidationError);
+      expect(sendLeadOfferEmailMock).not.toHaveBeenCalled();
+      const after = await client.query("SELECT metadata FROM lead WHERE id = $1", [lead.id]);
+      expect(after.rows[0].metadata?.offerSentAt).toBeUndefined();
+    });
+  });
+
   it("returns null for a non-existent lead", async () => {
     await withTenant(TENANT_SLUG, async (client) => {
       const ctx = await buildTestContext(client);
