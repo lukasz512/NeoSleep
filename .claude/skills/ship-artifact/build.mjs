@@ -39,7 +39,7 @@ import { ticketFromBranch, ticketTeams } from "./ticket.mjs";
 import { prBody } from "./pr-body.mjs";
 import { COLLECTION, docId, toRow, importBatches } from "./index-rows.mjs";
 import { cardUrl, run as board } from "../../../infrastructure/scripts/board.mjs";
-import { beforeAfterLines, lightComment, normalizeBeforeAfter, renderWarning } from "./handover.mjs";
+import { beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
 import { validateQuestions, widget } from "../decision-form/decisions.mjs";
 import { cacheGet, cacheSet, defaultCachePath, isRateLimitError, noteRateLimit, rateLimitedUntil } from "../../../infrastructure/scripts/gh-cache.mjs";
 
@@ -483,13 +483,11 @@ async function light(argv) {
     ...(argv.includes("--board-commented") ? { boardCommented: true } : {}),
     ...(arg("--board-status") ? { boardStatus: arg("--board-status") } : {}),
   };
-  const comment = lightComment({ summary: arg("--summary") ?? "<2 sentences: what changed and why>", lines: beforeAfterLines(beforeAfter), pr, branch: BRANCH });
+  // CORE-300 D3: the before/after lives in the card's field; the comment is the summary and the PR.
+  const lines = beforeAfterLines(beforeAfter);
+  const comment = lightComment({ summary: arg("--summary") ?? "<2 sentences: what changed and why>", pr, branch: BRANCH });
   if (post) {
-    const quiet = { log: () => {} };
-    await board(["comment", TICKET_FROM_BRANCH, "--body", comment], quiet);
-    marker.boardCommented = true;
-    const moved = await board(["move", TICKET_FROM_BRANCH, arg("--board-status") ?? "needs_review"], quiet);
-    marker.boardStatus = moved.status;
+    Object.assign(marker, await postLight({ board, ticket: TICKET_FROM_BRANCH, comment, beforeAfter: lines, status: arg("--board-status") ?? "needs_review" }));
   }
   mkdirSync(MARKER_DIR, { recursive: true });
   writeFileSync(path, JSON.stringify(marker, null, 2) + "\n");

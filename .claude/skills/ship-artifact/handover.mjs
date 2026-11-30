@@ -39,6 +39,19 @@ export function lightComment({ summary, lines = [], pr, branch }) {
   return [plain(summary), ...(lines.length ? ["", "Before → after:", ...lines] : []), "", `PR: ${pr}`, `Branch: \`${branch}\``].join("\n");
 }
 
+/**
+ * A light handover on the board (CORE-300). The before/after goes into the card's own field with
+ * the move (D3): it is what lets a change without an Artifact page reach Needs Review. The move
+ * goes first, so a refused one (no ci link, wrong status) leaves no comment behind.
+ */
+export async function postLight({ board, ticket, comment, beforeAfter = [], status = "needs_review" }) {
+  const quiet = { log: () => {} };
+  const text = beforeAfter.join("\n").slice(0, 2000);
+  const moved = await board(["move", ticket, status, ...(text ? ["--before-after", text] : [])], quiet);
+  await board(["comment", ticket, "--body", comment], quiet);
+  return { boardStatus: moved.status, boardCommented: true };
+}
+
 /** A warning from the third render of the same ticket on: each one re-reads the whole context. */
 export function renderWarning(renders) {
   return renders > 2

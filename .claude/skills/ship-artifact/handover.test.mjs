@@ -1,7 +1,41 @@
 // Before/after on the board card (CORE-247). Run: node --test .claude/skills/ship-artifact/handover.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beforeAfterLines, lightComment, normalizeBeforeAfter, renderWarning } from "./handover.mjs";
+import { beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
+
+// CORE-300: the comment used to go first, so a refused move left it behind (twice on a retry).
+test("a refused move posts no comment", async () => {
+  const calls = [];
+  const board = async (args) => {
+    calls.push(args[0]);
+    if (args[0] === "move") throw new Error("400: Needs Review needs an artifact link");
+    return {};
+  };
+  await assert.rejects(postLight({ board, ticket: "CORE-1", comment: "done", status: "needs_review" }), /400/);
+  assert.deepEqual(calls, ["move"]);
+});
+
+test("a light handover moves the ticket, then posts one comment", async () => {
+  const calls = [];
+  const board = async (args) => {
+    calls.push(args);
+    return args[0] === "move" ? { status: "needs_review" } : {};
+  };
+  const out = await postLight({ board, ticket: "CORE-1", comment: "done", status: "needs_review" });
+  assert.deepEqual(calls, [["move", "CORE-1", "needs_review"], ["comment", "CORE-1", "--body", "done"]]);
+  assert.deepEqual(out, { boardStatus: "needs_review", boardCommented: true });
+});
+
+// CORE-300 D3: the before/after is a field of the card, sent with the move.
+test("a light handover writes the before/after into the card field", async () => {
+  const calls = [];
+  const board = async (args) => {
+    calls.push(args);
+    return { status: "needs_review" };
+  };
+  await postLight({ board, ticket: "CORE-1", comment: "done", beforeAfter: ["- Change: red → green", "- New: a void button"] });
+  assert.deepEqual(calls[0], ["move", "CORE-1", "needs_review", "--before-after", "- Change: red → green\n- New: a void button"]);
+});
 
 test("a full beforeAfter table is used as it is", () => {
   const beforeAfter = { rows: [["Save", "grey", "blue"]] };

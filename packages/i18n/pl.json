@@ -3272,6 +3272,7 @@
   "workBoard.status.building": "W budowie",
   "workBoard.status.needs_review": "Do przeglądu",
   "workBoard.status.verifying": "Weryfikacja",
+  "workBoard.beforeAfter.title": "Przed → po",
   "workBoard.verify.pending": "Testy w kolejce",
   "workBoard.verify.pass": "Testy zaliczone",
   "workBoard.verify.fail": "Testy nie przeszły",

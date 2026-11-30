@@ -14,7 +14,7 @@ argument-hint: "[content.json path]"
 
 **The Create PR link carries the full PR template (CORE-188).** `pr-body.mjs` fills Summary, Type of change, Changes, Testing (`verify`), Compliance, Rollback and Related; GitHub skips the template whenever a `body=` is passed, so never hand over a bare compare URL. CI's `pr-description` job fails a PR whose Summary is empty.
 
-**Always full (CORE-278, Łukasz 2026-11-29).** Every task gets the full Artifact with a before/after view, whatever it touches; the light handover is retired (`change_shape` always returns `full`) and the D5 rule needs an `artifact` link to reach Needs Review anyway. UI → real before/after screenshots; non-UI → the `beforeAfter` table or a labeled mockup.
+**Always full (CORE-278, Łukasz 2026-11-29).** Every task gets the full Artifact with a before/after view, whatever it touches; the light handover is retired (`change_shape` always returns `full`) and the D5 rule needs an `artifact` link to reach Needs Review anyway. UI → real before/after screenshots; non-UI → the `beforeAfter` table or a labeled mockup. The before/after text also goes into the card's own field (CORE-300): `pnpm board move <KEY> needs_review --before-after "<lines>"`; the work item dialog shows it, in addition to the page, never instead of it.
 
 **Before/after is on the card (CORE-247).** Every handover, full or light, states what changed as text: `beforeAfter` rows, or the `before` + `after` shorthand, or `added` for a new element. `build.mjs` refuses without it and puts the lines into the board comment, so Łukasz reads them on the ticket without opening the page.
 

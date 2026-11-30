@@ -44,7 +44,7 @@ function item(overrides: Partial<WorkItem> = {}): WorkItem {
     git_state: null,
     git_sha: null,
     git_checked_at: null,
-    verify_state: null, verify_checked_at: null, verify_run_url: null, verify_results: null, fix_item: null,
+    verify_state: null, verify_checked_at: null, verify_run_url: null, verify_results: null, fix_item: null, before_after: null,
     ...overrides,
   };
 }
@@ -396,6 +396,21 @@ describe("WorkItemDialog git state and hold (CORE-221)", () => {
     serve(null);
     await render({ itemKey: null, creating: true });
     expect(q("work-item-hold")).toBeNull();
+  });
+});
+
+describe("WorkItemDialog before/after (CORE-300)", () => {
+  it("shows what changed, line by line, as the session wrote it", async () => {
+    serve(item({ status: "needs_review", before_after: "- Change: red → green\n- New: a void route" }));
+    await render({ itemKey: "CORE-9", creating: false });
+    const rows = Array.from(document.querySelectorAll("[data-testid='work-item-before-after-row']"));
+    expect(rows.map((r) => r.textContent?.trim())).toEqual(["Change: red → green", "New: a void route"]);
+  });
+
+  it("shows no section for a ticket without one", async () => {
+    serve(item({ status: "needs_review" }));
+    await render({ itemKey: "CORE-9", creating: false });
+    expect(q("work-item-before-after")).toBeNull();
   });
 });
 
