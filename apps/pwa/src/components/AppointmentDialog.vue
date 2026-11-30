@@ -100,23 +100,18 @@
             :rules="[required]"
             test-id="appointment-start"
           />
-          <VRow dense class="mb-3">
-            <VCol cols="6">
-              <VSelect
-                :ref="(el) => setFieldEl('duration', el)"
-                v-model="duration"
-                :error-messages="serverError('duration')"
-                :label="t('user.appointments.form.fieldDuration')"
-                :items="durationItems"
-                variant="outlined"
-                density="comfortable"
-                hide-details="auto"
-              />
-            </VCol>
-            <VCol cols="6">
-              <EmailLanguageSelect v-model="emailLanguage" field-like />
-            </VCol>
-          </VRow>
+          <VSelect
+            :ref="(el) => setFieldEl('duration', el)"
+            v-model="duration"
+            :error-messages="serverError('duration')"
+            :label="t('user.appointments.form.fieldDuration')"
+            :items="durationItems"
+            variant="outlined"
+            density="comfortable"
+            hide-details="auto"
+            class="mb-3"
+          />
+          <EmailLanguageSelect v-model="emailLanguage" field-like class="mb-3" />
 
           <VTextarea
             v-if="!isFieldForce"
