@@ -69,7 +69,7 @@ async function sentEmail(): Promise<{ patientId: string; messageId: string }> {
 async function statusOf(messageId: string): Promise<{ status: string; status_detail: string | null }> {
   return withTenant(TENANT_SLUG, async (client) => {
     const { rows } = await client.query<{ status: string; status_detail: string | null }>(
-      "SELECT status, status_detail FROM patient_email_send WHERE provider_message_id = $1",
+      "SELECT status, status_detail FROM email_send WHERE provider_message_id = $1",
       [messageId]
     );
     return rows[0]!;
@@ -85,7 +85,7 @@ async function staffAuth(role: StaffRole): Promise<string> {
 }
 
 describe("POST /webhooks/resend", () => {
-  it("marks the email delivered when Resend says so", async () => {
+  it("@NEO-273 AC4 marks the email delivered when Resend says so", async () => {
     const { messageId } = await sentEmail();
     const res = await post(event("email.delivered", messageId));
     expect(res.status).toBe(200);
@@ -93,7 +93,7 @@ describe("POST /webhooks/resend", () => {
     expect((await statusOf(messageId)).status).toBe("delivered");
   });
 
-  it("stores why a bounce happened", async () => {
+  it("@NEO-273 AC4 stores why a bounce happened", async () => {
     const { messageId } = await sentEmail();
     await post(event("email.bounced", messageId, { bounce: { type: "Permanent", subType: "General", message: "Mailbox does not exist" } }));
     expect(await statusOf(messageId)).toEqual({ status: "bounced", status_detail: "Permanent · General · Mailbox does not exist" });
