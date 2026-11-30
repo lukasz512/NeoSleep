@@ -1,7 +1,42 @@
 // Before/after on the board card (CORE-247). Run: node --test .claude/skills/ship-artifact/handover.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
+import { readFileSync } from "node:fs";
+import { acMapFromCoverage, beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
+
+test("@CORE-329 AC4 the marker's coverage map becomes the board's ac_map shape", () => {
+  assert.deepEqual(acMapFromCoverage([{ ac: "AC1 saves", tests: ["a.spec.ts › saves it", "plain name"] }]), [
+    { ac: "AC1 saves", tests: [{ name: "a.spec.ts › saves it", file: "a.spec.ts", status: "pass" }, { name: "plain name", file: "plain name", status: "pass" }] },
+  ]);
+});
+
+test("@CORE-329 AC4 invalid coverage input gives an empty map", () => {
+  assert.deepEqual(acMapFromCoverage(undefined), []);
+  assert.deepEqual(acMapFromCoverage([{ tests: ["x"] }, null]), []);
+});
+
+test("@CORE-329 AC4 a light handover sends the ac map with the move, from a file", async () => {
+  const calls = [];
+  let sent;
+  const board = async (args) => {
+    calls.push(args);
+    if (args[0] === "move") sent = JSON.parse(readFileSync(args[args.indexOf("--ac-map") + 1], "utf-8"));
+    return { status: "needs_review" };
+  };
+  const acMap = [{ ac: "AC1", tests: [{ name: "t", file: "t", status: "pass" }] }];
+  await postLight({ board, ticket: "CORE-1", comment: "done", acMap });
+  assert.deepEqual(sent, acMap);
+});
+
+test("@CORE-329 AC4 no ac map means no --ac-map flag", async () => {
+  const calls = [];
+  const board = async (args) => {
+    calls.push(args);
+    return { status: "needs_review" };
+  };
+  await postLight({ board, ticket: "CORE-1", comment: "done" });
+  assert.ok(!calls[0].includes("--ac-map"));
+});
 
 // CORE-300: the comment used to go first, so a refused move left it behind (twice on a retry).
 test("a refused move posts no comment", async () => {

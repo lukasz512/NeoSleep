@@ -48,6 +48,17 @@ async function seed(): Promise<void> {
        FROM identities WHERE users.identity_id = identities.id AND identities.email = ANY($2)`,
       [hash, [E2E_USER_EMAIL, E2E_ADMIN_EMAIL]],
     );
+    // CORE-329: the work board is platform staff only; the e2e admin opens it to check the AC map.
+    await client.query(
+      `INSERT INTO platform.users (email, name, role, is_active)
+       SELECT $1, 'E2E Admin', 'admin', true
+        WHERE NOT EXISTS (SELECT 1 FROM platform.users WHERE lower(email) = lower($1))`,
+      [E2E_ADMIN_EMAIL],
+    );
+    await client.query(
+      `UPDATE platform.users SET is_active = true, role = 'admin' WHERE lower(email) = lower($1)`,
+      [E2E_ADMIN_EMAIL],
+    );
     const practitionerId =
       (await idByEmail(client, "practitioner", E2E_DOCTOR_EMAIL)) ??
       (await insertPractitioner(client, { first_name: "Eva", last_name: "E2E Doctor", email: E2E_DOCTOR_EMAIL, status: "active" })).id;

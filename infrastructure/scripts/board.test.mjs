@@ -102,6 +102,20 @@ test("move --before-after sends the card's before/after text with the status (CO
   assert.deepEqual(calls[0].body, { status: "needs_review", before_after: "- Change: red → green\n- New: void" });
 });
 
+test("@CORE-329 AC4 move --ac-map sends the map read from the file", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ac-map-test-"));
+  const file = join(dir, "m.json");
+  const acMap = [{ ac: "AC1", tests: [{ name: "t", file: "t", status: "pass" }] }];
+  writeFileSync(file, JSON.stringify(acMap));
+  try {
+    const { calls, impl } = fakeFetch();
+    await run(["move", "CORE-9", "needs_review", "--ac-map", file], { config: CONFIG, fetchImpl: impl, log: () => {} });
+    assert.deepEqual(calls[0].body, { status: "needs_review", ac_map: acMap });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("link --state reports how a CI run ended", async () => {
   const { calls, impl } = fakeFetch();
   await run(["link", "CORE-9", "--kind", "ci", "--url", "https://github.com/x/y/actions/runs/1", "--state", "passed"], { config: CONFIG, fetchImpl: impl, log: () => {} });

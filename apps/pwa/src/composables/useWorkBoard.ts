@@ -6,6 +6,8 @@
 import { isApiError, reportCaught, reportFailedResponse } from "@api";
 import { apiFetch, backgroundApiFetch } from "./useApi";
 import type {
+  WorkAcEntry,
+  WorkAcTestStatus,
   WorkAttachment,
   WorkGitState,
   WorkVerifyState,
@@ -201,6 +203,24 @@ export const VERIFY_ICONS: Record<WorkVerifyState, string> = {
   pass: "mdi-check-decagram-outline",
   fail: "mdi-alert-circle-outline",
 };
+
+/** Icon per test status in the AC map (CORE-329). */
+export const AC_TEST_ICONS: Record<WorkAcTestStatus, string> = {
+  pass: "mdi-check-circle-outline",
+  fail: "mdi-close-circle-outline",
+  skipped: "mdi-skip-next-circle-outline",
+  unknown: "mdi-help-circle-outline",
+};
+
+/** "Tested n/m": ACs with at least one test over all ACs; null when the ticket has no map (CORE-329). */
+export function acMapProgress(acMap: WorkAcEntry[] | null | undefined): { tested: number; total: number; failing: number } | null {
+  if (!acMap || acMap.length === 0) return null;
+  return {
+    tested: acMap.filter((e) => e.tests.length > 0).length,
+    total: acMap.length,
+    failing: acMap.filter((e) => e.tests.some((t) => t.status === "fail")).length,
+  };
+}
 
 /** A Needs Review ticket git disagrees with: nothing merged, or on prod and not held. */
 export function outOfStep(item: WorkItem): boolean {
