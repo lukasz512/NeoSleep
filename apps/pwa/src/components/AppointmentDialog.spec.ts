@@ -88,6 +88,16 @@ describe("AppointmentDialog (NEO-34)", () => {
     expect(lastPostBody().language).toBe("mx");
   });
 
+  it("CORE-335: the mail language sits in the Duration row, field-sized, with the globe icon", async () => {
+    apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [{ id: "doc-1", name: "Dra. Ruiz" }] }));
+    await open("admin");
+    const field = byTestId("email-language")!.closest(".email-language-field");
+    expect(field?.classList.contains("email-language-field--field")).toBe(true);
+    expect(field?.querySelector(".email-language__globe")).not.toBeNull();
+    const row = field!.closest(".v-row");
+    expect(row?.querySelector(".v-select")).not.toBeNull();
+  });
+
   it("books in the clinic's wall-clock time: shows and sends 10:00 for an MX clinic, whatever the device zone (CORE-120)", async () => {
     apiFetch.mockImplementation(async (path: string) =>
       path.startsWith("/api/v1/appointments/booking-zone")

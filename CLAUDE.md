@@ -137,6 +137,7 @@ Hooks enforce all of these (`.claude/hooks/`, `quality-gate.sh`), so a block nam
 
 ## What NOT to do
 - Do not write non-English text anywhere in source: code, comments, console/log output, script echoes, hardcoded strings. English only, everywhere except `packages/i18n/pl.json` and `packages/i18n/mx.json` and seed/demo data that intentionally represents PL/MX market content
+- Do not add a form control whose density or height differs from its siblings (CORE-335): same `density` as the other fields in the file, `apps/pwa/src/__guards__/formControlDensity.spec.ts` fails the build otherwise; a deliberate mix goes in its `MIXED_ON_PURPOSE` with the reason. A new control in a form also needs a real screenshot next to its siblings, not just value/payload tests.
 - Do not hardcode navigation items, labels or feature flags in components
 - Do not put secrets in frontend code
 - Do not skip migrations — always add a new numbered `.sql` file

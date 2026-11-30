@@ -100,16 +100,23 @@
             :rules="[required]"
             test-id="appointment-start"
           />
-          <VSelect
-            :ref="(el) => setFieldEl('duration', el)"
-            v-model="duration"
-            :error-messages="serverError('duration')"
-            :label="t('user.appointments.form.fieldDuration')"
-            :items="durationItems"
-            variant="outlined"
-            density="comfortable"
-            class="mb-3"
-          />
+          <VRow dense class="mb-3">
+            <VCol cols="6">
+              <VSelect
+                :ref="(el) => setFieldEl('duration', el)"
+                v-model="duration"
+                :error-messages="serverError('duration')"
+                :label="t('user.appointments.form.fieldDuration')"
+                :items="durationItems"
+                variant="outlined"
+                density="comfortable"
+                hide-details="auto"
+              />
+            </VCol>
+            <VCol cols="6">
+              <EmailLanguageSelect v-model="emailLanguage" field-like />
+            </VCol>
+          </VRow>
 
           <VTextarea
             v-if="!isFieldForce"
@@ -123,7 +130,6 @@
             auto-grow
             class="mb-1"
           />
-          <EmailLanguageSelect v-model="emailLanguage" class="mb-3" />
           <p class="appointment-dialog__tz">{{ t('user.appointments.form.timeZoneHint', { zone: zoneLabel }) }}</p>
         </VForm>
     <template #actions>

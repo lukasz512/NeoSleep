@@ -1,17 +1,19 @@
 <template>
-  <div class="email-language-field">
-    <span class="email-language-field__label" aria-hidden="true">{{ t("app.clinical.email.language") }}</span>
+  <div class="email-language-field" :class="{ 'email-language-field--field': fieldLike }">
+    <span v-if="!fieldLike" class="email-language-field__label" aria-hidden="true">{{ t("app.clinical.email.language") }}</span>
     <VMenu location="bottom end">
       <template #activator="{ props: menuProps }">
         <VBtn
           v-bind="menuProps"
           class="email-language"
           variant="outlined"
-          rounded="pill"
+          :rounded="fieldLike ? 'sm' : 'pill'"
+          :block="fieldLike"
           :aria-label="label"
           :title="label"
           data-testid="email-language"
         >
+          <AppIcon v-if="fieldLike" name="globe" class="email-language__globe" aria-hidden="true" />
           <span class="email-language__flag" aria-hidden="true">{{ flagOf(modelValue) }}</span>
           <span class="email-language__name" aria-hidden="true">{{ currentTitle }}</span>
           <AppIcon name="chevron-down" class="email-language__chevron" aria-hidden="true" />
@@ -46,7 +48,11 @@ import { LANGUAGE_OPTIONS } from "../../config/forms/localeFields";
  * recipient's own language (identities.language); the choice applies to this
  * one send only. The flag is decoration: the accessible name is the language.
  */
-const props = defineProps<{ modelValue: string }>();
+const props = defineProps<{
+  modelValue: string;
+  /** Sit in a form row next to inputs: same 48px height as a comfortable field, full width, no side label. */
+  fieldLike?: boolean;
+}>();
 const emit = defineEmits<{ "update:modelValue": [language: string] }>();
 const { t } = useI18n();
 const items = computed(() => LANGUAGE_OPTIONS.map((option) => ({ title: t(option.title), value: option.value })));
@@ -80,6 +86,26 @@ const label = computed(() => {
   min-height: 44px;
   gap: 8px;
   padding-inline: 14px;
+}
+.email-language-field--field {
+  display: block;
+}
+.email-language-field--field .email-language {
+  height: 48px;
+  width: 100%;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.38);
+  border-radius: 8px !important;
+}
+.email-language-field--field .email-language :deep(.v-btn__content) {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.email-language-field--field .email-language__chevron {
+  margin-inline-start: auto;
+}
+.email-language__globe {
+  opacity: 0.7;
 }
 .email-language__flag {
   font-size: 1.25rem;
