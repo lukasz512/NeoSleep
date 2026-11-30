@@ -37,6 +37,8 @@ cd "$REPO_ROOT" || exit 0
 # ticket_of <branch> → NEO-n / CORE-n / … (team keys in .claude/ticket-teams, CORE-23)
 # shellcheck source=lib/ticket.sh
 source "$REPO_ROOT/.claude/hooks/lib/ticket.sh"
+# shellcheck source=lib/board-verdict.sh
+source "$REPO_ROOT/.claude/hooks/lib/board-verdict.sh"
 
 # --- Manual human-only override -------------------------------------------------------
 # Claude cannot create or edit this file (it must ask the user to run this outside the
@@ -275,6 +277,24 @@ dev_deploy_check() {
   head="$(git rev-parse HEAD 2>/dev/null)" || return 0
   git merge-base --is-ancestor "$head" origin/dev 2>/dev/null || return 0
   if ! jq -e --arg sha "$head" '.devVerified.sha == $sha and .devVerified.ok == true' "$marker" >/dev/null 2>&1; then
+    # CORE-327: board-verify.yml reads CI + the post-deploy smoke test on dev and marks the card.
+    # That result replaces the hand-written marker; the marker above stays accepted as a fallback.
+    local verdict=unknown
+    [ -n "$ticket" ] && verdict="$(node infrastructure/scripts/board.mjs get "$ticket" 2>/dev/null | board_verdict)"
+    case "$verdict" in
+      pass) return 0 ;;
+      fail*)
+        local _ fix url
+        read -r _ fix url <<<"$verdict"
+        FAILS+=("The board marked ${ticket} as failed on dev (run: ${url}; fix ticket: ${fix}). Fix it through the fix ticket and tell Łukasz. If the run was a false alarm, he voids it with the 'Work board verify' workflow (void_run_url).")
+        return 0 ;;
+      pending)
+        WARNS+=("${ticket} is merged; the board verifies it automatically from GitHub CI and the dev smoke test. Nothing to do by hand: it returns to Needs Review marked pass or fail.")
+        return 0 ;;
+      *)
+        WARNS+=("${ticket:-this branch} is merged but the board could not be read (offline or no .claude/local/board.json). Check the card's verify state on the board before telling Łukasz it is verified.")
+        return 0 ;;
+    esac
     FAILS+=("'${BRANCH}' is merged into dev (HEAD ${head:0:7} is in origin/dev) but not verified on pwa-dev yet. Wait for the dev 'Deploy NeoSleepCare App' run containing it to finish green (gh run list --workflow deploy-pwa.yml --branch dev; deploys are path-filtered, so for a change outside the app check deploy-api.yml or deploy-web.yml instead), run node infrastructure/scripts/smoke-dev-bundle.mjs --markers <this change's markers> (store them as 'smokeMarkers' in $marker), then node infrastructure/scripts/smoke-dev-ui.mjs --check '<route>=<selector>' ... (logged-in click-through with the QA account in .claude/local/qa-dev.json; skip only if that file doesn't exist and say so), then record devVerified {sha, ok, at, summary} in $marker and tell Łukasz the result.")
   fi
 }
