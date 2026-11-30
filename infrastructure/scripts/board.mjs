@@ -11,7 +11,7 @@
 //   pnpm board comment CORE-12 "text"
 //   pnpm board link CORE-12 --kind artifact|spec|pr|ci|other --url https://… [--title "…"] [--state passed|failed] (state: ci only)
 //   pnpm board branch CORE-12 worktree-core-12-slug
-//   pnpm board move CORE-12 building|needs_review|approved [--before-after "- Change: was → is"]
+//   pnpm board move CORE-12 building|needs_review|approved [--before-after "- Change: was → is"] [--ac-map <json file>]
 //                     (approved: only a Backlog pick Łukasz clicked, 3 a week at most, CORE-234)
 //   pnpm board waiting [--remind]               → Needs Review tickets that wait for Łukasz, the longest wait
 //                     first; --remind prints one line only when too many are old (session start, CORE-233)
@@ -269,6 +269,15 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       // --before-after: what changed, shown on the card; with a ci link it stands in for an Artifact page (CORE-300 D3).
       const patch = { status: need(positional[1], "the status") };
       if (typeof flags["before-after"] === "string") patch.before_after = flags["before-after"].replace(/\\n/g, "\n");
+      // CORE-329: the AC -> tests map, read from a JSON file the handover wrote.
+      if (typeof flags["ac-map"] === "string") {
+        try {
+          patch.ac_map = JSON.parse(readFileSync(flags["ac-map"], "utf-8"));
+        } catch (err) {
+          console.error(`--ac-map: cannot read ${flags["ac-map"]} as JSON (${err.message})`);
+          process.exit(1);
+        }
+      }
       const { item } = await call(config, "PATCH", `/items/${need(key, "the ticket key")}`, patch, fetchImpl);
       log(`${item.key} → ${item.status}`);
       return item;

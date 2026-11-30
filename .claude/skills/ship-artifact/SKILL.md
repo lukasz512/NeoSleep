@@ -63,7 +63,7 @@ Save it to the session scratchpad (not the repo), for example `<scratchpad>/arti
   "verifyNote": "Where the evidence is (e.g. 'the deny tests fail on the old code').",
   "rollback": "Only when a plain revert isn't enough (migration, partner state, secrets) — else derived.",
   "hoisting": "platform",
-  "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],
+  "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],  // the light handover also stores it on the board card as ac_map (status pass), CORE-329
   "visualComparison": "Only when UI changed: what before/after evidence exists."
 }
 ```

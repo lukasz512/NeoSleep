@@ -32,12 +32,16 @@ test("acceptance criteria: one per bullet, markers stripped", () => {
   assert.deepEqual(acceptanceCriteria(null), []);
 });
 
-test("result rows carry the checks and a pass or fail per criterion", () => {
+test("@CORE-329 AC4 result rows carry one row per criterion and check, each with its own status", () => {
   const ok = [{ name: "CI", outcome: "pass" }, { name: "smoke", outcome: "pass" }];
   assert.deepEqual(resultRows("- A\n- B", ok), [
-    { ac: "A", test: "CI + smoke", status: "pass" },
-    { ac: "B", test: "CI + smoke", status: "pass" },
+    { ac: "A", test: "CI", status: "pass" },
+    { ac: "A", test: "smoke", status: "pass" },
+    { ac: "B", test: "CI", status: "pass" },
+    { ac: "B", test: "smoke", status: "pass" },
   ]);
+  const mixed = [{ name: "CI", outcome: "pass" }, { name: "smoke", outcome: "fail" }, { name: "deploy", outcome: "wait" }];
+  assert.deepEqual(resultRows("A", mixed).map((r) => r.status), ["pass", "fail", "skipped"]);
   const red = [{ name: "CI", outcome: "fail" }];
   assert.equal(resultRows("", red)[0].status, "fail");
   assert.equal(resultRows("", red)[0].ac, "Ticket checks");
@@ -182,7 +186,10 @@ test("a red CI run is reported as fail with that run's link, per ticket", async 
   assert.deepEqual(out.reported, ["CORE-1"]);
   assert.equal(posts[0].body.state, "fail");
   assert.equal(posts[0].body.run_url, "https://ci/9");
-  assert.deepEqual(posts[0].body.results, [{ ac: "A", test: "CI + smoke", status: "fail" }]);
+  assert.deepEqual(posts[0].body.results, [
+    { ac: "A", test: "CI", status: "fail" },
+    { ac: "A", test: "smoke", status: "skipped" },
+  ]);
 });
 
 test("no pending ticket: the checks are not read at all", async () => {

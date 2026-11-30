@@ -39,7 +39,7 @@ import { ticketFromBranch, ticketTeams } from "./ticket.mjs";
 import { prBody } from "./pr-body.mjs";
 import { COLLECTION, docId, toRow, importBatches } from "./index-rows.mjs";
 import { cardUrl, run as board } from "../../../infrastructure/scripts/board.mjs";
-import { beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
+import { acMapFromCoverage, beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
 import { validateQuestions, widget } from "../decision-form/decisions.mjs";
 import { storyGate, coverageHtml, coverageMap } from "./coverage.mjs";
 import { cacheGet, cacheSet, defaultCachePath, isRateLimitError, noteRateLimit, rateLimitedUntil } from "../../../infrastructure/scripts/gh-cache.mjs";
@@ -494,7 +494,7 @@ async function light(argv) {
   const lines = beforeAfterLines(beforeAfter);
   const comment = lightComment({ summary: arg("--summary") ?? "<2 sentences: what changed and why>", pr, branch: BRANCH });
   if (post) {
-    Object.assign(marker, await postLight({ board, ticket: TICKET_FROM_BRANCH, comment, beforeAfter: lines, status: arg("--board-status") ?? "needs_review" }));
+    Object.assign(marker, await postLight({ board, ticket: TICKET_FROM_BRANCH, comment, beforeAfter: lines, status: arg("--board-status") ?? "needs_review", acMap: acMapFromCoverage(gate.c?.story ? coverageMap(gate.c) : []) }));
   }
   mkdirSync(MARKER_DIR, { recursive: true });
   writeFileSync(path, JSON.stringify(marker, null, 2) + "\n");

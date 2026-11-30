@@ -269,6 +269,26 @@
         </ul>
       </div>
 
+      <div v-if="(acMap.length || missingTests.length) && !session.creating" class="work-dialog__section" data-testid="work-item-ac-map">
+        <span class="work-dialog__label">{{ t("workBoard.acMap.title") }}</span>
+        <p v-if="missingTests.length" class="work-dialog__rejected" role="alert" data-testid="work-item-missing-tests">
+          {{ t("workBoard.acMap.missing", { acs: missingTests.join(", ") }) }}
+        </p>
+        <ul class="work-dialog__verify-rows">
+          <li v-for="entry in acMap" :key="entry.ac" class="work-dialog__verify-row" data-testid="work-item-ac-row">
+            <span>{{ entry.ac }}</span>
+            <span v-if="!entry.tests.length" class="work-dialog__hint">{{ t("workBoard.acMap.noTests") }}</span>
+            <ul v-else class="work-dialog__verify-rows">
+              <li v-for="(test, index) in entry.tests" :key="index" class="work-dialog__verify-row" :data-status="test.status" data-testid="work-item-ac-test">
+                <VIcon :icon="AC_TEST_ICONS[test.status]" size="16" :aria-label="t(`workBoard.acMap.status.${test.status}`)" />
+                <span>{{ test.name }}</span>
+                <span v-if="test.file" class="work-dialog__hint">{{ test.file }}</span>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+
       <div v-if="verify && !session.creating" class="work-dialog__section" data-testid="work-item-verify-section">
         <span class="work-dialog__label">{{ t("workBoard.verify.title") }}</span>
         <ul v-if="current?.verify_results?.length" class="work-dialog__verify-rows" data-testid="work-item-verify-rows">
@@ -416,6 +436,7 @@ import AppErrorState from "../AppErrorState.vue";
 import {
   GIT_ICONS,
   VERIFY_ICONS,
+  AC_TEST_ICONS,
   verifyMarker,
   rerunWorkVerify,
   HOLD_LABEL,
@@ -631,6 +652,8 @@ const hiddenSections = computed(() => SECTION_FIELDS.filter((name) => !shown[nam
 const git = computed(() => (current.value ? gitMarker(current.value) : null));
 /** The post-landing test result (CORE-277). */
 const verify = computed(() => (current.value ? verifyMarker(current.value) : null));
+const acMap = computed(() => current.value?.ac_map ?? []);
+const missingTests = computed(() => current.value?.missing_tests ?? []);
 
 /** The handover's before/after (CORE-300): one row per line, the list dash dropped. */
 const beforeAfterRows = computed(() =>

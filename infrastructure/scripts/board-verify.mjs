@@ -48,13 +48,22 @@ export function acceptanceCriteria(doneWhen) {
     .map((text) => text.slice(0, MAX_TEXT));
 }
 
-/** AC -> test rows for one ticket: every criterion is covered by the checks that ran. */
+/** One check's outcome as a per-test status: a check that did not finish was skipped, not failed. */
+function testStatus(outcome) {
+  if (outcome === "pass") return "pass";
+  if (outcome === "fail") return "fail";
+  return "skipped";
+}
+
+/** AC -> test rows for one ticket: one row per (criterion, check), each with its own status (CORE-329). */
 export function resultRows(doneWhen, checks) {
-  const status = checks.every((c) => c.outcome === "pass") ? "pass" : "fail";
-  const test = checks.map((c) => c.name).join(" + ").slice(0, MAX_TEXT);
   const criteria = acceptanceCriteria(doneWhen);
   const rows = criteria.length > 0 ? criteria : ["Ticket checks"];
-  return rows.map((ac) => ({ ac, test, status }));
+  return rows
+    .flatMap((ac) =>
+      checks.map((c) => ({ ac, test: c.name.slice(0, MAX_TEXT), status: testStatus(c.outcome) })),
+    )
+    .slice(0, MAX_ROWS); // the API caps one result post at MAX_ROWS rows
 }
 
 /**
