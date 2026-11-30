@@ -1524,7 +1524,9 @@ END) STORED,
 
   EXECUTE $tenant_ddl$CREATE UNIQUE INDEX IF NOT EXISTS identities_email_unique_not_shared ON identities USING btree (email) WHERE (NOT email_shared);$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS medical_history_questionnaire_patient_idx ON medical_history_questionnaire USING btree (patient_id);$tenant_ddl$;
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS identity_name_search_idx ON identities USING gin (extensions.f_unaccent(lower(((first_name || ' '::text) || last_name))) extensions.gin_trgm_ops);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS medical_history_questionnaire_patient_idxON medical_history_questionnaire USING btree (patient_id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS medical_history_questionnaire_recorder_idx ON medical_history_questionnaire USING btree (recorded_by);$tenant_ddl$;
 
@@ -1811,6 +1813,8 @@ END) STORED,
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS oral_exam_patient_idx ON oral_exam USING btree (patient_id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS oral_exam_recorder_idx ON oral_exam USING btree (recorded_by);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS organization_name_search_idx ON organization USING gin (extensions.f_unaccent(lower(name)) extensions.gin_trgm_ops);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS partner_sync_run_partner_started_idx ON partner_sync_run USING btree (partner, started_at DESC);$tenant_ddl$;
 
