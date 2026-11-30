@@ -53,7 +53,7 @@ async function makePractitioner(): Promise<string> {
 }
 
 describe("practitioner invite delivery log", () => {
-  it("401s without a token and 403s for a rep", async () => {
+  it("@NEO-273 AC5 401s without a token and 403s for a rep", async () => {
     const id = await makePractitioner();
     expect((await request(app).get(`/api/v1/practitioner/${id}/email-sends`)).status).toBe(401);
     const rep = await makeUser("rep");
@@ -61,7 +61,7 @@ describe("practitioner invite delivery log", () => {
     expect(res.status).toBe(403);
   });
 
-  it("lists the invite with sender name and masked address, then 429s a resend with retryAfter", async () => {
+  it("@NEO-273 AC1 AC3 lists the invite with sender name and masked address, then 429s a resend with retryAfter", async () => {
     sendPartnerInviteEmailMock.mockResolvedValueOnce(`msg-${uniqueSuffix()}`);
     const admin = await makeUser("admin");
     const id = await makePractitioner();
@@ -83,7 +83,7 @@ describe("practitioner invite delivery log", () => {
     expect(sendPartnerInviteEmailMock).toHaveBeenCalledTimes(1);
   }, 20000);
 
-  it("does not show another practitioner's sends", async () => {
+  it("@NEO-273 AC5 does not show another practitioner's sends", async () => {
     sendPartnerInviteEmailMock.mockResolvedValueOnce(`msg-${uniqueSuffix()}`);
     const admin = await makeUser("admin");
     const sentId = await makePractitioner();
@@ -96,7 +96,7 @@ describe("practitioner invite delivery log", () => {
     expect(log.body.cooldownSeconds).toBe(0);
   }, 20000);
 
-  it("keeps the furthest status when webhooks arrive out of order", async () => {
+  it("@NEO-273 AC4 keeps the furthest status when webhooks arrive out of order", async () => {
     const messageId = `msg-${uniqueSuffix()}`;
     sendPartnerInviteEmailMock.mockResolvedValueOnce(messageId);
     const admin = await makeUser("admin");

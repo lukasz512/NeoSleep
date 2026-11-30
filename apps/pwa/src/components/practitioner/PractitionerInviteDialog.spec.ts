@@ -60,7 +60,7 @@ async function mountDialog() {
 }
 
 describe("PractitionerInviteDialog", () => {
-  it("lists previous sends with status, detail and sender", async () => {
+  it("@NEO-273 AC1 lists previous sends with status, detail and sender", async () => {
     apiFetchMock.mockResolvedValueOnce(json(200, { sends: [SEND], cooldownSeconds: 0 }));
     await mountDialog();
     const row = document.querySelector('[data-testid="invite-row-bounced"]');
@@ -70,7 +70,7 @@ describe("PractitionerInviteDialog", () => {
     expect(row?.textContent).toContain("Didn't arrive");
   });
 
-  it("disables Send and shows a countdown while the cooldown runs", async () => {
+  it("@NEO-273 AC3 disables Send and shows a countdown while the cooldown runs", async () => {
     apiFetchMock.mockResolvedValueOnce(json(200, { sends: [SEND], cooldownSeconds: 90 }));
     await mountDialog();
     const button = document.querySelector<HTMLButtonElement>('[data-testid="invite-send"]');
@@ -78,7 +78,7 @@ describe("PractitionerInviteDialog", () => {
     expect(document.querySelector('[data-testid="invite-cooldown"]')?.textContent).toContain("1:30");
   });
 
-  it("sends on click and starts the countdown from a 429's retryAfter", async () => {
+  it("@NEO-273 AC2 AC3 sends on click and starts the countdown from a 429's retryAfter", async () => {
     apiFetchMock
       .mockResolvedValueOnce(json(200, { sends: [], cooldownSeconds: 0 }))
       .mockResolvedValueOnce(json(429, { code: "TOO_MANY_REQUESTS", retryAfter: 120 }));
@@ -94,7 +94,7 @@ describe("PractitionerInviteDialog", () => {
     expect(document.querySelector<HTMLButtonElement>('[data-testid="invite-send"]')?.disabled).toBe(true);
   });
 
-  it("emits sent and reloads the log after a successful send", async () => {
+  it("@NEO-273 AC2 emits sent and reloads the log after a successful send", async () => {
     apiFetchMock
       .mockResolvedValueOnce(json(200, { sends: [], cooldownSeconds: 0 }))
       .mockResolvedValueOnce(json(200, {}))

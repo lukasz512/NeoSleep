@@ -175,7 +175,7 @@ describe("HCPDetailView — invite/resend status handling", () => {
     expect(activateButton(wrapper)).toBeUndefined();
   });
 
-  it("resend opens the invite dialog, which loads the send log (NEO-273) instead of sending at once", async () => {
+  it("@NEO-273 AC1 AC2 resend opens the invite dialog, which loads the send log instead of sending at once", async () => {
     const wrapper = await mountHCPDetail("invited");
     apiFetch.mockResolvedValue(jsonResponse(true, 200, { sends: [], cooldownSeconds: 0 }));
 

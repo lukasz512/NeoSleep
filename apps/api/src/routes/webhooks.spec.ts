@@ -85,7 +85,7 @@ async function staffAuth(role: StaffRole): Promise<string> {
 }
 
 describe("POST /webhooks/resend", () => {
-  it("marks the email delivered when Resend says so", async () => {
+  it("@NEO-273 AC4 marks the email delivered when Resend says so", async () => {
     const { messageId } = await sentEmail();
     const res = await post(event("email.delivered", messageId));
     expect(res.status).toBe(200);
@@ -93,7 +93,7 @@ describe("POST /webhooks/resend", () => {
     expect((await statusOf(messageId)).status).toBe("delivered");
   });
 
-  it("stores why a bounce happened", async () => {
+  it("@NEO-273 AC4 stores why a bounce happened", async () => {
     const { messageId } = await sentEmail();
     await post(event("email.bounced", messageId, { bounce: { type: "Permanent", subType: "General", message: "Mailbox does not exist" } }));
     expect(await statusOf(messageId)).toEqual({ status: "bounced", status_detail: "Permanent · General · Mailbox does not exist" });

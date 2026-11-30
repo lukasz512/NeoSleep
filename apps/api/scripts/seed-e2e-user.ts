@@ -23,6 +23,7 @@ import { assertLocalDatabase, requireE2EPassword } from "./e2e-seed-guard.js";
 export const E2E_USER_EMAIL = "e2e-auth@neosleepcare.com";
 export const E2E_ADMIN_EMAIL = "e2e-admin@neosleepcare.com";
 const E2E_DOCTOR_EMAIL = "e2e-doctor@neosleepcare.com";
+const E2E_INVITEE_EMAIL = "e2e-invitee@neosleepcare.com";
 const E2E_PATIENT_EMAIL = "e2e-patient@neosleepcare.com";
 /** Synthetic values for the fields the patient edit form requires. */
 const PATIENT_REQUIRED = { gender: "male", date_of_birth: "1980-05-01", phone: "+52 55 0000 0000" };
@@ -62,6 +63,12 @@ async function seed(): Promise<void> {
     const practitionerId =
       (await idByEmail(client, "practitioner", E2E_DOCTOR_EMAIL)) ??
       (await insertPractitioner(client, { first_name: "Eva", last_name: "E2E Doctor", email: E2E_DOCTOR_EMAIL, status: "active" })).id;
+    // NEO-273: a doctor still to be invited; each run starts with an empty send log and no cooldown.
+    const inviteeId =
+      (await idByEmail(client, "practitioner", E2E_INVITEE_EMAIL)) ??
+      (await insertPractitioner(client, { first_name: "Ivan", last_name: "E2E Invitee", email: E2E_INVITEE_EMAIL, status: "pending_approval" })).id;
+    await client.query(`UPDATE practitioner SET status = 'pending_approval' WHERE id = $1`, [inviteeId]);
+    await client.query(`DELETE FROM email_send WHERE recipient_type = 'practitioner' AND recipient_id = $1`, [inviteeId]);
     const patientId =
       (await idByEmail(client, "patient", E2E_PATIENT_EMAIL)) ??
       (await insertPatient(client, { first_name: "Pablo", last_name: "E2E Patient", email: E2E_PATIENT_EMAIL, practitioner_id: practitionerId, ...PATIENT_REQUIRED })).id;
@@ -72,7 +79,7 @@ async function seed(): Promise<void> {
     );
     // A reused local DB: earlier runs' visits are cancelled so the card starts with nothing booked.
     await client.query(`UPDATE appointment SET status = 'cancelled', updated_at = now() WHERE patient_id = $1 AND status = 'scheduled'`, [patientId]);
-    return { practitionerId, patientId };
+    return { practitionerId, patientId, inviteeId };
   });
   console.log(`E2E_SEED ${JSON.stringify(ids)}`);
 }
