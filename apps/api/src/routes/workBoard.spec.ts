@@ -1927,6 +1927,171 @@ describe("platform work board", () => {
     });
   });
 
+  describe("ac_map on tickets (CORE-329)", () => {
+    const SHA = "c".repeat(40);
+    const RUN = "https://github.com/lukasz512/neoSLEEP/actions/runs/329";
+    const admin = (req: request.Test) =>
+      req.set("Authorization", platformAdmin.auth);
+    const MAP = [
+      {
+        ac: "Card shows the tests",
+        tests: [
+          {
+            name: "shows AC chip",
+            file: "WorkItemCard.spec.ts:12",
+            status: "unknown",
+          },
+        ],
+      },
+      { ac: "Dialog lists the tests", tests: [] },
+    ];
+
+    async function read(key: string) {
+      return (await admin(request(app).get(`${BASE}/items/${key}`))).body.item;
+    }
+    async function inReview(title: string): Promise<string> {
+      const created = await create({ title, status: "needs_review" });
+      return created.body.item.key as string;
+    }
+    function patch(key: string, body: Record<string, unknown>) {
+      return admin(request(app).patch(`${BASE}/items/${key}`)).send(body);
+    }
+    async function landOnDev(key: string) {
+      await asAgent(request(app).post(`${BASE}/git-state`)).send({
+        items: [{ key, state: "dev", sha: SHA }],
+        verify: true,
+      });
+    }
+
+    it("@CORE-329 AC2 stores the map sent with a move to Needs Review", async () => {
+      const key = await inReview("Stores map");
+      const res = await patch(key, { ac_map: MAP });
+      expect(res.status).toBe(200);
+      expect((await read(key)).ac_map).toEqual(MAP);
+    });
+
+    it("@CORE-329 AC2 an agent may set ac_map", async () => {
+      const key = await inReview("Agent map");
+      const res = await asAgent(
+        request(app).patch(`${BASE}/items/${key}`),
+      ).send({ ac_map: MAP });
+      expect(res.status).toBe(200);
+      expect((await read(key)).ac_map).toEqual(MAP);
+    });
+
+    it("@CORE-329 AC2 rejects a malformed map with 400 and the field", async () => {
+      const key = await inReview("Bad map");
+      for (const bad of [
+        "nope",
+        [{ ac: "", tests: [] }],
+        [{ ac: "x", tests: "y" }],
+        [{ ac: "x", tests: [{ name: "a", file: "b", status: "maybe" }] }],
+        Array.from({ length: 51 }, (_, i) => ({ ac: `a${i}`, tests: [] })),
+      ]) {
+        const res = await patch(key, { ac_map: bad });
+        expect(res.status).toBe(400);
+        expect(res.body.field).toBe("ac_map");
+      }
+    });
+
+    it("@CORE-329 AC3 normalizes legacy marker strings to the new shape", async () => {
+      const key = await inReview("Legacy marker");
+      const res = await patch(key, {
+        ac_map: [{ ac: "Old", tests: ["a/b.spec.ts:7"] }],
+      });
+      expect(res.status).toBe(200);
+      expect((await read(key)).ac_map).toEqual([
+        {
+          ac: "Old",
+          tests: [
+            {
+              name: "a/b.spec.ts:7",
+              file: "a/b.spec.ts:7",
+              status: "unknown",
+            },
+          ],
+        },
+      ]);
+    });
+
+    it("@CORE-329 AC3 derives the map from verify_results when ac_map is empty", async () => {
+      const key = await inReview("Legacy verify");
+      await landOnDev(key);
+      await asAgent(
+        request(app).post(`${BASE}/items/${key}/verify-result`),
+      ).send({
+        state: "pass",
+        run_url: RUN,
+        results: [{ ac: "Legacy AC", test: "t.spec › works", status: "pass" }],
+      });
+      expect((await read(key)).ac_map).toEqual([
+        {
+          ac: "Legacy AC",
+          tests: [
+            { name: "t.spec › works", file: "t.spec › works", status: "pass" },
+          ],
+        },
+      ]);
+    });
+
+    it("@CORE-329 AC4 verify-result writes per-test status, including skipped", async () => {
+      const key = await inReview("Per test");
+      await patch(key, {
+        ac_map: [
+          { ac: "A1", tests: [{ name: "t1", file: "f1", status: "unknown" }] },
+          { ac: "A2", tests: [{ name: "t2", file: "f2", status: "unknown" }] },
+        ],
+      });
+      await landOnDev(key);
+      const res = await asAgent(
+        request(app).post(`${BASE}/items/${key}/verify-result`),
+      ).send({
+        state: "fail",
+        run_url: RUN,
+        results: [
+          { ac: "A1", test: "t1", status: "pass" },
+          { ac: "A2", test: "t2", status: "skipped" },
+        ],
+      });
+      expect(res.status).toBe(200);
+      const map = (await read(key)).ac_map as {
+        tests: { status: string }[];
+      }[];
+      expect(map[0]!.tests[0]!.status).toBe("pass");
+      expect(map[1]!.tests[0]!.status).toBe("skipped");
+    });
+
+    it("@CORE-329 AC1 AC7 migration 072 added a nullable JSONB ac_map column (read from the real DB)", async () => {
+      const { rows } = await getDb().query<{
+        data_type: string;
+        is_nullable: string;
+      }>(
+        `SELECT data_type, is_nullable FROM information_schema.columns
+          WHERE table_schema = 'platform' AND table_name = 'work_item' AND column_name = 'ac_map'`,
+      );
+      expect(rows).toEqual([{ data_type: "jsonb", is_nullable: "YES" }]);
+    });
+
+    it("@CORE-329 AC5 flags an AC without tests as missing_tests in review", async () => {
+      const key = await inReview("Missing tests");
+      await patch(key, { ac_map: MAP });
+      expect((await read(key)).missing_tests).toEqual([
+        "Dialog lists the tests",
+      ]);
+    });
+
+    it("@CORE-329 AC5 does not flag a fully tested ticket or one outside review", async () => {
+      const full = await inReview("Fully tested");
+      await patch(full, { ac_map: [MAP[0]] });
+      expect((await read(full)).missing_tests).toEqual([]);
+      const building = (
+        await create({ title: "Still building", status: "building" })
+      ).body.item.key as string;
+      await patch(building, { ac_map: MAP });
+      expect((await read(building)).missing_tests).toEqual([]);
+    });
+  });
+
   describe("validation", () => {
     it("answers 400 with the field for bad input", async () => {
       expect((await create({ title: "" })).body.field).toBe("title");
