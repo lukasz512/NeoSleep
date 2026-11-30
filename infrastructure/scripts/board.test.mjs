@@ -96,6 +96,12 @@ test("move, link and branch patch the item", async () => {
   ]);
 });
 
+test("move --before-after sends the card's before/after text with the status (CORE-300)", async () => {
+  const { calls, impl } = fakeFetch();
+  await run(["move", "CORE-9", "needs_review", "--before-after", "- Change: red → green\\n- New: void"], { config: CONFIG, fetchImpl: impl, log: () => {} });
+  assert.deepEqual(calls[0].body, { status: "needs_review", before_after: "- Change: red → green\n- New: void" });
+});
+
 test("link --state reports how a CI run ended", async () => {
   const { calls, impl } = fakeFetch();
   await run(["link", "CORE-9", "--kind", "ci", "--url", "https://github.com/x/y/actions/runs/1", "--state", "passed"], { config: CONFIG, fetchImpl: impl, log: () => {} });

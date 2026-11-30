@@ -185,6 +185,7 @@ import { leadFormFields } from "../config/forms/leadForm";
 import { hcpFormFields, hcpFormDerive } from "../config/forms/hcpForm";
 import { patientFormFields, patientFormDerive } from "../config/forms/patientForm";
 import { partnerInviteFormFields } from "../config/forms/partnerInviteForm";
+import { languageForCountry } from "../config/forms/localeFields";
 import { createPractitionerFromLead } from "../utils/leadConversion";
 import { apiFetch } from "../composables/useApi";
 import { useEntitySubmit } from "../composables/useEntitySubmit";
@@ -252,6 +253,7 @@ const inviteInitialData = computed(() => (selectedLead.value ? {
   last_name: selectedLead.value.last_name,
   email: selectedLead.value.email ?? "",
   region: selectedLead.value.region,
+  language: languageForCountry(selectedLead.value.region),
   national_ids: leadNationalIds(selectedLead.value),
 } : undefined));
 

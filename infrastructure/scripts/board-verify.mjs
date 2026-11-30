@@ -1,24 +1,42 @@
 #!/usr/bin/env node
-// board-verify — runs the post-landing checks for tickets the board put in Verifying (CORE-277)
-// and posts the outcome (.github/workflows/board-verify.yml):
+// board-verify — the post-landing check for tickets the board put in Verifying (CORE-277, CORE-300)
+// (.github/workflows/board-verify.yml):
 //   1. GET  /platform/work/items?status=verifying        (tickets whose code reached dev)
-//   2. run the checks once (the same code is under test for every ticket in the batch):
-//        - the test command (default: pnpm test)
-//        - the pwa-dev bundle smoke test (reachable, JS/CSS chunks load)
+//   2. read what GitHub already knows about the dev commit (the same code is under test for
+//      every ticket in the batch). It runs no test itself: a second, different test setup is
+//      what marked 14 tickets by mistake (CORE-300 D2).
+//        - "CI" on dev                          the full suite: lint, typecheck, tests, e2e
+//        - "Post-deploy smoke test (dev)"       pwa-dev and the API really serve the commit
+//        - the deploy workflows, when they ran  a failed or unfinished deploy
+//      A check still running, cancelled or missing means "wait": nothing is reported and the
+//      ticket stays in Verifying. A check that cannot be read is an error: nothing is reported either.
 //   3. POST /platform/work/items/<KEY>/verify-result     { state, run_url, results }
-//      The board returns the ticket to Needs Review; a fail opens a fix ticket in Approved.
+//      run_url is the GitHub run that decided the result, so the board counts one red CI run once:
+//      the first failed run keeps the ticket in Verifying, a second, different one marks it fail
+//      and opens a fix ticket in Approved (D4).
 // `results` is the AC -> test map: one row per line of the ticket's "Done when" section.
 //
-//   node infrastructure/scripts/board-verify.mjs --run-url <CI run url> [--test-cmd "pnpm test"] [--dry-run]
+//   node infrastructure/scripts/board-verify.mjs [--sha <dev commit>] [--dry-run]
+//   node infrastructure/scripts/board-verify.mjs --void <run url>     take back what a broken run reported (D1)
 //
-// env: BOARD_API_URL + BOARD_AGENT_TOKEN. English only (CLAUDE.md).
+// env: BOARD_API_URL + BOARD_AGENT_TOKEN; GITHUB_REPOSITORY + GH_TOKEN (actions: read) for the checks.
+// English only (CLAUDE.md).
 
-import { spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./board.mjs";
 
 const MAX_ROWS = 200;
 const MAX_TEXT = 300;
+
+/** Workflows that must have a green run on the dev commit. */
+export const REQUIRED_WORKFLOWS = ["CI", "Post-deploy smoke test (dev)"];
+/** Workflows that only run when their paths changed: checked when a run exists. */
+export const OPTIONAL_WORKFLOWS = ["Deploy NeoSleepCare App", "Deploy API (Cloud Run)"];
+
+const RED = ["failure", "timed_out"];
+/** A superseded run says nothing about the commit. */
+const IGNORED = ["cancelled", "skipped"];
 
 /** "Done when" markdown → one acceptance criterion per bullet or non-empty line, markers stripped. */
 export function acceptanceCriteria(doneWhen) {
@@ -32,16 +50,68 @@ export function acceptanceCriteria(doneWhen) {
 
 /** AC -> test rows for one ticket: every criterion is covered by the checks that ran. */
 export function resultRows(doneWhen, checks) {
-  const status = checks.every((c) => c.ok) ? "pass" : "fail";
+  const status = checks.every((c) => c.outcome === "pass") ? "pass" : "fail";
   const test = checks.map((c) => c.name).join(" + ").slice(0, MAX_TEXT);
   const criteria = acceptanceCriteria(doneWhen);
   const rows = criteria.length > 0 ? criteria : ["Ticket checks"];
   return rows.map((ac) => ({ ac, test, status }));
 }
 
-/** The overall state: pass only when every check passed. */
+/**
+ * The overall state. A check that could not be read makes the whole run an "error": nothing is
+ * known about the tickets, so nothing may be reported (CORE-300). A red check is a fail whatever
+ * else is still running; otherwise an unfinished check means "wait"; pass only when all passed.
+ */
 export function overallState(checks) {
-  return checks.every((c) => c.ok) ? "pass" : "fail";
+  if (checks.length === 0 || checks.some((c) => c.outcome === "error")) return "error";
+  if (checks.some((c) => c.outcome === "fail")) return "fail";
+  if (checks.some((c) => c.outcome === "wait")) return "wait";
+  return "pass";
+}
+
+/** The run's page for its current attempt: a re-run of a red CI run is a new piece of evidence. */
+function runPage(run) {
+  return run.run_attempt > 1 ? `${run.html_url}/attempts/${run.run_attempt}` : run.html_url;
+}
+
+/**
+ * One workflow's verdict on a commit, from GitHub's list of its runs:
+ * a red run → fail; a run still going → wait; a green run → pass; no usable run → wait
+ * (null for an optional workflow, which then is not a check at all).
+ */
+export function workflowCheck(name, runs, { optional = false } = {}) {
+  const mine = runs.filter((r) => r.name === name && !IGNORED.includes(r.conclusion));
+  const red = mine.find((r) => r.status === "completed" && RED.includes(r.conclusion));
+  if (red) return { name, outcome: "fail", url: runPage(red) };
+  const running = mine.find((r) => r.status !== "completed");
+  if (running) return { name, outcome: "wait", url: runPage(running) };
+  const green = mine.find((r) => r.conclusion === "success");
+  if (green) return { name, outcome: "pass", url: runPage(green) };
+  return optional ? null : { name, outcome: "wait" };
+}
+
+/** Every check for one dev commit. */
+export function commitChecks(runs) {
+  return [
+    ...REQUIRED_WORKFLOWS.map((name) => workflowCheck(name, runs)),
+    ...OPTIONAL_WORKFLOWS.map((name) => workflowCheck(name, runs, { optional: true })),
+  ].filter(Boolean);
+}
+
+/** The run that decided the state: the red one for a fail, else the first check's (CI). */
+export function evidenceUrl(checks, state) {
+  const decided = state === "fail" ? checks.find((c) => c.outcome === "fail") : checks.find((c) => c.url);
+  return decided?.url ?? null;
+}
+
+/** GitHub's workflow runs for one commit. Anything but a clean answer throws: that is an error, not a result. */
+export async function commitRuns({ repo, sha, token, fetchImpl = fetch }) {
+  const res = await fetchImpl(`https://api.github.com/repos/${repo}/actions/runs?head_sha=${sha}&per_page=100`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !Array.isArray(json?.workflow_runs)) throw new Error(`GitHub runs for ${sha} → ${res.status}`);
+  return json.workflow_runs;
 }
 
 function api(config, fetchImpl) {
@@ -84,38 +154,69 @@ export async function postResult({ item, state, runUrl, checks, config, fetchImp
   return json;
 }
 
-function runCheck(name, command, args) {
-  console.log(`::group::${name}`);
-  const { status } = spawnSync(command, args, { stdio: "inherit" });
-  console.log("::endgroup::");
-  return { name, ok: status === 0 };
+/** Takes back everything one run reported: marks, results and the fix tickets nobody touched (D1). */
+export async function voidRun({ runUrl, config, fetchImpl = fetch }) {
+  return api(config, fetchImpl)("/verify-runs/void", { method: "POST", body: JSON.stringify({ run_url: runUrl }) });
+}
+
+/**
+ * Reads the checks for every pending ticket and reports each result. An errored or unfinished
+ * run reports nothing: the tickets stay in Verifying and the next run picks them up again.
+ */
+export async function verifyPending({ config, runChecks, fetchImpl = fetch, log = console.log }) {
+  const items = await pendingItems({ config, fetchImpl });
+  log(`${items.length} ticket(s) waiting for verification: ${items.map((i) => i.key).join(", ") || "none"}`);
+  if (items.length === 0) return { state: null, reported: [] };
+
+  let checks;
+  try {
+    checks = await runChecks();
+  } catch (err) {
+    log(`checks could not be read: ${err.message}`);
+    return { state: "error", reported: [] };
+  }
+  const state = overallState(checks);
+  log(`checks: ${checks.map((c) => `${c.name} ${c.outcome}`).join("; ") || "none"} → ${state}`);
+  const runUrl = evidenceUrl(checks, state);
+  if (state === "error" || state === "wait") return { state, reported: [] };
+  if (!runUrl) return { state: "error", reported: [] };
+
+  const reported = [];
+  for (const item of items) {
+    const out = await postResult({ item, state, runUrl, checks, config, fetchImpl });
+    log(out.skipped ? `${item.key}: left Verifying meanwhile, skipped` : `${item.key}: ${state} (${runUrl})`);
+    if (!out.skipped) reported.push(item.key);
+  }
+  return { state, reported };
 }
 
 async function main() {
   const { flags } = parseArgs(process.argv.slice(2));
-  const { BOARD_API_URL, BOARD_AGENT_TOKEN } = process.env;
+  const { BOARD_API_URL, BOARD_AGENT_TOKEN, GITHUB_REPOSITORY, GH_TOKEN } = process.env;
   if (!BOARD_API_URL || !BOARD_AGENT_TOKEN) throw new Error("BOARD_API_URL and BOARD_AGENT_TOKEN are required");
-  if (typeof flags["run-url"] !== "string") throw new Error("--run-url <the CI run> is required");
   const config = { apiUrl: BOARD_API_URL, agentToken: BOARD_AGENT_TOKEN };
 
-  const items = await pendingItems({ config });
-  console.log(`${items.length} ticket(s) waiting for verification: ${items.map((i) => i.key).join(", ") || "none"}`);
-  if (items.length === 0) return;
-
-  const testCmd = (typeof flags["test-cmd"] === "string" ? flags["test-cmd"] : "pnpm test").split(" ");
-  const smokeMarkers = typeof flags.markers === "string" ? ["--markers", flags.markers] : [];
-  const checks = [runCheck("Full test suite", testCmd[0], testCmd.slice(1))];
-  if (smokeMarkers.length > 0) {
-    checks.push(runCheck("pwa-dev bundle smoke", "node", ["infrastructure/scripts/smoke-dev-bundle.mjs", ...smokeMarkers]));
+  if (flags.void !== undefined) {
+    if (typeof flags.void !== "string") throw new Error("--void <run url> is required");
+    const out = await voidRun({ runUrl: flags.void, config });
+    console.log(`voided ${flags.void}: marks cleared on ${out.voided.join(", ") || "none"}; fix tickets canceled: ${out.canceled.join(", ") || "none"}; kept (already in work): ${out.kept.join(", ") || "none"}`);
+    return;
   }
-  const state = overallState(checks);
-  console.log(`checks: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "FAILED"}`).join("; ")} → ${state}`);
-  if (flags["dry-run"]) return;
 
-  for (const item of items) {
-    const out = await postResult({ item, state, runUrl: flags["run-url"], checks, config });
-    console.log(out.skipped ? `${item.key}: left Verifying meanwhile, skipped` : `${item.key}: ${state}`);
+  if (!GITHUB_REPOSITORY || !GH_TOKEN) throw new Error("GITHUB_REPOSITORY and GH_TOKEN are required to read the checks");
+  const sha = typeof flags.sha === "string" ? flags.sha : execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf-8" }).trim();
+  const runChecks = async () => commitChecks(await commitRuns({ repo: GITHUB_REPOSITORY, sha, token: GH_TOKEN }));
+  console.log(`dev commit under test: ${sha}`);
+
+  if (flags["dry-run"]) {
+    const items = await pendingItems({ config });
+    const checks = await runChecks();
+    console.log(`dry run: ${items.map((i) => i.key).join(", ") || "none"} → ${checks.map((c) => `${c.name} ${c.outcome}`).join("; ")} → ${overallState(checks)}`);
+    return;
   }
+  const { state } = await verifyPending({ config, runChecks });
+  if (state === "error") throw new Error("the checks could not be read; no ticket was marked. Fix the cause and re-run this workflow");
+  if (state === "wait") console.log("a check has not finished; no ticket was marked. This workflow runs again when CI or the smoke test completes");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

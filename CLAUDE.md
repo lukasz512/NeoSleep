@@ -97,10 +97,11 @@ Tenant schema (actual, per `apps/api/migrations/001_tenant_schema.sql` + `003_pr
 - RTL: not needed now. Thai (TH) uses LTR — but test font rendering
 
 ## Tests
-- Run: `pnpm test` (all workspaces)
+- Run: `pnpm -r test` (all workspaces; the root has no `test` script) and `pnpm tooling:test` (scripts, hooks, skills)
 - CI blocks merge if tests fail or if no test files exist
 - Pre-commit (`.husky/pre-commit`): lint + typecheck, scoped to `apps/*/src` / `packages/*/src` changes
 - Pre-push (`.husky/pre-push`): test, scoped to the workspaces the push actually touched
+- **Every acceptance criterion has a test (CORE-182).** Story = `docs/stories/<ticket>-<slug>.md`; criteria are user paths (AC1..n); the proving test carries `@<TICKET> ACn` in its title; a UI change also needs a real-backend e2e (`apps/pwa/e2e`, no harness page). Wire the whole path (API, DB, every screen showing that data), not just the screen. `story-coverage.mjs` blocks pre-push, CI and the handover on gaps.
 
 ## Dev Workflow
 ```bash
@@ -122,7 +123,7 @@ Hooks enforce all of these (`.claude/hooks/`, `quality-gate.sh`), so a block nam
 - **The PR link must be mergeable and CI-green.** Max 2 CI fix attempts, per `.claude/ci-autofix.json`, then escalate. After the merge, verify on pwa-dev (`devVerified` in the marker, `smoke-dev-bundle.mjs` + `smoke-dev-ui.mjs`, QA creds only in `.claude/local/qa-dev.json`).
 - **Questions** come as a 3-button `/decision-form` (TDD first: what a test settles isn't asked). **Final replies** are ≤2 sentences + anything he must act on. The per-prompt hook injects both rules once per session.
 - **Session cost (CORE-103)**: subagents default to Sonnet, so pass `model: "haiku"` for Explore/search. When the context guard fires, write `.claude/local/handoff/<topic>.md`. Compaction is automatic near ~90k (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`=115000 in settings.json, CORE-258); past 130k the guard is a hard stop: handoff, then /clear. Offload only CI waits and screenshots to `model: "haiku"` subagents (never code edits; log reads stay in the main session). Ship in a fresh session only for UI changes; every other change ends in the same session with `build.mjs light … --post`. 1 ticket = 1 session: after the handover, suggest /clear. Small related tickets may share a session while the context stays under ~90k; no long-lived sessions for routine work.
-- **Lean handover (CORE-247)**: before/after goes on the board card as text (`build.mjs` requires it; a non-UI change is one command, `build.mjs light … --post`). One background `ci-wait.mjs` per push, never a poll loop; render the Artifact once, publish at most twice. `node infrastructure/scripts/session-usage.mjs --since <date>` shows where the tokens went.
+- **Lean handover (CORE-247, CORE-300)**: before/after goes on the board card as text (`build.mjs` requires it; `pnpm board move <KEY> needs_review --before-after "…"` writes it into the card's own field, in addition to the Artifact page, which every task still needs: CORE-278). One background `ci-wait.mjs` per push, never a poll loop; render the Artifact once, publish at most twice. `node infrastructure/scripts/session-usage.mjs --since <date>` shows where the tokens went.
 - Merged worktrees/branches are auto-removed at session start. To see what's left, run `pnpm worktree:clean`; never raw `git branch -D`.
 
 ## Deployment
