@@ -32,18 +32,18 @@ function mountList(sends: EmailSend[], recipient?: "patient" | "practitioner") {
 const text = en as Record<string, string>;
 
 describe("EmailSendList", () => {
-  it("shows the empty text when nothing was sent", () => {
+  it("@NEO-280 AC8 shows the empty text when nothing was sent", () => {
     const w = mountList([]);
     expect(w.text()).toContain(text["app.clinical.email.historyEmpty"]);
   });
 
-  it("falls back to the last reliable status when no open signal arrived", () => {
+  it("@NEO-280 AC4 falls back to the last reliable status when no open signal arrived", () => {
     const w = mountList([send({ status: "delivered" })]);
     expect(w.find('[data-testid="send-email-row-delivered"]').exists()).toBe(true);
     expect(w.text()).not.toContain(text["app.clinical.email.status.opened"]);
   });
 
-  it("labels an open as 'probably read' for patients and 'opened' for doctors", () => {
+  it("@NEO-280 AC9 labels an open as 'probably read' for patients and 'opened' for doctors", () => {
     const patient = mountList([send({ status: "opened" })], "patient");
     expect(patient.text()).toContain(text["app.clinical.email.status.openedProbably"]);
     const doctor = mountList([send({ status: "opened" })], "practitioner");
@@ -51,7 +51,7 @@ describe("EmailSendList", () => {
     expect(doctor.text()).not.toContain(text["app.clinical.email.status.openedProbably"]);
   });
 
-  it("shows the device, browser and OS of the click", () => {
+  it("@NEO-280 AC5 AC8 shows the device, browser and OS of the click", () => {
     const w = mountList([
       send({
         status: "clicked",

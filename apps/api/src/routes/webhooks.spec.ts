@@ -99,7 +99,7 @@ describe("POST /webhooks/resend", () => {
     expect(await statusOf(messageId)).toEqual({ status: "bounced", status_detail: "Permanent · General · Mailbox does not exist" });
   });
 
-  it("never moves back: a late 'delayed' after 'delivered' is ignored, a spam complaint still wins", async () => {
+  it("@NEO-280 AC3 never moves back: a late 'delayed' after 'delivered' is ignored, a spam complaint still wins", async () => {
     const { messageId } = await sentEmail();
     await post(event("email.delivered", messageId));
     const late = await post(event("email.delivery_delayed", messageId));
@@ -134,7 +134,7 @@ describe("POST /webhooks/resend", () => {
     expect((await statusOf(messageId)).status).toBe("sent");
   });
 
-  it("raises the status on open and click, and a later 'delivered' never lowers it (NEO-280)", async () => {
+  it("@NEO-280 AC3 AC4 raises the status on open and click, and a later 'delivered' never lowers it",async () => {
     const { messageId } = await sentEmail();
     expect((await post(event("email.opened", messageId))).body.outcome).toBe("applied");
     expect((await statusOf(messageId)).status).toBe("opened");
@@ -146,7 +146,7 @@ describe("POST /webhooks/resend", () => {
     expect((await statusOf(messageId)).status).toBe("clicked");
   });
 
-  it("stores the raw event first and applies a repeated delivery once (CORE-213)", async () => {
+  it("@NEO-280 AC11 stores the raw event first and applies a repeated delivery once (CORE-213)", async () => {
     const { messageId } = await sentEmail();
     const body = event("email.delivered", messageId);
     const headers = sign(body);
@@ -181,7 +181,7 @@ describe("POST /webhooks/resend", () => {
 });
 
 describe("GET /patient/:id/email-sends", () => {
-  it("lists what was sent and its status, masked, newest first", async () => {
+  it("@NEO-280 AC1 AC8 lists what was sent and its status, masked, newest first", async () => {
     const { patientId, messageId } = await sentEmail();
     await post(event("email.delivered", messageId));
     const res = await request(app).get(`/api/v1/patient/${patientId}/email-sends`).set("Authorization", await staffAuth("admin"));
@@ -208,7 +208,7 @@ describe("GET /practitioner/:id/email-sends (NEO-280)", () => {
     });
   }
 
-  it("lists a doctor's emails with status, masked, without the provider id", async () => {
+  it("@NEO-280 AC2 AC8 lists a doctor's emails with status from the webhook, masked, without the provider id",async () => {
     const { practitionerId, messageId } = await sentToDoctor();
     await post(event("email.delivered", messageId));
     const res = await request(app).get(`/api/v1/practitioner/${practitionerId}/email-sends`).set("Authorization", await staffAuth("admin"));
@@ -225,21 +225,22 @@ describe("GET /practitioner/:id/email-sends (NEO-280)", () => {
 });
 
 describe("email clicks (NEO-280)", () => {
-  it("records the parsed device, raises the status to clicked and exposes the last click", async () => {
+  it("@NEO-280 AC5 AC7 records the parsed device, raises the status to clicked, keeps every click and exposes the last one", async () => {
     const { patientId, messageId } = await sentEmail();
     await post(event("email.delivered", messageId));
     await withTenant(TENANT_SLUG, async (client) => {
       const { rows } = await client.query<{ id: string }>("SELECT id FROM email_send WHERE provider_message_id = $1", [messageId]);
+      await recordEmailClick(client, rows[0]!.id, { device_type: "desktop", browser: "Chrome", browser_version: "130", os: "macOS", os_version: "14" }, new Date(Date.now() - 60_000));
       await recordEmailClick(client, rows[0]!.id, { device_type: "mobile", browser: "Safari", browser_version: "18", os: "iOS", os_version: "18" });
     });
     expect((await statusOf(messageId)).status).toBe("clicked");
     const res = await request(app).get(`/api/v1/patient/${patientId}/email-sends`).set("Authorization", await staffAuth("admin"));
-    expect(res.body.sends[0].click_count).toBe(1);
+    expect(res.body.sends[0].click_count).toBe(2);
     expect(res.body.sends[0].last_click).toMatchObject({ device_type: "mobile", browser: "Safari", os: "iOS", os_version: "18" });
     expect(Object.keys(res.body.sends[0].last_click).sort()).toEqual(["browser", "browser_version", "clicked_at", "device_type", "os", "os_version"]);
   });
 
-  it("stores no IP or raw user agent column", async () => {
+  it("@NEO-280 AC6 stores no IP or raw user agent column",async () => {
     const cols = await withTenant(TENANT_SLUG, async (client) => {
       const { rows } = await client.query<{ column_name: string }>(
         "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'email_click'"
@@ -254,7 +255,7 @@ describe("email clicks (NEO-280)", () => {
     expect(found).toBeNull();
   });
 
-  it("retention deletes only clicks older than the cutoff", async () => {
+  it("@NEO-280 AC12 retention deletes only clicks older than the cutoff", async () => {
     const { messageId } = await sentEmail();
     const deleted = await withTenant(TENANT_SLUG, async (client) => {
       const { rows } = await client.query<{ id: string }>("SELECT id FROM email_send WHERE provider_message_id = $1", [messageId]);
