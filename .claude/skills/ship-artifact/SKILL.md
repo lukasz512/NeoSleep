@@ -10,17 +10,19 @@ argument-hint: "[content.json path]"
 
 Łukasz's standing rule (2026-09-25): after every session the Artifact is **the** deliverable — on the board ticket (`/platform/board`, CORE-187) and in the chat. He needs nothing else. This skill makes it the same shape every time, so he learns where to look. Rules behind it: docs/CLAUDE_WORKFLOW.md "Standing decisions"; `.claude/hooks/quality-gate.sh` enforces the marker.
 
-**Before anything: a board ticket and a branch named after it (NEO-84).** No ticket → `pnpm board create --team CORE|NEO|AJM --title … --body '## Problem … ## Change … ## Done when …'` (≤1500 chars; the CLI and the API reject anything else; it lands in Building with the `session` label) and rename the branch. Linear is read-only since CORE-187. `render` refuses a branch without `<key>-<n>` (keys in `.claude/ticket-teams`).
+**Before anything: a board ticket and a branch named after it (NEO-84).** No ticket → `pnpm board create --team CORE|NEO|AJM --title … --body '## Problem … ## Change … ## Done when …'` (≤1500 chars; the CLI and the API reject anything else; it lands in Building with the `session` label) and rename the branch. `render` refuses a branch without `<key>-<n>` (keys in `.claude/ticket-teams`).
 
 **The Create PR link carries the full PR template (CORE-188).** `pr-body.mjs` fills Summary, Type of change, Changes, Testing (`verify`), Compliance, Rollback and Related; GitHub skips the template whenever a `body=` is passed, so never hand over a bare compare URL. CI's `pr-description` job fails a PR whose Summary is empty.
 
-**Always full (CORE-278, Łukasz 2026-11-29).** Every task gets the full Artifact with a before/after view, whatever it touches; the light handover is retired (`change_shape` always returns `full`) and the D5 rule needs an `artifact` link to reach Needs Review anyway. UI → real before/after screenshots; non-UI → the `beforeAfter` table or a labeled mockup.
+**Always full (CORE-278, Łukasz 2026-11-29).** Every task gets the full Artifact with a before/after view, whatever it touches; the light handover is retired (`change_shape` always returns `full`) and the D5 rule needs an `artifact` link to reach Needs Review anyway. UI → real before/after screenshots; non-UI → the `beforeAfter` table or a labeled mockup. The before/after text also goes into the card's own field (CORE-300): `pnpm board move <KEY> needs_review --before-after "<lines>"`; the work item dialog shows it, in addition to the page, never instead of it.
 
 **Before/after is on the card (CORE-247).** Every handover, full or light, states what changed as text: `beforeAfter` rows, or the `before` + `after` shorthand, or `added` for a new element. `build.mjs` refuses without it and puts the lines into the board comment, so Łukasz reads them on the ticket without opening the page.
 
 **Spend one pass, not five (CORE-247).** Every extra command in the handover re-reads the whole context. Render once, after the push; publish at most twice (the page, then the page with its own URL); `build.mjs` warns from the third render on. Take before/after screenshots once and look at each at most once. CI: one background `node infrastructure/scripts/ci-wait.mjs --branch <b> --sha <sha>` per push (the post-push hook prints it); never poll `gh run` or `ci-status` in a loop and never start a second wait for the same commit.
 
 **TDD is the first rule of every Artifact (Łukasz, 2026-09-28, CORE-44).** The acceptance criteria become failing tests before the code, `verify` mirrors them, and `testCoverageMap` points at them. Anything a test settles is **not** a question for Łukasz: decide it, prove it with the test, and list it in `defaults`.
+
+**Merge gate before handover (CORE-291).** Run `/code-review` on the branch diff and fix its findings before the push. Then list the open code-scanning alerts (`gh api "repos/lukasz512/NeoSleep/code-scanning/alerts?state=open" --jq '.[] | "\(.number) \(.rule.id) \(.most_recent_instance.location.path)"'`) in the Artifact; any new alert on a file this branch touched is fixed or named in "Needs your decision". Never dismiss an alert without a written reason.
 
 ## Step 1 — Write the content JSON (the only judgment part)
 
@@ -61,7 +63,7 @@ Save it to the session scratchpad (not the repo), for example `<scratchpad>/arti
   "verifyNote": "Where the evidence is (e.g. 'the deny tests fail on the old code').",
   "rollback": "Only when a plain revert isn't enough (migration, partner state, secrets) — else derived.",
   "hoisting": "platform",
-  "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],
+  "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],  // the light handover also stores it on the board card as ac_map (status pass), CORE-329
   "visualComparison": "Only when UI changed: what before/after evidence exists."
 }
 ```

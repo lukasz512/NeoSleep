@@ -37,9 +37,22 @@
       >
         <VIcon icon="mdi-checkbox-marked-outline" size="14" aria-hidden="true" />{{ progress.done }}/{{ progress.total }}
       </span>
-      <span v-if="!dense && (git || held || noArtifact || verify)" class="work-card__marks">
+      <span v-if="!dense && (git || held || noArtifact || verify || acProgress || missingTests.length)" class="work-card__marks">
         <span v-if="git" class="work-card__git" :class="{ 'work-card__git--alert': alert }" data-testid="work-card-git">
           <VIcon :icon="GIT_ICONS[git]" size="14" aria-hidden="true" />{{ t(`workBoard.git.${git}`) }}
+        </span>
+        <span
+          v-if="acProgress"
+          class="work-card__git"
+          :class="{ 'work-card__git--alert': acProgress.failing > 0 }"
+          data-testid="work-card-ac-map"
+        >
+          <VIcon icon="mdi-clipboard-check-outline" size="14" aria-hidden="true" />{{
+            t("workBoard.acMap.progress", { tested: acProgress.tested, total: acProgress.total })
+          }}
+        </span>
+        <span v-if="missingTests.length" class="work-card__git work-card__git--alert" data-testid="work-card-missing-tests">
+          <VIcon icon="mdi-alert-outline" size="14" aria-hidden="true" />{{ t("workBoard.acMap.missingShort", { n: missingTests.length }) }}
         </span>
         <span v-if="verify" class="work-card__git" :class="{ 'work-card__git--alert': verify === 'fail' }" data-testid="work-card-verify">
           <VIcon :icon="VERIFY_ICONS[verify]" size="14" aria-hidden="true" />{{ t(`workBoard.verify.${verify}`) }}
@@ -148,6 +161,7 @@ import {
   isStale,
   missingArtifact,
   outOfStep,
+  acMapProgress,
   shownLabels,
 } from "../../composables/useWorkBoard";
 import WorkLabelChip from "./WorkLabelChip.vue";
@@ -179,6 +193,10 @@ const progress = computed(() => checklistProgress(props.item.done_when));
 const git = computed(() => gitMarker(props.item));
 /** The post-landing test result (CORE-277); null when never verified. */
 const verify = computed(() => verifyMarker(props.item));
+/** How many ACs have a test (CORE-329); null when the ticket has no map. */
+const acProgress = computed(() => acMapProgress(props.item.ac_map));
+/** ACs with no test while the ticket is in review or verifying. */
+const missingTests = computed(() => props.item.missing_tests ?? []);
 /** Status and git disagree; the marker turns into a warning. */
 const alert = computed(() => outOfStep(props.item));
 const held = computed(() => props.item.status === "needs_review" && props.item.labels.includes(HOLD_LABEL));

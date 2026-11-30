@@ -1371,6 +1371,7 @@ describe("platform work board", () => {
   describe("verify stage (CORE-277)", () => {
     const SHA = "b".repeat(40);
     const RUN = "https://github.com/lukasz512/neoSLEEP/actions/runs/277";
+    const RUN2 = "https://github.com/lukasz512/neoSLEEP/actions/runs/300";
     const RESULTS = [
       {
         ac: "Card shows a badge",
@@ -1416,6 +1417,11 @@ describe("platform work board", () => {
       return as(request(app).post(`${BASE}/items/${key}/verify-result`)).send(
         body,
       );
+    }
+    /** A fix ticket needs the same check to fail in two different runs (CORE-300 D4). */
+    async function failTwice(key: string) {
+      await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+      return postResult(key, { state: "fail", run_url: RUN2, results: RESULTS });
     }
 
     it("a Needs Review ticket that reaches dev moves to Verifying, pending, with an event and a comment", async () => {
@@ -1478,11 +1484,55 @@ describe("platform work board", () => {
       );
     });
 
-    it("fail keeps the original in Needs Review marked fail and creates one fix ticket in Approved", async () => {
-      const key = await landed("Fails");
+    it("the first failed run keeps the ticket in Verifying and creates no fix ticket (CORE-300 D4)", async () => {
+      const key = await landed("Fails once");
       const res = await postResult(key, {
         state: "fail",
         run_url: RUN,
+        results: RESULTS,
+      });
+      expect(res.status).toBe(200);
+      const { item, events } = await read(key);
+      expect(item).toMatchObject({
+        status: "verifying",
+        verify_state: "pending",
+        verify_failures: 1,
+        fix_item: null,
+        verify_run_url: RUN,
+      });
+      expect(item.verify_results).toHaveLength(2);
+      expect(
+        events.some((e: { body: string | null }) =>
+          e.body?.includes("runs once more"),
+        ),
+      ).toBe(true);
+      // The same run reported again is not a second failure.
+      await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+      expect((await read(key)).item).toMatchObject({
+        status: "verifying",
+        verify_failures: 1,
+        fix_item: null,
+      });
+    });
+
+    it("a pass after one failed run clears the failure count and opens no fix ticket (CORE-300 D4)", async () => {
+      const key = await landed("Flaky once");
+      await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+      await postResult(key, { state: "pass", run_url: RUN2, results: [] });
+      expect((await read(key)).item).toMatchObject({
+        status: "needs_review",
+        verify_state: "pass",
+        verify_failures: 0,
+        fix_item: null,
+      });
+    });
+
+    it("the second failed run marks the ticket fail and creates one fix ticket in Approved", async () => {
+      const key = await landed("Fails");
+      await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+      const res = await postResult(key, {
+        state: "fail",
+        run_url: RUN2,
         results: RESULTS,
       });
       expect(res.status).toBe(200);
@@ -1497,9 +1547,145 @@ describe("platform work board", () => {
       expect(fix.priority).toBeGreaterThan(0);
       expect(fix.done_when).toBeTruthy();
       expect(fix.problem).toContain(key);
-      // Repeating the result does not create a second fix ticket.
-      await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+      // A re-run that fails again reuses the fix ticket.
+      await admin(request(app).post(`${BASE}/items/${key}/verify`));
+      await failTwice(key);
       expect((await read(key)).item.fix_item).toBe(item.fix_item);
+    });
+
+    describe("voiding a run (CORE-300 D1)", () => {
+      const voidRun = (
+        run: unknown,
+        as: (r: request.Test) => request.Test = asAgent,
+      ) =>
+        as(request(app).post(`${BASE}/verify-runs/void`)).send({
+          run_url: run,
+        });
+
+      it("clears the mark and cancels the untouched fix ticket", async () => {
+        const run = `${RUN2}-void-a`;
+        const key = await landed("Falsely failed");
+        await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+        await postResult(key, { state: "fail", run_url: run, results: RESULTS });
+        const fixKey = (await read(key)).item.fix_item as string;
+
+        const res = await voidRun(run);
+        expect(res.status).toBe(200);
+        expect(res.body.voided).toEqual([key]);
+        expect(res.body.canceled).toEqual([fixKey]);
+        expect(res.body.kept).toEqual([]);
+
+        const { item, events } = await read(key);
+        expect(item).toMatchObject({
+          status: "needs_review",
+          verify_state: null,
+          verify_run_url: null,
+          verify_results: null,
+          verify_checked_at: null,
+          verify_failures: 0,
+          fix_item: null,
+        });
+        expect(item.links.some((l: { url: string }) => l.url === run)).toBe(
+          false,
+        );
+        expect(
+          events.some((e: { body: string | null }) =>
+            e.body?.includes("voided"),
+          ),
+        ).toBe(true);
+        const fix = await read(fixKey);
+        expect(fix.item.status).toBe("canceled");
+        expect(
+          fix.events.some((e: { body: string | null }) =>
+            e.body?.includes("voided"),
+          ),
+        ).toBe(true);
+        // The next git report queues the ticket for a real verification again.
+        const again = await asAgent(request(app).post(`${BASE}/git-state`)).send(
+          { items: [{ key, state: "dev", sha: SHA }], verify: true },
+        );
+        expect(again.body.verifying).toContain(key);
+        // Voiding twice finds nothing.
+        expect((await voidRun(run)).body.voided).toEqual([]);
+      });
+
+      it("keeps a fix ticket somebody already works on", async () => {
+        const run = `${RUN2}-void-b`;
+        const key = await landed("Fix in progress");
+        await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+        await postResult(key, { state: "fail", run_url: run, results: RESULTS });
+        const fixKey = (await read(key)).item.fix_item as string;
+        await admin(request(app).patch(`${BASE}/items/${fixKey}`)).send({
+          status: "building",
+        });
+
+        const res = await voidRun(run);
+        expect(res.body.canceled).toEqual([]);
+        expect(res.body.kept).toEqual([fixKey]);
+        expect((await read(fixKey)).item.status).toBe("building");
+        expect((await read(key)).item).toMatchObject({
+          verify_state: null,
+          fix_item: null,
+        });
+      });
+
+      it("a closed ticket only loses the mark; a ticket still in Verifying keeps waiting", async () => {
+        const run = `${RUN2}-void-c`;
+        const closed = await landed("Closed with a false mark");
+        await postResult(closed, {
+          state: "fail",
+          run_url: RUN,
+          results: RESULTS,
+        });
+        await postResult(closed, {
+          state: "fail",
+          run_url: run,
+          results: RESULTS,
+        });
+        await admin(request(app).patch(`${BASE}/items/${closed}`)).send({
+          status: "done",
+        });
+        const waiting = await landed("Failed once in the bad run");
+        await postResult(waiting, {
+          state: "fail",
+          run_url: run,
+          results: RESULTS,
+        });
+
+        const res = await voidRun(run);
+        expect(res.body.voided.sort()).toEqual([closed, waiting].sort());
+        expect((await read(closed)).item).toMatchObject({
+          status: "done",
+          verify_state: null,
+          fix_item: null,
+        });
+        expect((await read(waiting)).item).toMatchObject({
+          status: "verifying",
+          verify_state: "pending",
+          verify_failures: 0,
+          verify_run_url: null,
+        });
+      });
+
+      it("is for the agent and people, not sessions, and needs an https run url", async () => {
+        expect((await voidRun("nope")).status).toBe(400);
+        expect((await voidRun(`${RUN2}-void-d`, admin)).status).toBe(200);
+        const issued = await admin(
+          request(app).post(`${BASE}/session-tokens`),
+        ).send({ name: `QA void ${SUFFIX}` });
+        try {
+          const res = await request(app)
+            .post(`${BASE}/verify-runs/void`)
+            .set("X-Session-Token", issued.body.token as string)
+            .send({ run_url: RUN });
+          expect(res.status).toBe(403);
+        } finally {
+          await getDb().query(
+            "DELETE FROM platform.work_session_token WHERE name LIKE $1",
+            [`%${SUFFIX}`],
+          );
+        }
+      });
     });
 
     it("a result needs a ticket in Verifying and a valid body", async () => {
@@ -1537,7 +1723,7 @@ describe("platform work board", () => {
 
     it("a person re-runs verification; the agent cannot", async () => {
       const key = await landed("Re-run me");
-      await postResult(key, { state: "fail", run_url: RUN, results: RESULTS });
+      await failTwice(key);
       expect(
         (await asAgent(request(app).post(`${BASE}/items/${key}/verify`)))
           .status,
@@ -1648,13 +1834,70 @@ describe("platform work board", () => {
       ).toBe(200);
     });
 
+    it("a before/after is stored on the card and never stands in for the artifact link (CORE-300 D3, CORE-278)", async () => {
+      const mk = async () =>
+        (await create({ title: "Hand over with text", status: "building" }))
+          .body.item.key as string;
+      const ci = {
+        kind: "ci",
+        url: "https://github.com/lukasz512/neoSLEEP/actions/runs/10",
+        state: "passed",
+      };
+      const artifact = {
+        kind: "artifact",
+        url: "https://claude.ai/artifact/ba",
+      };
+      const move = (key: string, body: Record<string, unknown>) =>
+        asAgent(request(app).patch(`${BASE}/items/${key}`)).send({
+          status: "needs_review",
+          ...body,
+        });
+      const a = await mk();
+      // The text alone, or with only the ci link, does not replace the Artifact page.
+      expect(
+        (await move(a, { before_after: "- polls CI → one wait" })).status,
+      ).toBe(400);
+      expect(
+        (
+          await move(a, {
+            add_links: [ci],
+            before_after: "- polls CI → one wait",
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (await move(a, { add_links: [artifact, ci], before_after: "   " }))
+          .status,
+      ).toBe(400);
+      expect(
+        (
+          await move(a, {
+            add_links: [artifact, ci],
+            before_after: "x".repeat(2001),
+          })
+        ).status,
+      ).toBe(400);
+      const ok = await move(a, {
+        add_links: [artifact, ci],
+        before_after: "- polls CI → one wait",
+      });
+      expect(ok.status).toBe(200);
+      expect(ok.body.item).toMatchObject({
+        status: "needs_review",
+        before_after: "- polls CI → one wait",
+      });
+      const { events } = await read(a);
+      expect(
+        events.some(
+          (e: { kind: string; body: string | null }) =>
+            e.kind === "edit" && e.body?.includes("before_after"),
+        ),
+      ).toBe(true);
+    });
+
     it("close skips a ticket whose verification failed", async () => {
       const failed = await landed("Red on prod");
-      await postResult(failed, {
-        state: "fail",
-        run_url: RUN,
-        results: RESULTS,
-      });
+      await failTwice(failed);
       const green = await landed("Green on prod");
       await postResult(green, { state: "pass", run_url: RUN, results: [] });
       const res = await asAgent(request(app).post(`${BASE}/git-state`)).send({
@@ -1681,6 +1924,171 @@ describe("platform work board", () => {
           (i: { status: string }) => i.status === "verifying",
         ),
       ).toBe(true);
+    });
+  });
+
+  describe("ac_map on tickets (CORE-329)", () => {
+    const SHA = "c".repeat(40);
+    const RUN = "https://github.com/lukasz512/neoSLEEP/actions/runs/329";
+    const admin = (req: request.Test) =>
+      req.set("Authorization", platformAdmin.auth);
+    const MAP = [
+      {
+        ac: "Card shows the tests",
+        tests: [
+          {
+            name: "shows AC chip",
+            file: "WorkItemCard.spec.ts:12",
+            status: "unknown",
+          },
+        ],
+      },
+      { ac: "Dialog lists the tests", tests: [] },
+    ];
+
+    async function read(key: string) {
+      return (await admin(request(app).get(`${BASE}/items/${key}`))).body.item;
+    }
+    async function inReview(title: string): Promise<string> {
+      const created = await create({ title, status: "needs_review" });
+      return created.body.item.key as string;
+    }
+    function patch(key: string, body: Record<string, unknown>) {
+      return admin(request(app).patch(`${BASE}/items/${key}`)).send(body);
+    }
+    async function landOnDev(key: string) {
+      await asAgent(request(app).post(`${BASE}/git-state`)).send({
+        items: [{ key, state: "dev", sha: SHA }],
+        verify: true,
+      });
+    }
+
+    it("@CORE-329 AC2 stores the map sent with a move to Needs Review", async () => {
+      const key = await inReview("Stores map");
+      const res = await patch(key, { ac_map: MAP });
+      expect(res.status).toBe(200);
+      expect((await read(key)).ac_map).toEqual(MAP);
+    });
+
+    it("@CORE-329 AC2 an agent may set ac_map", async () => {
+      const key = await inReview("Agent map");
+      const res = await asAgent(
+        request(app).patch(`${BASE}/items/${key}`),
+      ).send({ ac_map: MAP });
+      expect(res.status).toBe(200);
+      expect((await read(key)).ac_map).toEqual(MAP);
+    });
+
+    it("@CORE-329 AC2 rejects a malformed map with 400 and the field", async () => {
+      const key = await inReview("Bad map");
+      for (const bad of [
+        "nope",
+        [{ ac: "", tests: [] }],
+        [{ ac: "x", tests: "y" }],
+        [{ ac: "x", tests: [{ name: "a", file: "b", status: "maybe" }] }],
+        Array.from({ length: 51 }, (_, i) => ({ ac: `a${i}`, tests: [] })),
+      ]) {
+        const res = await patch(key, { ac_map: bad });
+        expect(res.status).toBe(400);
+        expect(res.body.field).toBe("ac_map");
+      }
+    });
+
+    it("@CORE-329 AC3 normalizes legacy marker strings to the new shape", async () => {
+      const key = await inReview("Legacy marker");
+      const res = await patch(key, {
+        ac_map: [{ ac: "Old", tests: ["a/b.spec.ts:7"] }],
+      });
+      expect(res.status).toBe(200);
+      expect((await read(key)).ac_map).toEqual([
+        {
+          ac: "Old",
+          tests: [
+            {
+              name: "a/b.spec.ts:7",
+              file: "a/b.spec.ts:7",
+              status: "unknown",
+            },
+          ],
+        },
+      ]);
+    });
+
+    it("@CORE-329 AC3 derives the map from verify_results when ac_map is empty", async () => {
+      const key = await inReview("Legacy verify");
+      await landOnDev(key);
+      await asAgent(
+        request(app).post(`${BASE}/items/${key}/verify-result`),
+      ).send({
+        state: "pass",
+        run_url: RUN,
+        results: [{ ac: "Legacy AC", test: "t.spec › works", status: "pass" }],
+      });
+      expect((await read(key)).ac_map).toEqual([
+        {
+          ac: "Legacy AC",
+          tests: [
+            { name: "t.spec › works", file: "t.spec › works", status: "pass" },
+          ],
+        },
+      ]);
+    });
+
+    it("@CORE-329 AC4 verify-result writes per-test status, including skipped", async () => {
+      const key = await inReview("Per test");
+      await patch(key, {
+        ac_map: [
+          { ac: "A1", tests: [{ name: "t1", file: "f1", status: "unknown" }] },
+          { ac: "A2", tests: [{ name: "t2", file: "f2", status: "unknown" }] },
+        ],
+      });
+      await landOnDev(key);
+      const res = await asAgent(
+        request(app).post(`${BASE}/items/${key}/verify-result`),
+      ).send({
+        state: "fail",
+        run_url: RUN,
+        results: [
+          { ac: "A1", test: "t1", status: "pass" },
+          { ac: "A2", test: "t2", status: "skipped" },
+        ],
+      });
+      expect(res.status).toBe(200);
+      const map = (await read(key)).ac_map as {
+        tests: { status: string }[];
+      }[];
+      expect(map[0]!.tests[0]!.status).toBe("pass");
+      expect(map[1]!.tests[0]!.status).toBe("skipped");
+    });
+
+    it("@CORE-329 AC1 AC7 migration 072 added a nullable JSONB ac_map column (read from the real DB)", async () => {
+      const { rows } = await getDb().query<{
+        data_type: string;
+        is_nullable: string;
+      }>(
+        `SELECT data_type, is_nullable FROM information_schema.columns
+          WHERE table_schema = 'platform' AND table_name = 'work_item' AND column_name = 'ac_map'`,
+      );
+      expect(rows).toEqual([{ data_type: "jsonb", is_nullable: "YES" }]);
+    });
+
+    it("@CORE-329 AC5 flags an AC without tests as missing_tests in review", async () => {
+      const key = await inReview("Missing tests");
+      await patch(key, { ac_map: MAP });
+      expect((await read(key)).missing_tests).toEqual([
+        "Dialog lists the tests",
+      ]);
+    });
+
+    it("@CORE-329 AC5 does not flag a fully tested ticket or one outside review", async () => {
+      const full = await inReview("Fully tested");
+      await patch(full, { ac_map: [MAP[0]] });
+      expect((await read(full)).missing_tests).toEqual([]);
+      const building = (
+        await create({ title: "Still building", status: "building" })
+      ).body.item.key as string;
+      await patch(building, { ac_map: MAP });
+      expect((await read(building)).missing_tests).toEqual([]);
     });
   });
 

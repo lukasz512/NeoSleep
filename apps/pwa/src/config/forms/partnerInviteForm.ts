@@ -1,6 +1,7 @@
 import type { FormFieldDef } from "../../types/formField";
 import { emailField } from "./identityFields";
 import { licenseNumberFields } from "./licenseNumberFields";
+import { LANGUAGE_OPTIONS } from "./localeFields";
 
 /**
  * "Invite to collaborate" confirmation form — shown before sending a doctor-
@@ -28,6 +29,15 @@ export const partnerInviteFormFields: FormFieldDef[] = [
     cols: 6,
   },
   emailField(),
+  {
+    // CORE-313: language of this one invite mail; the host view preselects the lead's country default.
+    key: "language",
+    type: "select",
+    labelKey: "app.clinical.email.language",
+    options: LANGUAGE_OPTIONS,
+    required: true,
+    cols: 6,
+  },
   // Optional here — prefilled from the lead when known; the doctor confirms or
   // enters it on the registration page, where it's required (NEO-51).
   ...licenseNumberFields({ nestUnder: "national_ids" }),

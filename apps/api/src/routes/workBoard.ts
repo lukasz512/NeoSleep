@@ -43,7 +43,12 @@ import {
   listWorkTeams,
   parseWorkItemKey,
   recordWorkVerifyResult,
+  presentWorkItem,
+  AC_TEST_STATUSES,
+  type WorkAcEntry,
+  type AcTestStatus,
   requeueWorkVerify,
+  voidWorkVerifyRun,
   revokeSessionToken,
   WorkVerifyConflictError,
   type WorkVerifyResult,
@@ -108,7 +113,14 @@ export const AGENT_MOVES: Readonly<
   building: ["needs_review", "approved"],
 };
 
-const AGENT_FIELDS = new Set(["status", "add_links", "branch"]);
+const AGENT_FIELDS = new Set([
+  "status",
+  "add_links",
+  "branch",
+  "before_after",
+  "ac_map",
+]);
+const BEFORE_AFTER_MAX = 2000;
 
 /**
  * A session picks work up (Building) and hands it over (Needs Review); closed work stays closed.
@@ -487,7 +499,9 @@ workBoardRouter.get(
         : null;
     if (actorOf(res).kind !== "human")
       statuses = (statuses ?? [...WORK_STATUSES]).filter((s) => s !== "triage");
-    res.json({ items: await listWorkItems({ team, statuses }) });
+    res.json({
+      items: (await listWorkItems({ team, statuses })).map(presentWorkItem),
+    });
   }),
 );
 
@@ -505,7 +519,11 @@ workBoardRouter.get(
       listWorkItemEvents(item.id),
       listWorkAttachments(item.id),
     ]);
-    res.json({ item, events, attachments: attachments.map(publicAttachment) });
+    res.json({
+      item: presentWorkItem(item),
+      events,
+      attachments: attachments.map(publicAttachment),
+    });
   }),
 );
 
@@ -574,7 +592,7 @@ workBoardRouter.post(
       },
       actor,
     );
-    res.status(201).json({ item });
+    res.status(201).json({ item: presentWorkItem(item) });
   }),
 );
 
@@ -683,14 +701,63 @@ function verifyResultsValue(raw: unknown): WorkVerifyResult[] {
       typeof test !== "string" ||
       !test.trim() ||
       test.length > 500 ||
-      (status !== "pass" && status !== "fail")
+      (status !== "pass" && status !== "fail" && status !== "skipped")
     ) {
       throw new ValidationError(
-        "each result needs { ac, test, status: pass|fail }",
+        "each result needs { ac, test, status: pass|fail|skipped }",
         "results",
       );
     }
     return { ac: ac.trim(), test: test.trim(), status };
+  });
+}
+
+const MAX_AC_ENTRIES = 50;
+const MAX_TESTS_PER_AC = 20;
+const AC_TEXT_MAX = 500;
+
+function acText(value: unknown): string | null {
+  return typeof value === "string" &&
+    value.trim() &&
+    value.length <= AC_TEXT_MAX
+    ? value.trim()
+    : null;
+}
+
+/** Validates an AC → tests map; a bare "file:line" string stays valid as an unknown-status test (CORE-329). */
+function acMapValue(raw: unknown): WorkAcEntry[] | null {
+  if (raw === null) return null;
+  const bad = (): never => {
+    throw new ValidationError(
+      `ac_map must be at most ${MAX_AC_ENTRIES} { ac, tests: [{ name, file, status: ${AC_TEST_STATUSES.join("|")} }] }`,
+      "ac_map",
+    );
+  };
+  if (!Array.isArray(raw) || raw.length > MAX_AC_ENTRIES) return bad();
+  return raw.map((entry) => {
+    const ac = acText(field(entry, "ac"));
+    const tests = field(entry, "tests");
+    if (!ac || !Array.isArray(tests) || tests.length > MAX_TESTS_PER_AC)
+      return bad();
+    return {
+      ac,
+      tests: tests.map((t) => {
+        if (typeof t === "string") {
+          const s = acText(t);
+          return s ? { name: s, file: s, status: "unknown" as const } : bad();
+        }
+        const name = acText(field(t, "name"));
+        const file = acText(field(t, "file"));
+        const status = field(t, "status");
+        if (
+          !name ||
+          !file ||
+          !AC_TEST_STATUSES.includes(status as AcTestStatus)
+        )
+          return bad();
+        return { name, file, status: status as AcTestStatus };
+      }),
+    };
   });
 }
 
@@ -712,7 +779,7 @@ workBoardRouter.post(
     const key = `${team}-${number}`;
     const item = await requeueWorkVerify(team, number, actor).catch(conflictOf);
     if (!item) throw new NotFoundError("Work item", key);
-    res.json({ item });
+    res.json({ item: presentWorkItem(item) });
   }),
 );
 
@@ -745,7 +812,28 @@ workBoardRouter.post(
       actor,
     ).catch(conflictOf);
     if (!item) throw new NotFoundError("Work item", key);
-    res.json({ item });
+    res.json({ item: presentWorkItem(item) });
+  }),
+);
+
+// POST /api/v1/platform/work/verify-runs/void { run_url } — takes back everything one verification
+// run reported (CORE-300 D1): marks, results, the run link, and the fix tickets nobody has touched.
+// For people and the agent (board-verify.mjs --void); a session cannot cancel tickets.
+workBoardRouter.post(
+  "/platform/work/verify-runs/void",
+  asyncHandler(async (req, res) => {
+    const actor = actorOf(res);
+    if (actor.kind === "session")
+      throw new ForbiddenError("A session cannot void a verification run");
+    const runUrl = field(req.body, "run_url");
+    if (
+      typeof runUrl !== "string" ||
+      !/^https:\/\/\S+$/.test(runUrl) ||
+      runUrl.length > 500
+    ) {
+      throw new ValidationError("run_url must be an https URL", "run_url");
+    }
+    res.json(await voidWorkVerifyRun(runUrl, actor));
   }),
 );
 
@@ -830,6 +918,18 @@ workBoardRouter.patch(
       }
       patch.branch = body.branch as string | null;
     }
+    if (hasField(body, "before_after")) {
+      const text =
+        typeof body.before_after === "string" ? body.before_after.trim() : "";
+      if (!text || text.length > BEFORE_AFTER_MAX) {
+        throw new ValidationError(
+          `before_after must be 1 to ${BEFORE_AFTER_MAX} characters of text`,
+          "before_after",
+        );
+      }
+      patch.before_after = text;
+    }
+    if (hasField(body, "ac_map")) patch.ac_map = acMapValue(body.ac_map);
     if (hasField(body, "status")) patch.status = statusValue(body.status);
     if (hasField(body, "add_links"))
       patch.add_links = linksValue(body.add_links);
@@ -877,6 +977,8 @@ workBoardRouter.patch(
             );
           }
           if (patch.status === "needs_review") {
+            // Every task ships the full Artifact (CORE-278); the card's before_after text is an
+            // addition to the page, never a replacement for it.
             const links = [...current.links, ...(patch.add_links ?? [])];
             if (
               !links.some((l) => l.kind === "artifact") ||
@@ -908,7 +1010,7 @@ workBoardRouter.patch(
       },
     );
     if (!item) throw new NotFoundError("Work item", key);
-    res.json({ item });
+    res.json({ item: presentWorkItem(item) });
   }),
 );
 

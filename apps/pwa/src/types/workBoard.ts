@@ -82,6 +82,25 @@ export interface WorkItem {
   verify_results: WorkVerifyResult[] | null;
   /** Key of the fix ticket a failed run created. */
   fix_item: string | null;
+  /** What changed, one line per element, written at the handover (CORE-300). Optional: older fixtures and API builds lack it. */
+  before_after?: string | null;
+  /** Acceptance criteria with the tests that prove them (CORE-329). Optional: older API builds lack it. */
+  ac_map?: WorkAcEntry[] | null;
+  /** ACs without any test while the ticket is in review or verifying (CORE-329). */
+  missing_tests?: string[];
+}
+
+export type WorkAcTestStatus = "pass" | "fail" | "skipped" | "unknown";
+
+export interface WorkAcTest {
+  name: string;
+  file: string;
+  status: WorkAcTestStatus;
+}
+
+export interface WorkAcEntry {
+  ac: string;
+  tests: WorkAcTest[];
 }
 
 export type WorkGitState = "none" | "dev" | "prod";

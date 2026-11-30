@@ -78,6 +78,16 @@ describe("AppointmentDialog (NEO-34)", () => {
     expect(notify).toHaveBeenCalledWith("Appointment booked", "success", undefined, expect.objectContaining({ icon: "nav-appointments" }));
   });
 
+  it("CORE-313: shows the mail language picker preselected from the patient and sends it with the booking", async () => {
+    apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [{ id: "doc-1", name: "Dra. Ruiz" }] }));
+    await open("admin", { patient: { ...PATIENT, language: "mx" } });
+    expect(byTestId("email-language")).not.toBeNull();
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, 201, SAVED));
+    byTestId("appointment-submit")!.click();
+    await flushPromises();
+    expect(lastPostBody().language).toBe("mx");
+  });
+
   it("books in the clinic's wall-clock time: shows and sends 10:00 for an MX clinic, whatever the device zone (CORE-120)", async () => {
     apiFetch.mockImplementation(async (path: string) =>
       path.startsWith("/api/v1/appointments/booking-zone")

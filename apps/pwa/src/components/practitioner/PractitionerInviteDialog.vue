@@ -6,6 +6,12 @@
     @update:model-value="emit('update:modelValue', $event)"
     @close="emit('update:modelValue', false)"
   >
+    <template #header-extra>
+      <div class="invite__language" data-testid="invite-email-header-slot">
+        <EmailLanguageSelect v-model="mailLanguage" />
+      </div>
+    </template>
+
     <div class="invite">
       <p class="invite__intro">{{ t("user.hcp.invite.intro") }}</p>
 
@@ -56,6 +62,7 @@ import { useI18n } from "vue-i18n";
 import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
 import EmailStatusChip from "../EmailStatusChip.vue";
+import EmailLanguageSelect from "../questionnaire/EmailLanguageSelect.vue";
 import { apiFetch } from "../../composables/useApi";
 import type { EmailSendStatus } from "../../composables/usePatientChecklist";
 
@@ -80,6 +87,8 @@ const props = defineProps<{
   practitionerId: string;
   /** True when an invite was already sent (status "invited"). */
   isResend: boolean;
+  /** NEO-272: the doctor's own language; the picker starts here and can change for one send. */
+  language: string;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [open: boolean];
@@ -88,6 +97,7 @@ const emit = defineEmits<{
 }>();
 const { t, locale } = useI18n();
 
+const mailLanguage = ref(props.language);
 const sends = ref<InviteSend[]>([]);
 const loadFailed = ref(false);
 const sending = ref(false);
@@ -148,6 +158,8 @@ async function onSend() {
   try {
     const res = await apiFetch(`/api/v1/practitioner/${props.practitionerId}/activate`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language: mailLanguage.value }),
       handleErrors: false,
     });
     if (res.ok) {
@@ -172,8 +184,10 @@ async function onSend() {
 watch(
   () => props.modelValue,
   (open) => {
-    if (open) void load();
-    else stopTimer();
+    if (open) {
+      mailLanguage.value = props.language;
+      void load();
+    } else stopTimer();
   },
   { immediate: true }
 );
@@ -185,6 +199,9 @@ onBeforeUnmount(stopTimer);
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.invite__language {
+  padding: 4px 24px 0;
 }
 .invite__intro {
   margin: 0;

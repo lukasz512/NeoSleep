@@ -185,5 +185,16 @@ describe("HCPDetailView — invite/resend status handling", () => {
 
     await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith("/api/v1/practitioner/hcp-1/email-sends", expect.anything()));
     expect(apiFetch).not.toHaveBeenCalledWith("/api/v1/practitioner/hcp-1/activate", expect.anything());
+    await vi.waitFor(() => expect(document.querySelector("[data-testid=invite-send]")).not.toBeNull());
+    (document.querySelector("[data-testid=invite-send]") as HTMLElement).click();
+
+    await vi.waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/practitioner/hcp-1/activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        handleErrors: false,
+        body: expect.stringMatching(/^\{"language":"(en|pl|mx)"\}$/),
+      }),
+    );
   });
 });

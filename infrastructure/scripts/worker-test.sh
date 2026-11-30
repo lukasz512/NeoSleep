@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # infrastructure/scripts/worker-test.sh
-# Pulls a linear-worker-produced branch into a dedicated git worktree
+# Pulls a board-worker-produced branch into a dedicated git worktree
 # (sibling to this repo, one per branch), installs deps, builds the rep
 # app, and opens the worktree in VSCode — so changes can be tested locally
 # before merging, without touching the main working tree.

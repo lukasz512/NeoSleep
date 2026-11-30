@@ -43,7 +43,7 @@ const SEND = {
 
 async function mountDialog() {
   const w = mount(PractitionerInviteDialog, {
-    props: { modelValue: true, practitionerId: "p1", isResend: true },
+    props: { modelValue: true, practitionerId: "p1", isResend: true, language: "pl" },
     global: {
       plugins: [
         createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives }),
@@ -89,7 +89,7 @@ describe("PractitionerInviteDialog", () => {
     await flushPromises();
     await nextTick();
 
-    expect(apiFetchMock).toHaveBeenLastCalledWith("/api/v1/practitioner/p1/activate", expect.objectContaining({ method: "POST" }));
+    expect(apiFetchMock).toHaveBeenLastCalledWith("/api/v1/practitioner/p1/activate", expect.objectContaining({ method: "POST", body: JSON.stringify({ language: "pl" }) }));
     expect(document.querySelector('[data-testid="invite-cooldown"]')?.textContent).toContain("2:00");
     expect(document.querySelector<HTMLButtonElement>('[data-testid="invite-send"]')?.disabled).toBe(true);
   });

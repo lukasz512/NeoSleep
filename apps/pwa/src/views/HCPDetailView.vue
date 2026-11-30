@@ -9,6 +9,7 @@
       v-model="showInviteDialog"
       :practitioner-id="hcp.id"
       :is-resend="hcp.status === 'invited'"
+      :language="hcp.language || languageForCountry(authStore.user?.region)"
       @sent="onInviteSent"
     />
     <FormRenderer
@@ -244,6 +245,7 @@ import { useEntitySubmit } from "../composables/useEntitySubmit";
 import { useAsyncAction } from "../composables/useAsyncAction";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
+import { languageForCountry } from "../config/forms/localeFields";
 import AppConfirmDialog from "../components/AppConfirmDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppAvatar from "../components/AppAvatar.vue";
