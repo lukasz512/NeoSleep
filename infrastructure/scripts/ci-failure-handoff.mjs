@@ -7,7 +7,7 @@
 //      the worker sees the `<!-- ci-autofix -->` comment and runs CI-fix mode; once
 //      .claude/ci-autofix.json's maxFixAttempts is used up it goes to `needs_review` (a
 //      human decides). A session branch (worktree-*) only gets the comment: the live
-//      session's quality-gate.sh owns that fix loop. CORE-188: the board, not Linear.
+//      session's quality-gate.sh owns that fix loop.
 //
 // env: BRANCH, SHA, GITHUB_REPOSITORY, GH_TOKEN (gh CLI), BOARD_API_URL + BOARD_AGENT_TOKEN
 // (optional — without them only the PR is told, with a workflow warning).
