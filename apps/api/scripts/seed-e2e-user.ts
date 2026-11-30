@@ -18,6 +18,7 @@ import type { PoolClient } from "pg";
 import { withTenant, insertStaffUser } from "../src/db.js";
 import { insertPractitioner } from "../src/db/practitioner.js";
 import { insertPatient } from "../src/db/patient.js";
+import { ensurePartnerDocumentsReady } from "../src/testing/partnerDocumentsFixture.js";
 import { assertLocalDatabase, requireE2EPassword } from "./e2e-seed-guard.js";
 
 export const E2E_USER_EMAIL = "e2e-auth@neosleepcare.com";
@@ -66,8 +67,18 @@ async function seed(): Promise<void> {
     // NEO-273: a doctor still to be invited; each run starts with an empty send log and no cooldown.
     const inviteeId =
       (await idByEmail(client, "practitioner", E2E_INVITEE_EMAIL)) ??
-      (await insertPractitioner(client, { first_name: "Ivan", last_name: "E2E Invitee", email: E2E_INVITEE_EMAIL, status: "pending_approval" })).id;
+      (await insertPractitioner(client, { first_name: "Ivan", last_name: "E2E Invitee", email: E2E_INVITEE_EMAIL, status: "pending_approval", country_code: "MX" })).id;
     await client.query(`UPDATE practitioner SET status = 'pending_approval' WHERE id = $1`, [inviteeId]);
+    // Activation needs a PL/MX jurisdiction and approved partner documents (created only if none exist).
+    await client.query(
+      `UPDATE identities SET country_code = 'MX' FROM practitioner WHERE practitioner.identity_id = identities.id AND practitioner.id = $1`,
+      [inviteeId],
+    );
+    const adminUser = await client.query<{ id: string }>(
+      `SELECT users.id FROM users JOIN identities ON identities.id = users.identity_id WHERE identities.email = $1`,
+      [E2E_ADMIN_EMAIL],
+    );
+    await ensurePartnerDocumentsReady(client, adminUser.rows[0].id);
     await client.query(`DELETE FROM email_send WHERE recipient_type = 'practitioner' AND recipient_id = $1`, [inviteeId]);
     const patientId =
       (await idByEmail(client, "patient", E2E_PATIENT_EMAIL)) ??
