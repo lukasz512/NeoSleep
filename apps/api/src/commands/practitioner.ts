@@ -23,6 +23,8 @@ import { assertTerritoryWriteAccess } from "../middleware/requireScope.js";
 import { ConvertLeadCommand } from "./lead.js";
 import { localeForCountry, SUPPORTED_LANGUAGES } from "../utils/patientEmailLocale.js";
 import { sendPartnerInviteEmail } from "../mailer.js";
+import { insertEmailSend } from "../db/emailSend.js";
+import { maskEmail } from "../utils/maskEmail.js";
 import { DEFAULT_FRONTEND_ORIGIN } from "../utils/frontendOrigin.js";
 import { hashToken } from "../utils/hashToken.js";
 import { normalizeNationalIds } from "../utils/nationalIds.js";
@@ -357,7 +359,7 @@ export async function ActivatePractitionerCommand(
     });
 
     const registerLink = `${frontendOrigin}/partner-register?token=${encodeURIComponent(token)}`;
-    await sendPartnerInviteEmail(
+    const sentId = await sendPartnerInviteEmail(
       practitioner.email,
       registerLink,
       {
@@ -367,8 +369,17 @@ export async function ActivatePractitionerCommand(
         language: localeForCountry(jurisdiction),
         region: jurisdiction,
       },
-      { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email }
+      { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email },
+      { tenant: ctx.slug, kind: "partner_invite" }
     );
+    await insertEmailSend(ctx.client, {
+      recipientKind: "practitioner",
+      recipientId: practitioner.id,
+      sentBy: ctx.user.id,
+      kind: "partner_invite",
+      sentToMasked: maskEmail(practitioner.email),
+      providerMessageId: sentId,
+    });
 
     await updatePractitionerStatus(ctx.client, id, "invited");
   }

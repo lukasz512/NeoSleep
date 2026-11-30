@@ -201,6 +201,9 @@
           <template #documents>
             <EntityDocumentsPanel :endpoint="`/api/v1/practitioner/${hcp.id}/documents`" />
           </template>
+          <template #emails>
+            <PractitionerEmailsPanel :practitioner-id="hcp.id" />
+          </template>
           <template #history>
             <EntityHistoryPanel :endpoint="`/api/v1/practitioner/${hcp.id}/history`" />
           </template>
@@ -250,6 +253,7 @@ import RelatedEntityPanel from "../components/RelatedEntityPanel.vue";
 import EntityDocumentsPanel from "../components/EntityDocumentsPanel.vue";
 import PatientNotesPanel from "../components/patient/PatientNotesPanel.vue";
 import PractitionerClinicsPanel from "../components/practitioner/PractitionerClinicsPanel.vue";
+import PractitionerEmailsPanel from "../components/practitioner/PractitionerEmailsPanel.vue";
 import type { OrganizationAffiliation } from "../types/practitionerOrganization";
 import { useConfigStore } from "../stores/config";
 import { hcpFormFields, hcpFormDerive, resolveOrganizationIdForSubmit } from "../config/forms/hcpForm";
@@ -305,6 +309,7 @@ const hcpTabs = [
   { value: "notes", labelKey: "user.hcp.detail.tabs.notes" },
   { value: "relatedPatients", labelKey: "user.hcp.detail.tabs.relatedPatients" },
   { value: "documents", labelKey: "user.hcp.detail.tabs.documents" },
+  { value: "emails", labelKey: "user.hcp.detail.tabs.emails" },
   { value: "history", labelKey: "user.hcp.detail.tabs.history" },
 ];
 const activeTab = ref((route.query.tab as string) || "details");

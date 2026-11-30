@@ -32,7 +32,7 @@ import { AppError, NotFoundError, ValidationError } from "../errors.js";
 import { sendQuestionnaireLinkEmail, sendPatientSignedCopyEmail, sendEmailSentConfirmation } from "../mailer.js";
 import { getUserById } from "../db/users.js";
 import { isPatientEmailHeldByAnother } from "../db/identityEmail.js";
-import { insertPatientEmailSend } from "../db/patientEmailSend.js";
+import { insertPatientEmailSend, findEmailSendIdForLink, recordEmailClick, type EmailClickDevice } from "../db/emailSend.js";
 import { maskEmail } from "../utils/maskEmail.js";
 import { patientEmailLocale, resolveSendLanguage } from "../utils/patientEmailLocale.js";
 import { PRIVACY_NOTICE_URL } from "../env.js";
@@ -446,10 +446,14 @@ export async function GetPublicQuestionnaireQuery(client: PoolClient, token: str
  * answers 204). The lookup stamps opened_at too, so a blocked ping costs
  * nothing but speed.
  */
-export async function MarkPublicQuestionnaireOpenedCommand(client: PoolClient, token: string): Promise<void> {
+export async function MarkPublicQuestionnaireOpenedCommand(client: PoolClient, token: string, device?: EmailClickDevice): Promise<void> {
   if (!validTokenShape(token)) return;
   const request = await getUsableQuestionnaireRequestByHash(client, hashToken(token), { forUpdate: false });
-  if (request) await markQuestionnaireRequestOpened(client, request.id);
+  if (!request) return;
+  await markQuestionnaireRequestOpened(client, request.id);
+  // NEO-280: the page also opens from a doctor's QR with no email; then there is no row and nothing is recorded.
+  const emailSendId = device ? await findEmailSendIdForLink(client, { questionnaireRequestId: request.id }) : null;
+  if (emailSendId && device) await recordEmailClick(client, emailSendId, device);
 }
 
 /**

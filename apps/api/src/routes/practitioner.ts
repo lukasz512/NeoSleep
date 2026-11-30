@@ -12,6 +12,7 @@ import {
   SetPractitionerOrganizationPrimaryCommand,
 } from "../commands/practitionerOrganization.js";
 import { GetPractitionerListQuery, GetPractitionerByIdQuery } from "../queries/practitioner.js";
+import { GetPractitionerEmailSendsQuery } from "../queries/emailSend.js";
 import { GetHistoryForPractitionerQuery } from "../queries/auditLog.js";
 import { GetPractitionerDocumentsQuery, GetPractitionerDocumentDownloadUrlQuery } from "../queries/entityDocuments.js";
 import { ValidationError } from "../errors.js";
@@ -56,6 +57,24 @@ practitionerRouter.get(
       });
     });
     res.json(result);
+  })
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/practitioner/:id/email-sends — emails sent to this doctor (NEO-280)
+// ---------------------------------------------------------------------------
+practitionerRouter.get(
+  "/practitioner/:id/email-sends",
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = routeParam(req, "id")?.trim();
+    if (!id) throw new ValidationError("Missing practitioner id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const sends = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return GetPractitionerEmailSendsQuery(ctx, id);
+    });
+    res.json(sends);
   })
 );
 

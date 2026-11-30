@@ -49,16 +49,7 @@
 
       <section class="send-email__history" :aria-label="t('app.clinical.email.history')">
         <h3 class="send-email__label">{{ t("app.clinical.email.history") }}</h3>
-        <p v-if="!sends.length" class="send-email__muted">{{ t("app.clinical.email.historyEmpty") }}</p>
-        <ul v-else class="send-email__list">
-          <li v-for="send in sends" :key="send.id" class="send-email__row" :data-testid="`send-email-row-${send.status}`">
-            <span class="send-email__row-what">{{ t(`app.clinical.email.kind.${send.kind}`) }} · {{ send.sent_to_masked }}</span>
-            <span class="send-email__row-when">{{ formatDateTime(send.created_at) }}</span>
-            <span class="send-email__status" :class="`send-email__status--${tone(send.status)}`" :title="send.status_detail ?? undefined">
-              {{ t(`app.clinical.email.status.${send.status}`) }}
-            </span>
-          </li>
-        </ul>
+        <EmailSendList :sends="sends" :format-date-time="formatDateTime" recipient="patient" />
       </section>
     </form>
 
@@ -88,7 +79,8 @@ import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
 import AppIcon from "../AppIcon.vue";
 import EmailLanguageSelect from "./EmailLanguageSelect.vue";
-import type { ChecklistItem, EmailSend, EmailSendStatus } from "../../composables/usePatientChecklist";
+import EmailSendList from "../email/EmailSendList.vue";
+import type { ChecklistItem, EmailSend } from "../../composables/usePatientChecklist";
 
 /**
  * "Send by email" (NEO-192, NEO-162 stage 1): the doctor picks which of the
@@ -147,13 +139,6 @@ function onSubmit() {
   emit("send", { items: [...selected.value], copyToMe: copyToMe.value, language: mailLanguage.value });
 }
 
-function tone(status: EmailSendStatus): "ok" | "warn" | "bad" | "neutral" {
-  if (status === "delivered") return "ok";
-  if (status === "delayed") return "warn";
-  if (status === "sent") return "neutral";
-  return "bad";
-}
-
 </script>
 
 <style scoped>
@@ -204,49 +189,5 @@ function tone(status: EmailSendStatus): "ok" | "warn" | "bad" | "neutral" {
 .send-email__history {
   border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
   padding-top: 12px;
-}
-.send-email__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.send-email__row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: "what status" "when status";
-  column-gap: 12px;
-  font-size: 0.875rem;
-}
-.send-email__row-what {
-  grid-area: what;
-}
-.send-email__row-when {
-  grid-area: when;
-  font-size: 0.75rem;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-}
-.send-email__status {
-  grid-area: status;
-  align-self: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: rgba(var(--v-theme-on-surface), 0.08);
-}
-.send-email__status--ok {
-  background: rgba(var(--v-theme-success), 0.14);
-  color: rgb(var(--v-theme-success));
-}
-.send-email__status--warn {
-  background: rgba(var(--v-theme-warning), 0.16);
-  color: rgb(var(--v-theme-warning));
-}
-.send-email__status--bad {
-  background: rgba(var(--v-theme-error), 0.14);
-  color: rgb(var(--v-theme-error));
 }
 </style>

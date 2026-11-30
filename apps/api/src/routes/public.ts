@@ -26,6 +26,7 @@ import {
 import { DownloadPublicDocumentCommand } from "../commands/historiaClinicaEmail.js";
 import { ValidationError } from "../errors.js";
 import { routeParam } from "./utils.js";
+import { parseUserAgent } from "../utils/parseUserAgent.js";
 
 /**
  * Public, unauthenticated endpoints — no session/TenantContext, see
@@ -107,7 +108,7 @@ publicRouter.post(
   asyncHandler(async (req: Request, res: Response) => {
     const token = typeof req.body === "string" ? req.body.trim() : bodyToken(req);
     const slug = tenantSlugFromHost(req.hostname);
-    await withTenant(slug, (client) => MarkPublicQuestionnaireOpenedCommand(client, token));
+    await withTenant(slug, (client) => MarkPublicQuestionnaireOpenedCommand(client, token, parseUserAgent(req.get("user-agent"))));
     res.status(204).end();
   })
 );
@@ -147,7 +148,7 @@ publicRouter.post(
   publicQuestionnaireReadLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     const slug = tenantSlugFromHost(req.hostname);
-    const document = await withTenant(slug, (client) => DownloadPublicDocumentCommand(client, bodyToken(req)));
+    const document = await withTenant(slug, (client) => DownloadPublicDocumentCommand(client, bodyToken(req), parseUserAgent(req.get("user-agent"))));
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${document.filename.replace(/[^A-Za-z0-9._-]/g, "_")}"`);
     res.send(Buffer.from(document.bytes));

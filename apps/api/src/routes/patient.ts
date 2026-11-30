@@ -29,7 +29,7 @@ import {
 import { SendHistoriaClinicaEmailCommand } from "../commands/historiaClinicaEmail.js";
 import { AuditHealthDataReadCommand } from "../commands/healthDataReadAudit.js";
 import { resolveFrontendOrigin } from "../utils/frontendOrigin.js";
-import { GetPatientEmailSendsQuery } from "../queries/patientEmailSend.js";
+import { GetPatientEmailSendsQuery } from "../queries/emailSend.js";
 import { ValidationError } from "../errors.js";
 import { parsePaginationParams, toFilterArray, routeParam } from "./utils.js";
 

@@ -11,8 +11,8 @@ const SECRET_KEY = vi.hoisted(() => {
 });
 
 import { app } from "../server.js";
-import { withTenant, insertPatient, insertStaffUser } from "../db.js";
-import { insertPatientEmailSend } from "../db/patientEmailSend.js";
+import { withTenant, insertPatient, insertStaffUser, insertPractitioner } from "../db.js";
+import { insertPatientEmailSend, insertEmailSend, recordEmailClick, findEmailSendIdForLink, deleteEmailClicksOlderThan } from "../db/emailSend.js";
 import { getWebhookEvent } from "../db/webhookEvent.js";
 import { verifyResendWebhook, ResendWebhookNotConfiguredError } from "../mailer.js";
 import { signAuthToken } from "../utils/jwt.js";
@@ -69,7 +69,7 @@ async function sentEmail(): Promise<{ patientId: string; messageId: string }> {
 async function statusOf(messageId: string): Promise<{ status: string; status_detail: string | null }> {
   return withTenant(TENANT_SLUG, async (client) => {
     const { rows } = await client.query<{ status: string; status_detail: string | null }>(
-      "SELECT status, status_detail FROM patient_email_send WHERE provider_message_id = $1",
+      "SELECT status, status_detail FROM email_send WHERE provider_message_id = $1",
       [messageId]
     );
     return rows[0]!;
@@ -130,8 +130,20 @@ describe("POST /webhooks/resend", () => {
     expect((await post(event("email.delivered", messageId, {}, null))).body.outcome).toBe("no_tenant");
     expect((await post(event("email.delivered", messageId, {}, "no_such_tenant"))).body.outcome).toBe("no_tenant");
     expect((await post(event("email.delivered", `re_${randomUUID()}`))).body.outcome).toBe("unknown_email");
-    expect((await post(event("email.opened", messageId))).body.outcome).toBe("ignored_event");
+    expect((await post(event("email.received", messageId))).body.outcome).toBe("ignored_event");
     expect((await statusOf(messageId)).status).toBe("sent");
+  });
+
+  it("raises the status on open and click, and a later 'delivered' never lowers it (NEO-280)", async () => {
+    const { messageId } = await sentEmail();
+    expect((await post(event("email.opened", messageId))).body.outcome).toBe("applied");
+    expect((await statusOf(messageId)).status).toBe("opened");
+    expect((await post(event("email.delivered", messageId))).body.outcome).toBe("stale");
+    expect((await statusOf(messageId)).status).toBe("opened");
+    expect((await post(event("email.clicked", messageId))).body.outcome).toBe("applied");
+    expect((await statusOf(messageId)).status).toBe("clicked");
+    expect((await post(event("email.opened", messageId))).body.outcome).toBe("stale");
+    expect((await statusOf(messageId)).status).toBe("clicked");
   });
 
   it("stores the raw event first and applies a repeated delivery once (CORE-213)", async () => {
@@ -183,5 +195,76 @@ describe("GET /patient/:id/email-sends", () => {
     const { patientId } = await sentEmail();
     const res = await request(app).get(`/api/v1/patient/${patientId}/email-sends`).set("Authorization", await staffAuth("rep"));
     expect(res.status).toBe(403);
+  });
+});
+
+describe("GET /practitioner/:id/email-sends (NEO-280)", () => {
+  async function sentToDoctor(): Promise<{ practitionerId: string; messageId: string }> {
+    return withTenant(TENANT_SLUG, async (client) => {
+      const doc = await insertPractitioner(client, { first_name: "Doc", last_name: `Mail-${suffix()}`, email: `qa-doc-${suffix()}@example.mx` });
+      const messageId = `re_${randomUUID()}`;
+      await insertEmailSend(client, { recipientKind: "practitioner", recipientId: doc.id, sentBy: null, kind: "partner_invite", sentToMasked: "d***@example.mx", providerMessageId: messageId });
+      return { practitionerId: doc.id, messageId };
+    });
+  }
+
+  it("lists a doctor's emails with status, masked, without the provider id", async () => {
+    const { practitionerId, messageId } = await sentToDoctor();
+    await post(event("email.delivered", messageId));
+    const res = await request(app).get(`/api/v1/practitioner/${practitionerId}/email-sends`).set("Authorization", await staffAuth("admin"));
+    expect(res.status).toBe(200);
+    expect(res.body.sends).toHaveLength(1);
+    expect(res.body.sends[0]).toMatchObject({ kind: "partner_invite", sent_to_masked: "d***@example.mx", status: "delivered", click_count: 0, last_click: null });
+    expect(res.body.sends[0]).not.toHaveProperty("provider_message_id");
+  });
+
+  it("requires a login", async () => {
+    const { practitionerId } = await sentToDoctor();
+    expect((await request(app).get(`/api/v1/practitioner/${practitionerId}/email-sends`)).status).toBe(401);
+  });
+});
+
+describe("email clicks (NEO-280)", () => {
+  it("records the parsed device, raises the status to clicked and exposes the last click", async () => {
+    const { patientId, messageId } = await sentEmail();
+    await post(event("email.delivered", messageId));
+    await withTenant(TENANT_SLUG, async (client) => {
+      const { rows } = await client.query<{ id: string }>("SELECT id FROM email_send WHERE provider_message_id = $1", [messageId]);
+      await recordEmailClick(client, rows[0]!.id, { device_type: "mobile", browser: "Safari", browser_version: "18", os: "iOS", os_version: "18" });
+    });
+    expect((await statusOf(messageId)).status).toBe("clicked");
+    const res = await request(app).get(`/api/v1/patient/${patientId}/email-sends`).set("Authorization", await staffAuth("admin"));
+    expect(res.body.sends[0].click_count).toBe(1);
+    expect(res.body.sends[0].last_click).toMatchObject({ device_type: "mobile", browser: "Safari", os: "iOS", os_version: "18" });
+    expect(Object.keys(res.body.sends[0].last_click).sort()).toEqual(["browser", "browser_version", "clicked_at", "device_type", "os", "os_version"]);
+  });
+
+  it("stores no IP or raw user agent column", async () => {
+    const cols = await withTenant(TENANT_SLUG, async (client) => {
+      const { rows } = await client.query<{ column_name: string }>(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'email_click'"
+      );
+      return rows.map((r) => r.column_name);
+    });
+    expect(cols.some((c) => /ip|user_agent|ua$/i.test(c))).toBe(false);
+  });
+
+  it("finds the newest send for a questionnaire request", async () => {
+    const found = await withTenant(TENANT_SLUG, async (client) => findEmailSendIdForLink(client, { questionnaireRequestId: randomUUID() }));
+    expect(found).toBeNull();
+  });
+
+  it("retention deletes only clicks older than the cutoff", async () => {
+    const { messageId } = await sentEmail();
+    const deleted = await withTenant(TENANT_SLUG, async (client) => {
+      const { rows } = await client.query<{ id: string }>("SELECT id FROM email_send WHERE provider_message_id = $1", [messageId]);
+      const device = { device_type: "desktop" as const, browser: "Chrome", browser_version: "130", os: "macOS", os_version: "14" };
+      await recordEmailClick(client, rows[0]!.id, device, new Date("2020-01-01"));
+      await recordEmailClick(client, rows[0]!.id, device, new Date());
+      await deleteEmailClicksOlderThan(client, new Date("2021-01-01"));
+      const left = await client.query("SELECT 1 FROM email_click WHERE email_send_id = $1", [rows[0]!.id]);
+      return left.rowCount;
+    });
+    expect(deleted).toBe(1);
   });
 });
