@@ -40,7 +40,8 @@ test("@CORE-329 AC6 the board dialog shows the AC → tests map and the missing-
   expect(patched.ok()).toBeTruthy();
 
   await page.goto(`/platform/board?item=${key}`);
-  await expect(page.getByTestId("work-item-ac-map")).toBeVisible();
+  // A full reload re-runs the session refresh and loads the board before the dialog opens; give CI the same 20 s as the other slow-load specs.
+  await expect(page.getByTestId("work-item-ac-map")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("work-item-ac-test").first()).toHaveAttribute("data-status", "pass");
   await expect(page.getByTestId("work-item-missing-tests")).toBeVisible();
 });
