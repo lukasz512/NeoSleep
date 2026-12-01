@@ -45,10 +45,16 @@ test("@NEO-273 AC1 AC2 AC3 sending an invite shows it in the log, then the send 
 });
 
 test("@NEO-280 AC8 the doctor's email log survives a reload and shows the delivery status chip", async ({ page }) => {
+  // A cold Vite dev server compiles the doctor page on first hit, and the reload below
+  // re-runs the session check against it: give both the same room as the warm-up.
+  test.setTimeout(90_000);
   await login(page);
   await page.goto(`/hcp/${inviteeId()}`);
+  const activate = page.getByRole("button", { name: /Training finished — activate|Resend invite/ });
+  await expect(activate).toBeVisible({ timeout: 45_000 });
   await page.reload();
-  await page.getByRole("button", { name: /Training finished — activate|Resend invite/ }).click();
+  await expect(activate).toBeVisible({ timeout: 45_000 });
+  await activate.click();
 
   // The invite sent by the previous test is read back from the database, with its status chip.
   const row = page.getByTestId("invite-row-sent");
