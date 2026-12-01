@@ -110,7 +110,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
-import { useRoute, useRouter, type LocationQuery } from "vue-router";
+import { useRoute } from "vue-router";
+import { useWorkBoardFilters } from "../composables/useWorkBoardFilters";
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import AppLoadingState from "../components/AppLoadingState.vue";
@@ -142,7 +143,7 @@ import {
   shownLabels,
   type WorkLabelLane,
 } from "../composables/useWorkBoard";
-import type { WorkBoardSort, WorkItem, WorkLabel, WorkLabelColor, WorkStatus, WorkTeam } from "../types/workBoard";
+import type { WorkItem, WorkLabel, WorkLabelColor, WorkStatus, WorkTeam } from "../types/workBoard";
 
 /**
  * Platform work board (CORE-177): every team's tickets (CORE + one key per client) as kanban
@@ -157,12 +158,7 @@ import type { WorkBoardSort, WorkItem, WorkLabel, WorkLabelColor, WorkStatus, Wo
 const REFRESH_MS = 60_000;
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 const { smAndDown } = useDisplay();
-
-function queryList(value: LocationQuery[string] | undefined): string[] {
-  return (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && v !== "");
-}
 
 interface BoardPrefs {
   dense: boolean;
@@ -193,13 +189,10 @@ const loadFailure = ref<unknown>(null);
 const teams = ref<WorkTeam[] | null>([]);
 const items = ref<WorkItem[]>([]);
 const labels = ref<WorkLabel[]>([]);
-const team = ref<string>(queryList(route.query.team)[0] ?? ALL_TEAMS);
 const query = ref<string | null>("");
 const creating = ref(false);
 /** Only tickets a Claude Code session created (label `session`, CORE-187). */
-const sessionsOnly = ref(route.query.sessions === "1");
-const selectedLabels = ref<string[]>(queryList(route.query.labels));
-const sort = ref<WorkBoardSort>(route.query.sort === "label" ? "label" : "priority");
+const { team, sessionsOnly, selectedLabels, sort, patchQuery } = useWorkBoardFilters();
 const dense = ref(prefs.dense);
 const densePhone = ref(prefs.densePhone);
 const collapsed = ref<string[]>(prefs.collapsed);
@@ -333,12 +326,12 @@ async function refresh(): Promise<void> {
 }
 
 function openItem(key: string): void {
-  void router.replace({ query: { ...route.query, item: key } });
+  patchQuery({ item: key });
 }
 
 function closeDialog(): void {
   creating.value = false;
-  void router.replace({ query: { ...route.query, item: undefined } });
+  patchQuery({ item: undefined });
 }
 
 function upsert(item: WorkItem): void {
@@ -395,18 +388,6 @@ function moveBy(key: string, step: -1 | 1): void {
   const next = item ? neighbourStatus(item.status, step) : null;
   if (next) void moveTo(key, next);
 }
-
-watch([team, selectedLabels, sessionsOnly, sort], () => {
-  void router.replace({
-    query: {
-      ...route.query,
-      team: team.value === ALL_TEAMS ? undefined : team.value,
-      labels: selectedLabels.value.length ? selectedLabels.value : undefined,
-      sessions: sessionsOnly.value ? "1" : undefined,
-      sort: sort.value === "label" ? "label" : undefined,
-    },
-  });
-});
 
 watch([dense, densePhone, collapsed], () => {
   try {

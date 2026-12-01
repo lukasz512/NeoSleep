@@ -665,7 +665,7 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     await wrapper.get("[data-testid='work-board-clear-filters']").trigger("click");
     await flushPromises();
     expect(has(wrapper, "work-card-CORE-3")).toBe(true);
-    expect(router.currentRoute.value.query.labels).toBeUndefined();
+    await vi.waitFor(() => expect(router.currentRoute.value.query.labels).toBeUndefined());
   });
 
   it("shows one status per screen under tabs with counts on a phone (r2 D3)", async () => {
