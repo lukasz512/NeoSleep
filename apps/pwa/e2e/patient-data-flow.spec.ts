@@ -77,17 +77,28 @@ test("@CORE-335 AC1 the mail language control in the appointment dialog is a ful
 
   const language = page.getByTestId("email-language");
   await expect(language).toBeVisible();
-  // The dialog scales in; measuring mid-animation shrinks every box by a few percent. Wait until the control is at full size.
-  await expect.poll(async () => (await language.boundingBox())?.height ?? 0, { timeout: 5000 }).toBeGreaterThanOrEqual(47);
-  const lang = await language.boundingBox();
-  const length = await page.getByTestId("appointment-duration").locator(".v-field").boundingBox();
-  const date = await page.getByTestId("appointment-start").boundingBox();
+  // The dialog scales in. Measure every control in ONE frame (one evaluate) and only once the scale has settled at 1,
+  // otherwise each box is read at a different moment of the animation and the widths differ by a few px.
+  const measure = () =>
+    page.evaluate(() => {
+      const rect = (selector: string) => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { y: b.y, width: b.width, height: b.height };
+      };
+      return {
+        lang: rect('[data-testid="email-language"]'),
+        length: rect('[data-testid="appointment-duration"] .v-field'),
+        date: rect('[data-testid="appointment-start"]'),
+      };
+    });
+  await expect.poll(async () => Math.abs(((await measure()).lang?.height ?? 0) - 48), { timeout: 5000 }).toBeLessThanOrEqual(0.05);
+  const { lang, length, date } = await measure();
   if (!lang || !length || !date) throw new Error("controls not laid out");
   // Same height as the Length select field, same width (full row), stacked (no col-6 split).
   expect(Math.abs(lang.height - length.height)).toBeLessThanOrEqual(1);
-  expect(Math.abs(lang.height - 48)).toBeLessThanOrEqual(1);
-  // 4px: the outlined select field and the button differ by a few px of border/gutter; a col-6 split would differ by ~half the row.
-  expect(Math.abs(lang.width - length.width)).toBeLessThanOrEqual(4);
-  expect(date.width).toBeLessThanOrEqual(lang.width + 2);
+  expect(Math.abs(lang.width - length.width)).toBeLessThanOrEqual(1);
+  expect(date.width).toBeLessThanOrEqual(lang.width + 1);
   expect(lang.y).toBeGreaterThan(length.y + length.height - 1);
 });
