@@ -17,7 +17,7 @@ import {
   type AppointmentEmailContext,
   type AppointmentPatientResponse,
 } from "../db.js";
-import { insertPatientEmailSend } from "../db/emailSend.js";
+import { insertPatientEmailSend } from "../db/patientEmailSend.js";
 import { AppError, ConflictError, ValidationError } from "../errors.js";
 import { clinicZoneLabel, formatAppointmentStart, sendAppointmentPatientEmail, type AppointmentEmailKind } from "../mailer.js";
 import { notify } from "../notifications/notify.js";

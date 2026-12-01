@@ -3,7 +3,8 @@ import type { TenantContext } from "../context/TenantContext.js";
 import { insertAuditLog } from "../db.js";
 import { insertFileAttachment, getFileAttachmentById } from "../db/fileAttachment.js";
 import { insertDocumentLink, getUsableDocumentLinkByHash, markDocumentLinkOpened, type DocumentLink } from "../db/documentLink.js";
-import { insertPatientEmailSend, findEmailSendIdForLink, recordEmailClick, type EmailClickDevice } from "../db/emailSend.js";
+import { insertPatientEmailSend } from "../db/patientEmailSend.js";
+import { recordEmailClickBestEffort, type EmailClickDevice } from "../db/emailSend.js";
 import { getPatientPdfContext } from "../db/patientPdfContext.js";
 import { GetPatientChecklistQuery } from "../queries/patientChecklist.js";
 import { uploadPartnerDocument, deletePartnerDocument, downloadPartnerDocument } from "../services/partnerDocuments.js";
@@ -148,7 +149,11 @@ export interface PublicDocument {
 }
 
 /** The patient's download through the emailed link (POST /public/document) — every download is counted and audited. */
-export async function DownloadPublicDocumentCommand(client: PoolClient, token: unknown, device?: EmailClickDevice): Promise<PublicDocument> {
+export async function DownloadPublicDocumentCommand(
+  client: PoolClient,
+  token: unknown,
+  device?: EmailClickDevice
+): Promise<PublicDocument> {
   if (!validTokenShape(token)) throw new DocumentLinkInvalidError();
   const link = await getUsableDocumentLinkByHash(client, hashToken(token));
   if (!link) throw new DocumentLinkInvalidError();
@@ -157,9 +162,8 @@ export async function DownloadPublicDocumentCommand(client: PoolClient, token: u
 
   const bytes = await downloadPartnerDocument(file.path);
   await markDocumentLinkOpened(client, link.id);
-  // NEO-280: the click is the strongest signal; only the parsed device is kept.
-  const emailSendId = await findEmailSendIdForLink(client, { documentLinkId: link.id });
-  if (emailSendId && device) await recordEmailClick(client, emailSendId, device);
+  // NEO-280: the first-party click signal, with parsed device facts only.
+  if (device) await recordEmailClickBestEffort(client, { documentLinkId: link.id }, device);
   await insertAuditLog(client, {
     user_id: null,
     action: "read",

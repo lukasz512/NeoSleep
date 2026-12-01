@@ -208,7 +208,7 @@ export async function InvitePractitionerCommand(
   // commands/practitioner.ts), since capacitation can easily take longer
   // than 7 days and a token minted now would expire unused. This is just a
   // holding "thank you for joining" email.
-  const sentId = await sendPartnerJoinThankYouEmail(
+  const thankYouMessageId = await sendPartnerJoinThankYouEmail(
     email,
     {
       title: lead.salutation,
@@ -218,15 +218,15 @@ export async function InvitePractitionerCommand(
       region: lead.region,
     },
     { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email },
-    { tenant: ctx.slug, kind: "partner_join_thank_you" }
+    { tenant: ctx.slug, kind: "partner_thank_you" }
   );
   await insertEmailSend(ctx.client, {
-    recipientKind: "practitioner",
+    recipientType: "practitioner",
     recipientId: practitioner.id,
     sentBy: ctx.user.id,
-    kind: "partner_join_thank_you",
+    kind: "partner_thank_you",
     sentToMasked: maskEmail(email),
-    providerMessageId: sentId,
+    providerMessageId: thankYouMessageId ?? null,
   });
 
   await insertAuditLog(ctx.client, {

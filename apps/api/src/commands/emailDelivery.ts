@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import type { WebhookEventPayload } from "resend";
 import { withTenant, getActiveTenantSlugs, tenantSlugFromHost } from "../db/tenant.js";
-import { applyEmailStatus, getEmailSendByMessageId, type EmailStatus } from "../db/emailSend.js";
+import { applyEmailStatus, getEmailSendByMessageId, type EmailSendStatus } from "../db/emailSend.js";
 import { notify } from "../notifications/notify.js";
 import { claimWebhookEvent, finishWebhookEvent } from "../db/webhookEvent.js";
 
@@ -11,18 +11,17 @@ import { claimWebhookEvent, finishWebhookEvent } from "../db/webhookEvent.js";
  * every tenant, so the tenant comes from the "tenant" tag the email was sent
  * with (mailer.ts EmailTags) and must be an active tenant (or the default one
  * this API serves) — a tag can't point the update at an arbitrary schema.
- * Emails without that tag (password reset …) have no row and are ignored.
+ * Emails without that tag (password reset, partner invites …) have no row
+ * and are ignored.
  *
- * NEO-280: opens are best effort (mail clients preload images, and many block
- * them), so "opened" only ever raises a row; a delivered row that never gets
- * one stays "delivered". The click that matters is captured first-party
- * (routes/public.ts), so Resend's own click event is not used for the device.
+ * Opens and clicks are ignored on purpose: patient emails carry no tracking.
  */
-const STATUS_BY_EVENT: Partial<Record<WebhookEventPayload["type"], EmailStatus>> = {
+const STATUS_BY_EVENT: Partial<Record<WebhookEventPayload["type"], EmailSendStatus>> = {
   "email.delivered": "delivered",
+  "email.delivery_delayed": "delayed",
+  // NEO-280: opens are best effort (a blocked pixel never arrives); the click is also captured first-party at the public route.
   "email.opened": "opened",
   "email.clicked": "clicked",
-  "email.delivery_delayed": "delayed",
   "email.bounced": "bounced",
   "email.failed": "failed",
   "email.suppressed": "suppressed",
@@ -54,7 +53,8 @@ async function applyToEmailSend(client: PoolClient, event: WebhookEventPayload, 
   if (!send) return "unknown_email";
   const at = new Date(event.created_at);
   const moved = await applyEmailStatus(client, emailId, status, statusDetail(event), Number.isNaN(at.getTime()) ? new Date() : at);
-  if (moved && status === "bounced" && send.recipient_kind === "patient") {
+  // The bounce alert (NEO-279) is for patient mails; other recipients are read from the log dialog.
+  if (moved && status === "bounced" && send.recipient_type === "patient") {
     await alertBounce(client, { id: send.id, patient_id: send.recipient_id, sent_by: send.sent_by });
   }
   return moved ? "applied" : "stale";

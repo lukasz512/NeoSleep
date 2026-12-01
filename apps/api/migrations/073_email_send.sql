@@ -1,73 +1,68 @@
 -- =============================================================================
--- Migration 071: unified email delivery log (NEO-280)
+-- Migration 071: one email send log for every recipient type (NEO-273)
 --
--- patient_email_send (patients only) becomes email_send, one log for every
--- recipient kind: patient, practitioner (doctor), user (staff).
---   - recipient_kind + recipient_id replace patient_id (no FK: the id points
---     into a different table per kind).
---   - document_link_id links a clicked document link back to its email.
---   - status gains 'opened' and 'clicked' (rank above 'delivered', see
---     EMAIL_STATUS_RANK in db/emailSend.ts).
---   - email_click: one row per click on an emailed link. Parsed device
---     type, browser and OS only. NO ip column and NO raw user agent, on
---     purpose (RODO / LFPDPPP data minimisation). Deleted after 12 months.
+-- email_send replaces patient_email_send (NEO-190) as the log of what the app
+-- emailed and what happened to it. The recipient is polymorphic
+-- (recipient_type + recipient_id) so a doctor invite, a thank-you, an account
+-- mail or a password reset share one table, one Resend webhook and one status
+-- chip in the UI. No health data, no full address, no link: kind, masked
+-- address, sender, Resend's message id, and the status the webhook moves
+-- forward (sent -> delayed -> delivered -> bounced | failed | suppressed ->
+-- complained).
 --
--- Existing rows are renamed in place, nothing is dropped.
+-- patient_email_send is copied in and then left in place, unused (scaffold
+-- tables are kept, never dropped).
+--
 -- Tenant-table change -> create_tenant_schema() regenerated at the bottom.
 --
--- ROLLBACK (manual, per tenant): DROP TABLE email_click; rename email_send back
---   to patient_email_send and recipient_id back to patient_id; drop the new
---   columns; re-run 065's create_tenant_schema() body.
+-- ROLLBACK (manual, per tenant): DROP TABLE email_send;
+--   and re-run 070's create_tenant_schema() body.
 -- =============================================================================
 
 DO $$
 DECLARE r RECORD;
 BEGIN
   FOR r IN SELECT db_schema FROM platform.tenants LOOP
-    IF to_regclass(format('%I.patient_email_send', r.db_schema)) IS NULL THEN
-      CONTINUE;
-    END IF;
-    EXECUTE format('ALTER TABLE %I.patient_email_send RENAME TO email_send', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send RENAME COLUMN patient_id TO recipient_id', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send DROP CONSTRAINT IF EXISTS patient_email_send_patient_id_fkey', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send RENAME CONSTRAINT patient_email_send_pkey TO email_send_pkey', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send RENAME CONSTRAINT patient_email_send_provider_message_id_key TO email_send_provider_message_id_key', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send RENAME CONSTRAINT patient_email_send_questionnaire_request_id_fkey TO email_send_questionnaire_request_id_fkey', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send RENAME CONSTRAINT patient_email_send_sent_by_fkey TO email_send_sent_by_fkey', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send RENAME CONSTRAINT patient_email_send_appointment_id_fkey TO email_send_appointment_id_fkey', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send ADD COLUMN IF NOT EXISTS recipient_kind text NOT NULL DEFAULT ''patient''', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send ADD COLUMN IF NOT EXISTS document_link_id uuid', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send ADD CONSTRAINT email_send_document_link_id_fkey FOREIGN KEY (document_link_id) REFERENCES %I.document_link(id) ON DELETE SET NULL', r.db_schema, r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send ADD CONSTRAINT email_send_recipient_kind_check CHECK (recipient_kind = ANY (ARRAY[''patient'',''practitioner'',''user'']))', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send DROP CONSTRAINT IF EXISTS patient_email_send_kind_check', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send ADD CONSTRAINT email_send_kind_check CHECK (kind = ANY (ARRAY[''questionnaire_link'',''signed_copy'',''appointment'',''document_link'',''partner_invite'',''partner_join_thank_you'',''account_created'']))', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send DROP CONSTRAINT IF EXISTS patient_email_send_status_check', r.db_schema);
-    EXECUTE format('ALTER TABLE %I.email_send ADD CONSTRAINT email_send_status_check CHECK (status = ANY (ARRAY[''sent'',''delayed'',''delivered'',''opened'',''clicked'',''bounced'',''failed'',''suppressed'',''complained'']))', r.db_schema);
-    EXECUTE format('DROP INDEX IF EXISTS %I.patient_email_send_patient_idx', r.db_schema);
-    EXECUTE format('CREATE INDEX IF NOT EXISTS email_send_recipient_idx ON %I.email_send (recipient_kind, recipient_id, created_at DESC)', r.db_schema);
-    EXECUTE format($t$CREATE TABLE IF NOT EXISTS %I.email_click (
-      id uuid DEFAULT gen_random_uuid() NOT NULL,
-      email_send_id uuid NOT NULL,
-      clicked_at timestamptz DEFAULT now() NOT NULL,
-      device_type text NOT NULL,
-      browser text,
-      browser_version text,
-      os text,
-      os_version text,
-      CONSTRAINT email_click_pkey PRIMARY KEY (id),
-      CONSTRAINT email_click_email_send_id_fkey FOREIGN KEY (email_send_id) REFERENCES %I.email_send(id) ON DELETE CASCADE,
-      CONSTRAINT email_click_device_type_check CHECK (device_type = ANY (ARRAY['mobile','tablet','desktop','unknown']))
-    )$t$, r.db_schema, r.db_schema);
-    EXECUTE format('CREATE INDEX IF NOT EXISTS email_click_send_idx ON %I.email_click (email_send_id, clicked_at DESC)', r.db_schema);
-    EXECUTE format('CREATE INDEX IF NOT EXISTS email_click_clicked_at_idx ON %I.email_click (clicked_at)', r.db_schema);
+    IF to_regclass(format('%I.patient_email_send', r.db_schema)) IS NULL THEN CONTINUE; END IF;
+
+    EXECUTE format($f$CREATE TABLE IF NOT EXISTS %1$I.email_send (
+      id                       UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+      recipient_type           TEXT        NOT NULL
+                                 CHECK (recipient_type IN ('patient', 'practitioner', 'user')),
+      recipient_id             UUID        NOT NULL,
+      sent_by                  UUID        REFERENCES %1$I.users(id) ON DELETE SET NULL,
+      kind                     TEXT        NOT NULL
+                                 CHECK (kind IN ('questionnaire_link', 'signed_copy', 'appointment', 'document_link',
+                                                 'partner_invite', 'partner_thank_you', 'account_created', 'password_reset')),
+      questionnaire_request_id UUID        REFERENCES %1$I.questionnaire_request(id) ON DELETE SET NULL,
+      appointment_id           UUID        REFERENCES %1$I.appointment(id) ON DELETE SET NULL,
+      sent_to_masked           TEXT        NOT NULL,
+      provider_message_id      TEXT        UNIQUE,
+      status                   TEXT        NOT NULL DEFAULT 'sent'
+                                 CHECK (status IN ('sent', 'delayed', 'delivered', 'bounced', 'failed', 'suppressed', 'complained')),
+      status_detail            TEXT,
+      status_at                TIMESTAMPTZ,
+      created_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+    )$f$, r.db_schema);
+
+    EXECUTE format('CREATE INDEX IF NOT EXISTS email_send_recipient_idx ON %I.email_send (recipient_type, recipient_id, kind, created_at DESC)', r.db_schema);
+
+    EXECUTE format($f$INSERT INTO %1$I.email_send
+        (id, recipient_type, recipient_id, sent_by, kind, questionnaire_request_id, appointment_id,
+         sent_to_masked, provider_message_id, status, status_detail, status_at, created_at)
+      SELECT id, 'patient', patient_id, sent_by, kind, questionnaire_request_id, appointment_id,
+             sent_to_masked, provider_message_id, status, status_detail, status_at, created_at
+        FROM %1$I.patient_email_send
+      ON CONFLICT (id) DO NOTHING$f$, r.db_schema);
   END LOOP;
 END $$;
 
 -- -----------------------------------------------------------------------------
--- create_tenant_schema() for tenants provisioned from now on — generated by
--- scripts/generate-create-tenant-schema.ts against a from-scratch postgres:15
--- with migrations 000-040 + 042-070 + 071 (part above) applied. Do not hand-edit; regenerate.
+-- create_tenant_schema() for tenants provisioned from now on, generated by
+-- scripts/generate-create-tenant-schema.ts against a from-scratch postgres:15.
+-- Do not hand-edit; regenerate.
 -- -----------------------------------------------------------------------------
+
 CREATE OR REPLACE FUNCTION create_tenant_schema(slug TEXT)
 RETURNS void
 LANGUAGE plpgsql
@@ -305,36 +300,23 @@ BEGIN
     CONSTRAINT efpia_disclosure_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'disclosed'::text, 'corrected'::text])))
 );$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS email_click (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    email_send_id uuid NOT NULL,
-    clicked_at timestamp with time zone DEFAULT now() NOT NULL,
-    device_type text NOT NULL,
-    browser text,
-    browser_version text,
-    os text,
-    os_version text,
-    CONSTRAINT email_click_device_type_check CHECK ((device_type = ANY (ARRAY['mobile'::text, 'tablet'::text, 'desktop'::text, 'unknown'::text])))
-);$tenant_ddl$;
-
   EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS email_send (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
+    recipient_type text NOT NULL,
     recipient_id uuid NOT NULL,
     sent_by uuid,
     kind text NOT NULL,
     questionnaire_request_id uuid,
+    appointment_id uuid,
     sent_to_masked text NOT NULL,
     provider_message_id text,
     status text DEFAULT 'sent'::text NOT NULL,
     status_detail text,
     status_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    appointment_id uuid,
-    recipient_kind text DEFAULT 'patient'::text NOT NULL,
-    document_link_id uuid,
-    CONSTRAINT email_send_kind_check CHECK ((kind = ANY (ARRAY['questionnaire_link'::text, 'signed_copy'::text, 'appointment'::text, 'document_link'::text, 'partner_invite'::text, 'partner_join_thank_you'::text, 'account_created'::text]))),
-    CONSTRAINT email_send_recipient_kind_check CHECK ((recipient_kind = ANY (ARRAY['patient'::text, 'practitioner'::text, 'user'::text]))),
-    CONSTRAINT email_send_status_check CHECK ((status = ANY (ARRAY['sent'::text, 'delayed'::text, 'delivered'::text, 'opened'::text, 'clicked'::text, 'bounced'::text, 'failed'::text, 'suppressed'::text, 'complained'::text])))
+    CONSTRAINT email_send_kind_check CHECK ((kind = ANY (ARRAY['questionnaire_link'::text, 'signed_copy'::text, 'appointment'::text, 'document_link'::text, 'partner_invite'::text, 'partner_thank_you'::text, 'account_created'::text, 'password_reset'::text]))),
+    CONSTRAINT email_send_recipient_type_check CHECK ((recipient_type = ANY (ARRAY['patient'::text, 'practitioner'::text, 'user'::text]))),
+    CONSTRAINT email_send_status_check CHECK ((status = ANY (ARRAY['sent'::text, 'delayed'::text, 'delivered'::text, 'bounced'::text, 'failed'::text, 'suppressed'::text, 'complained'::text])))
 );$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS encounter (
@@ -835,6 +817,23 @@ BEGIN
     height_cm numeric(4,1),
     CONSTRAINT patient_height_cm_check CHECK (((height_cm IS NULL) OR ((height_cm >= (100)::numeric) AND (height_cm <= (230)::numeric)))),
     CONSTRAINT patient_status_check CHECK ((status = ANY (ARRAY['active'::text, 'follow_up'::text, 'discharged'::text])))
+);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS patient_email_send (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    patient_id uuid NOT NULL,
+    sent_by uuid,
+    kind text NOT NULL,
+    questionnaire_request_id uuid,
+    sent_to_masked text NOT NULL,
+    provider_message_id text,
+    status text DEFAULT 'sent'::text NOT NULL,
+    status_detail text,
+    status_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    appointment_id uuid,
+    CONSTRAINT patient_email_send_kind_check CHECK ((kind = ANY (ARRAY['questionnaire_link'::text, 'signed_copy'::text, 'appointment'::text, 'document_link'::text]))),
+    CONSTRAINT patient_email_send_status_check CHECK ((status = ANY (ARRAY['sent'::text, 'delayed'::text, 'delivered'::text, 'bounced'::text, 'failed'::text, 'suppressed'::text, 'complained'::text])))
 );$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS patient_practitioner (
@@ -1514,19 +1513,13 @@ END) STORED,
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS document_link_patient_idx ON document_link USING btree (patient_id);$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS email_click_clicked_at_idx ON email_click USING btree (clicked_at);$tenant_ddl$;
-
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS email_click_send_idx ON email_click USING btree (email_send_id, clicked_at DESC);$tenant_ddl$;
-
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS email_send_recipient_idx ON email_send USING btree (recipient_kind, recipient_id, created_at DESC);$tenant_ddl$;
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS email_send_recipient_idx ON email_send USING btree (recipient_type, recipient_id, kind, created_at DESC);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS encounter_patient_patient_idx ON encounter_patient USING btree (patient_id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE UNIQUE INDEX IF NOT EXISTS identities_email_unique_not_shared ON identities USING btree (email) WHERE (NOT email_shared);$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS identity_name_search_idx ON identities USING gin (extensions.f_unaccent(lower(((first_name || ' '::text) || last_name))) extensions.gin_trgm_ops);$tenant_ddl$;
-
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS medical_history_questionnaire_patient_idxON medical_history_questionnaire USING btree (patient_id);$tenant_ddl$;
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS medical_history_questionnaire_patient_idx ON medical_history_questionnaire USING btree (patient_id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS medical_history_questionnaire_recorder_idx ON medical_history_questionnaire USING btree (recorded_by);$tenant_ddl$;
 
@@ -1814,9 +1807,9 @@ END) STORED,
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS oral_exam_recorder_idx ON oral_exam USING btree (recorded_by);$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS organization_name_search_idx ON organization USING gin (extensions.f_unaccent(lower(name)) extensions.gin_trgm_ops);$tenant_ddl$;
-
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS partner_sync_run_partner_started_idx ON partner_sync_run USING btree (partner, started_at DESC);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS patient_email_send_patient_idx ON patient_email_send USING btree (patient_id, created_at DESC);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS patient_practitioner_practitioner_idx ON patient_practitioner USING btree (practitioner_id);$tenant_ddl$;
 
@@ -1865,11 +1858,7 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE efpia_disclosure DROP CONSTRAINT IF EXISTS efpia_disclosure_practitioner_id_fkey;$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$ALTER TABLE email_click DROP CONSTRAINT IF EXISTS email_click_email_send_id_fkey;$tenant_ddl$;
-
   EXECUTE $tenant_ddl$ALTER TABLE email_send DROP CONSTRAINT IF EXISTS email_send_appointment_id_fkey;$tenant_ddl$;
-
-  EXECUTE $tenant_ddl$ALTER TABLE email_send DROP CONSTRAINT IF EXISTS email_send_document_link_id_fkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE email_send DROP CONSTRAINT IF EXISTS email_send_questionnaire_request_id_fkey;$tenant_ddl$;
 
@@ -1962,6 +1951,14 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE partner_transaction DROP CONSTRAINT IF EXISTS partner_transaction_partner_link_id_fkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE password_reset_tokens DROP CONSTRAINT IF EXISTS password_reset_tokens_user_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send DROP CONSTRAINT IF EXISTS patient_email_send_appointment_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send DROP CONSTRAINT IF EXISTS patient_email_send_patient_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send DROP CONSTRAINT IF EXISTS patient_email_send_questionnaire_request_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send DROP CONSTRAINT IF EXISTS patient_email_send_sent_by_fkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE patient DROP CONSTRAINT IF EXISTS patient_identity_id_fkey;$tenant_ddl$;
 
@@ -2149,8 +2146,6 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE efpia_disclosure DROP CONSTRAINT IF EXISTS efpia_disclosure_practitioner_id_year_key;$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$ALTER TABLE email_click DROP CONSTRAINT IF EXISTS email_click_pkey;$tenant_ddl$;
-
   EXECUTE $tenant_ddl$ALTER TABLE email_send DROP CONSTRAINT IF EXISTS email_send_pkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE email_send DROP CONSTRAINT IF EXISTS email_send_provider_message_id_key;$tenant_ddl$;
@@ -2232,6 +2227,10 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE partner_transaction DROP CONSTRAINT IF EXISTS partner_transaction_pkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE password_reset_tokens DROP CONSTRAINT IF EXISTS password_reset_tokens_pkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send DROP CONSTRAINT IF EXISTS patient_email_send_pkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send DROP CONSTRAINT IF EXISTS patient_email_send_provider_message_id_key;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE patient DROP CONSTRAINT IF EXISTS patient_google_sub_key;$tenant_ddl$;
 
@@ -2406,9 +2405,6 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE efpia_disclosure
     ADD CONSTRAINT efpia_disclosure_practitioner_id_year_key UNIQUE (practitioner_id, year);$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$ALTER TABLE email_click
-    ADD CONSTRAINT email_click_pkey PRIMARY KEY (id);$tenant_ddl$;
-
   EXECUTE $tenant_ddl$ALTER TABLE email_send
     ADD CONSTRAINT email_send_pkey PRIMARY KEY (id);$tenant_ddl$;
 
@@ -2531,6 +2527,12 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE password_reset_tokens
     ADD CONSTRAINT password_reset_tokens_pkey PRIMARY KEY (id);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send
+    ADD CONSTRAINT patient_email_send_pkey PRIMARY KEY (id);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send
+    ADD CONSTRAINT patient_email_send_provider_message_id_key UNIQUE (provider_message_id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE patient
     ADD CONSTRAINT patient_google_sub_key UNIQUE (google_sub);$tenant_ddl$;
@@ -2769,14 +2771,8 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE efpia_disclosure
     ADD CONSTRAINT efpia_disclosure_practitioner_id_fkey FOREIGN KEY (practitioner_id) REFERENCES practitioner(id) ON DELETE RESTRICT;$tenant_ddl$;
 
-  EXECUTE $tenant_ddl$ALTER TABLE email_click
-    ADD CONSTRAINT email_click_email_send_id_fkey FOREIGN KEY (email_send_id) REFERENCES email_send(id) ON DELETE CASCADE;$tenant_ddl$;
-
   EXECUTE $tenant_ddl$ALTER TABLE email_send
     ADD CONSTRAINT email_send_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointment(id) ON DELETE SET NULL;$tenant_ddl$;
-
-  EXECUTE $tenant_ddl$ALTER TABLE email_send
-    ADD CONSTRAINT email_send_document_link_id_fkey FOREIGN KEY (document_link_id) REFERENCES document_link(id) ON DELETE SET NULL;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE email_send
     ADD CONSTRAINT email_send_questionnaire_request_id_fkey FOREIGN KEY (questionnaire_request_id) REFERENCES questionnaire_request(id) ON DELETE SET NULL;$tenant_ddl$;
@@ -2915,6 +2911,18 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE password_reset_tokens
     ADD CONSTRAINT password_reset_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send
+    ADD CONSTRAINT patient_email_send_appointment_id_fkey FOREIGN KEY (appointment_id) REFERENCES appointment(id) ON DELETE SET NULL;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send
+    ADD CONSTRAINT patient_email_send_patient_id_fkey FOREIGN KEY (patient_id) REFERENCES patient(id) ON DELETE CASCADE;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send
+    ADD CONSTRAINT patient_email_send_questionnaire_request_id_fkey FOREIGN KEY (questionnaire_request_id) REFERENCES questionnaire_request(id) ON DELETE SET NULL;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE patient_email_send
+    ADD CONSTRAINT patient_email_send_sent_by_fkey FOREIGN KEY (sent_by) REFERENCES users(id) ON DELETE SET NULL;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE patient
     ADD CONSTRAINT patient_identity_id_fkey FOREIGN KEY (identity_id) REFERENCES identities(id) ON DELETE CASCADE;$tenant_ddl$;
@@ -3146,6 +3154,10 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE webauthn_credentials
     ADD CONSTRAINT webauthn_credentials_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS identity_name_search_idx ON identities USING gin (extensions.f_unaccent(lower(((first_name || ' '::text) || last_name))) extensions.gin_trgm_ops);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS organization_name_search_idx ON organization USING gin (extensions.f_unaccent(lower(name)) extensions.gin_trgm_ops);$tenant_ddl$;
 
 END;
 $$;

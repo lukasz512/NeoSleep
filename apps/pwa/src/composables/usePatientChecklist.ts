@@ -89,8 +89,28 @@ export interface ChecklistItem {
   actions: { qr: boolean; fill: "questionnaire" | "sleep_study" | null; form: ClinicalRecordKind | null; print: boolean; upload: boolean };
 }
 
-import type { EmailSend } from "./emailSend";
-export type { EmailSend, EmailSendStatus } from "./emailSend";
+export type EmailSendStatus = "sent" | "delayed" | "delivered" | "opened" | "clicked" | "bounced" | "failed" | "suppressed" | "complained";
+
+/** NEO-280: parsed device facts of the latest click; never a raw User-Agent or IP. */
+export interface EmailClickInfo {
+  clicked_at: string;
+  device_type: "mobile" | "tablet" | "desktop" | "unknown";
+  browser: string | null;
+  os: string | null;
+}
+
+/** One email the app sent this patient and what Resend reported about it (NEO-190). */
+export interface EmailSend {
+  id: string;
+  kind: "questionnaire_link" | "signed_copy";
+  sent_to_masked: string;
+  status: EmailSendStatus;
+  status_detail: string | null;
+  status_at: string | null;
+  created_at: string;
+  questionnaire_request_id: string | null;
+  last_click?: EmailClickInfo | null;
+}
 
 export interface PendingRequest {
   id: string;

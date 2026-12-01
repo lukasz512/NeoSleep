@@ -35,8 +35,8 @@ function item(key: string, status: ChecklistItem["status"]): ChecklistItem {
 }
 
 const SENDS: EmailSend[] = [
-  { id: "s1", kind: "questionnaire_link", sent_to_masked: "l***@example.mx", status: "bounced", status_detail: "Mailbox does not exist", status_at: null, created_at: "2026-09-29T10:00:00Z", questionnaire_request_id: null, click_count: 0, last_click: null },
-  { id: "s2", kind: "questionnaire_link", sent_to_masked: "l***@example.mx", status: "delivered", status_detail: null, status_at: null, created_at: "2026-09-28T10:00:00Z", questionnaire_request_id: null, click_count: 0, last_click: null },
+  { id: "s1", kind: "questionnaire_link", sent_to_masked: "l***@example.mx", status: "bounced", status_detail: "Mailbox does not exist", status_at: null, created_at: "2026-09-29T10:00:00Z", questionnaire_request_id: null },
+  { id: "s2", kind: "questionnaire_link", sent_to_masked: "l***@example.mx", status: "delivered", status_detail: null, status_at: null, created_at: "2026-09-28T10:00:00Z", questionnaire_request_id: null },
 ];
 
 async function mountDialog(props: Record<string, unknown> = {}) {

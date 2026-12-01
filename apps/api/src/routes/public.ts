@@ -23,10 +23,10 @@ import {
   OptOutPublicAppointmentCommand,
   type PublicAppointmentMeta,
 } from "../commands/appointmentPatient.js";
+import { parseUserAgent } from "../utils/parseUserAgent.js";
 import { DownloadPublicDocumentCommand } from "../commands/historiaClinicaEmail.js";
 import { ValidationError } from "../errors.js";
 import { routeParam } from "./utils.js";
-import { parseUserAgent } from "../utils/parseUserAgent.js";
 
 /**
  * Public, unauthenticated endpoints — no session/TenantContext, see

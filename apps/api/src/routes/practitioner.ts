@@ -12,10 +12,11 @@ import {
   SetPractitionerOrganizationPrimaryCommand,
 } from "../commands/practitionerOrganization.js";
 import { GetPractitionerListQuery, GetPractitionerByIdQuery } from "../queries/practitioner.js";
-import { GetPractitionerEmailSendsQuery } from "../queries/emailSend.js";
 import { GetHistoryForPractitionerQuery } from "../queries/auditLog.js";
 import { GetPractitionerDocumentsQuery, GetPractitionerDocumentDownloadUrlQuery } from "../queries/entityDocuments.js";
 import { ValidationError } from "../errors.js";
+import { recentSendStats, latestClicksFor, emailClickView } from "../db/emailSend.js";
+import { INVITE_COOLDOWN_SECONDS } from "../env.js";
 import { parsePaginationParams, toFilterArray, routeParam } from "./utils.js";
 
 /**
@@ -57,24 +58,6 @@ practitionerRouter.get(
       });
     });
     res.json(result);
-  })
-);
-
-// ---------------------------------------------------------------------------
-// GET /api/v1/practitioner/:id/email-sends — emails sent to this doctor (NEO-280)
-// ---------------------------------------------------------------------------
-practitionerRouter.get(
-  "/practitioner/:id/email-sends",
-  requireAuth,
-  asyncHandler(async (req: Request, res: Response) => {
-    const id = routeParam(req, "id")?.trim();
-    if (!id) throw new ValidationError("Missing practitioner id");
-    const slug = tenantSlugFromHost(req.hostname);
-    const sends = await withTenant(slug, async (client) => {
-      const ctx = await buildContext(req, client, slug);
-      return GetPractitionerEmailSendsQuery(ctx, id);
-    });
-    res.json(sends);
   })
 );
 
@@ -347,6 +330,46 @@ practitionerRouter.post(
 
     if (!practitioner) { res.status(404).json({ error: "Practitioner not found" }); return; }
     res.json(practitioner);
+  })
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/practitioner/:id/email-sends — NEO-273: invite delivery log for
+// the Activate/Resend modal, plus the seconds left in the resend cooldown so
+// the modal can start its countdown without a failed send.
+// ---------------------------------------------------------------------------
+practitionerRouter.get(
+  "/practitioner/:id/email-sends",
+  requireRole("admin", "manager"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = routeParam(req, "id")?.trim();
+    if (!id) throw new ValidationError("Missing practitioner id");
+
+    const slug = tenantSlugFromHost(req.hostname);
+    const result = await withTenant(slug, async (client) => {
+      const { rows } = await client.query(
+        `SELECT s.id, s.kind, s.sent_to_masked, s.status, s.status_detail, s.status_at, s.created_at,
+                (SELECT NULLIF(concat_ws(' ', i.first_name, i.last_name), '')
+                   FROM users u JOIN identities i ON i.id = u.identity_id WHERE u.id = s.sent_by) AS sent_by_name,
+                (SELECT count(*)::int FROM email_click c WHERE c.email_send_id = s.id) AS click_count
+           FROM email_send s
+          WHERE s.recipient_type = 'practitioner' AND s.recipient_id = $1
+            AND s.kind IN ('partner_invite', 'partner_thank_you')
+          ORDER BY s.created_at DESC LIMIT 50`,
+        [id]
+      );
+      const { lastAt } = await recentSendStats(client, "practitioner", id, "partner_invite");
+      const cooldownLeft = lastAt
+        ? Math.max(0, Math.ceil(INVITE_COOLDOWN_SECONDS - (Date.now() - lastAt.getTime()) / 1000))
+        : 0;
+      const clicks = await latestClicksFor(client, rows.map((r: { id: string }) => r.id));
+      const sends = rows.map((r: { id: string }) => {
+        const c = clicks.get(r.id);
+        return { ...r, last_click: emailClickView(c) };
+      });
+      return { sends, cooldownSeconds: cooldownLeft };
+    });
+    res.json(result);
   })
 );
 

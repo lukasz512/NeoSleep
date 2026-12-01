@@ -9,7 +9,7 @@ import { getUserById } from "../db/users.js";
 import type { TenantContext } from "../context/TenantContext.js";
 import { ValidationError } from "../errors.js";
 import { emailLocale } from "../mailer.js";
-import { GetPatientEmailSendsQuery } from "../queries/emailSend.js";
+import { GetPatientEmailSendsQuery } from "../queries/patientEmailSend.js";
 import {
   SendQuestionnaireEmailCommand,
   PatientHasNoEmailError,

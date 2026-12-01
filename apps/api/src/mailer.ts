@@ -164,7 +164,7 @@ export async function sendContactEmail(subject: string, rows: [string, string][]
   });
 }
 
-export async function sendPasswordResetEmail(to: string, resetLink: string, recipient: EmailRecipient): Promise<void> {
+export async function sendPasswordResetEmail(to: string, resetLink: string, recipient: EmailRecipient, tags?: EmailTags): Promise<string | null> {
   const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
 
@@ -187,11 +187,12 @@ export async function sendPasswordResetEmail(to: string, resetLink: string, reci
     socials,
   });
 
-  await sendEmail("password reset email", {
+  return sendEmail("password reset email", {
     to,
     subject: emailT(locale, "email.passwordReset.subject"),
     html,
     attachments: getEmailAttachments(socials),
+    ...(tags ? { tags } : {}),
   });
 }
 
@@ -211,7 +212,8 @@ export async function sendAccountCreatedEmail(
   to: string,
   setPasswordLink: string,
   recipient: EmailRecipient,
-  context: AccountCreatedContext
+  context: AccountCreatedContext,
+  tags?: EmailTags
 ): Promise<string | null> {
   const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
@@ -241,6 +243,7 @@ export async function sendAccountCreatedEmail(
     subject: emailT(locale, "email.accountCreated.subject", params),
     html,
     attachments: getEmailAttachments(socials),
+    ...(tags ? { tags } : {}),
   });
 }
 
