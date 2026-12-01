@@ -108,8 +108,11 @@
             :items="durationItems"
             variant="outlined"
             density="comfortable"
+            hide-details="auto"
             class="mb-3"
+            data-testid="appointment-duration"
           />
+          <EmailLanguageSelect v-model="emailLanguage" field-like class="mb-3" />
 
           <VTextarea
             v-if="!isFieldForce"
@@ -123,7 +126,6 @@
             auto-grow
             class="mb-1"
           />
-          <EmailLanguageSelect v-model="emailLanguage" class="mb-3" />
           <p class="appointment-dialog__tz">{{ t('user.appointments.form.timeZoneHint', { zone: zoneLabel }) }}</p>
         </VForm>
     <template #actions>

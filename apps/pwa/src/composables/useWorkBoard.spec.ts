@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { asChecklist, checklistLines, checklistProgress, toggleChecklistLine } from "./useWorkBoard";
+import { asChecklist, checklistLines, checklistProgress, groupByStatus, toggleChecklistLine } from "./useWorkBoard";
+import type { WorkItem, WorkStatus } from "../types/workBoard";
 
 /** "Done when" is a markdown task list (CORE-195): the dialog ticks it, the card counts it. */
 describe("Done-when checklist", () => {
@@ -32,5 +33,27 @@ describe("Done-when checklist", () => {
       "- [ ] Report delivered\n- [ ] Legal written\n- [x] Done already",
     );
     expect(asChecklist("")).toBe("");
+  });
+});
+
+function boardItem(key: string, status: WorkStatus): WorkItem {
+  return {
+    id: key, key, team_key: "CORE", number: 1, title: key, problem: null, change: null, done_when: null,
+    status, priority: 0, labels: [], links: [], branch: null, assignee: null, due_date: null, source: "manual",
+    created_at: "2026-11-10T10:00:00Z", updated_at: "2026-11-10T10:00:00Z", status_changed_at: "2026-11-10T10:00:00Z", completed_at: null,
+    git_state: null, git_sha: null, git_checked_at: null,
+    verify_state: null, verify_checked_at: null, verify_run_url: null, verify_results: null, fix_item: null,
+  };
+}
+
+describe("groupByStatus (CORE-289)", () => {
+  it("does not crash on a status this bundle does not know, and still groups the rest", () => {
+    // The board's DB is shared by dev and prod: a dev API can write a stage (here "verifying"
+    // before prod had it) that an older client has no column for. The cast stands in for that
+    // untyped API payload.
+    const unknown = boardItem("CORE-2", "shipped_later" as WorkStatus);
+    const groups = groupByStatus([boardItem("CORE-1", "approved"), unknown]);
+    expect(groups.approved.map((i) => i.key)).toEqual(["CORE-1"]);
+    expect(Object.values(groups).flat().map((i) => i.key)).toEqual(["CORE-1"]);
   });
 });

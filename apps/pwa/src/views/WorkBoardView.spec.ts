@@ -665,7 +665,6 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     await wrapper.get("[data-testid='work-board-clear-filters']").trigger("click");
     await flushPromises();
     expect(has(wrapper, "work-card-CORE-3")).toBe(true);
-    // The view syncs the route with a fire-and-forget router.replace, so wait for it to land.
     await vi.waitFor(() => expect(router.currentRoute.value.query.labels).toBeUndefined());
   });
 
