@@ -4,6 +4,14 @@
       v-model="showAppointmentDialog"
       :practitioner="hcp ? { id: hcp.id, name: hcp.name } : null"
     />
+    <PractitionerInviteDialog
+      v-if="hcp"
+      v-model="showInviteDialog"
+      :practitioner-id="hcp.id"
+      :is-resend="hcp.status === 'invited'"
+      :language="hcp.language || languageForCountry(authStore.user?.region)"
+      @sent="onInviteSent"
+    />
     <FormRenderer
       v-model="showEditModal"
       :fields="hcpFormFields"
@@ -44,7 +52,6 @@
               icon
               variant="flat"
               size="large"
-              :loading="activateLoading"
               :class="entityActionBtnClass('activatePractitioner')"
               :aria-label="t(activateLabelKey)"
               @click="showInviteDialog = true"
@@ -208,13 +215,6 @@
       </template>
     </ItemDetailLayout>
 
-    <InviteEmailDialog
-      v-if="hcp"
-      v-model="showInviteDialog"
-      :language="hcp.language || languageForCountry(authStore.user?.region)"
-      :sending="activateLoading"
-      @send="onActivate"
-    />
     <AppConfirmDialog
       v-model="showDeleteConfirm"
       :text="t('user.hcp.actions.deleteConfirmText')"
@@ -245,7 +245,6 @@ import { useEntitySubmit } from "../composables/useEntitySubmit";
 import { useAsyncAction } from "../composables/useAsyncAction";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
-import InviteEmailDialog from "../components/practitioner/InviteEmailDialog.vue";
 import { languageForCountry } from "../config/forms/localeFields";
 import AppConfirmDialog from "../components/AppConfirmDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
@@ -270,6 +269,9 @@ import { AppInlineAlert } from "@ui";
 
 const FormRenderer = defineAsyncComponent(
   () => import("../components/FormRenderer.vue"),
+);
+const PractitionerInviteDialog = defineAsyncComponent(
+  () => import("../components/practitioner/PractitionerInviteDialog.vue"),
 );
 const AppointmentDialog = defineAsyncComponent(() => import("../components/AppointmentDialog.vue"));
 
@@ -407,29 +409,19 @@ function onEdit() {
 }
 
 const showInviteDialog = ref(false);
-const { loading: activateLoading, run: onActivate } = useAsyncAction(
-  async (language: string) => {
-    const id = hcp.value?.id;
-    if (!id) return;
-    const isResend = hcp.value?.status === "invited";
-    const res = await apiFetch(`/api/v1/practitioner/${id}/activate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ language }),
-    });
-    showInviteDialog.value = false;
-    if (res.ok) {
-      notifications.show(
-        t(isResend ? "user.hcp.detail.resendInviteSuccess" : "user.hcp.detail.activateSuccess"),
-        "success",
-        undefined,
-        { icon: "mail", context: hcp.value?.name },
-      );
-      await loadHCP();
-      window.dispatchEvent(new Event("entity-list-refresh"));
-    }
-  },
-);
+
+/** The invite dialog sent the mail (NEO-273): tell the user, refresh the record and the list. */
+async function onInviteSent() {
+  const wasResend = hcp.value?.status === "invited";
+  notifications.show(
+    t(wasResend ? "user.hcp.detail.resendInviteSuccess" : "user.hcp.detail.activateSuccess"),
+    "success",
+    undefined,
+    { icon: "mail", context: hcp.value?.name },
+  );
+  await loadHCP();
+  window.dispatchEvent(new Event("entity-list-refresh"));
+}
 
 async function onContactSubmit(
   data: Record<string, unknown>,

@@ -1,13 +1,13 @@
 import type { PoolClient } from "pg";
 import type { WebhookEventPayload } from "resend";
 import { withTenant, getActiveTenantSlugs, tenantSlugFromHost } from "../db/tenant.js";
-import { applyPatientEmailStatus, getPatientEmailSendByMessageId, type PatientEmailStatus } from "../db/patientEmailSend.js";
+import { applyEmailStatus, getEmailSendByMessageId, type EmailSendStatus } from "../db/emailSend.js";
 import { notify } from "../notifications/notify.js";
 import { claimWebhookEvent, finishWebhookEvent } from "../db/webhookEvent.js";
 
 /**
  * NEO-190: turns a verified Resend webhook event into a delivery status on
- * the patient_email_send row it belongs to. The webhook is one endpoint for
+ * the email_send row it belongs to. The webhook is one endpoint for
  * every tenant, so the tenant comes from the "tenant" tag the email was sent
  * with (mailer.ts EmailTags) and must be an active tenant (or the default one
  * this API serves) — a tag can't point the update at an arbitrary schema.
@@ -16,7 +16,7 @@ import { claimWebhookEvent, finishWebhookEvent } from "../db/webhookEvent.js";
  *
  * Opens and clicks are ignored on purpose: patient emails carry no tracking.
  */
-const STATUS_BY_EVENT: Partial<Record<WebhookEventPayload["type"], PatientEmailStatus>> = {
+const STATUS_BY_EVENT: Partial<Record<WebhookEventPayload["type"], EmailSendStatus>> = {
   "email.delivered": "delivered",
   "email.delivery_delayed": "delayed",
   "email.bounced": "bounced",
@@ -40,17 +40,20 @@ function statusDetail(event: WebhookEventPayload): string | null {
   }
 }
 
-/** What applying the event did to patient_email_send; throws only on a real failure. */
-async function applyToPatientEmail(client: PoolClient, event: WebhookEventPayload, tenant: string | null): Promise<EmailDeliveryOutcome> {
+/** What applying the event did to email_send; throws only on a real failure. */
+async function applyToEmailSend(client: PoolClient, event: WebhookEventPayload, tenant: string | null): Promise<EmailDeliveryOutcome> {
   const status = STATUS_BY_EVENT[event.type];
   if (!status || !("email_id" in event.data)) return "ignored_event";
   if (!tenant) return "no_tenant";
   const emailId = (event.data as { email_id: string }).email_id;
-  const send = await getPatientEmailSendByMessageId(client, emailId);
+  const send = await getEmailSendByMessageId(client, emailId);
   if (!send) return "unknown_email";
   const at = new Date(event.created_at);
-  const moved = await applyPatientEmailStatus(client, emailId, status, statusDetail(event), Number.isNaN(at.getTime()) ? new Date() : at);
-  if (moved && status === "bounced") await alertBounce(client, send);
+  const moved = await applyEmailStatus(client, emailId, status, statusDetail(event), Number.isNaN(at.getTime()) ? new Date() : at);
+  // The bounce alert (NEO-279) is for patient mails; other recipients are read from the log dialog.
+  if (moved && status === "bounced" && send.recipient_type === "patient") {
+    await alertBounce(client, { id: send.id, patient_id: send.recipient_id, sent_by: send.sent_by });
+  }
   return moved ? "applied" : "stale";
 }
 
@@ -101,7 +104,7 @@ export async function ApplyResendEventCommand(event: WebhookEventPayload, delive
 
     await client.query("SAVEPOINT apply_webhook_event");
     try {
-      const outcome = await applyToPatientEmail(client, event, tenant);
+      const outcome = await applyToEmailSend(client, event, tenant);
       await finishWebhookEvent(client, row.id, outcome === "applied" || outcome === "stale" ? "processed" : "skipped", outcome);
       return outcome;
     } catch (err) {
