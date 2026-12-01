@@ -9,6 +9,8 @@ const q = (over = {}) => ({
   id: "D1",
   short: "Search text",
   text: "Save the search box text?",
+  before: "Search box is empty after every reload.",
+  after: "Search text comes back after reload.",
   options: [
     { kind: "yes", label: "Save it" },
     { kind: "no", label: "Don't save", recommended: true },
@@ -68,4 +70,26 @@ test("widget renders 3 buttons per question and the send bar", () => {
   assert.match(w.script, /sendToClaude/);
   assert.match(w.script, /"kind":"more"/);
   assert.match(w.css, /\.dw-opts/);
+});
+
+test("before and after are required, short strings", () => {
+  const { before, ...noBefore } = q();
+  assert.match(validateQuestions([noBefore]).join(), /before/);
+  const { after, ...noAfter } = q();
+  assert.match(validateQuestions([noAfter]).join(), /after/);
+  assert.match(validateQuestions([q({ before: "x".repeat(301) })]).join(), /before/);
+});
+
+test("a per-option after is allowed but capped", () => {
+  const opts = q().options.map((o) => ({ ...o, after: "Result of this pick." }));
+  assert.deepEqual(validateQuestions([q({ options: opts })]), []);
+  const bad = q().options.map((o) => ({ ...o, after: "x".repeat(161) }));
+  assert.match(validateQuestions([q({ options: bad })]).join(), /after/);
+});
+
+test("widget renders the before/after block and labels", () => {
+  const w = widget({ id: "filters", title: "F", questions: [q()], ui: { before: "Teraz", after: "Po" } });
+  assert.match(w.script, /dw-ba/);
+  assert.match(w.script, /"before":"Teraz"/);
+  assert.match(w.css, /\.dw-ba/);
 });
