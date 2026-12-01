@@ -43,3 +43,17 @@ test("@NEO-273 AC1 AC2 AC3 sending an invite shows it in the log, then the send 
   await expect(page.getByTestId("invite-cooldown")).toBeVisible();
   await expect(page.getByTestId("invite-send")).toBeDisabled();
 });
+
+test("@NEO-280 AC8 the doctor's email log survives a reload and shows the delivery status chip", async ({ page }) => {
+  await login(page);
+  await page.goto(`/hcp/${inviteeId()}`);
+  await page.reload();
+  await page.getByRole("button", { name: /Training finished — activate|Resend invite/ }).click();
+
+  // The invite sent by the previous test is read back from the database, with its status chip.
+  const row = page.getByTestId("invite-row-sent");
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Sent");
+  // A sent-only email never claims it was or was not read.
+  await expect(row).not.toContainText(/unread|not read/i);
+});
