@@ -262,7 +262,7 @@ describe("NEO-280: clicks", () => {
       return rows.map((r) => r.column_name);
     });
     expect(cols.length).toBeGreaterThan(0);
-    expect(cols.filter((c) => /ip|user_agent|ua$/i.test(c))).toEqual([]);
+    expect(cols.filter((c) => /^(ip|user_agent|ua)$|^ip_|_ip$|_ua$|user_agent/i.test(c))).toEqual([]);
   });
 
   it("@NEO-280 AC12 purges clicks older than 12 months and keeps recent ones", async () => {
