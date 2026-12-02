@@ -97,9 +97,14 @@ describe("appointment emails to the patient (CORE-25)", () => {
     expect(appointment.ics.method).toBe("REQUEST");
     expect(appointment.ics.content).toContain(`UID:appointment-${res.body.id}@neosleepcare.com`);
     expect(JSON.stringify(appointment)).not.toContain("Ajuste de dispositivo");
+    // CORE-244: the calendar entry keeps the clinic's zone and its title states the clinic's hour with the zone name.
+    expect(appointment.ics.content).toContain("DTSTART;TZID=America/Mexico_City:");
+    const google = new URL(appointment.links.google!);
+    expect(google.searchParams.get("ctz")).toBe("America/Mexico_City");
+    expect(google.searchParams.get("text")).toMatch(/\d{2}:\d{2}.* hora de Ciudad de México \(GMT-6\)$/);
 
     await withTenant(TENANT_SLUG, async (client) => {
-      const sends = await client.query(`SELECT kind, appointment_id FROM patient_email_send WHERE patient_id = $1`, [s.patientId]);
+      const sends = await client.query(`SELECT kind, appointment_id FROM email_send WHERE recipient_id = $1`, [s.patientId]);
       expect(sends.rows).toEqual([{ kind: "appointment", appointment_id: res.body.id }]);
       const audit = await client.query(`SELECT legal_basis FROM audit_log WHERE entity_id = $1 AND action = 'notify'`, [res.body.id]);
       expect(audit.rows).toEqual([{ legal_basis: "contract" }]);
@@ -356,5 +361,38 @@ describe("doctor follow-up after 'I can't come' (NEO-254)", () => {
     const { a, id } = await declined();
     const res = await request(app).patch(`/api/v1/appointments/${id}`).set("Authorization", a.auth).send({ patient_response: "cannot_attend" });
     expect(res.status).toBe(400);
+  });
+});
+
+// CORE-313: the sender may pick the language of this one appointment mail.
+describe("appointment mail language picked by the sender (CORE-313)", () => {
+  beforeEach(() => sendMock.mockClear());
+
+  it("booking with language 'en' mails in English and leaves the patient's stored language alone", async () => {
+    const a = await admin();
+    const s = await setup();
+    const read = () => withTenant(TENANT_SLUG, async (client) => (await client.query<{ language: string | null }>(`SELECT language FROM identities WHERE id = $1`, [s.patientIdentityId])).rows[0]?.language ?? null);
+    await withTenant(TENANT_SLUG, (client) => client.query(`UPDATE identities SET language = 'pl' WHERE id = $1`, [s.patientIdentityId]));
+    const res = await book(a.auth, { patient_id: s.patientId, start_at: futureSlot(), language: "en" });
+    expect(res.status).toBe(201);
+    expect((sendMock.mock.calls.at(-1)![1] as { language: string }).language).toBe("en");
+    expect(await read()).toBe("pl");
+  });
+
+  it("booking without a language keeps the patient's own", async () => {
+    const a = await admin();
+    const s = await setup();
+    await book(a.auth, { patient_id: s.patientId, start_at: futureSlot() });
+    expect((sendMock.mock.calls.at(-1)![1] as { language: string }).language).toBe("mx");
+  });
+
+  it("an unsupported language is a 400 with no appointment stored and no mail", async () => {
+    const a = await admin();
+    const s = await setup();
+    const res = await book(a.auth, { patient_id: s.patientId, start_at: futureSlot(), language: "xx" });
+    expect(res.status).toBe(400);
+    expect(sendMock).not.toHaveBeenCalled();
+    const rows = await withTenant(TENANT_SLUG, (client) => client.query(`SELECT 1 FROM appointment WHERE patient_id = $1`, [s.patientId]));
+    expect(rows.rows).toHaveLength(0);
   });
 });

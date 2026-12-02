@@ -30,7 +30,7 @@ export const FEATURED_RESOURCES: readonly FeaturedResource[] = [
     subtitleKey: "user.resources.featured.protocol.subtitle",
     file: "files/protocolo-atencion-neosleep.pdf",
     cover: "files/protocolo-atencion-neosleep.cover.jpg",
-    slides: 24,
+    slides: 29,
     language: "es",
   },
   {

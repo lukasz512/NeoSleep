@@ -18,9 +18,13 @@ import {
   type Practitioner,
 } from "../db.js";
 import { insertAuditLog } from "../db.js";
-import { ValidationError, ConflictError } from "../errors.js";
+import { ValidationError, ConflictError, TooManyRequestsError } from "../errors.js";
+import { INVITE_COOLDOWN_SECONDS, INVITE_MAX_PER_DAY } from "../env.js";
+import { insertEmailSend, recentSendStats } from "../db/emailSend.js";
+import { maskEmail } from "../utils/maskEmail.js";
+import { assertTerritoryWriteAccess } from "../middleware/requireScope.js";
 import { ConvertLeadCommand } from "./lead.js";
-import { inferLanguage } from "./invitePractitioner.js";
+import { resolveSendLanguage, SUPPORTED_LANGUAGES } from "../utils/patientEmailLocale.js";
 import { sendPartnerInviteEmail } from "../mailer.js";
 import { DEFAULT_FRONTEND_ORIGIN } from "../utils/frontendOrigin.js";
 import { hashToken } from "../utils/hashToken.js";
@@ -79,6 +83,8 @@ export async function CreatePractitionerCommand(
   const phone = input.phone?.trim() ?? "";
   if (!phone) throw new ValidationError("phone is required");
   if (phone.replace(/\D/g, "").length < 9) throw new ValidationError("Phone must contain at least 9 digits");
+
+  await assertTerritoryWriteAccess(ctx, input.territory_id);
 
   const insertInput: InsertPractitionerInput = {
     first_name:       firstName,
@@ -181,12 +187,18 @@ export async function UpdatePractitionerCommand(
   // alone (same reasoning as every other server-side RBAC check in this
   // codebase — a hidden form field is a UI nicety, not an authorization
   // boundary).
-  if (input.status !== undefined && ctx.user.role !== "admin") {
-    throw new ValidationError("Only an admin can change a practitioner's status directly");
+  if (input.status !== undefined && ctx.user.role !== "admin" && ctx.user.role !== "manager") {
+    throw new ValidationError("Only an admin or manager can change a practitioner's status directly");
+  }
+
+  // identities.language is NOT NULL and the one source of mail language (CORE-261).
+  if (input.language !== undefined && !(SUPPORTED_LANGUAGES as readonly string[]).includes(input.language ?? "")) {
+    throw new ValidationError("language must be one of: " + SUPPORTED_LANGUAGES.join(", "));
   }
 
   const before = await getPractitionerById(ctx.client, id);
   if (!before) return null;
+  await assertTerritoryWriteAccess(ctx, before.territory_id, input.territory_id);
 
   const updateInput: UpdatePractitionerInput = {
     first_name:       input.first_name,
@@ -214,8 +226,8 @@ export async function UpdatePractitionerCommand(
     action:        "update",
     entity_type:   "Practitioner",
     entity_id:     id,
-    entity_before: { primary_specialty: before.primary_specialty, region: before.region },
-    entity_after:  { primary_specialty: after.primary_specialty,  region: after.region },
+    entity_before: { primary_specialty: before.primary_specialty, region: before.region, language: before.language },
+    entity_after:  { primary_specialty: after.primary_specialty,  region: after.region, language: after.language },
     request_id:    ctx.requestId,
   });
 
@@ -229,6 +241,8 @@ export async function UpdatePractitionerCommand(
 export async function DeletePractitionerCommand(ctx: TenantContext, id: string): Promise<void> {
   if (!id?.trim()) throw new ValidationError("practitioner id is required");
 
+  const before = await getPractitionerById(ctx.client, id);
+  if (before) await assertTerritoryWriteAccess(ctx, before.territory_id);
   await softDeletePractitioner(ctx.client, id);
 
   await insertAuditLog(ctx.client, {
@@ -257,13 +271,35 @@ export async function DeletePractitionerCommand(ctx: TenantContext, id: string):
 
 const INVITE_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days — see invitePractitioner.ts's own constant/comment for why this is minted here, not at invite time.
 
+/** Throws TooManyRequestsError (429, with seconds left) inside the cooldown or past the daily cap. */
+async function assertInviteAllowed(client: TenantContext["client"], practitionerId: string): Promise<void> {
+  const { lastAt, countLastDay } = await recentSendStats(client, "practitioner", practitionerId, "partner_invite");
+  if (lastAt) {
+    const left = Math.ceil(INVITE_COOLDOWN_SECONDS - (Date.now() - lastAt.getTime()) / 1000);
+    if (left > 0) throw new TooManyRequestsError("An invite was sent a moment ago — wait before sending another", left);
+  }
+  if (countLastDay >= INVITE_MAX_PER_DAY) {
+    const { rows } = await client.query<{ left: number }>(
+      `SELECT ceil(extract(epoch FROM (min(created_at) + interval '24 hours' - now())))::int AS left
+         FROM (SELECT created_at FROM email_send
+                WHERE recipient_type = 'practitioner' AND recipient_id = $1 AND kind = 'partner_invite'
+                  AND created_at > now() - interval '24 hours'
+                ORDER BY created_at DESC LIMIT $2) recent`,
+      [practitionerId, INVITE_MAX_PER_DAY]
+    );
+    throw new TooManyRequestsError("Daily invite limit reached for this doctor", Math.max(1, rows[0]?.left ?? 1));
+  }
+}
+
 export async function ActivatePractitionerCommand(
   ctx: TenantContext,
   id: string,
   /** Resolved by the route from the request (utils/frontendOrigin.ts) — never the raw,
    * possibly comma-separated FRONTEND_URL, which produced links like
    * "https://pwa…,https://pwa-dev…/partner-register" that Gmail flags as invalid. */
-  frontendOrigin: string = DEFAULT_FRONTEND_ORIGIN
+  frontendOrigin: string = DEFAULT_FRONTEND_ORIGIN,
+  /** NEO-272: the sender's one-off choice of invite language; absent = the doctor's own language. */
+  language?: unknown
 ): Promise<Practitioner | null> {
   if (!id?.trim()) throw new ValidationError("practitioner id is required");
 
@@ -284,6 +320,12 @@ export async function ActivatePractitionerCommand(
     );
   }
   await resolvePartnerDocumentSet(ctx.client, jurisdiction);
+  // Validated before any token or login is created, so a bad value sends nothing.
+  const mailLanguage = resolveSendLanguage(language, practitioner.language, jurisdiction);
+
+  // NEO-273: throttle before anything is minted or sent. Counted per recipient
+  // and mail type, from the delivery log.
+  await assertInviteAllowed(ctx.client, practitioner.id);
 
   // Only provision a login when this identity has no users account yet —
   // a resend (status already "invited") reuses the account created on the
@@ -346,18 +388,27 @@ export async function ActivatePractitionerCommand(
     });
 
     const registerLink = `${frontendOrigin}/partner-register?token=${encodeURIComponent(token)}`;
-    await sendPartnerInviteEmail(
+    const providerMessageId = await sendPartnerInviteEmail(
       practitioner.email,
       registerLink,
       {
         title: practitioner.salutation,
         firstName: practitioner.first_name,
         lastName: practitioner.last_name,
-        language: inferLanguage(jurisdiction),
-        region: jurisdiction,
+        language: mailLanguage.language,
+        region: mailLanguage.region ?? jurisdiction,
       },
-      { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email }
+      { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email },
+      { tenant: ctx.slug, kind: "partner_invite" }
     );
+    await insertEmailSend(ctx.client, {
+      recipientType: "practitioner",
+      recipientId: practitioner.id,
+      sentBy: ctx.user.id,
+      kind: "partner_invite",
+      sentToMasked: maskEmail(practitioner.email),
+      providerMessageId: providerMessageId ?? null,
+    });
 
     await updatePractitionerStatus(ctx.client, id, "invited");
   }

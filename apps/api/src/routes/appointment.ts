@@ -137,6 +137,7 @@ appointmentRouter.post(
       sleep_study_id: uuid(body.sleep_study_id, "sleep_study_id"),
       treatment_plan_id: uuid(body.treatment_plan_id, "treatment_plan_id"),
       grant_access: body.grant_access === true,
+      language: body.language,
     };
     const slug = tenantSlugFromHost(req.hostname);
     const effects = newAppointmentEffects();
@@ -166,6 +167,7 @@ appointmentRouter.patch(
       sleep_study_id: nullableUuid(body.sleep_study_id, "sleep_study_id"),
       treatment_plan_id: nullableUuid(body.treatment_plan_id, "treatment_plan_id"),
       patient_response: str(body.patient_response),
+      language: body.language,
     };
     const slug = tenantSlugFromHost(req.hostname);
     const effects = newAppointmentEffects();
@@ -181,7 +183,7 @@ appointmentRouter.patch(
 // DELETE /api/v1/appointments/:id — soft delete, admin-only
 appointmentRouter.delete(
   "/appointments/:id",
-  requireRole("admin"),
+  requireRole("admin", "manager"),
   asyncHandler(async (req: Request, res: Response) => {
     const id = idParam(req);
     const slug = tenantSlugFromHost(req.hostname);

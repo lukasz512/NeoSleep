@@ -10,6 +10,7 @@ import { practitionerRouter } from "./routes/practitioner.js";
 import { organizationRouter } from "./routes/organization.js";
 import { presentationRouter } from "./routes/presentation.js";
 import { diagnosticsRouter } from "./routes/diagnostics.js";
+import { kpiRouter } from "./routes/kpi.js";
 import { encounterRouter } from "./routes/encounter.js";
 import { calendarRouter } from "./routes/calendar.js";
 import { configRouter } from "./routes/config.js";
@@ -33,11 +34,14 @@ import { deviceOrdersRouter } from "./routes/deviceOrders.js";
 import { noteRouter } from "./routes/note.js";
 import { sleepStudyRouter } from "./routes/sleepStudy.js";
 import { appointmentRouter } from "./routes/appointment.js";
+import { internalJobsRouter } from "./routes/internalJobs.js";
 import { treatmentPlanRouter } from "./routes/treatmentPlan.js";
 import { territoryRouter } from "./routes/territory.js";
 import { doctorPanelRouter } from "./routes/doctorPanel.js";
 import { problemReportRouter } from "./routes/problemReport.js";
 import { workBoardRouter } from "./routes/workBoard.js";
+import { aiRouter } from "./routes/ai.js";
+import { searchRouter } from "./routes/search.js";
 import { runMigrations, getDb } from "./db.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { apiLimiter, smokePdfLimiter } from "./middleware/rateLimiter.js";
@@ -148,6 +152,8 @@ app.use("/api/v1/patient/:id/historia-clinica/email", express.json({ limit: "600
 app.use("/api/v1/public/questionnaire/opened", express.text({ type: "text/plain", limit: "1kb" }));
 // Resend signs the exact bytes it sends — keep the raw body for that one path (NEO-190).
 app.use("/api/v1/webhooks/resend", express.raw({ type: "*/*", limit: "256kb" }));
+// One git report lists every ticket a commit ever cited, ~80 bytes each (CORE-221).
+app.use("/api/v1/platform/work/git-state", express.json({ limit: "600kb" }));
 app.use(express.json({ limit: "50kb" }));
 // Express 5 (body-parser 2) leaves req.body undefined when nothing was parsed — a
 // GET, a bodiless POST/DELETE, or a non-JSON content type. Express 4 always set {}.
@@ -185,6 +191,7 @@ app.use("/api/v1", practitionerRouter);
 app.use("/api/v1", organizationRouter);
 app.use("/api/v1", presentationRouter);
 app.use("/api/v1", diagnosticsRouter);
+app.use("/api/v1", kpiRouter);
 app.use("/api/v1", encounterRouter);
 app.use("/api/v1", calendarRouter);
 app.use("/api/v1", configRouter);
@@ -208,11 +215,14 @@ app.use("/api/v1", deviceOrdersRouter);
 app.use("/api/v1", noteRouter);
 app.use("/api/v1", sleepStudyRouter);
 app.use("/api/v1", appointmentRouter);
+app.use("/api/v1", internalJobsRouter);
 app.use("/api/v1", treatmentPlanRouter);
 app.use("/api/v1", territoryRouter);
 app.use("/api/v1", doctorPanelRouter);
 app.use("/api/v1", problemReportRouter);
 app.use("/api/v1", workBoardRouter);
+app.use("/api/v1", aiRouter);
+app.use("/api/v1", searchRouter);
 
 app.use(errorHandler);
 

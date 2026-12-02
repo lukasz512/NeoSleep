@@ -92,7 +92,7 @@ export const routes: RouteRecordRaw[] = [
   { path: "/documents/:templateKey/:locale", name: "document-content-detail", component: () => import("../views/DocumentContentEditorView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "manager", "support"] } },
   // Geographic hierarchy (country > region > city > village > district) data entry — admin-only,
   // narrow reference-data CRUD inside the existing app, not a separate portal/admin deployment.
-  { path: "/territories", name: "territories", component: () => import("../views/TerritoriesView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin"] } },
+  { path: "/territories", name: "territories", component: () => import("../views/TerritoriesView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "manager"] } },
   // Admin: reports from users (tenant admin) and grouped production errors (platform admin, second tab).
   // Every signed-in user: their own reports and what happened to them. Opened from the user menu, not the nav.
   { path: "/my-reports", name: "my-reports", component: () => import("../views/MyReportsView.vue"), meta: { layout: "app", requiresAuth: true, hidden: true } },
@@ -100,6 +100,8 @@ export const routes: RouteRecordRaw[] = [
   // Platform work board (CORE-177): every team's tickets, platform admins only (`platformOnly` hides the nav
   // entry from tenant admins; the API answers them 403 anyway).
   { path: "/platform/board", name: "work-board", component: () => import("../views/WorkBoardView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "support"], platformOnly: true } },
+  // NeoSleep AI stage 1 (CORE-274): admin-only Q&A over the product docs. The API enforces the role too.
+  { path: "/ai", name: "ai", component: () => import("../views/AiChatView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin"] } },
   { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
 ];
 

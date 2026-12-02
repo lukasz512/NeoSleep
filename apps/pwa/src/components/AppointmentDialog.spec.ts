@@ -78,6 +78,25 @@ describe("AppointmentDialog (NEO-34)", () => {
     expect(notify).toHaveBeenCalledWith("Appointment booked", "success", undefined, expect.objectContaining({ icon: "nav-appointments" }));
   });
 
+  it("@CORE-335 AC4 CORE-313: shows the mail language picker preselected from the patient and sends it with the booking", async () => {
+    apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [{ id: "doc-1", name: "Dra. Ruiz" }] }));
+    await open("admin", { patient: { ...PATIENT, language: "mx" } });
+    expect(byTestId("email-language")).not.toBeNull();
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, 201, SAVED));
+    byTestId("appointment-submit")!.click();
+    await flushPromises();
+    expect(lastPostBody().language).toBe("mx");
+  });
+
+  it("@CORE-335 AC1 AC2 the mail language is a full-width row like Date and Length, field-sized, with the globe icon", async () => {
+    apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [{ id: "doc-1", name: "Dra. Ruiz" }] }));
+    await open("admin");
+    const field = byTestId("email-language")!.closest(".email-language-field");
+    expect(field?.classList.contains("email-language-field--field")).toBe(true);
+    expect(field?.querySelector(".email-language__globe")).not.toBeNull();
+    expect(field!.closest(".v-row")).toBeNull();
+  });
+
   it("books in the clinic's wall-clock time: shows and sends 10:00 for an MX clinic, whatever the device zone (CORE-120)", async () => {
     apiFetch.mockImplementation(async (path: string) =>
       path.startsWith("/api/v1/appointments/booking-zone")
@@ -122,6 +141,39 @@ describe("AppointmentDialog (NEO-34)", () => {
     expect(byTestId("appointment-problem")?.textContent).toContain("already has an appointment at this time");
     expect(wrapper.emitted("saved")).toBeUndefined();
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  });
+
+  // CORE-224: every 403 used to read "This patient is outside your region", whatever the API refused.
+  it.each([
+    ["OUTSIDE_TERRITORY", "This patient is outside your region."],
+    ["NOT_BOOKER", "Only the person who booked this appointment can change it."],
+    ["CLINICAL_FIELDS", "Only the doctor or clinic staff can add notes to an appointment."],
+    ["CANNOT_CLOSE", "Only the doctor or clinic staff can mark an appointment as completed or no-show."],
+    ["OTHER_DOCTOR", "You can book and change only your own appointments."],
+    ["NOT_OWN_PATIENT", "You can book only your own patients."],
+    ["ROLE_NOT_ALLOWED", "Your account is not allowed to do this."],
+  ])("a 403 with reason %s says exactly that (CORE-224)", async (reason, message) => {
+    apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [] }));
+    const wrapper = await open("rep");
+    apiFetch.mockResolvedValueOnce(jsonResponse(false, 403, { error: "Forbidden", code: "FORBIDDEN", reason }));
+    byTestId("appointment-submit")!.click();
+    await flushPromises();
+
+    expect(byTestId("appointment-problem")?.textContent?.trim()).toBe(message);
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+  });
+
+  it.each([
+    ["no reason", { error: "Forbidden", code: "FORBIDDEN" }],
+    ["a reason this build doesn't know", { error: "Forbidden", code: "FORBIDDEN", reason: "SOMETHING_NEW" }],
+  ])("a 403 with %s is never blamed on the region (CORE-224)", async (_label, body) => {
+    apiFetch.mockResolvedValue(jsonResponse(true, 200, { items: [] }));
+    await open("doctor");
+    apiFetch.mockResolvedValueOnce(jsonResponse(false, 403, body));
+    byTestId("appointment-submit")!.click();
+    await flushPromises();
+
+    expect(byTestId("appointment-problem")?.textContent?.trim()).toBe("Your account is not allowed to do this.");
   });
 
   it("a 400 naming a field marks that field and the summary — no toast, no problem box (NEO-109)", async () => {

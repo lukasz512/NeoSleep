@@ -4,13 +4,20 @@
  * the view only decides what to show. Platform admins only; the API answers 403 otherwise.
  */
 import { isApiError, reportCaught, reportFailedResponse } from "@api";
-import { apiFetch } from "./useApi";
+import { apiFetch, backgroundApiFetch } from "./useApi";
 import type {
+  WorkAcEntry,
+  WorkAcTestStatus,
   WorkAttachment,
+  WorkGitState,
+  WorkVerifyState,
   WorkItem,
   WorkItemDraft,
   WorkItemEvent,
   WorkItemPatch,
+  WorkLabel,
+  WorkLabelColor,
+  WorkLink,
   WorkLinkKind,
   WorkPerson,
   WorkSessionToken,
@@ -18,7 +25,7 @@ import type {
   WorkTeam,
 } from "../types/workBoard";
 
-/** Board columns, left to right. `canceled` is closed and has no column. */
+/** Board columns, left to right. `canceled` is closed; its column shows only when asked for (CORE-221). */
 export const WORK_BOARD_COLUMNS: readonly WorkStatus[] = [
   "triage",
   "backlog",
@@ -27,6 +34,7 @@ export const WORK_BOARD_COLUMNS: readonly WorkStatus[] = [
   "approved",
   "building",
   "needs_review",
+  "verifying",
   "done",
 ];
 
@@ -69,6 +77,19 @@ export async function fetchWorkTeams(): Promise<WorkTeam[] | null> {
 
 export async function fetchWorkItems(): Promise<WorkItem[]> {
   return (await request<{ items: WorkItem[] }>("useWorkBoard.items", `${BASE}/items`)).items;
+}
+
+/**
+ * The board's own refresh while it stays open (CORE-219): no global loader and no report, so
+ * nothing on screen reacts to it. null means this round failed and the board keeps what it shows.
+ */
+export async function refreshWorkItems(): Promise<WorkItem[] | null> {
+  try {
+    const res = await backgroundApiFetch(`${BASE}/items`, { handleErrors: false });
+    return res.ok ? ((await res.json()) as { items: WorkItem[] }).items : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface WorkItemDetail {
@@ -119,16 +140,27 @@ export async function addWorkItemComment(key: string, body: string): Promise<Wor
   ).event;
 }
 
+/** Queues a fresh test run for a ticket (CORE-277); the CI workflow picks it up. */
+export async function rerunWorkVerify(key: string): Promise<WorkItem> {
+  return (await request<{ item: WorkItem }>("useWorkBoard.verify", `${BASE}/items/${encodeURIComponent(key)}/verify`, jsonInit("POST", {}))).item;
+}
+
 /** Case-insensitive match on key and title; an empty query matches everything. */
 export function matchesQuery(item: WorkItem, query: string): boolean {
   const q = query.trim().toLowerCase();
   return !q || item.key.toLowerCase().includes(q) || item.title.toLowerCase().includes(q);
 }
 
-/** Items per status, each list sorted by priority (urgent first, none last), then the newest move. */
+/**
+ * Items per status, each list sorted by priority (urgent first, none last), then the newest move.
+ * An item whose status this bundle has no column for is left out instead of crashing the board:
+ * dev and prod share the board's DB, so a newer API can write a stage an older client lacks (CORE-289).
+ */
 export function groupByStatus(items: readonly WorkItem[]): Record<WorkStatus, WorkItem[]> {
   const groups = Object.fromEntries(WORK_STATUS_OPTIONS.map((s) => [s, [] as WorkItem[]])) as Record<WorkStatus, WorkItem[]>;
-  for (const item of items) groups[item.status].push(item);
+  for (const item of items) {
+    if (Object.hasOwn(groups, item.status)) groups[item.status].push(item);
+  }
   const rank = (p: number) => (p === 0 ? 5 : p);
   for (const list of Object.values(groups)) {
     list.sort((a, b) => rank(a.priority) - rank(b.priority) || b.status_changed_at.localeCompare(a.status_changed_at));
@@ -145,6 +177,103 @@ export function neighbourStatus(status: WorkStatus, step: -1 | 1): WorkStatus | 
 
 /** Label a Claude Code session puts on the tickets it creates (CORE-187). */
 export const SESSION_LABEL = "session";
+/** The team filter's "every team" value. */
+export const ALL_TEAMS = "all";
+
+/** Label that keeps a ticket in Needs Review when its code reaches prod (CORE-221). */
+export const HOLD_LABEL = "hold";
+
+/**
+ * Where the code is, for the card and the dialog (CORE-221): always for Building and Needs
+ * Review once CI has reported, elsewhere only when something is merged. Never on a closed item.
+ */
+export function gitMarker(item: WorkItem): WorkGitState | null {
+  if (!item.git_state || item.status === "done" || item.status === "canceled") return null;
+  if (item.status === "building" || item.status === "needs_review") return item.git_state;
+  return item.git_state === "none" ? null : item.git_state;
+}
+
+export const GIT_ICONS: Record<WorkGitState, string> = {
+  none: "mdi-source-branch",
+  dev: "mdi-source-merge",
+  prod: "mdi-rocket-launch-outline",
+};
+
+/** The verify badge (CORE-277): null when the ticket was never verified. */
+export function verifyMarker(item: WorkItem): WorkVerifyState | null {
+  return item.verify_state ?? null;
+}
+
+export const VERIFY_ICONS: Record<WorkVerifyState, string> = {
+  pending: "mdi-timer-sand",
+  pass: "mdi-check-decagram-outline",
+  fail: "mdi-alert-circle-outline",
+};
+
+/** Icon per test status in the AC map (CORE-329). */
+export const AC_TEST_ICONS: Record<WorkAcTestStatus, string> = {
+  pass: "mdi-check-circle-outline",
+  fail: "mdi-close-circle-outline",
+  skipped: "mdi-skip-next-circle-outline",
+  unknown: "mdi-help-circle-outline",
+};
+
+/** "Tested n/m": ACs with at least one test over all ACs; null when the ticket has no map (CORE-329). */
+export function acMapProgress(acMap: WorkAcEntry[] | null | undefined): { tested: number; total: number; failing: number } | null {
+  if (!acMap || acMap.length === 0) return null;
+  return {
+    tested: acMap.filter((e) => e.tests.length > 0).length,
+    total: acMap.length,
+    failing: acMap.filter((e) => e.tests.some((t) => t.status === "fail")).length,
+  };
+}
+
+/** A Needs Review ticket git disagrees with: nothing merged, or on prod and not held. */
+export function outOfStep(item: WorkItem): boolean {
+  if (item.status !== "needs_review") return false;
+  return item.git_state === "none" || (item.git_state === "prod" && !item.labels.includes(HOLD_LABEL));
+}
+
+/** Merged and not on hold: the board closes it by itself once the code is on prod (CORE-221). */
+export function closesByItself(item: WorkItem): boolean {
+  return (item.git_state === "dev" || item.git_state === "prod") && !item.labels.includes(HOLD_LABEL);
+}
+
+/**
+ * Needs Review in two groups (CORE-233): what waits for a person, the longest wait first, and
+ * what is merged and closes by itself, in the order the column had.
+ */
+export function reviewGroups(items: readonly WorkItem[]): { waiting: WorkItem[]; merged: WorkItem[] } {
+  const waiting = items.filter((item) => !closesByItself(item)).sort((a, b) => a.status_changed_at.localeCompare(b.status_changed_at));
+  return { waiting, merged: items.filter(closesByItself) };
+}
+
+/** Label that sets a Backlog ticket aside; the tidy run adds it after 60 untouched days (CORE-234). */
+export const LATER_LABEL = "later";
+
+/** Backlog in two groups (CORE-234): what is still meant to be done, and what was set aside. */
+export function backlogGroups(items: readonly WorkItem[]): { current: WorkItem[]; later: WorkItem[] } {
+  const isLater = (item: WorkItem) => item.labels.some((label) => label.toLowerCase() === LATER_LABEL);
+  return { current: items.filter((item) => !isLater(item)), later: items.filter(isLater) };
+}
+
+/**
+ * What a ticket still lacks to enter Approved (CORE-234), the same rule the API enforces: a
+ * priority and a Done when. A build given back from Building already passed it.
+ */
+export function approvedBlocker(
+  item: Pick<WorkItem, "status" | "priority" | "done_when">,
+  target: WorkStatus
+): "priority" | "done_when" | null {
+  if (target !== "approved" || item.status === "approved" || item.status === "building") return null;
+  if (!item.priority) return "priority";
+  return item.done_when?.trim() ? null : "done_when";
+}
+
+/** Handed over for review with no artifact to read (CORE-233). */
+export function missingArtifact(item: WorkItem): boolean {
+  return item.status === "needs_review" && !item.links.some((link) => link.kind === "artifact");
+}
 
 export async function fetchSessionTokens(): Promise<WorkSessionToken[]> {
   return (await request<{ items: WorkSessionToken[] }>("useWorkBoard.tokens", `${BASE}/session-tokens`)).items;
@@ -174,6 +303,104 @@ async function requestNoContent(where: string, path: string): Promise<void> {
 /** The first link of a kind, for the card's icons. */
 export function linkOf(item: WorkItem, kind: WorkLinkKind): string | null {
   return item.links.find((l) => l.kind === kind)?.url ?? null;
+}
+
+/** The links a card shows, one per kind, in CARD_LINK_KINDS order. */
+export function cardLinks(item: WorkItem): WorkLink[] {
+  return CARD_LINK_KINDS.flatMap((kind) => item.links.find((l) => l.kind === kind) ?? []);
+}
+
+/** Label colours, in the order the API hands them to new labels (CORE-219). */
+export const WORK_LABEL_COLORS: readonly WorkLabelColor[] = ["blue", "teal", "green", "amber", "orange", "red", "pink", "purple"];
+
+/** Most labels one item can carry; the API rejects more. */
+export const MAX_ITEM_LABELS = 10;
+export const MAX_LABEL_LENGTH = 40;
+
+export async function fetchWorkLabels(): Promise<WorkLabel[]> {
+  return (await request<{ items: WorkLabel[] }>("useWorkBoard.labels", `${BASE}/labels`)).items;
+}
+
+/** Renames or recolours a catalog label; a rename reaches every item that carries it. */
+export async function patchWorkLabel(id: string, patch: { name?: string; color?: WorkLabelColor }): Promise<WorkLabel> {
+  return (await request<{ item: WorkLabel }>("useWorkBoard.patchLabel", `${BASE}/labels/${encodeURIComponent(id)}`, jsonInit("PATCH", patch))).item;
+}
+
+const sameLabel = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
+
+/** An item's labels as people see them: without the technical `session` one. */
+export function shownLabels(item: WorkItem): string[] {
+  return item.labels.filter((label) => !sameLabel(label, SESSION_LABEL));
+}
+
+/** True when the item carries every selected label; no selection matches everything. */
+export function matchesLabels(item: WorkItem, selected: readonly string[]): boolean {
+  return selected.every((wanted) => item.labels.some((label) => sameLabel(label, wanted)));
+}
+
+export interface WorkLabelLane {
+  /** null is the "No label" lane. */
+  label: string | null;
+  items: WorkItem[];
+}
+
+/**
+ * One lane per label, by name; an item with several labels sits in the lane of its first one
+ * by name. Items without a label come last. A label nobody carries gets no lane.
+ */
+export function groupByLabel(items: readonly WorkItem[]): WorkLabelLane[] {
+  const lanes = new Map<string, { label: string; items: WorkItem[] }>();
+  const none: WorkItem[] = [];
+  for (const item of items) {
+    const first = shownLabels(item).sort(byName)[0];
+    if (first === undefined) {
+      none.push(item);
+      continue;
+    }
+    const lane = lanes.get(first.toLowerCase()) ?? { label: first, items: [] };
+    lane.items.push(item);
+    lanes.set(first.toLowerCase(), lane);
+  }
+  const sorted: WorkLabelLane[] = [...lanes.values()].sort((a, b) => byName(a.label, b.label));
+  return none.length ? [...sorted, { label: null, items: none }] : sorted;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Whole days since the item entered its column. */
+export function daysInColumn(item: WorkItem, now: number): number {
+  return Math.max(0, Math.floor((now - Date.parse(item.status_changed_at)) / DAY_MS));
+}
+
+/** Days after which a card waiting in a column is flagged; other columns never are. */
+const STALE_AFTER_DAYS: Partial<Record<WorkStatus, number>> = { needs_review: 3, building: 7 };
+
+export function isStale(item: WorkItem, now: number): boolean {
+  const limit = STALE_AFTER_DAYS[item.status];
+  return limit !== undefined && daysInColumn(item, now) > limit;
+}
+
+/** Past its due date and still open. `due_date` is a local calendar day. */
+export function isOverdue(item: WorkItem, now: number): boolean {
+  if (!item.due_date || item.status === "done" || item.status === "canceled") return false;
+  const today = new Date(now);
+  const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return item.due_date < ymd;
+}
+
+/** How long a session's last touch keeps the live dot on. */
+export const LIVE_WINDOW_MS = 15 * 60_000;
+
+export function isLive(at: string | null | undefined, now: number): boolean {
+  return !!at && now - Date.parse(at) < LIVE_WINDOW_MS;
+}
+
+/** Two letters for an assignee: from the name's words, or from the email's local part. */
+export function initialsOf(person: string): string {
+  const words = (person.includes("@") ? person.split("@")[0]! : person).split(/[\s._-]+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : (words[0] ?? "").slice(0, 2);
+  return letters.toUpperCase();
 }
 
 /** A markdown task line: `- [ ] text` / `- [x] text` (`*` bullets and `[X]` too). */

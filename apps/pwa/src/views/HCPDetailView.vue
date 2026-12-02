@@ -4,6 +4,14 @@
       v-model="showAppointmentDialog"
       :practitioner="hcp ? { id: hcp.id, name: hcp.name } : null"
     />
+    <PractitionerInviteDialog
+      v-if="hcp"
+      v-model="showInviteDialog"
+      :practitioner-id="hcp.id"
+      :is-resend="hcp.status === 'invited'"
+      :language="hcp.language || languageForCountry(authStore.user?.region)"
+      @sent="onInviteSent"
+    />
     <FormRenderer
       v-model="showEditModal"
       :fields="hcpFormFields"
@@ -44,10 +52,9 @@
               icon
               variant="flat"
               size="large"
-              :loading="activateLoading"
               :class="entityActionBtnClass('activatePractitioner')"
               :aria-label="t(activateLabelKey)"
-              @click="onActivate"
+              @click="showInviteDialog = true"
             >
               <AppIcon
                 :name="entityActionIcon('activatePractitioner')"
@@ -164,6 +171,14 @@
                   <dt class="view-item__label">{{ t("user.hcp.detail.region") }}</dt>
                   <dd class="view-item__value">{{ territoryLabel }}</dd>
                 </div>
+                <div class="view-item__row" data-testid="hcp-country">
+                  <dt class="view-item__label">{{ t("user.hcp.detail.country") }}</dt>
+                  <dd class="view-item__value">{{ hcp.region || "—" }}</dd>
+                </div>
+                <div class="view-item__row" data-testid="hcp-language">
+                  <dt class="view-item__label">{{ t("user.hcp.detail.language") }}</dt>
+                  <dd class="view-item__value">{{ hcp.language ? t(`app.language.${hcp.language}`) : "—" }}</dd>
+                </div>
                 <div v-if="licenseNumber" class="view-item__row">
                   <dt class="view-item__label view-item__label--icon"><AppIcon name="id-card" />{{ t(licenseNumber.labelKey) }}</dt>
                   <dd class="view-item__value">{{ licenseNumber.value }}</dd>
@@ -230,6 +245,7 @@ import { useEntitySubmit } from "../composables/useEntitySubmit";
 import { useAsyncAction } from "../composables/useAsyncAction";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
+import { languageForCountry } from "../config/forms/localeFields";
 import AppConfirmDialog from "../components/AppConfirmDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppAvatar from "../components/AppAvatar.vue";
@@ -253,6 +269,9 @@ import { AppInlineAlert } from "@ui";
 
 const FormRenderer = defineAsyncComponent(
   () => import("../components/FormRenderer.vue"),
+);
+const PractitionerInviteDialog = defineAsyncComponent(
+  () => import("../components/practitioner/PractitionerInviteDialog.vue"),
 );
 const AppointmentDialog = defineAsyncComponent(() => import("../components/AppointmentDialog.vue"));
 
@@ -389,26 +408,20 @@ function onEdit() {
   showEditModal.value = true;
 }
 
-const { loading: activateLoading, run: onActivate } = useAsyncAction(
-  async () => {
-    const id = hcp.value?.id;
-    if (!id) return;
-    const isResend = hcp.value?.status === "invited";
-    const res = await apiFetch(`/api/v1/practitioner/${id}/activate`, {
-      method: "POST",
-    });
-    if (res.ok) {
-      notifications.show(
-        t(isResend ? "user.hcp.detail.resendInviteSuccess" : "user.hcp.detail.activateSuccess"),
-        "success",
-        undefined,
-        { icon: "mail", context: hcp.value?.name },
-      );
-      await loadHCP();
-      window.dispatchEvent(new Event("entity-list-refresh"));
-    }
-  },
-);
+const showInviteDialog = ref(false);
+
+/** The invite dialog sent the mail (NEO-273): tell the user, refresh the record and the list. */
+async function onInviteSent() {
+  const wasResend = hcp.value?.status === "invited";
+  notifications.show(
+    t(wasResend ? "user.hcp.detail.resendInviteSuccess" : "user.hcp.detail.activateSuccess"),
+    "success",
+    undefined,
+    { icon: "mail", context: hcp.value?.name },
+  );
+  await loadHCP();
+  window.dispatchEvent(new Event("entity-list-refresh"));
+}
 
 async function onContactSubmit(
   data: Record<string, unknown>,

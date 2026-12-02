@@ -29,7 +29,7 @@ for (const viewport of VIEWPORTS) {
     expect(scrollHeight).toBeLessThanOrEqual(clientHeight);
     expect(bottom).toBeLessThanOrEqual(viewport.height);
     // The rest of the panel is never squeezed — only the note card gives way.
-    await expect(page.locator(".patient-aside__docs li")).toHaveCount(6);
+    await expect(page.locator(".patient-aside__docs li")).toHaveCount(5);
     await expect(page.locator(".patient-aside__last-note .patient-aside__note-meta")).toBeInViewport();
   });
 }

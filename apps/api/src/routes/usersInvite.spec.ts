@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 import bcrypt from "bcrypt";
+import { randomUUID } from "node:crypto";
 
 // Resend is the external boundary — mocked; Postgres and the Express stack are real.
 const { sendAccountCreatedEmailMock } = vi.hoisted(() => ({
@@ -45,7 +46,7 @@ async function tokensFor(userId: string): Promise<{ expires_at: Date }[]> {
 async function auditActions(userId: string): Promise<string[]> {
   return withTenant(TENANT_SLUG, async (client) => {
     const r = await client.query<{ action: string }>(
-      `SELECT action FROM audit_log WHERE entity_type = 'User' AND entity_id = $1 ORDER BY created_at`,
+      `SELECT action FROM audit_log WHERE entity_type = 'User' AND entity_id = $1 ORDER BY created_at, (action = 'create') DESC`, // rows from one request can share a timestamp; create always comes first
       [userId]
     );
     return r.rows.map((row) => row.action);
@@ -54,7 +55,7 @@ async function auditActions(userId: string): Promise<string[]> {
 
 beforeEach(() => {
   sendAccountCreatedEmailMock.mockReset();
-  sendAccountCreatedEmailMock.mockResolvedValue("msg-1");
+  sendAccountCreatedEmailMock.mockImplementation(async () => `msg-${randomUUID()}`);
 });
 
 describe("POST /api/v1/users — welcome email", () => {

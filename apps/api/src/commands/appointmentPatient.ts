@@ -19,14 +19,14 @@ import {
 } from "../db.js";
 import { insertPatientEmailSend } from "../db/patientEmailSend.js";
 import { AppError, ConflictError, ValidationError } from "../errors.js";
-import { sendAppointmentPatientEmail, type AppointmentEmailKind } from "../mailer.js";
+import { clinicZoneLabel, formatAppointmentStart, sendAppointmentPatientEmail, type AppointmentEmailKind } from "../mailer.js";
 import { notify } from "../notifications/notify.js";
 import { emailT } from "@neo/email";
 import { RESEND_FROM_EMAIL } from "../env.js";
 import { generateToken } from "../utils/generateToken.js";
 import { hashToken } from "../utils/hashToken.js";
 import { maskEmail } from "../utils/maskEmail.js";
-import { patientEmailLocale } from "../utils/patientEmailLocale.js";
+import { patientEmailLocale, resolveSendLanguage } from "../utils/patientEmailLocale.js";
 import { buildAppointmentIcs, googleCalendarLink, outlookCalendarLink } from "../utils/ics.js";
 import { appointmentRemindersEnabled, bookingStamps } from "../utils/appointmentSchedule.js";
 import { getInformedConsentState, INFORMED_CONSENT_KEY } from "../db/informedConsentState.js";
@@ -85,6 +85,8 @@ export interface AppointmentPatientEmailPlan {
   ask: boolean;
   /** CORE-116 P2: no question yet — "we'll ask you to confirm 2 days before". */
   confirmLater: boolean;
+  /** CORE-313: language the sender picked for this one mail (already validated); absent = the patient's own. */
+  language?: string;
 }
 
 /** Collects emails a command wants sent after commit (CreateAppointmentCommand / UpdateAppointmentCommand). */
@@ -109,8 +111,14 @@ export async function planAppointmentPatientEmail(
   kind: AppointmentEmailKind,
   sentBy: string | null,
   scheduled?: { stamp: { confirmRequest?: boolean; dayBefore?: boolean; todayReminder?: boolean } },
-  now: Date = new Date()
+  now: Date = new Date(),
+  languageOverride?: unknown
 ): Promise<AppointmentPatientEmailPlan> {
+  // CORE-313: reject a bad language before a token is stored or anything is sent.
+  const override =
+    languageOverride === undefined || languageOverride === null || languageOverride === ""
+      ? undefined
+      : resolveSendLanguage(languageOverride, null, null).language;
   const token = generateToken();
   const expiresAt = new Date(new Date(appointment.end_at).getTime() + LINK_TTL_AFTER_VISIT_MS);
   // CORE-113 part 2: "today" is a plain day-of reminder — no confirm / can't-come buttons, same as "reminder".
@@ -124,7 +132,7 @@ export async function planAppointmentPatientEmail(
     stamp = { confirmRequest: steps.confirmRequest, dayBefore: steps.dayBefore };
   }
   await setAppointmentPatientToken(client, appointment.id, hashToken(token), expiresAt, { clearResponse: kind === "rescheduled", stamp });
-  return { appointmentId: appointment.id, kind, token, sentBy, ask, confirmLater };
+  return { appointmentId: appointment.id, kind, token, sentBy, ask, confirmLater, ...(override ? { language: override } : {}) };
 }
 
 export type AppointmentEmailOutcome = "sent" | "no_email" | "opted_out" | "not_configured" | "failed";
@@ -156,11 +164,13 @@ export function appointmentCalendar(
 ): { ics: string; google: string; outlook: string } {
   const contact = appointmentContact(context);
   const clinicName = context.organization_name ?? emailT(locale, "email.questionnaireLink.yourClinic");
-  const summary = `${emailT(locale, "publicAppointment.title")} · ${clinicName}`;
+  // CORE-244: the title carries the clinic's hour and zone — a calendar app shows the viewer's own hour next to it.
+  const clinicHour = `${formatAppointmentStart(appointment.start_at, appointment.timezone, locale)} ${clinicZoneLabel(appointment.start_at, appointment.timezone, locale)}`;
+  const summary = `${emailT(locale, "publicAppointment.title")} · ${clinicName} · ${clinicHour}`;
   const contactLine = [contact.phone, contact.email].filter(Boolean).join(" · ");
   const description = contactLine ? `${emailT(locale, "email.appointment.contactToChange", { clinic: clinicName })} ${contactLine}` : null;
   const location = appointment.location_type === "online" ? appointment.online_url : context.organization_address;
-  const calendar = { startAt: appointment.start_at, endAt: appointment.end_at, summary, location, description };
+  const calendar = { startAt: appointment.start_at, endAt: appointment.end_at, timezone: appointment.timezone, summary, location, description };
   const organizerEmail = contact.email ?? RESEND_FROM_EMAIL ?? "no-reply@neosleepcare.com";
   return {
     ics: buildAppointmentIcs({
@@ -202,7 +212,8 @@ export async function deliverAppointmentPatientEmail(tenantSlug: string, plan: A
     if (prepared.outcome !== "ready") return prepared.outcome;
 
     const { appointment, context, email, consent } = prepared;
-    const locale = patientEmailLocale(context.patient_language, context.patient_region);
+    const sendLocale = resolveSendLanguage(plan.language, context.patient_language, context.patient_region);
+    const locale = sendLocale.language;
     const cancelled = plan.kind === "cancelled";
     const contact = appointmentContact(context);
     const links = appointmentLinks(frontendOrigin, plan.token);
@@ -210,7 +221,7 @@ export async function deliverAppointmentPatientEmail(tenantSlug: string, plan: A
 
     const providerMessageId = await sendAppointmentPatientEmail(
       email,
-      { title: context.patient_salutation, firstName: context.patient_first_name, lastName: context.patient_last_name, language: locale, region: context.patient_region },
+      { title: context.patient_salutation, firstName: context.patient_first_name, lastName: context.patient_last_name, language: locale, region: sendLocale.region },
       {
         kind: plan.kind,
         startAt: appointment.start_at,
@@ -282,7 +293,7 @@ async function consentToSign(
   frontendOrigin: string
 ): Promise<{ link: string | null } | null> {
   const context = await getAppointmentEmailContext(client, appointment.id);
-  const locale = patientEmailLocale(context?.patient_language ?? null, context?.patient_region ?? null);
+  const locale = resolveSendLanguage(plan.language, context?.patient_language ?? null, context?.patient_region ?? null).language;
   const state = await getInformedConsentState(client, appointment.patient_id, locale);
   if (!state.applicable || state.signed) return null;
   if (await isPatientEmailHeldByAnother(client, appointment.patient_id, email)) return { link: null };

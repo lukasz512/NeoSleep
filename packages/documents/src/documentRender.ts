@@ -161,7 +161,10 @@ function getDocThemeCss(): string {
 }
 
 function loadTemplate(name: string): string {
-  return fs.readFileSync(path.join(TEMPLATES_DIR, `${name}.html`), "utf-8");
+  // Only a file that actually exists in TEMPLATES_DIR can be read: the path comes from the directory listing, never from `name`.
+  const file = fs.readdirSync(TEMPLATES_DIR).find((f) => f === `${name}.html`);
+  if (!file) throw new Error(`Invalid template name: ${name}`);
+  return fs.readFileSync(path.join(TEMPLATES_DIR, file), "utf-8");
 }
 
 /**

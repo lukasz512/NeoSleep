@@ -50,7 +50,7 @@ describe("mailer — not configured", () => {
 
     await expect(
       sendPasswordResetEmail("doctor@example.com", "https://pwa.neosleepcare.com/reset-password?token=abc", RECIPIENT)
-    ).resolves.toBeUndefined();
+    ).resolves.toBeNull();
 
     expect(sendMock).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("Resend not configured"));
@@ -121,9 +121,16 @@ describe("mailer — configured", () => {
   it("sendEmailSentConfirmation tells the doctor who/what/when in their language, with no patient link (NEO-192)", async () => {
     const { sendEmailSentConfirmation } = await importMailer(true);
 
-    await sendEmailSentConfirmation("doctor@neosleepcare.com", { patient: "Lucía C.", sentTo: "l***@example.mx", count: 2, clinic: "Clínica Sonrisa", language: "pl" });
+    await sendEmailSentConfirmation("doctor@neosleepcare.com", { patient: "Lucía C.", sentTo: "l***@example.mx", count: 2, clinic: "Clínica Sonrisa" }, { language: "en", region: "MX" });
 
     const call = sendMock.mock.calls[0]![0];
+    // CORE-259: the doctor's region (MX) decides the language, not the default 'en' and not the patient's.
+    expect(call.html).toContain("Lucía C.");
+    const { emailLocale } = await importMailer(true);
+    expect(emailLocale({ language: "en", region: "MX" })).toBe("mx");
+    expect(emailLocale({ language: "en", region: "PL" })).toBe("pl");
+    expect(emailLocale({ language: "pl", region: "MX" })).toBe("pl");
+    expect(emailLocale({ language: null, region: "TH" })).toBe("en");
     expect(call.to).toBe("doctor@neosleepcare.com");
     expect(call.from).toBe('"Clínica Sonrisa | NeoSleep" <notifications@mail.neosleepcare.com>');
     expect(call.subject).toContain("Lucía C.");
@@ -274,6 +281,7 @@ describe("sendAppointmentPatientEmail (CORE-25 / CORE-26)", () => {
     const args = sendMock.mock.calls[0]![0];
     expect(args.subject).toContain("Clínica Sonrisa");
     expect(args.html).toContain("09:00"); // 15:00 UTC = 09:00 in Mexico City
+    expect(args.html).toContain("hora de Ciudad de México (GMT-6)"); // CORE-244: the zone is named, not just "clinic time"
     expect(args.html).toContain("tel:+525512345678");
     expect(args.html).toContain("mailto:hola@sonrisa.mx");
     expect(args.html).toContain("Confirmo mi asistencia");
@@ -390,7 +398,7 @@ describe("sendAccountCreatedEmail (CORE-199)", () => {
   ])("renders the %s template with inviter, tenant, button link and Google line", async (language, subject, cta, body, google) => {
     const { sendAccountCreatedEmail } = await importMailer(true);
 
-    const id = await sendAccountCreatedEmail("new.rep@example.com", LINK, { ...RECIPIENT, language }, CONTEXT);
+    const id = await sendAccountCreatedEmail("new.rep@example.com", LINK, { ...RECIPIENT, language, region: "TH" }, CONTEXT);
 
     expect(id).toBe("test-email-id");
     expect(sendMock).toHaveBeenCalledTimes(1);

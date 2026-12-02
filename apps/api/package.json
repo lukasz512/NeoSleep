@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx --env-file=../../.env --watch src/server.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node dist/ai/buildKnowledge.js",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "NODE_OPTIONS='--require=./vitest-crypto-polyfill.cjs' sh -c 'if [ -f ../../.env ]; then set -a; . ../../.env; set +a; fi; vitest run \"$@\"' --",
@@ -16,6 +16,8 @@
     "oa:test-order": "tsx --env-file=../../.env scripts/oa-test-order.ts",
     "seed:e2e-user": "tsx --env-file=../../.env scripts/seed-e2e-user.ts",
     "seed:qa-user": "tsx --env-file=../../.env scripts/seed-qa-user.ts",
+    "seed:qa-users": "tsx scripts/seed-qa-users.ts",
+    "db:curated-copy": "tsx --env-file=../../.env scripts/curated-copy.ts",
     "seed:guide": "tsx --env-file=../../.env scripts/seed-guide-data.ts"
   },
   "dependencies": {

@@ -43,18 +43,32 @@
       <div class="work-dialog__chips" data-testid="work-item-chips">
         <VMenu v-for="chip in listChips" :key="chip.name">
           <template #activator="{ props: activator }">
-            <VChip v-bind="activator" :prepend-icon="chip.icon" variant="tonal" size="small" :data-testid="`work-item-${chip.name}`">
+            <VChip
+              v-bind="activator"
+              variant="tonal"
+              size="small"
+              :class="{ 'work-dialog__chip--tinted': chip.tone }"
+              :style="chip.tone ? { '--chip-tone': chip.tone } : undefined"
+              :data-testid="`work-item-${chip.name}`"
+            >
+              <template #prepend>
+                <WorkStatusGlyph v-if="chip.name === 'status'" :status="form.status" :size="14" class="work-dialog__chip-mark" />
+                <WorkPriorityMark v-else-if="chip.name === 'priority'" :priority="form.priority" :size="14" class="work-dialog__chip-mark" />
+                <VIcon v-else :icon="chip.icon" start />
+              </template>
               {{ chip.label }}
             </VChip>
           </template>
           <VList density="compact" :data-testid="`work-item-${chip.name}-menu`">
-            <VListItem
-              v-for="option in chip.options"
-              :key="String(option.value)"
-              :title="option.title"
-              :active="option.value === chip.value"
-              @click="chip.select(option.value)"
-            />
+            <template v-for="option in chip.options" :key="String(option.value)">
+              <VListSubheader v-if="option.group" data-testid="work-item-menu-group">{{ option.group }}</VListSubheader>
+              <VListItem :title="option.title" :active="option.value === chip.value" @click="chip.select(option.value)">
+                <template v-if="option.status || option.priority !== undefined" #prepend>
+                  <WorkStatusGlyph v-if="option.status" :status="option.status" class="work-dialog__menu-mark" />
+                  <WorkPriorityMark v-else-if="option.priority !== undefined" :priority="option.priority" class="work-dialog__menu-mark" />
+                </template>
+              </VListItem>
+            </template>
           </VList>
         </VMenu>
 
@@ -79,6 +93,42 @@
           </VCard>
         </VMenu>
 
+        <VChip
+          v-if="canHold"
+          :prepend-icon="held ? 'mdi-pause-circle' : 'mdi-pause-circle-outline'"
+          :variant="held ? 'flat' : 'tonal'"
+          :color="held ? 'primary' : undefined"
+          size="small"
+          :aria-pressed="held"
+          :title="t('workBoard.hold.hint')"
+          data-testid="work-item-hold"
+          @click="toggleHold"
+        >
+          {{ t(held ? "workBoard.hold.on" : "workBoard.hold.off") }}
+        </VChip>
+
+        <VChip
+          v-if="git"
+          :prepend-icon="GIT_ICONS[git]"
+          variant="outlined"
+          size="small"
+          :title="current?.git_sha ? t('workBoard.git.commit', { sha: current.git_sha.slice(0, 7) }) : undefined"
+          data-testid="work-item-git"
+        >
+          {{ t(`workBoard.git.${git}`) }}
+        </VChip>
+
+        <VChip
+          v-if="verify"
+          :prepend-icon="VERIFY_ICONS[verify]"
+          :color="verify === 'fail' ? 'error' : undefined"
+          variant="outlined"
+          size="small"
+          data-testid="work-item-verify"
+        >
+          {{ t(`workBoard.verify.${verify}`) }}
+        </VChip>
+
         <VMenu v-if="developmentCount">
           <template #activator="{ props: activator }">
             <VChip v-bind="activator" prepend-icon="mdi-source-branch" variant="tonal" size="small" data-testid="work-item-development">
@@ -98,6 +148,8 @@
             <VListItem v-if="current?.branch" :title="current.branch" class="work-dialog__branch" />
           </VList>
         </VMenu>
+
+        <WorkLabelPicker v-model="form.labels" :labels="labels" />
       </div>
 
       <!-- CORE-195: screenshots pasted or dropped here show inline, where they were put. -->
@@ -109,6 +161,7 @@
         :aria-label="t('workBoard.field.problem')"
         data-testid="work-item-problem"
         @files="onEditorFiles"
+        @preview="previewInline"
       />
 
       <div v-for="name in SECTION_FIELDS" v-show="shown[name]" :key="name" class="work-dialog__section">
@@ -209,6 +262,63 @@
       <p v-if="rejectionText" class="work-dialog__rejected" role="alert" data-testid="work-item-rejected">{{ rejectionText }}</p>
       <p v-else class="work-dialog__hint">{{ t(dragging ? "workBoard.dialog.dropHere" : "workBoard.dialog.attachHint") }}</p>
 
+      <div v-if="beforeAfterRows.length && !session.creating" class="work-dialog__section" data-testid="work-item-before-after">
+        <span class="work-dialog__label">{{ t("workBoard.beforeAfter.title") }}</span>
+        <ul class="work-dialog__verify-rows">
+          <li v-for="(row, index) in beforeAfterRows" :key="index" class="work-dialog__verify-row" data-testid="work-item-before-after-row">{{ row }}</li>
+        </ul>
+      </div>
+
+      <div v-if="(acMap.length || missingTests.length) && !session.creating" class="work-dialog__section" data-testid="work-item-ac-map">
+        <span class="work-dialog__label">{{ t("workBoard.acMap.title") }}</span>
+        <p v-if="missingTests.length" class="work-dialog__rejected" role="alert" data-testid="work-item-missing-tests">
+          {{ t("workBoard.acMap.missing", { acs: missingTests.join(", ") }) }}
+        </p>
+        <ul class="work-dialog__verify-rows">
+          <li v-for="entry in acMap" :key="entry.ac" class="work-dialog__verify-row" data-testid="work-item-ac-row">
+            <span>{{ entry.ac }}</span>
+            <span v-if="!entry.tests.length" class="work-dialog__hint">{{ t("workBoard.acMap.noTests") }}</span>
+            <ul v-else class="work-dialog__verify-rows">
+              <li v-for="(test, index) in entry.tests" :key="index" class="work-dialog__verify-row" :data-status="test.status" data-testid="work-item-ac-test">
+                <VIcon :icon="AC_TEST_ICONS[test.status]" size="16" :aria-label="t(`workBoard.acMap.status.${test.status}`)" />
+                <span>{{ test.name }}</span>
+                <span v-if="test.file" class="work-dialog__hint">{{ test.file }}</span>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+
+      <div v-if="verify && !session.creating" class="work-dialog__section" data-testid="work-item-verify-section">
+        <span class="work-dialog__label">{{ t("workBoard.verify.title") }}</span>
+        <ul v-if="current?.verify_results?.length" class="work-dialog__verify-rows" data-testid="work-item-verify-rows">
+          <li v-for="(row, index) in current.verify_results" :key="index" class="work-dialog__verify-row" :data-status="row.status" data-testid="work-item-verify-row">
+            <VIcon
+              :icon="row.status === 'pass' ? 'mdi-check-circle-outline' : 'mdi-close-circle-outline'"
+              :color="row.status === 'pass' ? 'success' : 'error'"
+              size="16"
+              :aria-label="t(row.status === 'pass' ? 'workBoard.verify.rowPass' : 'workBoard.verify.rowFail')"
+            />
+            <span>{{ row.ac }}</span>
+            <span class="work-dialog__hint">{{ row.test }}</span>
+          </li>
+        </ul>
+        <div class="work-dialog__verify-actions">
+          <a v-if="current?.verify_run_url" :href="current.verify_run_url" target="_blank" rel="noopener" data-testid="work-item-verify-run">{{ t("workBoard.verify.openRun") }}</a>
+          <span v-if="current?.fix_item" data-testid="work-item-verify-fix">{{ t("workBoard.verify.fixTicket", { key: current.fix_item }) }}</span>
+          <VBtn
+            v-if="verify !== 'pending'"
+            size="small"
+            variant="text"
+            :loading="rerunning"
+            data-testid="work-item-verify-rerun"
+            @click="rerun"
+          >
+            {{ t("workBoard.verify.rerun") }}
+          </VBtn>
+        </div>
+      </div>
+
       <div v-if="!session.creating" class="work-dialog__section">
         <span class="work-dialog__label">{{ t("workBoard.dialog.history") }}</span>
         <AppSkeletonLines v-if="!loaded" :lines="2" data-testid="work-item-history-skeleton" />
@@ -218,7 +328,20 @@
               <span class="work-dialog__event-meta">
                 {{ actorLabel(event) }} · {{ formatRelativeTime(event.created_at, locale) }}
               </span>
-              <span class="work-dialog__event-text">{{ eventText(event) }}</span>
+              <I18nT v-if="event.kind === 'status'" keypath="workBoard.event.status" tag="span" class="work-dialog__event-move" scope="global">
+                <template #from>
+                  <span class="work-dialog__event-status"><WorkStatusGlyph :status="event.from_status ?? 'backlog'" :size="14" />{{ t(`workBoard.status.${event.from_status ?? "backlog"}`) }}</span>
+                </template>
+                <template #to>
+                  <span class="work-dialog__event-status"><WorkStatusGlyph :status="event.to_status ?? 'backlog'" :size="14" />{{ t(`workBoard.status.${event.to_status ?? "backlog"}`) }}</span>
+                </template>
+              </I18nT>
+              <I18nT v-else-if="event.kind === 'created'" keypath="workBoard.event.created" tag="span" class="work-dialog__event-move" scope="global">
+                <template #status>
+                  <span class="work-dialog__event-status"><WorkStatusGlyph :status="event.to_status ?? 'backlog'" :size="14" />{{ t(`workBoard.status.${event.to_status ?? "backlog"}`) }}</span>
+                </template>
+              </I18nT>
+              <span v-else class="work-dialog__event-text">{{ eventText(event) }}</span>
               <span v-if="attachmentsOf(event.id).length" class="work-dialog__event-files">
                 <button
                   v-for="file in attachmentsOf(event.id)"
@@ -283,8 +406,16 @@
           </ul>
         </template>
       </div>
+
+      <!-- CORE-202: an image opens here, full screen, instead of in a new tab. -->
+      <AppFormDialog :model-value="!!preview" :title="preview?.alt" max-width="96vw" @update:model-value="preview = null" @close="preview = null">
+        <div v-if="preview" class="work-dialog__preview" data-testid="work-image-preview">
+          <img :src="preview.url" :alt="preview.alt" :title="t('workBoard.image.closePreview')" @click="preview = null" />
+        </div>
+      </AppFormDialog>
     </div>
     <template #actions>
+      <p v-if="approvedText" class="work-dialog__rejected" role="alert" data-testid="work-item-approved-blocker">{{ approvedText }}</p>
       <VSpacer />
       <AppButton variant="text" @click="emit('close')">{{ t("app.common.close") }}</AppButton>
       <AppButton color="primary" variant="flat" :loading="saving" :disabled="!canSave" data-testid="work-item-save" @click="save">
@@ -303,9 +434,17 @@ import AppSpinner from "../AppSpinner.vue";
 import AppSkeletonLines from "../AppSkeletonLines.vue";
 import AppErrorState from "../AppErrorState.vue";
 import {
+  GIT_ICONS,
+  VERIFY_ICONS,
+  AC_TEST_ICONS,
+  verifyMarker,
+  rerunWorkVerify,
+  HOLD_LABEL,
   WORK_PRIORITIES,
   WORK_STATUS_OPTIONS,
+  gitMarker,
   addWorkItemComment,
+  approvedBlocker,
   createWorkItem,
   deleteWorkAttachment,
   fetchAttachmentUrl,
@@ -313,6 +452,7 @@ import {
   fetchWorkPeople,
   patchWorkItem,
   asChecklist,
+  shownLabels,
   checklistLines,
   toggleChecklistLine,
   uploadWorkAttachment,
@@ -320,9 +460,13 @@ import {
 } from "../../composables/useWorkBoard";
 import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
 import WorkMarkdownEditor from "./WorkMarkdownEditor.vue";
+import WorkLabelPicker from "./WorkLabelPicker.vue";
+import WorkStatusGlyph from "./WorkStatusGlyph.vue";
+import WorkPriorityMark from "./WorkPriorityMark.vue";
+import { WORK_STATUS_GROUPS, WORK_URGENT_COLOR, workStatusColor } from "./workGlyphs";
 import { attachmentRefs, rewriteAttachmentRefs } from "./workMarkdown";
 import { formatRelativeTime } from "../../utils/relativeTime";
-import type { WorkAttachment, WorkItem, WorkItemEvent, WorkItemPatch, WorkPerson, WorkStatus, WorkTeam } from "../../types/workBoard";
+import type { WorkAttachment, WorkItem, WorkItemEvent, WorkItemPatch, WorkLabel, WorkPerson, WorkStatus, WorkTeam } from "../../types/workBoard";
 
 /**
  * Work item detail (itemKey set) or a new item (creating), one column like Linear (CORE-192,
@@ -343,8 +487,10 @@ const props = withDefaults(
     defaultTeam: string | null;
     /** The board row for `itemKey`, shown until the full item arrives. */
     initialItem?: WorkItem | null;
+    /** The label catalog, for the picker's choices and colours (CORE-219). */
+    labels?: readonly WorkLabel[];
   }>(),
-  { initialItem: null },
+  { initialItem: null, labels: () => [] },
 );
 const emit = defineEmits<{ close: []; saved: [item: WorkItem] }>();
 const { t, locale } = useI18n();
@@ -400,6 +546,8 @@ interface Form {
   assignee: string | null;
   /** YYYY-MM-DD, or "" for none (what a date input gives). */
   due_date: string;
+  /** Without the technical `session` label, which nobody edits here. Hold is one of them (CORE-221). */
+  labels: string[];
 }
 const form = reactive<Form>(blankForm());
 
@@ -414,6 +562,7 @@ function blankForm(): Form {
     priority: 0,
     assignee: null,
     due_date: "",
+    labels: [],
   };
 }
 
@@ -428,6 +577,7 @@ function formFrom(item: WorkItem): Form {
     priority: item.priority,
     assignee: item.assignee,
     due_date: item.due_date ?? "",
+    labels: shownLabels(item),
   };
 }
 
@@ -436,7 +586,10 @@ interface ListChip {
   icon: string;
   label: string;
   value: string | number | null;
-  options: { value: string | number | null; title: string }[];
+  /** The value's colour, when the chip is tinted by it (CORE-225). */
+  tone?: string;
+  /** `group` opens a menu section above the option; `status` / `priority` draw its mark. */
+  options: { value: string | number | null; title: string; group?: string; status?: WorkStatus; priority?: number }[];
   select: (value: string | number | null) => void;
 }
 
@@ -462,7 +615,15 @@ const listChips = computed<ListChip[]>(() => {
       icon: "mdi-circle-half-full",
       label: t(`workBoard.status.${form.status}`),
       value: form.status,
-      options: WORK_STATUS_OPTIONS.map((value) => ({ value, title: t(`workBoard.status.${value}`) })),
+      tone: workStatusColor(form.status),
+      options: WORK_STATUS_GROUPS.flatMap((group) =>
+        group.statuses.map((value, index) => ({
+          value,
+          title: t(`workBoard.status.${value}`),
+          status: value,
+          group: index === 0 ? t(`workBoard.statusGroup.${group.id}`) : undefined,
+        })),
+      ),
       select: (v) => (form.status = v as WorkStatus),
     },
     {
@@ -470,7 +631,8 @@ const listChips = computed<ListChip[]>(() => {
       icon: "mdi-signal-cellular-2",
       label: t(`workBoard.priority.p${form.priority}`),
       value: form.priority,
-      options: WORK_PRIORITIES.map((value) => ({ value, title: t(`workBoard.priority.p${value}`) })),
+      tone: form.priority === 1 ? WORK_URGENT_COLOR : undefined,
+      options: WORK_PRIORITIES.map((value) => ({ value, title: t(`workBoard.priority.p${value}`), priority: value })),
       select: (v) => (form.priority = Number(v)),
     },
     {
@@ -486,6 +648,44 @@ const listChips = computed<ListChip[]>(() => {
 });
 
 const hiddenSections = computed(() => SECTION_FIELDS.filter((name) => !shown[name]));
+/** Where the code is, as CI last reported it (CORE-221). */
+const git = computed(() => (current.value ? gitMarker(current.value) : null));
+/** The post-landing test result (CORE-277). */
+const verify = computed(() => (current.value ? verifyMarker(current.value) : null));
+const acMap = computed(() => current.value?.ac_map ?? []);
+const missingTests = computed(() => current.value?.missing_tests ?? []);
+
+/** The handover's before/after (CORE-300): one row per line, the list dash dropped. */
+const beforeAfterRows = computed(() =>
+  (current.value?.before_after ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*-\s*/, "").trim())
+    .filter(Boolean)
+);
+const rerunning = ref(false);
+/** Queues the checks again; the board returns the ticket to Verifying. */
+async function rerun(): Promise<void> {
+  if (!current.value || rerunning.value) return;
+  rerunning.value = true;
+  try {
+    const item = await rerunWorkVerify(current.value.key);
+    if (loaded.value) loaded.value.item = item;
+    else seed.value = item;
+    showItem(item);
+    emit("saved", item);
+  } catch {
+    // benign: useWorkBoard already reported it
+  } finally {
+    rerunning.value = false;
+  }
+}
+/** Hold only means something while the ticket is open. */
+const canHold = computed(() => !session.creating && !!current.value && form.status !== "done" && form.status !== "canceled");
+/** Hold is the label `hold`, so the button and the label picker edit the same list. */
+const held = computed(() => form.labels.includes(HOLD_LABEL));
+function toggleHold(): void {
+  form.labels = held.value ? form.labels.filter((label) => label !== HOLD_LABEL) : [...form.labels, HOLD_LABEL];
+}
 const developmentCount = computed(() => (current.value ? current.value.links.length + (current.value.branch ? 1 : 0) : 0));
 /** What the description shows inline stays out of the attachment strip (CORE-195). */
 const inlineRefs = computed(() => attachmentRefs(form.problem));
@@ -520,11 +720,22 @@ const patch = computed<WorkItemPatch>(() => {
   if (form.priority !== before.priority) out.priority = form.priority;
   if (form.assignee !== before.assignee) out.assignee = form.assignee;
   if (form.due_date !== before.due_date) out.due_date = form.due_date || null;
+  if (!sameValue(form.labels, before.labels)) {
+    const hidden = current.value.labels.filter((label) => !before.labels.includes(label));
+    out.labels = [...hidden, ...form.labels];
+  }
   return out;
 });
 
+/** Why the ticket may not enter Approved yet (CORE-234); the API refuses the same save. */
+const approvedText = computed(() => {
+  const from = session.creating ? "backlog" : current.value?.status;
+  const missing = from ? approvedBlocker({ status: from, priority: form.priority, done_when: form.done_when }, form.status) : null;
+  return missing ? t(`workBoard.approved.${missing}`) : "";
+});
+
 const canSave = computed(() => {
-  if (!form.title.trim()) return false;
+  if (!form.title.trim() || approvedText.value) return false;
   return session.creating ? !!form.team : Object.keys(patch.value).length > 0;
 });
 const canComment = computed(() => !!comment.value.trim() || commentQueue.pending.value.length > 0);
@@ -538,10 +749,15 @@ function showItem(item: WorkItem): void {
   for (const name of SECTION_FIELDS) shown[name] = !!form[name];
 }
 
+function sameValue(a: Form[keyof Form], b: Form[keyof Form]): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((value, index) => value === b[index]);
+  return a === b;
+}
+
 /** True while the form still says what the known item says, i.e. nothing was typed yet. */
 function untouched(): boolean {
   const base = current.value ? formFrom(current.value) : blankForm();
-  return (Object.keys(base) as (keyof Form)[]).every((name) => form[name] === base[name]);
+  return (Object.keys(base) as (keyof Form)[]).every((name) => sameValue(form[name], base[name]));
 }
 
 async function load(): Promise<void> {
@@ -694,9 +910,25 @@ function onPick(event: Event, target: "item" | "comment"): void {
   input.value = "";
 }
 
+/** The image shown full screen (CORE-202); null when the preview is closed. */
+const preview = ref<{ url: string; alt: string } | null>(null);
+
+function previewInline(imageRef: string): void {
+  const url = inlineImages.value[imageRef];
+  if (url) preview.value = { url, alt: loaded.value?.attachments.find((a) => a.id === imageRef)?.filename ?? "" };
+}
+
 async function openAttachment(file: WorkAttachment): Promise<void> {
   if (!loaded.value) return;
-  // Opened before the await so Safari keeps it as a user gesture, then pointed at the fresh URL.
+  if (isImage(file.mime_type)) {
+    try {
+      preview.value = { url: urls[file.id] ?? (await fetchAttachmentUrl(loaded.value.item.key, file.id)), alt: file.filename };
+    } catch {
+      // benign: the URL could not be signed; the thumbnail stays and a second click asks again.
+    }
+    return;
+  }
+  // A PDF opens in a tab, before the await so Safari keeps it as a user gesture, then pointed at the fresh URL. the await so Safari keeps it as a user gesture, then pointed at the fresh URL.
   // ("noopener" would make window.open return null, so the opener is cut by hand.)
   const tab = window.open("", "_blank");
   if (tab) tab.opener = null;
@@ -732,6 +964,7 @@ async function save(): Promise<void> {
         priority: form.priority,
         assignee: form.assignee,
         due_date: form.due_date || null,
+        ...(form.labels.length ? { labels: form.labels } : {}),
       });
       const ids = await uploadQueued(item.key, [...itemQueue.pending.value]);
       const problem = rewriteAttachmentRefs(form.problem, ids).trim() || null;
@@ -782,19 +1015,8 @@ function actorLabel(event: WorkItemEvent): string {
 }
 
 function eventText(event: WorkItemEvent): string {
-  switch (event.kind) {
-    case "created":
-      return t("workBoard.event.created", { status: t(`workBoard.status.${event.to_status ?? "backlog"}`) });
-    case "status":
-      return t("workBoard.event.status", {
-        from: t(`workBoard.status.${event.from_status ?? "backlog"}`),
-        to: t(`workBoard.status.${event.to_status ?? "backlog"}`),
-      });
-    case "edit":
-      return t("workBoard.event.edit", { fields: event.body ?? "" });
-    default:
-      return event.body ?? "";
-  }
+  // Created and status events are drawn in the template, with their status glyphs.
+  return event.kind === "edit" ? t("workBoard.event.edit", { fields: event.body ?? "" }) : (event.body ?? "");
 }
 </script>
 
@@ -826,6 +1048,24 @@ function eventText(event: WorkItemEvent): string {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* A chip takes the colour of its value (CORE-225); the glyph's shape still carries the meaning. */
+.work-dialog__chip--tinted {
+  background: color-mix(in srgb, var(--chip-tone) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip-tone) 36%, transparent);
+}
+
+.work-dialog__chip--tinted :deep(.v-chip__underlay) {
+  opacity: 0;
+}
+
+.work-dialog__chip-mark {
+  margin-inline-end: 4px;
+}
+
+.work-dialog__menu-mark {
+  margin-inline-end: 12px;
 }
 
 .work-dialog__due-menu {
@@ -913,7 +1153,24 @@ function eventText(event: WorkItemEvent): string {
 .work-dialog__thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* The whole screenshot, not its cropped middle (CORE-202). */
+  object-fit: contain;
+}
+
+/* No actions row under it, so the body needs its own bottom breathing room (as AddonCard's lightbox). */
+.work-dialog__preview {
+  display: grid;
+  place-items: center;
+  padding-bottom: 16px;
+}
+
+.work-dialog__preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 80vh;
+  object-fit: contain;
+  border-radius: 8px;
+  cursor: zoom-out;
 }
 
 .work-dialog__thumb--small {
@@ -944,6 +1201,30 @@ function eventText(event: WorkItemEvent): string {
   border-radius: 50%;
   background: rgb(var(--v-theme-surface));
   box-shadow: 0 0 0 1px rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.work-dialog__verify-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-dialog__verify-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.work-dialog__verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.875rem;
 }
 
 .work-dialog__hint,
@@ -986,6 +1267,20 @@ function eventText(event: WorkItemEvent): string {
   font-size: 0.875rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.work-dialog__event-move {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.work-dialog__event-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .work-dialog__event-files {

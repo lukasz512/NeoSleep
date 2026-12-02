@@ -11,7 +11,10 @@
   >
     <VCard class="pwa-confirm-dialog__card" data-testid="app-confirm-dialog">
       <AppDialogHeader v-if="title" :title="title" :closable="false" />
-      <VCardText>{{ text }}</VCardText>
+      <VCardText>
+        {{ text }}
+        <slot />
+      </VCardText>
       <VCardActions>
         <VSpacer />
         <AppButton variant="text" :color="secondaryColor ?? undefined" @click="emit('secondary')">{{ secondaryLabel }}</AppButton>

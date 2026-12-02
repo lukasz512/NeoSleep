@@ -30,6 +30,12 @@ describe("fillContentParams", () => {
 });
 
 describe("renderDocumentHtml", () => {
+  it("rejects a template name that is not a file in the templates folder (CORE-338)", () => {
+    for (const bad of ["../../package", "informedConsent/../x", "nope", ""]) {
+      expect(() => renderDocumentHtml(bad, "mx")).toThrow(/Invalid template name/);
+    }
+  });
+
   it("renders a known real template without contentHtml exactly as before (backward compatible)", () => {
     const html = renderDocumentHtml("informedConsent", "mx");
     expect(html).toContain("<html");

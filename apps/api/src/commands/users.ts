@@ -15,10 +15,13 @@ import {
   type User,
 } from "../db.js";
 import { insertAuditLog } from "../db.js";
+import { syncSupportPlatformAccess } from "../db/platformAdmin.js";
 import { assertTerritoryAccess } from "../middleware/requireScope.js";
 import { EmailInUseError, ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { hashToken } from "../utils/hashToken.js";
 import { sendPasswordResetEmail, sendAccountCreatedEmail } from "../mailer.js";
+import { insertEmailSend } from "../db/emailSend.js";
+import { maskEmail } from "../utils/maskEmail.js";
 
 /**
  * COMMANDS — User (staff: rep/manager/kam/msl/admin/doctor) domain.
@@ -35,6 +38,20 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // existing doctor user's unchanged role is allowed to round-trip through
 // UpdateUserCommand — this list only gates role being newly assigned.
 const VALID_ROLES: StaffRole[] = ["admin", "manager", "kam", "msl", "rep", "support"];
+/** Roles only an admin may grant, change, or hold the credentials of (NEO-266). A manager
+ *  could otherwise promote themselves, or reset an admin's/NeoCRM-support's password and
+ *  take the account over. */
+const ADMIN_ONLY_ROLES: readonly StaffRole[] = ["admin", "support"];
+function assertMayGrantRole(ctx: TenantContext, role: StaffRole | undefined): void {
+  if (role && ADMIN_ONLY_ROLES.includes(role) && ctx.user.role !== "admin") {
+    throw new ForbiddenError(`Only an admin can assign the ${role} role`);
+  }
+}
+function assertMayManageUser(ctx: TenantContext, target: { role: StaffRole }): void {
+  if (ADMIN_ONLY_ROLES.includes(target.role) && ctx.user.role !== "admin") {
+    throw new ForbiddenError(`Only an admin can manage ${target.role} users`);
+  }
+}
 const BCRYPT_ROUNDS = 12;
 
 /** A user's own RBAC scope must be a country or the global root (migration
@@ -92,9 +109,7 @@ export async function CreateUserCommand(
   if (input.role && !VALID_ROLES.includes(input.role)) {
     throw new ValidationError(`role must be one of: ${VALID_ROLES.join(", ")}`);
   }
-  if (input.role && input.role !== "rep" && ctx.user.role !== "admin") {
-    throw new ForbiddenError("Only admin can set a user's role");
-  }
+  assertMayGrantRole(ctx, input.role);
   if (input.territory_id) await assertValidScopeKind(ctx, input.territory_id);
 
   const existingId = await getUserIdByEmail(ctx.client, email);
@@ -118,6 +133,7 @@ export async function CreateUserCommand(
     input.country_code ?? null
   );
   if (!user) throw new EmailInUseError(email);
+  await syncSupportPlatformAccess(ctx.client, ctx.user.email, user);
 
   await insertAuditLog(ctx.client, {
     user_id: ctx.user.id,
@@ -140,6 +156,7 @@ async function sendAccountCreatedInvite(ctx: TenantContext, user: User, frontend
   const tenantName = await getTenantName(ctx.client);
 
   let sent = false;
+  let sentMessageId: string | null = null;
   try {
     const messageId = await sendAccountCreatedEmail(
       user.email,
@@ -151,13 +168,23 @@ async function sendAccountCreatedInvite(ctx: TenantContext, user: User, frontend
         language: user.language,
         region: user.region ?? user.country_code,
       },
-      { inviterName: ctx.user.name?.trim() || ctx.user.email, tenantName }
+      { inviterName: ctx.user.name?.trim() || ctx.user.email, tenantName },
+      { tenant: ctx.slug, kind: "account_created" }
     );
     sent = messageId !== null;
+    sentMessageId = messageId;
   } catch (err) {
     console.error("[users] Welcome email failed; the account was kept:", err);
   }
   if (!sent) return "not_sent";
+  await insertEmailSend(ctx.client, {
+    recipientType: "user",
+    recipientId: user.id,
+    sentBy: ctx.user.id,
+    kind: "account_created",
+    sentToMasked: maskEmail(user.email),
+    providerMessageId: sentMessageId,
+  });
 
   await insertAuditLog(ctx.client, {
     user_id: ctx.user.id,
@@ -183,10 +210,15 @@ export async function UpdateUserCommand(
     throw new ValidationError("Invalid status");
   }
   if (input.territory_id) await assertValidScopeKind(ctx, input.territory_id);
+  if (input.email !== undefined) {
+    input = { ...input, email: input.email.trim().toLowerCase() };
+    if (!input.email || !EMAIL_REGEX.test(input.email)) throw new ValidationError("A valid email is required", "email");
+  }
 
   const target = await getUserById(ctx.client, id);
   if (!target) return null;
   await assertTerritoryAccess(ctx, target.country_code);
+  assertMayManageUser(ctx, target);
 
   // Only validate/authorize `role` when it's actually changing — an
   // unchanged doctor/kam/msl value must round-trip through an edit of
@@ -194,9 +226,7 @@ export async function UpdateUserCommand(
   // which deliberately excludes 'doctor' (ADR-014: doctor accounts are only
   // ever provisioned via InvitePractitionerCommand's GDPR-consent flow).
   if (input.role !== undefined && input.role !== target.role) {
-    if (ctx.user.role !== "admin") {
-      throw new ForbiddenError("Only admin can change a user's role");
-    }
+    assertMayGrantRole(ctx, input.role);
     if (!VALID_ROLES.includes(input.role)) {
       throw new ValidationError(`role must be one of: ${VALID_ROLES.join(", ")}`);
     }
@@ -204,13 +234,19 @@ export async function UpdateUserCommand(
 
   const before = await updateUser(ctx.client, id, input, ctx.user.id);
   if (!before) return null;
+  const after = await getUserById(ctx.client, id);
+  if (after) await syncSupportPlatformAccess(ctx.client, ctx.user.email, after);
 
   await insertAuditLog(ctx.client, {
     user_id: ctx.user.id,
     action: "update",
     entity_type: "User",
     entity_id: id,
-    entity_after: { status: before.status, region: before.region, role: before.role, territory_id: before.scope_territory_id },
+    entity_before: input.email !== undefined && input.email !== target.email ? { email: target.email } : undefined,
+    entity_after: {
+      status: before.status, region: before.region, role: before.role, territory_id: before.scope_territory_id,
+      ...(input.email !== undefined && input.email !== target.email ? { email: input.email } : {}),
+    },
     request_id: ctx.requestId,
   });
 
@@ -232,6 +268,7 @@ export async function ResetUserPasswordCommand(
 
   const user = await getUserById(ctx.client, id);
   if (!user) throw new NotFoundError("User", id);
+  assertMayManageUser(ctx, user);
 
   const token = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashToken(token);
@@ -239,12 +276,25 @@ export async function ResetUserPasswordCommand(
   await createPasswordResetToken(ctx.client, user.id, tokenHash, expiresAt);
 
   const resetLink = `${frontendOrigin}/reset-password?token=${encodeURIComponent(token)}`;
-  await sendPasswordResetEmail(user.email, resetLink, {
-    title: user.salutation,
-    firstName: user.first_name,
-    lastName: user.last_name,
-    language: user.language,
-    region: user.region,
+  const resetMessageId = await sendPasswordResetEmail(
+    user.email,
+    resetLink,
+    {
+      title: user.salutation,
+      firstName: user.first_name,
+      lastName: user.last_name,
+      language: user.language,
+      region: user.region ?? user.country_code,
+    },
+    { tenant: ctx.slug, kind: "password_reset" }
+  );
+  await insertEmailSend(ctx.client, {
+    recipientType: "user",
+    recipientId: user.id,
+    sentBy: ctx.user.id,
+    kind: "password_reset",
+    sentToMasked: maskEmail(user.email),
+    providerMessageId: resetMessageId ?? null,
   });
 
   await insertAuditLog(ctx.client, {
@@ -266,8 +316,10 @@ export async function DeleteUserCommand(ctx: TenantContext, id: string): Promise
   const target = await getUserById(ctx.client, id);
   if (!target) throw new NotFoundError("User", id);
   await assertTerritoryAccess(ctx, target.country_code);
+  assertMayManageUser(ctx, target);
 
   await softDeleteUser(ctx.client, id);
+  await syncSupportPlatformAccess(ctx.client, ctx.user.email, { ...target, deleted: true });
 
   await insertAuditLog(ctx.client, {
     user_id: ctx.user.id,

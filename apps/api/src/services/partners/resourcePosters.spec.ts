@@ -157,6 +157,18 @@ describe("getPoster", () => {
     expect((await getPoster("26", "mx"))?.jpeg.length).toBe(3);
   });
 
+  it("keeps line breaks in the resource id out of the log (CORE-338)", async () => {
+    const deps = fakeDeps({ runFfmpeg: vi.fn(async () => ({ code: 1, stdout: Buffer.alloc(0), stderr: "x" })) });
+    __setPosterDepsForTests(deps);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await getPoster("26\n[posters] forged line", "mx");
+
+    const logged = warn.mock.calls.flat().map(String).join(" ");
+    expect(logged).toContain("forged line");
+    expect(logged).not.toMatch(/[\r\n]/);
+  });
+
   it("shares one generation between concurrent requests", async () => {
     const deps = fakeDeps();
     __setPosterDepsForTests(deps);
