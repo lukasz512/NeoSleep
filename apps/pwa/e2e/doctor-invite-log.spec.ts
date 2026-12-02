@@ -3,38 +3,50 @@ import { E2E_ADMIN_EMAIL, e2ePassword } from "./credentials";
 
 /**
  * NEO-273: the doctor invite dialog against the real API and Postgres — no harness
- * page, no stubbed /api. The doctor still to be invited is seeded by
- * apps/api/scripts/seed-e2e-user.ts (global-setup hands over the id). Without a Resend
+ * page, no stubbed /api. Each test creates its own doctor through the API (repeat-safe). Without a Resend
  * key the mail is only logged, but the email_send row is written all the same.
  * App logic, not engine-dependent: chromium only.
  */
 test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not browser-engine-dependent");
 test.describe.configure({ mode: "serial" });
 
-function inviteeId(): string {
-  const id = process.env.E2E_INVITEE_ID;
-  if (!id) throw new Error("E2E_INVITEE_ID is unset — globalSetup did not seed the invitee");
-  return id;
-}
-
-async function login(page: Page): Promise<void> {
+/** Logs in through the form and returns the access token (memory-only in the app, so read it off the response). */
+async function login(page: Page): Promise<string> {
+  const loginResponse = page.waitForResponse((r) => r.url().endsWith("/api/v1/auth/login") && r.request().method() === "POST");
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(E2E_ADMIN_EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
   await page.getByRole("button", { name: "Sign in" }).click();
+  const { token } = (await (await loginResponse).json()) as { token: string };
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  return token;
+}
+
+/** A doctor nobody has invited yet, made through the API, so every run (and every --repeat-each pass) starts with an empty log and no cooldown. */
+async function freshInvitee(page: Page, token: string): Promise<string> {
+  const created = await page.request.post("/api/v1/practitioner", {
+    data: {
+      first_name: "Ivan",
+      last_name: "E2E Invitee",
+      email: `e2e-invitee-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@neosleepcare.com`,
+      country_code: "MX",
+    },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  return ((await created.json()) as { id: string }).id;
 }
 
 test("@NEO-273 AC1 AC2 AC3 sending an invite shows it in the log, then the send button waits out the cooldown", async ({ page }) => {
-  await login(page);
-  await page.goto(`/hcp/${inviteeId()}`);
+  const inviteeId = await freshInvitee(page, await login(page));
+  await page.goto(`/hcp/${inviteeId}`);
   await page.getByRole("button", { name: "Training finished — activate" }).click();
 
   // AC1: opening the dialog sends nothing and shows the (still empty) log.
   await expect(page.getByTestId("invite-empty")).toBeVisible();
 
   // AC2: an explicit send adds a row to the log.
-  const sent = page.waitForResponse((r) => r.url().endsWith(`/practitioner/${inviteeId()}/activate`) && r.request().method() === "POST");
+  const sent = page.waitForResponse((r) => r.url().endsWith(`/practitioner/${inviteeId}/activate`) && r.request().method() === "POST");
   await page.getByTestId("invite-send").click();
   expect((await sent).status()).toBe(200);
   await expect(page.getByTestId("invite-row-sent")).toBeVisible();
@@ -48,8 +60,11 @@ test("@NEO-280 AC8 the doctor's email log survives a reload and shows the delive
   // A cold Vite dev server compiles the doctor page on first hit, and the reload below
   // re-runs the session check against it: give both the same room as the warm-up.
   test.setTimeout(90_000);
-  await login(page);
-  await page.goto(`/hcp/${inviteeId()}`);
+  const token = await login(page);
+  const inviteeId = await freshInvitee(page, token);
+  const invite = await page.request.post(`/api/v1/practitioner/${inviteeId}/activate`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(invite.status(), await invite.text()).toBe(200);
+  await page.goto(`/hcp/${inviteeId}`);
   const activate = page.getByRole("button", { name: /Training finished — activate|Resend invite/ });
   await expect(activate).toBeVisible({ timeout: 45_000 });
   await page.reload();
