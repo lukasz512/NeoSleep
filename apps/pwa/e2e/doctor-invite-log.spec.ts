@@ -29,6 +29,7 @@ async function freshInvitee(page: Page, token: string): Promise<string> {
       first_name: "Ivan",
       last_name: "E2E Invitee",
       email: `e2e-invitee-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@neosleepcare.com`,
+      phone: "+52 55 0000 0001",
       country_code: "MX",
     },
     headers: { Authorization: `Bearer ${token}` },
