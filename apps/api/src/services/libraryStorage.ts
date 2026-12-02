@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SESSION_SECRET, SUPABASE_SERVICE_KEY, SUPABASE_URL } from "../env.js";
@@ -16,7 +15,7 @@ import { PartnerServiceError } from "../errors.js";
 
 export const LIBRARY_BUCKET: string = process.env.SUPABASE_LIBRARY_BUCKET ?? "library";
 
-const LOCAL_DIR: string = process.env.LIBRARY_LOCAL_DIR ?? path.join(tmpdir(), "neosleep-library");
+const LOCAL_DIR: string = process.env.LIBRARY_LOCAL_DIR ?? path.resolve(process.cwd(), ".library-data");
 
 export type LibraryFileKind = "file" | "cover";
 
@@ -68,8 +67,9 @@ async function ensureBucket(storage: SupabaseClient["storage"]): Promise<void> {
 export async function putLibraryObject(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
   if (!useSupabase()) {
     const target = localPath(key);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, bytes);
+    // Owner-only, inside the app's own gitignored dir (not the shared OS temp dir).
+    await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+    await writeFile(target, bytes, { mode: 0o600 });
     return;
   }
   const storage = getSupabase().storage;
