@@ -6,7 +6,7 @@ import JulioView from "./JulioView.vue";
 
 /**
  * NEO-267 — private proposal page at /julio.
- *   - renders from one content source in ES, with an EN toggle,
+ *   - renders from one content source and follows the site header's language,
  *   - never mentions the product it must not mention,
  *   - claims no certification it does not hold,
  *   - keeps working when WebGL is unavailable (jsdom has none).
@@ -14,21 +14,52 @@ import JulioView from "./JulioView.vue";
 
 vi.mock("@unhead/vue", () => ({ useHead: () => undefined }));
 
+const siteLocale = vi.hoisted(() => ({ value: "mx" as string }));
+vi.mock("../composables/useWebsiteLocale", async () => {
+  const { ref: r } = await import("vue");
+  const locale = r(siteLocale.value);
+  return { useWebsiteLocale: () => ({ locale, setLocale: (l: string) => (locale.value = l) }) };
+});
+
 function mountView() {
   return mount(JulioView, { attachTo: document.body });
 }
 
 describe("JulioView", () => {
-  it("renders the Spanish proposal by default", () => {
+  it("renders the Spanish proposal for the MX site locale", () => {
     const wrapper = mountView();
     expect(wrapper.find("h1").text()).toBe(julioContent.es.h1);
-    expect(wrapper.findAll(".julio-card").length).toBeGreaterThan(5);
   });
 
-  it("shows every module in the slider and filters them by status", async () => {
+  it("has no page-level language buttons; the site header owns the language", async () => {
+    const wrapper = mountView();
+    expect(wrapper.find(".julio-lang").exists()).toBe(false);
+    const { useWebsiteLocale } = await import("../composables/useWebsiteLocale");
+    useWebsiteLocale().setLocale("en");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("h1").text()).toBe(julioContent.en.h1);
+    useWebsiteLocale().setLocale("mx");
+  });
+
+  it("shows the roadmap as three tiles, the first done and the rest muted", () => {
+    const wrapper = mountView();
+    const tiles = wrapper.findAll(".julio-phase");
+    expect(tiles).toHaveLength(3);
+    expect(tiles[0]!.classes()).not.toContain("julio-phase--later");
+    expect(tiles[1]!.classes()).toContain("julio-phase--later");
+    expect(tiles[2]!.classes()).toContain("julio-phase--later");
+    expect(wrapper.find(".julio-phases").text().match(/Fase/g) ?? []).toHaveLength(0);
+  });
+
+  it("shows every module in one slider and filters them by status", async () => {
     const wrapper = mountView();
     const all = julioContent.es.modules.list;
+    expect(wrapper.find(".julio-showcase").exists()).toBe(false);
     expect(wrapper.findAll(".julio-slide")).toHaveLength(all.length);
+    const withBullets = all.filter((m) => m.bullets?.length).length;
+    expect(wrapper.findAll(".julio-slide .julio-list")).toHaveLength(withBullets);
+    const withImage = all.filter((m) => m.image).length;
+    expect(wrapper.findAll(".julio-slide__img")).toHaveLength(withImage);
     const tabs = wrapper.findAll(".julio-tab");
     expect(tabs).toHaveLength(4);
     await tabs[1]!.trigger("click");
@@ -37,13 +68,18 @@ describe("JulioView", () => {
     expect(tabs[1]!.attributes("aria-selected")).toBe("true");
   });
 
-  it("switches to English from the same content source", async () => {
+  it("drops the illustrative caption under the order demo", () => {
     const wrapper = mountView();
-    const buttons = wrapper.findAll(".julio-lang__btn");
-    expect(buttons).toHaveLength(2);
-    await buttons[1]!.trigger("click");
-    expect(wrapper.find("h1").text()).toBe(julioContent.en.h1);
-    expect(buttons[1]!.attributes("aria-pressed")).toBe("true");
+    expect(wrapper.find(".julio-caption").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Ejemplo ilustrativo");
+  });
+
+  it("spells the brand NeoSleep and dates the build December 2026", () => {
+    const blob = JSON.stringify(julioContent);
+    expect(blob).not.toContain("neoSLEEP");
+    expect(blob).not.toMatch(/Noviembre 2026|November 2026/);
+    expect(blob).toContain("Diciembre 2026");
+    expect(blob).toContain("December 2026");
   });
 
   it("falls back to the static image when WebGL is unavailable", () => {

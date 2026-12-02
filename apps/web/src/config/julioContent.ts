@@ -11,12 +11,8 @@ export interface JulioItem {
 }
 export interface JulioModule extends JulioItem {
   status: "live" | "build" | "plan";
-}
-export interface JulioShowcase {
-  image: string | null;
-  name: string;
-  text: string;
-  bullets: string[];
+  image?: string | null;
+  bullets?: string[];
 }
 export interface JulioPhase {
   when: string;
@@ -34,7 +30,7 @@ export interface JulioContent {
   h1: string;
   lead: string;
   meta: string[];
-  order: { title: string; subtitle: string; steps: JulioStep[]; caption: string };
+  order: { title: string; subtitle: string; steps: JulioStep[] };
   roadmap: { title: string; lead: string; phases: JulioPhase[] };
   modules: {
     title: string;
@@ -42,7 +38,6 @@ export interface JulioContent {
     status: Record<"live" | "build" | "plan", string>;
     controls: { all: string; prev: string; next: string };
     list: JulioModule[];
-    showcase: JulioShowcase[];
   };
   security: { title: string; lead: string; items: JulioItem[] };
   tenancy: { title: string; lead: string; items: JulioItem[] };
@@ -64,10 +59,10 @@ export const julioContent: Record<JulioLang, JulioContent> = {
   "es": {
     "doc": "Propuesta de servicios · Borrador para conversación",
     "h1": "Del pedido al paciente, en una sola plataforma",
-    "lead": "neoSLEEP ya gestiona pacientes, citas, estudios, planes de tratamiento y pedidos de dispositivos con OrthoApnea. Proponemos empezar por una app para el paciente y crecer, módulo a módulo, y después sumar el lado del médico, para que OrthoApnea gestione sus propios recursos aquí.",
+    "lead": "NeoSleep ya gestiona pacientes, citas, estudios, planes de tratamiento y pedidos de dispositivos con OrthoApnea. Proponemos empezar por una app para el paciente y crecer, módulo a módulo, y después sumar el lado del médico, para que OrthoApnea gestione sus propios recursos aquí.",
     "meta": [
       "Preparado para Julio, CEO de OrthoApnea",
-      "Noviembre 2026",
+      "Diciembre 2026",
       "Documento privado"
     ],
     "order": {
@@ -90,15 +85,14 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "label": "Entregado",
           "status": "Pendiente"
         }
-      ],
-      "caption": "Ejemplo ilustrativo de la Fase 1"
+      ]
     },
     "roadmap": {
       "title": "Hoja de ruta",
       "lead": "Una primera entrega acotada y fases posteriores que se fijan juntos, con OrthoApnea.",
       "phases": [
         {
-          "when": "Fase 1 · T1 2027 (orientativo)",
+          "when": "T1 2027 · orientativo",
           "title": "App del paciente",
           "items": [
             "El paciente ve el estado de su pedido",
@@ -108,7 +102,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "later": false
         },
         {
-          "when": "Fase 2 · sin fecha",
+          "when": "Sin fecha",
           "title": "El lado del médico",
           "items": [
             "Panel del médico con el estado de sus pacientes y pedidos",
@@ -118,7 +112,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "later": true
         },
         {
-          "when": "Fase 3 · sin fecha",
+          "when": "Sin fecha",
           "title": "Recursos de OrthoApnea en el CRM",
           "items": [
             "Stock, solicitudes y recursos propios",
@@ -143,54 +137,72 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "live",
           "name": "Pacientes y ficha clínica",
           "text": "Alta, historial, cuestionarios y documentos del paciente.",
+          "image": "m-patients",
+          "bullets": ["Alta y ficha del paciente","Historial y cuestionarios","Acceso según rol y región"],
           "evidence": "apps/pwa/src/views/PatientDetailView.vue"
         },
         {
           "status": "live",
           "name": "Citas y calendario",
           "text": "Agenda, recordatorios y consentimiento por cita.",
+          "image": null,
+          "bullets": ["Vistas de día, semana y mes","Recordatorios","Consentimiento por cita"],
           "evidence": "apps/api/src/routes/appointment.ts"
         },
         {
           "status": "live",
           "name": "Estudios de sueño y planes de tratamiento",
           "text": "Seguimiento del recorrido terapéutico.",
+          "image": "m-treatments",
+          "bullets": ["Estudios de sueño","Planes de tratamiento","Estado del recorrido"],
           "evidence": "apps/api/src/routes/treatmentPlan.ts"
         },
         {
           "status": "live",
           "name": "Pedidos de dispositivo con OrthoApnea",
           "text": "Un pedido por plan, conciliación diaria y sincronización de estado cuatro veces al día.",
+          "image": "shot-order",
+          "bullets": ["Un pedido por plan","Conciliación diaria","Estado sincronizado cuatro veces al día"],
           "evidence": "docs/ADR-028-device-order-provider-adapter.md"
         },
         {
           "status": "live",
           "name": "Documentos y firma",
           "text": "Plantillas, contenido editable y firma en el teléfono.",
+          "image": "m-documents",
+          "bullets": ["Plantillas editables","Firma en el teléfono","Documento guardado en la ficha"],
           "evidence": "apps/api/src/routes/signatureHandoff.ts"
         },
         {
           "status": "live",
           "name": "Panel del médico y directorio",
           "text": "Médicos, centros, territorios y vinculación con pacientes.",
+          "image": "m-doctors",
+          "bullets": ["Médicos y centros","Territorios","Vinculación con pacientes"],
           "evidence": "apps/api/src/routes/doctorPanel.ts"
         },
         {
           "status": "live",
           "name": "Notificaciones y avisos push",
           "text": "Preferencias por usuario y entrega en la app.",
+          "image": null,
+          "bullets": ["Preferencias por usuario","Avisos en la app","Notificaciones push"],
           "evidence": "apps/api/src/routes/notification.ts"
         },
         {
           "status": "live",
           "name": "Tablero de trabajo e incidencias",
           "text": "Registro de incidencias y seguimiento del desarrollo.",
+          "image": null,
+          "bullets": ["Registro de incidencias","Tablero de desarrollo","Trazabilidad por ticket"],
           "evidence": "apps/api/src/routes/workBoard.ts"
         },
         {
           "status": "live",
           "name": "Formación y recursos",
           "text": "Biblioteca de documentos y guías para el equipo.",
+          "image": "m-resources",
+          "bullets": ["Documentos en PDF","Guías para el equipo","Siempre a mano en la app"],
           "evidence": "apps/api/src/routes/resourceDocuments.ts"
         },
         {
@@ -217,99 +229,8 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "text": "Vista del médico sobre sus pacientes, estudios y pedidos. Alcance por definir con OrthoApnea.",
           "evidence": "Fase 2"
         }
-      ],
-      "showcase": [
-        {
-          "image": "m-patients",
-          "name": "Pacientes y ficha clínica",
-          "text": "Todo el recorrido del paciente en un solo lugar: listado con búsqueda, ficha clínica con pestañas y acceso rápido a citas, estudios, tratamientos y documentos.",
-          "bullets": [
-            "Alta y ficha del paciente",
-            "Historial y cuestionarios",
-            "Acceso según rol y región"
-          ]
-        },
-        {
-          "image": null,
-          "name": "Citas y calendario",
-          "text": "Agenda por día, semana o mes, con citas vinculadas al médico y al paciente.",
-          "bullets": [
-            "Vistas de día, semana y mes",
-            "Recordatorios",
-            "Consentimiento por cita"
-          ]
-        },
-        {
-          "image": "m-treatments",
-          "name": "Estudios de sueño y planes de tratamiento",
-          "text": "Cada estudio de sueño desemboca en un plan de tratamiento, con su estado visible para todo el equipo.",
-          "bullets": [
-            "Estudios de sueño",
-            "Planes de tratamiento",
-            "Estado del recorrido"
-          ]
-        },
-        {
-          "image": "shot-order",
-          "name": "Pedidos de dispositivo con OrthoApnea",
-          "text": "El plan de tratamiento genera el pedido del dispositivo, y el estado vuelve al CRM sin trabajo manual.",
-          "bullets": [
-            "Un pedido por plan",
-            "Conciliación diaria",
-            "Estado sincronizado cuatro veces al día"
-          ]
-        },
-        {
-          "image": "m-documents",
-          "name": "Documentos y firma",
-          "text": "Plantillas de documentos con contenido editable y firma del paciente desde el teléfono.",
-          "bullets": [
-            "Plantillas editables",
-            "Firma en el teléfono",
-            "Documento guardado en la ficha"
-          ]
-        },
-        {
-          "image": "m-doctors",
-          "name": "Panel del médico y directorio",
-          "text": "Directorio de médicos y centros, con sus territorios y los pacientes vinculados.",
-          "bullets": [
-            "Médicos y centros",
-            "Territorios",
-            "Vinculación con pacientes"
-          ]
-        },
-        {
-          "image": null,
-          "name": "Notificaciones y avisos push",
-          "text": "Avisos dentro de la app y notificaciones push, con preferencias por usuario.",
-          "bullets": [
-            "Preferencias por usuario",
-            "Avisos en la app",
-            "Notificaciones push"
-          ]
-        },
-        {
-          "image": null,
-          "name": "Tablero de trabajo e incidencias",
-          "text": "Registro de incidencias y seguimiento del desarrollo en un tablero propio de la plataforma.",
-          "bullets": [
-            "Registro de incidencias",
-            "Tablero de desarrollo",
-            "Trazabilidad por ticket"
-          ]
-        },
-        {
-          "image": "m-resources",
-          "name": "Formación y recursos",
-          "text": "Biblioteca de documentos, guías y material formativo accesible para el equipo desde la propia app.",
-          "bullets": [
-            "Documentos en PDF",
-            "Guías para el equipo",
-            "Siempre a mano en la app"
-          ]
-        }
       ]
+    
     },
     "security": {
       "title": "Seguridad: controles que existen hoy",
@@ -418,15 +339,15 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         "Fijar fechas de Fase 2 y 3 en conjunto"
       ]
     },
-    "foot": "neoSLEEP. Documento orientativo, sin valor contractual. Fechas y alcance sujetos a acuerdo."
+    "foot": "NeoSleep. Documento orientativo, sin valor contractual. Fechas y alcance sujetos a acuerdo."
   },
   "en": {
     "doc": "Services proposal · Draft for discussion",
     "h1": "From the order to the patient, on one platform",
-    "lead": "neoSLEEP already handles patients, appointments, studies, treatment plans and device orders with OrthoApnea. We propose starting with a patient app and growing module by module, then add the doctor side, so OrthoApnea manages its own resources here.",
+    "lead": "NeoSleep already handles patients, appointments, studies, treatment plans and device orders with OrthoApnea. We propose starting with a patient app and growing module by module, then add the doctor side, so OrthoApnea manages its own resources here.",
     "meta": [
       "Prepared for Julio, CEO of OrthoApnea",
-      "November 2026",
+      "December 2026",
       "Private document"
     ],
     "order": {
@@ -449,15 +370,14 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "label": "Delivered",
           "status": "Pending"
         }
-      ],
-      "caption": "Illustrative example of Phase 1"
+      ]
     },
     "roadmap": {
       "title": "Roadmap",
       "lead": "A narrow first delivery, then later phases set together with OrthoApnea.",
       "phases": [
         {
-          "when": "Phase 1 · Q1 2027 (indicative)",
+          "when": "Q1 2027 · indicative",
           "title": "Patient app",
           "items": [
             "Patients see the status of their order",
@@ -467,7 +387,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "later": false
         },
         {
-          "when": "Phase 2 · no date",
+          "when": "No date",
           "title": "The doctor side",
           "items": [
             "Doctor panel with the status of their patients and orders",
@@ -477,7 +397,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "later": true
         },
         {
-          "when": "Phase 3 · no date",
+          "when": "No date",
           "title": "OrthoApnea resources in the CRM",
           "items": [
             "Stock, requests and own resources",
@@ -502,54 +422,72 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "live",
           "name": "Patients and clinical record",
           "text": "Registration, history, questionnaires and patient documents.",
+          "image": "m-patients",
+          "bullets": ["Patient registration and record","History and questionnaires","Access by role and region"],
           "evidence": "apps/pwa/src/views/PatientDetailView.vue"
         },
         {
           "status": "live",
           "name": "Appointments and calendar",
           "text": "Scheduling, reminders and consent per appointment.",
+          "image": null,
+          "bullets": ["Day, week and month views","Reminders","Consent per appointment"],
           "evidence": "apps/api/src/routes/appointment.ts"
         },
         {
           "status": "live",
           "name": "Sleep studies and treatment plans",
           "text": "Follow-up of the therapy journey.",
+          "image": "m-treatments",
+          "bullets": ["Sleep studies","Treatment plans","Journey status"],
           "evidence": "apps/api/src/routes/treatmentPlan.ts"
         },
         {
           "status": "live",
           "name": "Device orders with OrthoApnea",
           "text": "One order per plan, daily reconciliation and status sync four times a day.",
+          "image": "shot-order",
+          "bullets": ["One order per plan","Daily reconciliation","Status synced four times a day"],
           "evidence": "docs/ADR-028-device-order-provider-adapter.md"
         },
         {
           "status": "live",
           "name": "Documents and signature",
           "text": "Templates, editable content and signing on the phone.",
+          "image": "m-documents",
+          "bullets": ["Editable templates","Signing on the phone","Document saved in the record"],
           "evidence": "apps/api/src/routes/signatureHandoff.ts"
         },
         {
           "status": "live",
           "name": "Doctor panel and directory",
           "text": "Doctors, centres, territories and patient links.",
+          "image": "m-doctors",
+          "bullets": ["Doctors and centres","Territories","Patient links"],
           "evidence": "apps/api/src/routes/doctorPanel.ts"
         },
         {
           "status": "live",
           "name": "Notifications and push alerts",
           "text": "Per-user preferences and in-app delivery.",
+          "image": null,
+          "bullets": ["Per-user preferences","In-app alerts","Push notifications"],
           "evidence": "apps/api/src/routes/notification.ts"
         },
         {
           "status": "live",
           "name": "Work board and issues",
           "text": "Issue reporting and development tracking.",
+          "image": null,
+          "bullets": ["Issue reporting","Development board","Traceability per ticket"],
           "evidence": "apps/api/src/routes/workBoard.ts"
         },
         {
           "status": "live",
           "name": "Training and resources",
           "text": "A library of documents and guides for the team.",
+          "image": "m-resources",
+          "bullets": ["PDF documents","Team guides","Always at hand in the app"],
           "evidence": "apps/api/src/routes/resourceDocuments.ts"
         },
         {
@@ -576,99 +514,8 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "text": "The doctor view of their patients, studies and orders. Scope to define with OrthoApnea.",
           "evidence": "Phase 2"
         }
-      ],
-      "showcase": [
-        {
-          "image": "m-patients",
-          "name": "Patients and clinical record",
-          "text": "The whole patient journey in one place: a searchable list, a tabbed clinical record and quick access to appointments, studies, treatments and documents.",
-          "bullets": [
-            "Patient registration and record",
-            "History and questionnaires",
-            "Access by role and region"
-          ]
-        },
-        {
-          "image": null,
-          "name": "Appointments and calendar",
-          "text": "Day, week or month schedule, with appointments linked to the doctor and the patient.",
-          "bullets": [
-            "Day, week and month views",
-            "Reminders",
-            "Consent per appointment"
-          ]
-        },
-        {
-          "image": "m-treatments",
-          "name": "Sleep studies and treatment plans",
-          "text": "Each sleep study leads to a treatment plan, with its status visible to the whole team.",
-          "bullets": [
-            "Sleep studies",
-            "Treatment plans",
-            "Journey status"
-          ]
-        },
-        {
-          "image": "shot-order",
-          "name": "Device orders with OrthoApnea",
-          "text": "The treatment plan creates the device order, and the status comes back to the CRM without manual work.",
-          "bullets": [
-            "One order per plan",
-            "Daily reconciliation",
-            "Status synced four times a day"
-          ]
-        },
-        {
-          "image": "m-documents",
-          "name": "Documents and signature",
-          "text": "Document templates with editable content and patient signature from the phone.",
-          "bullets": [
-            "Editable templates",
-            "Signing on the phone",
-            "Document saved in the record"
-          ]
-        },
-        {
-          "image": "m-doctors",
-          "name": "Doctor panel and directory",
-          "text": "Directory of doctors and centres, with their territories and linked patients.",
-          "bullets": [
-            "Doctors and centres",
-            "Territories",
-            "Patient links"
-          ]
-        },
-        {
-          "image": null,
-          "name": "Notifications and push alerts",
-          "text": "In-app alerts and push notifications, with per-user preferences.",
-          "bullets": [
-            "Per-user preferences",
-            "In-app alerts",
-            "Push notifications"
-          ]
-        },
-        {
-          "image": null,
-          "name": "Work board and issues",
-          "text": "Issue reporting and development tracking on the platform's own board.",
-          "bullets": [
-            "Issue reporting",
-            "Development board",
-            "Traceability per ticket"
-          ]
-        },
-        {
-          "image": "m-resources",
-          "name": "Training and resources",
-          "text": "A library of documents, guides and training material available to the team inside the app.",
-          "bullets": [
-            "PDF documents",
-            "Team guides",
-            "Always at hand in the app"
-          ]
-        }
       ]
+    
     },
     "security": {
       "title": "Security: controls that exist today",
@@ -777,6 +624,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         "Set Phase 2 and 3 dates jointly"
       ]
     },
-    "foot": "neoSLEEP. Indicative document, not contractual. Dates and scope subject to agreement."
+    "foot": "NeoSleep. Indicative document, not contractual. Dates and scope subject to agreement."
   }
 };
