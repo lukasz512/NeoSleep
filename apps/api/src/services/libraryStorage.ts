@@ -53,6 +53,18 @@ function localPath(key: string): string {
   return resolved;
 }
 
+let bucketReady = false;
+
+/** Creates the private bucket on first use, so a fresh Supabase project needs no manual step. */
+async function ensureBucket(storage: SupabaseClient["storage"]): Promise<void> {
+  if (bucketReady) return;
+  const { error } = await storage.createBucket(LIBRARY_BUCKET, { public: false });
+  if (error && !/already exists|duplicate/i.test(error.message)) {
+    throw new PartnerServiceError("supabase-storage", `bucket create failed: ${error.message}`, error);
+  }
+  bucketReady = true;
+}
+
 export async function putLibraryObject(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
   if (!useSupabase()) {
     const target = localPath(key);
@@ -60,7 +72,9 @@ export async function putLibraryObject(key: string, bytes: Uint8Array, contentTy
     await writeFile(target, bytes);
     return;
   }
-  const { error } = await getSupabase().storage.from(LIBRARY_BUCKET).upload(key, bytes, { contentType, upsert: true });
+  const storage = getSupabase().storage;
+  await ensureBucket(storage);
+  const { error } = await storage.from(LIBRARY_BUCKET).upload(key, bytes, { contentType, upsert: true });
   if (error) throw new PartnerServiceError("supabase-storage", `upload failed: ${error.message}`, error);
 }
 

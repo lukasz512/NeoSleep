@@ -163,6 +163,7 @@ function isPdf(file: File): boolean {
 }
 
 async function replaceWith(file: File): Promise<void> {
+  if (replacing.value) return;
   if (!isPdf(file)) {
     show(t("user.resources.documents.replace.notPdf"), "error");
     return;
