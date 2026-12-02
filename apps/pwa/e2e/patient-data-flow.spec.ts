@@ -22,7 +22,8 @@ async function login(page: Page): Promise<void> {
   await page.getByLabel("Email", { exact: true }).fill(E2E_ADMIN_EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  // Wait for the session, not the landing page: the warm-up already compiled the pages these tests open.
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
 }
 
 test("@CORE-181 AC1 a visit booked on the patient card shows on the card at once, after a reload and in the calendar", async ({ page }) => {

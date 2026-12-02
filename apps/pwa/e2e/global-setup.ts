@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { chromium, type FullConfig } from "@playwright/test";
-import { E2E_EMAIL as EMAIL, e2ePassword, ensureE2EPassword } from "./credentials";
+import { E2E_ADMIN_EMAIL, E2E_EMAIL as EMAIL, e2ePassword, ensureE2EPassword } from "./credentials";
 
 /** Seeds the one deterministic user every auth.spec.ts scenario logs in as —
  *  see apps/api/scripts/seed-e2e-user.ts. Runs once before the whole suite,
@@ -47,6 +47,22 @@ async function warmUpDevServer(baseURL: string): Promise<void> {
     // An invalid token is enough: the view and its children still get compiled.
     await page.goto("/partner-register?token=warm-up");
     await page.waitForLoadState("networkidle");
+
+    // The admin specs (patient card, doctor card) start on pages the rep never opens, so they would
+    // compile them cold inside a 30 s test budget. Open each once, in a fresh admin session.
+    const adminContext = await browser.newContext({ baseURL });
+    const admin = await adminContext.newPage();
+    admin.setDefaultTimeout(180_000);
+    await admin.goto("/login");
+    await admin.getByLabel("Email", { exact: true }).fill(E2E_ADMIN_EMAIL);
+    await admin.getByLabel("Password", { exact: true }).fill(e2ePassword());
+    await admin.getByRole("button", { name: "Sign in" }).click();
+    await admin.waitForURL((url) => !url.pathname.startsWith("/login"));
+    await admin.waitForLoadState("networkidle");
+    for (const path of [`/patients/${process.env.E2E_PATIENT_ID}`, `/hcp/${process.env.E2E_INVITEE_ID}`, "/calendar"]) {
+      await admin.goto(path);
+      await admin.waitForLoadState("networkidle");
+    }
   } finally {
     await browser.close();
   }
