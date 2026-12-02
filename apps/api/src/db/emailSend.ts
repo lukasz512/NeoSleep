@@ -16,7 +16,34 @@ export type EmailSendKind =
   | "partner_thank_you"
   | "account_created"
   | "password_reset";
-export type EmailSendStatus = "sent" | "delayed" | "delivered" | "bounced" | "failed" | "suppressed" | "complained";
+export type EmailSendStatus =
+  | "sent"
+  | "delayed"
+  | "delivered"
+  | "opened"
+  | "clicked"
+  | "bounced"
+  | "failed"
+  | "suppressed"
+  | "complained";
+
+/**
+ * NEO-280: what we keep of a click on an emailed link. Parsed facts only; the
+ * raw User-Agent and the IP address are never stored.
+ */
+export interface EmailClickDevice {
+  device_type: "mobile" | "tablet" | "desktop" | "unknown";
+  browser: string | null;
+  browser_version: string | null;
+  os: string | null;
+  os_version: string | null;
+}
+
+export interface EmailClick extends EmailClickDevice {
+  id: string;
+  email_send_id: string;
+  clicked_at: Date;
+}
 
 export interface EmailSend {
   id: string;
@@ -26,6 +53,7 @@ export interface EmailSend {
   kind: EmailSendKind;
   questionnaire_request_id: string | null;
   appointment_id: string | null;
+  document_link_id: string | null;
   sent_to_masked: string;
   provider_message_id: string | null;
   status: EmailSendStatus;
@@ -37,16 +65,20 @@ export interface EmailSend {
 /**
  * Webhooks can arrive late or out of order (a "delayed" after "delivered").
  * A status only replaces one of a lower rank, so the row never moves back.
- * A spam complaint outranks everything: it can follow a delivery.
+ * A spam complaint outranks everything: it can follow a delivery. Opens and
+ * clicks (NEO-280) rank above delivered but below terminal failures, so a late
+ * open signal never hides a bounce.
  */
 export const EMAIL_STATUS_RANK: Record<EmailSendStatus, number> = {
   sent: 0,
   delayed: 1,
   delivered: 2,
-  bounced: 3,
-  failed: 3,
-  suppressed: 3,
-  complained: 4,
+  opened: 3,
+  clicked: 4,
+  bounced: 5,
+  failed: 5,
+  suppressed: 5,
+  complained: 6,
 };
 
 export async function insertEmailSend(
@@ -58,13 +90,14 @@ export async function insertEmailSend(
     kind: EmailSendKind;
     questionnaireRequestId?: string | null;
     appointmentId?: string | null;
+    documentLinkId?: string | null;
     sentToMasked: string;
     providerMessageId: string | null;
   }
 ): Promise<EmailSend> {
   const { rows } = await client.query<EmailSend>(
-    `INSERT INTO email_send (recipient_type, recipient_id, sent_by, kind, questionnaire_request_id, appointment_id, sent_to_masked, provider_message_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO email_send (recipient_type, recipient_id, sent_by, kind, questionnaire_request_id, appointment_id, document_link_id, sent_to_masked, provider_message_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING *`,
     [
       input.recipientType,
@@ -73,6 +106,7 @@ export async function insertEmailSend(
       input.kind,
       input.questionnaireRequestId ?? null,
       input.appointmentId ?? null,
+      input.documentLinkId ?? null,
       input.sentToMasked,
       input.providerMessageId,
     ]
@@ -144,4 +178,94 @@ export async function recentSendStats(
     [recipientType, recipientId, kind]
   );
   return { lastAt: rows[0]?.last_at ?? null, countLastDay: Number(rows[0]?.n ?? 0) };
+}
+
+/** The newest email that carried this link, so a click is attributed to the right send. */
+export async function findEmailSendIdForLink(
+  client: PoolClient,
+  link: { documentLinkId: string } | { questionnaireRequestId: string }
+): Promise<string | null> {
+  const [column, value] =
+    "documentLinkId" in link ? ["document_link_id", link.documentLinkId] : ["questionnaire_request_id", link.questionnaireRequestId];
+  const { rows } = await client.query<{ id: string }>(
+    `SELECT id FROM email_send WHERE ${column} = $1 ORDER BY created_at DESC LIMIT 1`,
+    [value]
+  );
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * A click on an emailed link: stores the parsed device and moves the status to
+ * `clicked` unless the row already holds a higher-ranked one (a bounce stays a bounce).
+ */
+export async function recordEmailClick(
+  client: PoolClient,
+  emailSendId: string,
+  device: EmailClickDevice,
+  at: Date = new Date()
+): Promise<void> {
+  await client.query(
+    `INSERT INTO email_click (email_send_id, clicked_at, device_type, browser, browser_version, os, os_version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [emailSendId, at, device.device_type, device.browser, device.browser_version, device.os, device.os_version]
+  );
+  const lower = Object.entries(EMAIL_STATUS_RANK)
+    .filter(([, rank]) => rank < EMAIL_STATUS_RANK.clicked)
+    .map(([s]) => s);
+  await client.query(
+    `UPDATE email_send SET status = 'clicked', status_at = $2 WHERE id = $1 AND status = ANY($3::text[])`,
+    [emailSendId, at, lower]
+  );
+}
+
+/** Latest click per email, for the profile lists. */
+export async function latestClicksFor(client: PoolClient, emailSendIds: string[]): Promise<Map<string, EmailClick>> {
+  if (emailSendIds.length === 0) return new Map();
+  const { rows } = await client.query<EmailClick>(
+    `SELECT DISTINCT ON (email_send_id) * FROM email_click
+      WHERE email_send_id = ANY($1::uuid[]) ORDER BY email_send_id, clicked_at DESC`,
+    [emailSendIds]
+  );
+  return new Map(rows.map((r) => [r.email_send_id, r]));
+}
+
+/** Retention (NEO-280): device facts are deleted after this many days. */
+export async function purgeEmailClicks(client: PoolClient, olderThanDays: number): Promise<number> {
+  const { rowCount } = await client.query(`DELETE FROM email_click WHERE clicked_at < now() - make_interval(days => $1)`, [
+    olderThanDays,
+  ]);
+  return rowCount ?? 0;
+}
+
+/**
+ * Best-effort click telemetry: a failure here must never cost the patient the
+ * document or the audit row, so it runs inside a savepoint and is swallowed.
+ */
+export async function recordEmailClickBestEffort(
+  client: PoolClient,
+  link: { documentLinkId: string } | { questionnaireRequestId: string },
+  device: EmailClickDevice
+): Promise<void> {
+  await client.query("SAVEPOINT email_click_telemetry");
+  try {
+    const sendId = await findEmailSendIdForLink(client, link);
+    if (sendId) await recordEmailClick(client, sendId, device);
+    await client.query("RELEASE SAVEPOINT email_click_telemetry");
+  } catch {
+    await client.query("ROLLBACK TO SAVEPOINT email_click_telemetry");
+  }
+}
+
+/** The click fields every profile list returns; one mapper so the views never diverge. */
+export function emailClickView(c: EmailClick | undefined) {
+  return c
+    ? {
+        clicked_at: c.clicked_at,
+        device_type: c.device_type,
+        browser: c.browser,
+        browser_version: c.browser_version,
+        os: c.os,
+        os_version: c.os_version,
+      }
+    : null;
 }

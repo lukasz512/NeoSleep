@@ -64,7 +64,7 @@
           <li v-for="send in sends" :key="send.id" class="send-email__row" :data-testid="`send-email-row-${send.status}`">
             <span class="send-email__row-what">{{ t(`app.clinical.email.kind.${send.kind}`) }} · {{ send.sent_to_masked }}</span>
             <span class="send-email__row-when">{{ formatDateTime(send.created_at) }}</span>
-            <EmailStatusChip class="send-email__status" :status="send.status" :detail="send.status_detail" />
+            <EmailStatusChip class="send-email__status" :status="send.status" :detail="send.status_detail" :click="send.last_click ?? null" />
           </li>
         </ul>
       </section>

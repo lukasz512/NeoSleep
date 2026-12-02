@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { recordEmailClickBestEffort, type EmailClickDevice } from "../db/emailSend.js";
 import type { TenantContext } from "../context/TenantContext.js";
 import { insertAuditLog, insertFileAttachment, getPatientById, getPractitionerById } from "../db.js";
 import { notify } from "../notifications/notify.js";
@@ -446,10 +447,17 @@ export async function GetPublicQuestionnaireQuery(client: PoolClient, token: str
  * answers 204). The lookup stamps opened_at too, so a blocked ping costs
  * nothing but speed.
  */
-export async function MarkPublicQuestionnaireOpenedCommand(client: PoolClient, token: string): Promise<void> {
+export async function MarkPublicQuestionnaireOpenedCommand(
+  client: PoolClient,
+  token: string,
+  device?: EmailClickDevice
+): Promise<void> {
   if (!validTokenShape(token)) return;
   const request = await getUsableQuestionnaireRequestByHash(client, hashToken(token), { forUpdate: false });
-  if (request) await markQuestionnaireRequestOpened(client, request.id);
+  if (!request) return;
+  await markQuestionnaireRequestOpened(client, request.id);
+  // NEO-280: the first-party click signal, with parsed device facts only.
+  if (device) await recordEmailClickBestEffort(client, { questionnaireRequestId: request.id }, device);
 }
 
 /**

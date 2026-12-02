@@ -4,6 +4,7 @@ import { insertAuditLog } from "../db.js";
 import { insertFileAttachment, getFileAttachmentById } from "../db/fileAttachment.js";
 import { insertDocumentLink, getUsableDocumentLinkByHash, markDocumentLinkOpened, type DocumentLink } from "../db/documentLink.js";
 import { insertPatientEmailSend } from "../db/patientEmailSend.js";
+import { recordEmailClickBestEffort, type EmailClickDevice } from "../db/emailSend.js";
 import { getPatientPdfContext } from "../db/patientPdfContext.js";
 import { GetPatientChecklistQuery } from "../queries/patientChecklist.js";
 import { uploadPartnerDocument, deletePartnerDocument, downloadPartnerDocument } from "../services/partnerDocuments.js";
@@ -118,6 +119,7 @@ export async function SendHistoriaClinicaEmailCommand(
       patientId,
       sentBy: ctx.user.id,
       kind: "document_link",
+      documentLinkId: link.id,
       sentToMasked: sentTo,
       providerMessageId: sent,
     });
@@ -147,7 +149,11 @@ export interface PublicDocument {
 }
 
 /** The patient's download through the emailed link (POST /public/document) — every download is counted and audited. */
-export async function DownloadPublicDocumentCommand(client: PoolClient, token: unknown): Promise<PublicDocument> {
+export async function DownloadPublicDocumentCommand(
+  client: PoolClient,
+  token: unknown,
+  device?: EmailClickDevice
+): Promise<PublicDocument> {
   if (!validTokenShape(token)) throw new DocumentLinkInvalidError();
   const link = await getUsableDocumentLinkByHash(client, hashToken(token));
   if (!link) throw new DocumentLinkInvalidError();
@@ -156,6 +162,8 @@ export async function DownloadPublicDocumentCommand(client: PoolClient, token: u
 
   const bytes = await downloadPartnerDocument(file.path);
   await markDocumentLinkOpened(client, link.id);
+  // NEO-280: the first-party click signal, with parsed device facts only.
+  if (device) await recordEmailClickBestEffort(client, { documentLinkId: link.id }, device);
   await insertAuditLog(client, {
     user_id: null,
     action: "read",

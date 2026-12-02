@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { DatabaseError } from "../errors.js";
+import { purgeEmailClicks } from "../db/emailSend.js";
 
 /** Retention windows (CORE-3, ADR-027 §6). */
 export const READ_RETENTION_DAYS = 90;
@@ -9,6 +10,7 @@ export const DELIVERY_LOG_RETENTION_DAYS = 365;
 export interface PurgeResult {
   notifications: number;
   deliveries: number;
+  emailClicks: number;
 }
 
 /**
@@ -31,7 +33,9 @@ export async function purgeNotifications(client: PoolClient, now: Date = new Dat
       `DELETE FROM notification_delivery WHERE status <> 'pending' AND created_at < $1`,
       [ago(DELIVERY_LOG_RETENTION_DAYS)]
     );
-    return { notifications: n.rowCount ?? 0, deliveries: d.rowCount ?? 0 };
+    // NEO-280: click device facts follow the same 12-month window.
+    const emailClicks = await purgeEmailClicks(client, DELIVERY_LOG_RETENTION_DAYS);
+    return { notifications: n.rowCount ?? 0, deliveries: d.rowCount ?? 0, emailClicks };
   } catch (err) {
     throw new DatabaseError("purgeNotifications", err);
   }
