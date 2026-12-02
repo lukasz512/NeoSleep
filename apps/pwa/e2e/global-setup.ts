@@ -58,10 +58,10 @@ async function warmUpDevServer(baseURL: string): Promise<void> {
     await admin.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await admin.getByRole("button", { name: "Sign in" }).click();
     await admin.waitForURL((url) => !url.pathname.startsWith("/login"));
-    await admin.waitForLoadState("networkidle");
+    await admin.waitForLoadState("load");
     for (const path of [`/patients/${process.env.E2E_PATIENT_ID}`, `/hcp/${process.env.E2E_INVITEE_ID}`, "/calendar"]) {
       await admin.goto(path);
-      await admin.waitForLoadState("networkidle");
+      await admin.waitForLoadState("load");
     }
   } finally {
     await browser.close();
