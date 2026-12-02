@@ -2,7 +2,7 @@
   <div class="view-resources d-flex flex-column">
     <!-- Own documents show even when the lab is down; otherwise they are the first group under the meter. -->
     <div v-if="loadError" class="view-resources__topics">
-      <ResourceDocumentGroup :items="FEATURED_RESOURCES" :opened="documentCounts.completed" :total="documentCounts.all" :layout="layout" />
+      <ResourceDocumentGroup :items="libraryItems" :opened="documentCounts.completed" :total="documentCounts.all" :layout="layout" />
     </div>
 
     <div v-if="loadError" class="view-resources__state">
@@ -204,7 +204,9 @@ import ResourceVideoTile from "../components/resources/ResourceVideoTile.vue";
 import ResourceVideoSheet from "../components/resources/ResourceVideoSheet.vue";
 import ResourceDocumentGroup from "../components/resources/ResourceDocumentGroup.vue";
 import "../components/resources/resourceCards.css";
-import { FEATURED_RESOURCES } from "../config/featuredResources";
+import { useLibrary } from "../composables/useLibrary";
+
+const { items: libraryItems, load: loadLibrary } = useLibrary();
 import { useFeaturedProgress } from "../composables/useFeaturedProgress";
 import { usePartnerResources, type PartnerResourceFileType, type PartnerResourceItem } from "../composables/usePartnerResources";
 import { useResourceProgress, countByStatus, filterByStatus, type StatusFilter, type ResourceProgressStatus } from "../composables/useResourceProgress";
@@ -244,15 +246,16 @@ const statusFilter = usePersistedState<StatusFilter>("view:resources:statusFilte
  */
 const { opened, load: loadOpened } = useFeaturedProgress();
 onMounted(() => void loadOpened());
+onMounted(() => void loadLibrary());
 const documentStatus = (id: string): ResourceProgressStatus => (id in opened ? "completed" : "not_started");
-const documentProgress = computed(() => Object.fromEntries(FEATURED_RESOURCES.map((d) => [d.id, documentStatus(d.id)])));
+const documentProgress = computed(() => Object.fromEntries(libraryItems.value.map((d) => [d.id, documentStatus(d.id)])));
 const documentCounts = computed(() => {
-  const counts: Record<StatusFilter, number> = { all: FEATURED_RESOURCES.length, not_started: 0, in_progress: 0, completed: 0 };
-  for (const d of FEATURED_RESOURCES) counts[documentStatus(d.id)] += 1;
+  const counts: Record<StatusFilter, number> = { all: libraryItems.value.length, not_started: 0, in_progress: 0, completed: 0 };
+  for (const d of libraryItems.value) counts[documentStatus(d.id)] += 1;
   return counts;
 });
 const documentItems = computed(() =>
-  statusFilter.value === "all" ? FEATURED_RESOURCES : FEATURED_RESOURCES.filter((d) => documentProgress.value[d.id] === statusFilter.value)
+  statusFilter.value === "all" ? libraryItems.value : libraryItems.value.filter((d) => documentProgress.value[d.id] === statusFilter.value)
 );
 
 const videoCounts = computed(() => countByStatus(videos.value, progress));
@@ -307,7 +310,7 @@ const openVideo = ref<PartnerResourceItem | null>(null);
 
 /** Page subtitle (NEO-151): "12 webinars · 2 documentos" under the Resources title; "" keeps its placeholder while loading. */
 const videosSubtitle = computed(
-  () => `${t("user.resources.count.webinars", videos.value.length)} · ${t("user.resources.count.documents", FEATURED_RESOURCES.length)}`
+  () => `${t("user.resources.count.webinars", videos.value.length)} · ${t("user.resources.count.documents", libraryItems.value.length)}`
 );
 const headerRow = usePageHeaderRow();
 let ownSubtitle: string | null = null;

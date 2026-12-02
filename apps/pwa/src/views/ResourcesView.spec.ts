@@ -8,6 +8,7 @@ import * as vuetifyDirectives from "vuetify/directives";
 import { createPinia } from "pinia";
 import en from "@i18n/en.json";
 import mx from "@i18n/mx.json";
+import type { FeaturedResource } from "../config/featuredResources";
 import type { PartnerResourceItem } from "../composables/usePartnerResources";
 
 /**
@@ -57,6 +58,10 @@ vi.mock("../composables/useResourceProgress", async (orig) => {
 vi.mock("../composables/useFeaturedProgress", () => ({
   useFeaturedProgress: () => ({ opened, load: vi.fn(), markOpened: vi.fn(), markNotOpened: vi.fn() }),
 }));
+const libraryItems = ref<FeaturedResource[]>([]);
+vi.mock("../composables/useLibrary", () => ({
+  useLibrary: () => ({ items: libraryItems, load: vi.fn(), replace: vi.fn(), restore: vi.fn(), history: vi.fn() }),
+}));
 vi.mock("../composables/usePageHeader", () => ({
   usePageHeaderRow: () => ({ subtitle }),
   usePageHeaderTeleport: () => ({ to: "body", disabled: ref(true) }),
@@ -66,6 +71,26 @@ const { default: ResourcesView } = await import("./ResourcesView.vue");
 
 const mounted: VueWrapper[] = [];
 beforeEach(() => {
+  libraryItems.value = [
+    {
+      id: "protocolo-atencion",
+      titleKey: "user.resources.featured.protocol.title",
+      subtitleKey: "user.resources.featured.protocol.subtitle",
+      file: { source: "static", url: "files/protocolo-atencion-neosleep.pdf" },
+      cover: { source: "static", url: "files/protocolo-atencion-neosleep.cover.jpg" },
+      slides: 24,
+      language: "es",
+    },
+    {
+      id: "guia-uso",
+      titleKey: "user.resources.featured.guide.title",
+      file: { source: "static", url: "files/guia-uso-neosleep.pdf" },
+      cover: { source: "static", url: "files/guia-uso-neosleep.cover.jpg" },
+      slides: 25,
+      language: "es",
+      editionDate: "2026-10-07",
+    },
+  ];
   videos.value = Array.from({ length: 12 }, (_, i) => video(i + 1));
   loadError.value = false;
   subtitle.value = null;

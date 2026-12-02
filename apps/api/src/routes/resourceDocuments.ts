@@ -5,6 +5,7 @@ import { NotFoundError } from "../errors.js";
 import { routeParam } from "./utils.js";
 import { withTenant, tenantSlugFromHost } from "../db.js";
 import { buildContext } from "../context/TenantContext.js";
+import { getLibraryItemBySlug } from "../db/library.js";
 import { listResourceProgress, saveResourceProgress, type ResourceProgressRow } from "../db/resourceProgress.js";
 
 /**
@@ -17,13 +18,9 @@ export const resourceDocumentsRouter: RouterType = Router();
 
 const PARTNER = "neosleep";
 
-/** Ids of the PDFs under apps/pwa/src/config/featuredResources.ts; anything else is a 404. */
-export const OWN_DOCUMENT_IDS: readonly string[] = ["protocolo-atencion", "guia-uso"];
-
+/** The id is a library_item slug (NEO-261); anything not in the library is a 404. */
 function documentIdParam(req: Request): string {
-  const id = routeParam(req, "id")?.trim() ?? "";
-  if (!OWN_DOCUMENT_IDS.includes(id)) throw new NotFoundError("Document not found");
-  return id;
+  return routeParam(req, "id")?.trim() ?? "";
 }
 
 function toDto(row: ResourceProgressRow) {
@@ -49,6 +46,7 @@ async function setOpened(req: Request, res: Response, opened: boolean): Promise<
   const slug = tenantSlugFromHost(req.hostname);
   const row = await withTenant(slug, async (client) => {
     const ctx = await buildContext(req, client, slug);
+    if (!(await getLibraryItemBySlug(client, id))) throw new NotFoundError("Document not found");
     return saveResourceProgress(client, ctx.user.id, PARTNER, id, {
       status: opened ? "completed" : "not_started",
       positionSec: 0,

@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import bcrypt from "bcrypt";
 import { app } from "../server.js";
 import { withTenant, insertStaffUser } from "../db.js";
 import { signAuthToken } from "../utils/jwt.js";
 import type { StaffRole } from "../db/users.js";
+import { ensureLibrarySeed } from "../testing/libraryFixture.js";
 
 /**
  * Opened state of the app's own PDFs on Resources (guide + protocol), per user,
@@ -24,6 +25,8 @@ async function staff(role: StaffRole): Promise<{ id: string; auth: string }> {
 }
 
 describe("own documents opened state API", () => {
+  beforeAll(() => ensureLibrarySeed(TENANT_SLUG));
+
   it("starts empty, records an open and returns it on the next read", async () => {
     const doc = await staff("doctor");
     const empty = await request(app).get(`${BASE}/progress`).set("Authorization", doc.auth);

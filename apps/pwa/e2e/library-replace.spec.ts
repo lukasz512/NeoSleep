@@ -1,0 +1,100 @@
+import { test, expect, type Page } from "@playwright/test";
+import { E2E_ADMIN_EMAIL, E2E_EMAIL, e2ePassword } from "./credentials";
+
+/**
+ * NEO-261: replacing a Resources PDF against the real API and Postgres — no harness page, no
+ * stubbed /api. The cover is rendered by pdfjs in the browser, the bytes go to the library storage
+ * and come back through the signed file route. App logic, not engine-dependent: chromium only.
+ */
+test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not browser-engine-dependent");
+test.describe.configure({ mode: "serial" });
+
+/** A tiny valid PDF with `pages` blank pages (pdfjs rebuilds the xref table itself). */
+function pdfWithPages(pages: number): Buffer {
+  const kids = Array.from({ length: pages }, (_, i) => `${3 + i} 0 R`).join(" ");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${kids}] /Count ${pages} >>`,
+    ...Array.from({ length: pages }, () => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>"),
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(body.length);
+    body += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) body += `${String(off).padStart(10, "0")} 00000 n \n`;
+  body += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
+}
+
+async function login(page: Page, email: string): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+async function openResources(page: Page) {
+  await page.goto("/resources");
+  const tile = page.getByTestId("resource-document-tile").first();
+  await expect(tile).toBeVisible({ timeout: 30_000 });
+  return tile;
+}
+
+test("@NEO-261 AC1 admin replaces a PDF on its card → new slide count shows at once and after a reload", async ({ page }) => {
+  await login(page, E2E_ADMIN_EMAIL);
+  const tile = await openResources(page);
+  await tile.getByTestId("document-menu").click();
+  await expect(page.getByTestId("document-replace")).toBeVisible();
+  await page.screenshot({ path: "test-results/neo-261-card-menu.png" });
+  await page.keyboard.press("Escape");
+
+  const uploaded = page.waitForResponse((r) => r.url().includes("/api/v1/library/items/") && r.request().method() === "POST");
+  await tile.getByTestId("document-replace-input").setInputFiles({ name: "new.pdf", mimeType: "application/pdf", buffer: pdfWithPages(3) });
+  expect((await uploaded).status()).toBe(201);
+
+  await expect(tile.getByTestId("document-slides")).toContainText("3");
+  await page.reload();
+  await expect(page.getByTestId("resource-document-tile").first().getByTestId("document-slides")).toContainText("3");
+});
+
+test("@NEO-261 AC2 an undo toast follows a replace and Undo brings the previous file back", async ({ page }) => {
+  await login(page, E2E_ADMIN_EMAIL);
+  const tile = await openResources(page);
+  await tile.getByTestId("document-replace-input").setInputFiles({ name: "five.pdf", mimeType: "application/pdf", buffer: pdfWithPages(5) });
+  await expect(tile.getByTestId("document-slides")).toContainText("5");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(tile.getByTestId("document-slides")).not.toContainText("5");
+  await page.reload();
+  await expect(page.getByTestId("resource-document-tile").first().getByTestId("document-slides")).toContainText("3");
+});
+
+test("@NEO-261 AC3 admin opens the version history and restores an older version that stays current after a reload", async ({ page }) => {
+  await login(page, E2E_ADMIN_EMAIL);
+  const tile = await openResources(page);
+  await tile.getByTestId("document-menu").click();
+  await page.getByTestId("document-history").click();
+
+  const dialog = page.getByTestId("library-history-dialog");
+  await expect(dialog.getByTestId("library-history-row").first()).toBeVisible();
+  expect(await dialog.getByTestId("library-history-row").count()).toBeGreaterThanOrEqual(3);
+
+  const restored = page.waitForResponse((r) => r.url().endsWith("/restore") && r.request().method() === "POST");
+  await dialog.getByTestId("library-history-restore").last().click();
+  expect((await restored).ok()).toBe(true);
+  await expect(dialog.locator('[data-current="true"]')).toHaveCount(1);
+});
+
+test("@NEO-261 AC4 a rep sees no replace or history controls on the cards (the API refusal is proven in library.spec.ts)", async ({ page }) => {
+  await login(page, E2E_EMAIL);
+  const tile = await openResources(page);
+  await tile.getByTestId("document-menu").click();
+  await expect(page.getByTestId("document-replace")).toHaveCount(0);
+  await expect(page.getByTestId("document-history")).toHaveCount(0);
+  await expect(tile.getByTestId("document-replace-input")).toHaveCount(0);
+});

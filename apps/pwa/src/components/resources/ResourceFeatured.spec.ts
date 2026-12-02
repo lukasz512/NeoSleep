@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { useAuthStore } from "../../stores/auth";
 import { createI18n } from "vue-i18n";
 import { createVuetify } from "vuetify";
 import * as vuetifyComponents from "vuetify/components";
@@ -10,13 +12,33 @@ import en from "@i18n/en.json";
 import mx from "@i18n/mx.json";
 import pl from "@i18n/pl.json";
 import {
-  FEATURED_RESOURCES,
   featuredResourceHref,
   featuredCoverHref,
   isNewEdition,
   type FeaturedResource,
 } from "../../config/featuredResources";
 import { isServedAsFile } from "../../config/pwaFiles";
+
+const FEATURED_RESOURCES: FeaturedResource[] = [
+  {
+    id: "protocolo-atencion",
+    titleKey: "user.resources.featured.protocol.title",
+    subtitleKey: "user.resources.featured.protocol.subtitle",
+    file: { source: "static", url: "files/protocolo-atencion-neosleep.pdf" },
+    cover: { source: "static", url: "files/protocolo-atencion-neosleep.cover.jpg" },
+    slides: 24,
+    language: "es",
+  },
+  {
+    id: "guia-uso",
+    titleKey: "user.resources.featured.guide.title",
+    file: { source: "static", url: "files/guia-uso-neosleep.pdf" },
+    cover: { source: "static", url: "files/guia-uso-neosleep.cover.jpg" },
+    slides: 25,
+    language: "es",
+    editionDate: "2026-10-07",
+  },
+];
 
 /** The app's own PDFs on Resources: cards like the webinar cards, with opened state per user. */
 const markOpened = vi.fn(async () => undefined);
@@ -28,10 +50,26 @@ vi.mock("../../composables/useFeaturedProgress", async () => {
   return { useFeaturedProgress: () => ({ opened: state, load: vi.fn(), markOpened, markNotOpened }) };
 });
 
+const replaceMock = vi.fn(async (_slug: string, _input: unknown): Promise<string | undefined> => undefined);
+const restoreMock = vi.fn(async (_slug: string, _versionId: string) => undefined);
+const historyMock = vi.fn(async (_slug: string): Promise<unknown[]> => []);
+vi.mock("../../composables/useLibrary", async () => {
+  const { ref } = await import("vue");
+  return { useLibrary: () => ({ items: ref([]), load: vi.fn(), replace: replaceMock, restore: restoreMock, history: historyMock }) };
+});
+vi.mock("../../utils/pdfCover", () => ({ readPdfPreview: vi.fn(async () => ({ cover: new Blob(["jpg"]), slides: 7 })) }));
+const showMock = vi.fn();
+vi.mock("../../composables/useNotifications", () => ({ useNotifications: () => ({ show: showMock }) }));
+
 const { default: ResourceDocumentTile } = await import("./ResourceDocumentTile.vue");
 
 const mounted: VueWrapper[] = [];
 beforeEach(() => {
+  setActivePinia(createPinia());
+  replaceMock.mockClear();
+  restoreMock.mockClear();
+  historyMock.mockClear();
+  showMock.mockClear();
   for (const k of Object.keys(opened)) delete opened[k];
   markOpened.mockClear();
   markNotOpened.mockClear();
@@ -69,7 +107,7 @@ describe("Featured resources config", () => {
   it("carries a cover, a slide count and a language per document", () => {
     expect(FEATURED_RESOURCES.map((r) => r.slides)).toEqual([24, 25]);
     for (const r of FEATURED_RESOURCES) {
-      expect(r.cover).toMatch(/^files\/.+\.cover\.jpg$/);
+      expect(r.cover?.url).toMatch(/^files\/.+\.cover\.jpg$/);
       expect(r.language).toBe("es");
     }
     expect(item("guia-uso").editionDate).toBe("2026-10-07");
@@ -78,8 +116,8 @@ describe("Featured resources config", () => {
 
   it("ships every featured file and cover in the public folder", () => {
     for (const r of FEATURED_RESOURCES) {
-      expect(existsSync(resolve(__dirname, "../../../public", r.file))).toBe(true);
-      expect(existsSync(resolve(__dirname, "../../../public", r.cover))).toBe(true);
+      expect(existsSync(resolve(__dirname, "../../../public", r.file!.url))).toBe(true);
+      expect(existsSync(resolve(__dirname, "../../../public", r.cover!.url))).toBe(true);
     }
   });
 
@@ -185,5 +223,120 @@ describe("ResourceDocumentTile", () => {
 
   it("lies flat as a list row when asked", () => {
     expect(mountTile("guia-uso", { layout: "row" }).classes()).toContain("video-card--row");
+  });
+});
+
+function asRole(role: string): void {
+  useAuthStore().user = { id: "u1", email: "a@b.c", role } as ReturnType<typeof useAuthStore>["user"]; // test fixture: only the role matters here
+}
+
+function pdfFile(name = "new.pdf", type = "application/pdf"): File {
+  return new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, { type });
+}
+
+describe("Library replace (NEO-261)", () => {
+  it("@NEO-261 AC1 admin and manager see Replace file and Version history in the card menu; a rep does not", async () => {
+    for (const [role, shown] of [
+      ["admin", true],
+      ["manager", true],
+      ["rep", false],
+      ["doctor", false],
+    ] as const) {
+      document.body.innerHTML = "";
+      asRole(role);
+      const w = mountTile("guia-uso");
+      await w.get('[data-testid="document-menu"]').trigger("click");
+      expect(!!document.body.querySelector('[data-testid="document-replace"]')).toBe(shown);
+      expect(!!document.body.querySelector('[data-testid="document-history"]')).toBe(shown);
+      expect(w.find('[data-testid="document-replace-input"]').exists()).toBe(shown);
+    }
+  });
+
+  it("@NEO-261 AC2 picking a PDF uploads it with its cover and slide count, then offers Undo that restores the previous version", async () => {
+    asRole("manager");
+    replaceMock.mockResolvedValueOnce("v-prev");
+    const w = mountTile("guia-uso");
+    const input = w.get('[data-testid="document-replace-input"]');
+    const file = pdfFile();
+    Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+    await input.trigger("change");
+    await flushPromises();
+    expect(replaceMock).toHaveBeenCalledWith("guia-uso", { pdf: file, cover: expect.any(Blob), slides: 7 });
+    const opts = showMock.mock.calls.find((c) => c[1] === "success")?.[3] as { action?: { run: () => void } } | undefined;
+    expect(opts?.action).toBeDefined();
+    opts!.action!.run();
+    expect(restoreMock).toHaveBeenCalledWith("guia-uso", "v-prev");
+  });
+
+  it("@NEO-261 AC3 a file that is not a PDF is refused with a message and nothing is uploaded", async () => {
+    asRole("admin");
+    const w = mountTile("guia-uso");
+    const input = w.get('[data-testid="document-replace-input"]');
+    Object.defineProperty(input.element, "files", { value: [pdfFile("a.png", "image/png")], configurable: true });
+    await input.trigger("change");
+    await flushPromises();
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(showMock).toHaveBeenCalledWith(expect.stringContaining("PDF"), "error");
+  });
+
+  it("@NEO-261 AC4 dropping a PDF on the card replaces it; a rep's drop is ignored", async () => {
+    asRole("admin");
+    replaceMock.mockResolvedValueOnce(undefined);
+    const w = mountTile("guia-uso");
+    await w.trigger("drop", { dataTransfer: { files: [pdfFile()], types: ["Files"] } });
+    await flushPromises();
+    expect(replaceMock).toHaveBeenCalledTimes(1);
+
+    replaceMock.mockClear();
+    asRole("rep");
+    const w2 = mountTile("guia-uso");
+    await w2.trigger("drop", { dataTransfer: { files: [pdfFile()], types: ["Files"] } });
+    await flushPromises();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it("@NEO-261 AC5 the history dialog lists versions newest first with the current one flagged, and restores an older one", async () => {
+    asRole("admin");
+    historyMock.mockResolvedValue([
+      { versionId: "v2", versionNo: 2, isCurrent: true, slides: 25, editionDate: null, sizeBytes: 1, filename: "b.pdf", uploadedAt: "2026-12-01T10:00:00Z", uploadedBy: "Ana", file: null, cover: null },
+      { versionId: "v1", versionNo: 1, isCurrent: false, slides: 24, editionDate: null, sizeBytes: 1, filename: "a.pdf", uploadedAt: "2026-10-01T10:00:00Z", uploadedBy: "Ana", file: null, cover: null },
+    ]);
+    restoreMock.mockResolvedValue(undefined);
+    const w = mountTile("guia-uso");
+    await w.get('[data-testid="document-menu"]').trigger("click");
+    (document.body.querySelector('[data-testid="document-history"]') as HTMLElement).click();
+    await flushPromises();
+    const rows = document.body.querySelectorAll('[data-testid="library-history-row"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.getAttribute("data-current")).toBe("true");
+    expect(rows[0]!.querySelector('[data-testid="library-history-current"]')).not.toBeNull();
+    (rows[1]!.querySelector('[data-testid="library-history-restore"]') as HTMLElement).click();
+    await flushPromises();
+    expect(restoreMock).toHaveBeenCalledWith("guia-uso", "v1");
+  });
+
+  it("@NEO-261 AC6 a stored file is opened through the API url; a card with no file does not open anything", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const stored: FeaturedResource = {
+      ...item("guia-uso"),
+      file: { source: "stored", url: "/api/v1/library/files/v9/pdf?t=1.abc" },
+      cover: { source: "stored", url: "/api/v1/library/files/v9/cover?t=1.abc" },
+    };
+    expect(featuredResourceHref(stored)).toContain("/api/v1/library/files/v9/pdf?t=1.abc");
+    expect(featuredCoverHref(stored)).toContain("/api/v1/library/files/v9/cover?t=1.abc");
+
+    const w = mount(ResourceDocumentTile, {
+      props: { item: { ...item("guia-uso"), file: null }, now: new Date("2026-10-10T12:00:00Z"), layout: "card" },
+      global: {
+        plugins: [
+          createI18n({ legacy: false, locale: "mx", messages: { en, mx, pl } }),
+          createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives }),
+        ],
+      },
+      attachTo: document.body,
+    });
+    mounted.push(w);
+    await w.trigger("click");
+    expect(open).not.toHaveBeenCalled();
   });
 });

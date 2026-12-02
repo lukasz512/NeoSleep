@@ -1,7 +1,7 @@
 <template>
   <div
     class="video-card"
-    :class="{ 'video-card--pressing': pressing, 'video-card--row': layout === 'row', 'video-card--done': isOpened }"
+    :class="{ 'video-card--pressing': pressing, 'video-card--row': layout === 'row', 'video-card--done': isOpened, 'video-card--drop': dragging }"
     :data-status="isOpened ? 'completed' : 'not_started'"
     role="button"
     tabindex="0"
@@ -12,6 +12,9 @@
     @keydown.enter.prevent="open"
     @keydown.space.prevent="open"
     @animationend="pressing = false"
+    @dragover="onDragOver"
+    @dragleave="dragging = false"
+    @drop="onDrop"
   >
     <div class="video-card__thumb" :data-state="coverState">
       <img
@@ -28,6 +31,8 @@
         {{ t(isOpened ? "user.resources.documents.status.opened" : "user.resources.documents.status.not_opened") }}
       </span>
       <span v-if="isNew" class="video-card__new" data-testid="document-new">{{ t("user.resources.documents.new") }}</span>
+      <span v-if="dragging" class="video-card__replace-hint" data-testid="document-drop-hint">{{ t("user.resources.documents.replace.drop") }}</span>
+      <span v-if="replacing" class="video-card__replace-hint" data-testid="document-replacing">{{ t("user.resources.documents.replace.working") }}</span>
       <span class="video-card__duration" data-testid="document-slides">{{ t("user.resources.documents.slides", { n: item.slides }) }}</span>
     </div>
     <span class="video-card__body">
@@ -57,6 +62,10 @@
               @click="markNotOpened(item.id)"
             />
             <VListItem v-else data-testid="document-mark-opened" :title="t('user.resources.documents.menu.markOpened')" @click="markOpened(item.id)" />
+            <template v-if="canManage">
+              <VListItem data-testid="document-replace" :title="t('user.resources.documents.menu.replace')" @click="fileInput?.click()" />
+              <VListItem data-testid="document-history" :title="t('user.resources.documents.menu.history')" @click="historyOpen = true" />
+            </template>
           </VList>
         </VMenu>
       </span>
@@ -71,13 +80,21 @@
         </span>
       </span>
     </span>
+    <input v-if="canManage" ref="fileInput" type="file" accept="application/pdf" hidden data-testid="document-replace-input" @click.stop @change="onPick" />
+    <LibraryHistoryDialog v-if="canManage" v-model="historyOpen" :slug="item.id" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { reportCaught } from "@api";
 import AppIcon from "../AppIcon.vue";
+import LibraryHistoryDialog from "./LibraryHistoryDialog.vue";
+import { useAuthStore } from "../../stores/auth";
+import { useLibrary } from "../../composables/useLibrary";
+import { useNotifications } from "../../composables/useNotifications";
+import { readPdfPreview } from "../../utils/pdfCover";
 import PartnerLanguageFlag from "./PartnerLanguageFlag.vue";
 import { featuredResourceHref, featuredCoverHref, isNewEdition, type FeaturedResource } from "../../config/featuredResources";
 import { useFeaturedProgress } from "../../composables/useFeaturedProgress";
@@ -123,10 +140,77 @@ const metaLine = computed(() => {
   return props.item.subtitleKey ? t(props.item.subtitleKey) : "";
 });
 
+const auth = useAuthStore();
+const { replace, restore } = useLibrary();
+const { show } = useNotifications();
+const canManage = computed(() => auth.user?.role === "admin" || auth.user?.role === "manager");
+const fileInput = ref<HTMLInputElement | null>(null);
+const historyOpen = ref(false);
+const dragging = ref(false);
+const replacing = ref(false);
+
+function isPdf(file: File): boolean {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+async function replaceWith(file: File): Promise<void> {
+  if (!isPdf(file)) {
+    show(t("user.resources.documents.replace.notPdf"), "error");
+    return;
+  }
+  replacing.value = true;
+  try {
+    const preview = await readPdfPreview(file);
+    const previous = await replace(props.item.id, { pdf: file, cover: preview.cover, slides: preview.slides });
+    coverState.value = "loading";
+    show(t("user.resources.documents.replace.done"), "success", undefined, {
+      action: previous
+        ? {
+            labelKey: "notification.action.undo",
+            run: () => {
+              void restore(props.item.id, previous).catch((err: unknown) => {
+                reportCaught(err, { where: "ResourceDocumentTile.undo" });
+                show(t("user.resources.documents.history.restoreFailed"), "error");
+              });
+            },
+          }
+        : undefined,
+    });
+  } catch (err) {
+    reportCaught(err, { where: "ResourceDocumentTile.replace" });
+    show(t("user.resources.documents.replace.failed"), "error");
+  } finally {
+    replacing.value = false;
+  }
+}
+
+function onPick(event: Event): void {
+  const input = event.target as HTMLInputElement; // the change event comes from the file input rendered above
+  const file = input.files?.[0];
+  input.value = "";
+  if (file) void replaceWith(file);
+}
+
+function onDragOver(event: DragEvent): void {
+  if (!canManage.value || !event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  dragging.value = true;
+}
+
+function onDrop(event: DragEvent): void {
+  dragging.value = false;
+  if (!canManage.value) return;
+  const file = event.dataTransfer?.files[0];
+  if (!file) return;
+  event.preventDefault();
+  void replaceWith(file);
+}
+
 const pressing = ref(false);
 function open(): void {
   pressing.value = false;
   requestAnimationFrame(() => (pressing.value = true));
+  if (!props.item.file) return;
   window.open(featuredResourceHref(props.item), "_blank", "noopener");
   void markOpened(props.item.id);
 }
