@@ -18,7 +18,8 @@ async function login(page: Page): Promise<string> {
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
   await page.getByRole("button", { name: "Sign in" }).click();
   const { token } = (await (await loginResponse).json()) as { token: string };
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  // The login response already set the session cookie; waiting for the post-login landing page would
+  // only wait on a cold Vite compile of a page this spec never uses (the warm-up covers the rep's /leads).
   return token;
 }
 
@@ -39,9 +40,10 @@ async function freshInvitee(page: Page, token: string): Promise<string> {
 }
 
 test("@NEO-273 AC1 AC2 AC3 sending an invite shows it in the log, then the send button waits out the cooldown", async ({ page }) => {
+  test.setTimeout(90_000);
   const inviteeId = await freshInvitee(page, await login(page));
   await page.goto(`/hcp/${inviteeId}`);
-  await page.getByRole("button", { name: "Training finished — activate" }).click();
+  await page.getByRole("button", { name: "Training finished — activate" }).click({ timeout: 45_000 });
 
   // AC1: opening the dialog sends nothing and shows the (still empty) log.
   await expect(page.getByTestId("invite-empty")).toBeVisible();
@@ -74,7 +76,7 @@ test("@NEO-280 AC8 the doctor's email log survives a reload and shows the delive
 
   // The invite sent by the previous test is read back from the database, with its status chip.
   const row = page.getByTestId("invite-row-sent");
-  await expect(row).toBeVisible();
+  await expect(row).toBeVisible({ timeout: 15_000 });
   await expect(row).toContainText("Sent");
   // A sent-only email never claims it was or was not read.
   await expect(row).not.toContainText(/unread|not read/i);
