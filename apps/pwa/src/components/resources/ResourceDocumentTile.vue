@@ -79,6 +79,14 @@
           </span>
         </span>
       </span>
+      <span v-if="canManage" class="video-card__manage" data-testid="document-manage" @click.stop @keydown.stop>
+        <AppButton variant="tonal" size="small" data-testid="document-replace-button" :loading="replacing" @click="fileInput?.click()">
+          {{ t("user.resources.documents.menu.replace") }}
+        </AppButton>
+        <AppButton variant="text" size="small" data-testid="document-history-button" @click="historyOpen = true">
+          {{ t("user.resources.documents.menu.history") }}
+        </AppButton>
+      </span>
     </span>
     <input v-if="canManage" ref="fileInput" type="file" accept="application/pdf" hidden data-testid="document-replace-input" @click.stop @change="onPick" />
     <LibraryHistoryDialog v-if="canManage" v-model="historyOpen" :slug="item.id" />
@@ -89,6 +97,7 @@
 import { ref, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { reportCaught } from "@api";
+import AppButton from "../AppButton.vue";
 import AppIcon from "../AppIcon.vue";
 import LibraryHistoryDialog from "./LibraryHistoryDialog.vue";
 import { useAuthStore } from "../../stores/auth";

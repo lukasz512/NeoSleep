@@ -48,9 +48,11 @@ async function openResources(page: Page) {
 test("@NEO-261 AC1 admin replaces a PDF on its card → new slide count shows at once and after a reload", async ({ page }) => {
   await login(page, E2E_ADMIN_EMAIL);
   const tile = await openResources(page);
+  await expect(tile.getByTestId("document-replace-button")).toBeVisible();
+  await expect(tile.getByTestId("document-history-button")).toBeVisible();
+  await page.screenshot({ path: "test-results/neo-261-card-buttons.png" });
   await tile.getByTestId("document-menu").click();
   await expect(page.getByTestId("document-replace")).toBeVisible();
-  await page.screenshot({ path: "test-results/neo-261-card-menu.png" });
   await page.keyboard.press("Escape");
 
   const uploaded = page.waitForResponse((r) => r.url().includes("/api/v1/library/items/") && r.request().method() === "POST");
@@ -97,4 +99,6 @@ test("@NEO-261 AC4 a rep sees no replace or history controls on the cards (the A
   await expect(page.getByTestId("document-replace")).toHaveCount(0);
   await expect(page.getByTestId("document-history")).toHaveCount(0);
   await expect(tile.getByTestId("document-replace-input")).toHaveCount(0);
+  await expect(tile.getByTestId("document-replace-button")).toHaveCount(0);
+  await expect(tile.getByTestId("document-history-button")).toHaveCount(0);
 });
