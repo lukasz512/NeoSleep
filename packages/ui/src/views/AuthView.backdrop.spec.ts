@@ -101,7 +101,7 @@ describe("AuthView — shared auth backdrop", () => {
 
   // CORE-201: on Chrome iOS the intro never settled and the screen stayed on
   // the orbs alone, with no way to sign in. The card must show regardless.
-  it("shows the card anyway, and reports it, when the backdrop intro never finishes", async () => {
+  it("@CORE-201 AC2 shows the card anyway, and reports it, when the backdrop intro never finishes", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const { backdrop } = createFakeBackdrop();

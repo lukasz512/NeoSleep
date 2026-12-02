@@ -104,7 +104,7 @@ describe("bootSplash runtime hand-off", () => {
 
   // CORE-201: Chrome on iOS left a finite intro animation unfinished forever,
   // so the splash never lifted and the login card never entered.
-  it("never hangs on an intro animation that never finishes", async () => {
+  it("@CORE-201 AC1 never hangs on an intro animation that never finishes", async () => {
     vi.useFakeTimers();
     document.body.innerHTML = `<div id="${BOOT_SPLASH_ID}"></div>`;
     const el = document.getElementById(BOOT_SPLASH_ID)!;
