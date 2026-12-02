@@ -25,6 +25,18 @@ describe("JulioView", () => {
     expect(wrapper.findAll(".julio-card").length).toBeGreaterThan(5);
   });
 
+  it("shows every module in the slider and filters them by status", async () => {
+    const wrapper = mountView();
+    const all = julioContent.es.modules.list;
+    expect(wrapper.findAll(".julio-slide")).toHaveLength(all.length);
+    const tabs = wrapper.findAll(".julio-tab");
+    expect(tabs).toHaveLength(4);
+    await tabs[1]!.trigger("click");
+    const live = all.filter((m) => m.status === "live").length;
+    expect(wrapper.findAll(".julio-slide")).toHaveLength(live);
+    expect(tabs[1]!.attributes("aria-selected")).toBe("true");
+  });
+
   it("switches to English from the same content source", async () => {
     const wrapper = mountView();
     const buttons = wrapper.findAll(".julio-lang__btn");

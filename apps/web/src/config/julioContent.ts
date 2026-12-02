@@ -40,6 +40,7 @@ export interface JulioContent {
     title: string;
     lead: string;
     status: Record<"live" | "build" | "plan", string>;
+    controls: { all: string; prev: string; next: string };
     list: JulioModule[];
     showcase: JulioShowcase[];
   };
@@ -131,6 +132,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
     "modules": {
       "title": "Módulos que ya funcionan, y los que vienen",
       "lead": "Cada módulo lleva su estado. Nada planificado se presenta como terminado.",
+      "controls": { "all": "Todos", "prev": "Anterior", "next": "Siguiente" },
       "status": {
         "live": "Operativo",
         "build": "En construcción",
@@ -489,6 +491,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
     "modules": {
       "title": "Modules that work today, and those coming",
       "lead": "Every module carries its status. Nothing planned is shown as finished.",
+      "controls": { "all": "All", "prev": "Previous", "next": "Next" },
       "status": {
         "live": "Live",
         "build": "In development",

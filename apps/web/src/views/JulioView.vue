@@ -46,7 +46,7 @@
 
     <section class="home-section julio-alt">
       <div class="page-container">
-        <h2 class="home-heading">{{ c.modules.title }}</h2>
+        <h2 class="home-heading julio-modules-title">{{ c.modules.title }}</h2>
         <p class="home-sub">{{ c.modules.lead }}</p>
         <div class="julio-showcase">
           <article v-for="s in c.modules.showcase" :key="s.name" class="julio-show">
@@ -60,11 +60,32 @@
             </div>
           </article>
         </div>
-        <div class="julio-grid">
-          <article v-for="m in c.modules.list" :key="m.name" class="julio-card">
+        <div class="julio-slider-bar">
+          <div class="julio-tabs" role="tablist">
+            <button
+              v-for="f in filters"
+              :key="f"
+              type="button"
+              role="tab"
+              class="julio-tab"
+              :class="{ 'is-active': filter === f }"
+              :aria-selected="filter === f"
+              @click="setFilter(f)"
+            >
+              {{ f === "all" ? c.modules.controls.all : c.modules.status[f] }}
+              <span class="julio-tab__n">{{ countFor(f) }}</span>
+            </button>
+          </div>
+          <div class="julio-arrows">
+            <button type="button" class="julio-arrow" :aria-label="c.modules.controls.prev" @click="slide(-1)">‹</button>
+            <button type="button" class="julio-arrow" :aria-label="c.modules.controls.next" @click="slide(1)">›</button>
+          </div>
+        </div>
+        <div ref="track" class="julio-slider" tabindex="0">
+          <article v-for="m in visibleModules" :key="m.name" class="julio-slide" :class="`julio-slide--${m.status}`">
             <span class="julio-pill" :class="`julio-pill--${m.status}`">{{ c.modules.status[m.status] }}</span>
-            <h3 class="julio-h3">{{ m.name }}</h3>
-            <p>{{ m.text }}</p>
+            <h3 class="julio-slide__title">{{ m.name }}</h3>
+            <p class="julio-slide__text">{{ m.text }}</p>
             <p v-if="m.evidence" class="julio-evidence">{{ m.evidence }}</p>
           </article>
         </div>
@@ -124,7 +145,7 @@ import { computed, ref } from "vue";
 import { useHead } from "@unhead/vue";
 import JulioHero3D from "../components/JulioHero3D.vue";
 import { julioContent } from "../config/julioContent";
-import type { JulioItem, JulioLang } from "../config/julioContent";
+import type { JulioItem, JulioLang, JulioModule } from "../config/julioContent";
 
 const langs: JulioLang[] = ["es", "en"];
 const lang = ref<JulioLang>("es");
@@ -136,6 +157,27 @@ interface Block {
   lead: string;
   items: JulioItem[];
 }
+type ModuleFilter = "all" | JulioModule["status"];
+const filters: ModuleFilter[] = ["all", "live", "build", "plan"];
+const filter = ref<ModuleFilter>("all");
+const track = ref<HTMLElement | null>(null);
+const visibleModules = computed(() =>
+  c.value.modules.list.filter((m) => filter.value === "all" || m.status === filter.value),
+);
+function countFor(f: ModuleFilter): number {
+  return c.value.modules.list.filter((m) => f === "all" || m.status === f).length;
+}
+function setFilter(f: ModuleFilter): void {
+  filter.value = f;
+  if (track.value) track.value.scrollLeft = 0;
+}
+function slide(dir: 1 | -1): void {
+  const el = track.value;
+  if (el && typeof el.scrollBy === "function") {
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  }
+}
+
 const blocks = computed<Block[]>(() => [
   { key: "security", ...c.value.security },
   { key: "tenancy", ...c.value.tenancy },
@@ -280,6 +322,108 @@ useHead({
 .julio-pill--plan {
   background: #e8eaee;
   color: #444a55;
+}
+.julio-modules-title {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.julio-slider-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+.julio-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.julio-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--website-text-secondary);
+  background: var(--website-bg);
+  border: 1px solid var(--website-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.julio-tab.is-active {
+  color: #fff;
+  background: var(--website-primary);
+  border-color: var(--website-primary);
+}
+.julio-tab__n {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.julio-arrows {
+  display: flex;
+  gap: 0.5rem;
+}
+.julio-arrow {
+  width: 44px;
+  height: 44px;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--website-primary);
+  background: var(--website-bg);
+  border: 1px solid var(--website-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.julio-slider {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding: 0.25rem 0 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.julio-slide {
+  flex: 0 0 min(86%, 380px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.75rem;
+  scroll-snap-align: start;
+  background: var(--website-bg);
+  border: 1px solid var(--website-border);
+  border-top: 4px solid var(--website-primary);
+  border-radius: var(--website-card-radius);
+  box-shadow: var(--website-shadow-sm);
+}
+.julio-slide--build {
+  border-top-color: #e0a100;
+}
+.julio-slide--plan {
+  border-top-color: #9aa1ad;
+  border-style: dashed;
+  border-top-style: solid;
+}
+.julio-slide__title {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.julio-slide__text {
+  margin: 0;
+  font-size: 1rem;
+}
+.julio-slide .julio-evidence {
+  margin-top: auto;
 }
 .julio-showcase {
   display: grid;
