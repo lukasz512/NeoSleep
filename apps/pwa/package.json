@@ -30,6 +30,7 @@
     "chart.js": "catalog:",
     "flag-icons": "^7.5.0",
     "idb": "catalog:",
+    "pdfjs-dist": "4.10.38",
     "pinia": "catalog:",
     "qrcode": "^1.5.4",
     "signature_pad": "^5.1.4",
