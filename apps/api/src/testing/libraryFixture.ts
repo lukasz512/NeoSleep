@@ -18,7 +18,7 @@ export async function ensureLibrarySeed(tenantSlug: string): Promise<void> {
        SELECT i.id, 1, s.file, s.cover, s.slides, s.edition::date, s.filename
          FROM library_item i
          JOIN (VALUES
-           ('protocolo-atencion', 'files/protocolo-atencion-neosleep.pdf', 'files/protocolo-atencion-neosleep.cover.jpg', 24, NULL, 'protocolo-atencion-neosleep.pdf'),
+           ('protocolo-atencion', 'files/protocolo-atencion-neosleep.pdf', 'files/protocolo-atencion-neosleep.cover.jpg', 29, NULL, 'protocolo-atencion-neosleep.pdf'),
            ('guia-uso', 'files/guia-uso-neosleep.pdf', 'files/guia-uso-neosleep.cover.jpg', 25, '2026-10-07', 'guia-uso-neosleep.pdf')
          ) AS s(slug, file, cover, slides, edition, filename) ON s.slug = i.slug
         WHERE NOT EXISTS (SELECT 1 FROM library_item_version v WHERE v.item_id = i.id)`

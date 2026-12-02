@@ -61,7 +61,7 @@ describe("library API", () => {
     const ids = items.map((i) => i.id);
     expect(ids).toEqual(expect.arrayContaining(["protocolo-atencion", "guia-uso"]));
     const protocol = items.find((i) => i.id === "protocolo-atencion")!;
-    expect(protocol.slides).toBe(24);
+    expect(protocol.slides).toBe(29);
     expect(protocol.file).toEqual({ source: "static", url: "/files/protocolo-atencion-neosleep.pdf" });
     expect(protocol.cover?.source).toBe("static");
   });
@@ -92,7 +92,7 @@ describe("library API", () => {
     expect(undo.status).toBe(200);
     const after = (await listItems(admin.auth)).find((i) => i.id === "protocolo-atencion")!;
     expect(after.versionId).toBe(before.versionId);
-    expect(after.slides).toBe(24);
+    expect(after.slides).toBe(29);
   });
 
   it("@NEO-261 AC3 history lists every version newest first, flags the current one and restore switches it", async () => {

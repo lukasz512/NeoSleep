@@ -105,7 +105,7 @@ describe("Featured resources config", () => {
   });
 
   it("carries a cover, a slide count and a language per document", () => {
-    expect(FEATURED_RESOURCES.map((r) => r.slides)).toEqual([24, 25]);
+    expect(FEATURED_RESOURCES.map((r) => r.slides)).toEqual([29, 25]);
     for (const r of FEATURED_RESOURCES) {
       expect(r.cover?.url).toMatch(/^files\/.+\.cover\.jpg$/);
       expect(r.language).toBe("es");
