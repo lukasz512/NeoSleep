@@ -57,15 +57,39 @@
           </div>
         </div>
         <div ref="track" class="julio-slider" tabindex="0">
-          <article v-for="m in visibleModules" :key="m.name" class="julio-slide" :class="`julio-slide--${m.status}`">
-            <img v-if="m.image" class="julio-slide__img" :src="`/images/julio/${m.image}.jpg`" :alt="m.name" loading="lazy" />
-            <span class="julio-pill" :class="`julio-pill--${m.status}`">{{ c.modules.status[m.status] }}</span>
-            <h3 class="julio-slide__title">{{ m.name }}</h3>
-            <p class="julio-slide__text">{{ m.text }}</p>
-            <ul v-if="m.bullets?.length" class="julio-list">
-              <li v-for="b in m.bullets" :key="b">{{ b }}</li>
-            </ul>
-            <p v-if="m.evidence" class="julio-evidence">{{ m.evidence }}</p>
+          <article
+            v-for="m in visibleModules"
+            :key="m.name"
+            class="julio-slide julio-slide--wide"
+            :class="[`julio-slide--${m.status}`, { 'julio-slide--noimg': !m.image }]"
+          >
+            <div v-if="m.image" class="julio-slide__art">
+              <img class="julio-slide__img" :src="`/images/julio/${m.image}.jpg`" :alt="m.name" loading="lazy" />
+            </div>
+            <div class="julio-slide__body">
+              <span class="julio-pill" :class="`julio-pill--${m.status}`">{{ c.modules.status[m.status] }}</span>
+              <h3 class="julio-slide__title">{{ m.name }}</h3>
+              <p class="julio-slide__text">{{ m.text }}</p>
+              <ul v-if="m.bullets?.length" class="julio-list">
+                <li v-for="b in m.bullets" :key="b">{{ b }}</li>
+              </ul>
+              <p v-if="m.evidence" class="julio-evidence">{{ m.evidence }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section julio-security">
+      <div class="page-container">
+        <h2 class="home-heading">{{ c.security.title }}</h2>
+        <p class="home-sub">{{ c.security.lead }}</p>
+        <div class="julio-security__grid">
+          <article v-for="i in c.security.items" :key="i.name" class="julio-security__card">
+            <img class="julio-security__img" :src="`/images/julio/${i.image}.svg`" alt="" loading="lazy" />
+            <h3 class="julio-h3">{{ i.name }}</h3>
+            <p>{{ i.text }}</p>
+            <p v-if="i.evidence" class="julio-evidence">{{ i.evidence }}</p>
           </article>
         </div>
       </div>
@@ -160,7 +184,6 @@ function slide(dir: 1 | -1): void {
 }
 
 const blocks = computed<Block[]>(() => [
-  { key: "security", ...c.value.security },
   { key: "tenancy", ...c.value.tenancy },
   { key: "billing", ...c.value.billing },
 ]);
@@ -334,18 +357,38 @@ useHead({
   scrollbar-width: thin;
 }
 .julio-slide {
-  flex: 0 0 min(86%, 380px);
+  flex: 0 0 min(94%, 1100px);
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.75rem;
-  scroll-snap-align: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  scroll-snap-align: center;
   background: var(--website-bg);
   border: 1px solid var(--website-border);
   border-top: 4px solid var(--website-primary);
+  border-radius: calc(var(--website-card-radius) * 1.5);
+  box-shadow: var(--website-shadow-md);
+}
+.julio-slide--noimg {
+  grid-template-columns: minmax(0, 1fr);
+}
+.julio-slide__art {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
   border-radius: var(--website-card-radius);
-  box-shadow: var(--website-shadow-sm);
+  background: linear-gradient(135deg, var(--website-surface-container, #f3f7f6), var(--website-bg));
+}
+.julio-slide__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
 }
 .julio-slide--build {
   border-top-color: #e0a100;
@@ -373,6 +416,34 @@ useHead({
   height: auto;
   border-radius: var(--website-card-radius);
   box-shadow: var(--website-shadow-md);
+}
+.julio-security__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+.julio-security__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1.25rem;
+  overflow: hidden;
+  background: var(--website-bg);
+  border: 1px solid var(--website-border);
+  border-radius: calc(var(--website-card-radius) * 1.25);
+  box-shadow: var(--website-shadow-sm);
+}
+.julio-security__card p {
+  margin: 0;
+}
+.julio-security__img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--website-card-radius);
 }
 .julio-slide .julio-list {
   margin: 0;
@@ -447,6 +518,9 @@ useHead({
 }
 @media (max-width: 800px) {
   .julio-hero__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .julio-slide {
     grid-template-columns: minmax(0, 1fr);
   }
 }

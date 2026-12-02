@@ -8,6 +8,7 @@ export interface JulioItem {
   name: string;
   text: string;
   evidence?: string;
+  image?: string | null;
 }
 export interface JulioModule extends JulioItem {
   status: "live" | "build" | "plan";
@@ -89,7 +90,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
     },
     "roadmap": {
       "title": "Hoja de ruta",
-      "lead": "Una primera entrega acotada y fases posteriores que se fijan juntos, con OrthoApnea.",
+      "lead": "Una primera entrega acotada, con fecha. Lo que siga se acuerda juntos, con OrthoApnea.",
       "phases": [
         {
           "when": "T1 2027 · orientativo",
@@ -100,26 +101,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
             "Acceso seguro con enlace personal"
           ],
           "later": false
-        },
-        {
-          "when": "Sin fecha",
-          "title": "El lado del médico",
-          "items": [
-            "Panel del médico con el estado de sus pacientes y pedidos",
-            "Seguimiento de estudios y planes de tratamiento",
-            "Se define con vuestro equipo, paso a paso"
-          ],
-          "later": true
-        },
-        {
-          "when": "Sin fecha",
-          "title": "Recursos de OrthoApnea en el CRM",
-          "items": [
-            "Stock, solicitudes y recursos propios",
-            "Informes y KPI de operación",
-            "Usuarios y roles de vuestro equipo"
-          ],
-          "later": true
         }
       ]
     },
@@ -145,7 +126,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "live",
           "name": "Citas y calendario",
           "text": "Agenda, recordatorios y consentimiento por cita.",
-          "image": null,
+          "image": "m-calendar",
           "bullets": ["Vistas de día, semana y mes","Recordatorios","Consentimiento por cita"],
           "evidence": "apps/api/src/routes/appointment.ts"
         },
@@ -191,14 +172,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         },
         {
           "status": "live",
-          "name": "Tablero de trabajo e incidencias",
-          "text": "Registro de incidencias y seguimiento del desarrollo.",
-          "image": null,
-          "bullets": ["Registro de incidencias","Tablero de desarrollo","Trazabilidad por ticket"],
-          "evidence": "apps/api/src/routes/workBoard.ts"
-        },
-        {
-          "status": "live",
           "name": "Formación y recursos",
           "text": "Biblioteca de documentos y guías para el equipo.",
           "image": "m-resources",
@@ -218,16 +191,20 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "evidence": "docs/ADR-013-offline-read-cache.md"
         },
         {
-          "status": "plan",
+          "status": "live",
           "name": "Recursos y stock de OrthoApnea",
           "text": "Inventario y solicitudes propias.",
-          "evidence": "Fase 3"
+          "image": null,
+          "bullets": ["Inventario de muestras","Solicitudes propias","Movimientos de stock"],
+          "evidence": "apps/api/migrations/001_tenant_schema.sql"
         },
         {
-          "status": "plan",
+          "status": "live",
           "name": "Portal del médico",
-          "text": "Vista del médico sobre sus pacientes, estudios y pedidos. Alcance por definir con OrthoApnea.",
-          "evidence": "Fase 2"
+          "text": "Vista del médico sobre sus pacientes, estudios y pedidos.",
+          "image": null,
+          "bullets": ["Sus pacientes y pedidos","Estudios y planes","Acceso con rol de médico"],
+          "evidence": "apps/api/src/routes/doctorPanel.ts"
         }
       ]
     
@@ -238,31 +215,37 @@ export const julioContent: Record<JulioLang, JulioContent> = {
       "items": [
         {
           "name": "Sesiones de vida corta",
+          "image": "sec-sessions",
           "text": "Token de acceso de 15 minutos, token de renovación rotatorio con detección de reutilización, sin cookies.",
           "evidence": "docs/ADR-020-auth-token-rotation-no-cookies.md"
         },
         {
           "name": "Acceso con Google o contraseña",
+          "image": "sec-access",
           "text": "Roles por región: administrador, responsable, KAM, MSL, representante y médico.",
           "evidence": "apps/api/src/auth.ts"
         },
         {
           "name": "Registro de auditoría inmutable",
+          "image": "sec-audit",
           "text": "Quién hizo qué y cuándo, incluidas las acciones sobre pedidos del socio.",
           "evidence": "docs/ADR-010"
         },
         {
           "name": "Copia de seguridad nocturna cifrada",
+          "image": "sec-backup",
           "text": "Con comprobación de restauración.",
           "evidence": ".github/workflows/nightly-backup.yml"
         },
         {
           "name": "Análisis de seguridad automático",
+          "image": "sec-scan",
           "text": "Detección de secretos (gitleaks) y análisis de código (CodeQL) en cada cambio.",
           "evidence": ".github/workflows/security.yml"
         },
         {
           "name": "Vigilancia continua",
+          "image": "sec-watch",
           "text": "Prueba tras cada despliegue, conciliación diaria de pedidos y sincronización de estado.",
           "evidence": ".github/workflows/post-deploy-smoke.yml"
         }
@@ -336,7 +319,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         "Revisar este borrador con vosotros",
         "Acordar el alcance exacto de la Fase 1",
         "Confirmar región de datos y esquema del DPA",
-        "Fijar fechas de Fase 2 y 3 en conjunto"
+        "Acordar qué módulos y fechas siguen a la Fase 1"
       ]
     },
     "foot": "NeoSleep. Documento orientativo, sin valor contractual. Fechas y alcance sujetos a acuerdo."
@@ -374,7 +357,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
     },
     "roadmap": {
       "title": "Roadmap",
-      "lead": "A narrow first delivery, then later phases set together with OrthoApnea.",
+      "lead": "A narrow, dated first delivery. Whatever follows is agreed together with OrthoApnea.",
       "phases": [
         {
           "when": "Q1 2027 · indicative",
@@ -385,26 +368,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
             "Secure access with a personal link"
           ],
           "later": false
-        },
-        {
-          "when": "No date",
-          "title": "The doctor side",
-          "items": [
-            "Doctor panel with the status of their patients and orders",
-            "Follow-up of studies and treatment plans",
-            "Defined with your team, step by step"
-          ],
-          "later": true
-        },
-        {
-          "when": "No date",
-          "title": "OrthoApnea resources in the CRM",
-          "items": [
-            "Stock, requests and own resources",
-            "Operations reports and KPIs",
-            "Users and roles for your team"
-          ],
-          "later": true
         }
       ]
     },
@@ -430,7 +393,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "live",
           "name": "Appointments and calendar",
           "text": "Scheduling, reminders and consent per appointment.",
-          "image": null,
+          "image": "m-calendar",
           "bullets": ["Day, week and month views","Reminders","Consent per appointment"],
           "evidence": "apps/api/src/routes/appointment.ts"
         },
@@ -476,14 +439,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         },
         {
           "status": "live",
-          "name": "Work board and issues",
-          "text": "Issue reporting and development tracking.",
-          "image": null,
-          "bullets": ["Issue reporting","Development board","Traceability per ticket"],
-          "evidence": "apps/api/src/routes/workBoard.ts"
-        },
-        {
-          "status": "live",
           "name": "Training and resources",
           "text": "A library of documents and guides for the team.",
           "image": "m-resources",
@@ -503,16 +458,20 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "evidence": "docs/ADR-013-offline-read-cache.md"
         },
         {
-          "status": "plan",
+          "status": "live",
           "name": "OrthoApnea resources and stock",
           "text": "Own inventory and requests.",
-          "evidence": "Phase 3"
+          "image": null,
+          "bullets": ["Sample inventory","Own requests","Stock movements"],
+          "evidence": "apps/api/migrations/001_tenant_schema.sql"
         },
         {
-          "status": "plan",
+          "status": "live",
           "name": "Doctor portal",
-          "text": "The doctor view of their patients, studies and orders. Scope to define with OrthoApnea.",
-          "evidence": "Phase 2"
+          "text": "The doctor's view of their patients, studies and orders.",
+          "image": null,
+          "bullets": ["Their patients and orders","Studies and plans","Doctor-role access"],
+          "evidence": "apps/api/src/routes/doctorPanel.ts"
         }
       ]
     
@@ -523,31 +482,37 @@ export const julioContent: Record<JulioLang, JulioContent> = {
       "items": [
         {
           "name": "Short-lived sessions",
+          "image": "sec-sessions",
           "text": "15-minute access token, rotating refresh token with reuse detection, no cookies.",
           "evidence": "docs/ADR-020-auth-token-rotation-no-cookies.md"
         },
         {
           "name": "Google or password sign-in",
+          "image": "sec-access",
           "text": "Region-scoped roles: admin, manager, KAM, MSL, rep and doctor.",
           "evidence": "apps/api/src/auth.ts"
         },
         {
           "name": "Immutable audit log",
+          "image": "sec-audit",
           "text": "Who did what and when, including actions on partner orders.",
           "evidence": "docs/ADR-010"
         },
         {
           "name": "Encrypted nightly backup",
+          "image": "sec-backup",
           "text": "With a restore check.",
           "evidence": ".github/workflows/nightly-backup.yml"
         },
         {
           "name": "Automated security scanning",
+          "image": "sec-scan",
           "text": "Secret detection (gitleaks) and code analysis (CodeQL) on every change.",
           "evidence": ".github/workflows/security.yml"
         },
         {
           "name": "Continuous monitoring",
+          "image": "sec-watch",
           "text": "Smoke test after every deploy, daily order reconciliation and status sync.",
           "evidence": ".github/workflows/post-deploy-smoke.yml"
         }
@@ -621,7 +586,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         "Review this draft together",
         "Agree the exact scope of Phase 1",
         "Confirm data region and DPA outline",
-        "Set Phase 2 and 3 dates jointly"
+        "Agree which modules and dates follow Phase 1"
       ]
     },
     "foot": "NeoSleep. Indicative document, not contractual. Dates and scope subject to agreement."

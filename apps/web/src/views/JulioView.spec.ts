@@ -41,14 +41,53 @@ describe("JulioView", () => {
     useWebsiteLocale().setLocale("mx");
   });
 
-  it("shows the roadmap as three tiles, the first done and the rest muted", () => {
+  it("@NEO-263 AC2 shows only the dated roadmap tile", () => {
     const wrapper = mountView();
     const tiles = wrapper.findAll(".julio-phase");
-    expect(tiles).toHaveLength(3);
+    expect(tiles).toHaveLength(1);
     expect(tiles[0]!.classes()).not.toContain("julio-phase--later");
-    expect(tiles[1]!.classes()).toContain("julio-phase--later");
-    expect(tiles[2]!.classes()).toContain("julio-phase--later");
-    expect(wrapper.find(".julio-phases").text().match(/Fase/g) ?? []).toHaveLength(0);
+    expect(wrapper.find(".julio-phases").text()).toContain("2027");
+    expect(julioContent.es.roadmap.phases).toHaveLength(1);
+    expect(julioContent.en.roadmap.phases).toHaveLength(1);
+  });
+
+  it("@NEO-263 AC1 hides the work board module in both languages", () => {
+    for (const lang of ["es", "en"] as const) {
+      const names = julioContent[lang].modules.list.map((m) => m.name).join("|");
+      expect(names).not.toMatch(/Tablero|Work board/);
+    }
+  });
+
+  it("@NEO-263 AC3 marks resources/stock and the doctor portal live", () => {
+    for (const lang of ["es", "en"] as const) {
+      const list = julioContent[lang].modules.list;
+      const stock = list.find((m) => /stock/i.test(m.name));
+      const portal = list.find((m) => /Portal del m|Doctor portal/.test(m.name));
+      expect(stock?.status).toBe("live");
+      expect(portal?.status).toBe("live");
+    }
+  });
+
+  it("@NEO-263 AC4 shows a real calendar screenshot", () => {
+    const wrapper = mountView();
+    const cal = julioContent.es.modules.list.find((m) => /^Citas/.test(m.name));
+    expect(cal?.image).toBe("m-calendar");
+    expect(wrapper.find("img[src='/images/julio/m-calendar.jpg']").exists()).toBe(true);
+  });
+
+  it("@NEO-263 AC5 renders every module slide wide", () => {
+    const wrapper = mountView();
+    const slides = wrapper.findAll(".julio-slide");
+    expect(slides.length).toBeGreaterThan(0);
+    for (const s of slides) expect(s.classes()).toContain("julio-slide--wide");
+  });
+
+  it("@NEO-263 AC6 gives every security control an image in a graphic grid", () => {
+    const wrapper = mountView();
+    const es = julioContent.es.security.items;
+    expect(julioContent.en.security.items).toHaveLength(es.length);
+    for (const it of es) expect(it.image).toBeTruthy();
+    expect(wrapper.findAll(".julio-security .julio-security__img")).toHaveLength(es.length);
   });
 
   it("shows every module in one slider and filters them by status", async () => {
