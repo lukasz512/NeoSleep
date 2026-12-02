@@ -21,7 +21,7 @@
 // story with every criterion tested; anything else → only "every criterion tested" when
 // the ticket has a story. English only (CLAUDE.md). No dependencies beyond Node.
 
-import { readFileSync, readdirSync, statSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, appendFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -168,7 +168,7 @@ export function ticketOf(root, branch) {
 export function table(c) {
   const rows = c.criteria.map((a) => {
     const where = a.tests.length ? a.tests.map((t) => `${t.file}:${t.line}${t.realBackend ? " (e2e)" : ""}`).join("<br>") : "**no test**";
-    return `| ${a.id} | ${a.text.replace(/\|/g, "\\|")} | ${where} |`;
+    return `| ${a.id} | ${a.text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|")} | ${where} |`;
   });
   return [`### ${c.ticket} — ${c.story}`, "", "| AC | Criterion | Tests |", "|---|---|---|", ...rows].join("\n");
 }
@@ -213,7 +213,7 @@ function main(argv) {
 
   const text = out.join("\n");
   if (text) process.stdout.write(text + "\n");
-  if (summary && text) (existsSync(summary) ? appendFileSync : writeFileSync)(summary, text + "\n");
+  if (summary && text) appendFileSync(summary, text + "\n"); // creates the file when missing, so no exists-then-write race
   return problems.length ? 1 : 0;
 }
 

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parseCriteria, storyForTicket, collectTags, coverage, ticketOf, needs, allStories } from "./story-coverage.mjs";
+import { table, parseCriteria, storyForTicket, collectTags, coverage, ticketOf, needs, allStories } from "./story-coverage.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "story-coverage.mjs");
 
@@ -145,4 +145,9 @@ test("@CORE-182 AC3 the all-stories report has one row per story with covered/to
   assert.match(md, /0\/2 stories fully tested/);
   assert.match(md, /\| docs\/stories\/visits\.md \| XYZ-9 \| 1\/3 \|/);
   assert.ok(!md.includes("no-acs.md"), "stories without criteria are left out");
+});
+
+test("@CORE-338 the coverage table escapes backslashes before pipes so a criterion cannot break out of its cell", () => {
+  const row = table({ ticket: "CORE-1", story: "s", criteria: [{ id: "AC1", text: "a\\|b", tests: [] }] }).split("\n").pop();
+  assert.equal(row, "| AC1 | a\\\\\\|b | **no test** |");
 });
