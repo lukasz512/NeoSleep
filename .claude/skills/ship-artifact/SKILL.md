@@ -38,6 +38,8 @@ Save it to the session scratchpad (not the repo), for example `<scratchpad>/arti
   "area": "apps/api",
   "decisions": [{
     "id": "D1", "short": "Retry in dialogs", "text": "Show Retry in form dialogs too?",
+    "before": "Today a failed save in a dialog shows only an error.",
+    "after": "After: the dialog offers a Retry button.",
     "options": [
       {"kind": "yes", "label": "Yes, everywhere"},
       {"kind": "no", "label": "Lists only", "recommended": true},
@@ -71,7 +73,7 @@ Save it to the session scratchpad (not the repo), for example `<scratchpad>/arti
 Rules for the content:
 - **Hard limits, enforced by `render`** (it fails, listing what's too long): headline ≤ 110 chars, summary ≤ 2 sentences and ≤ 320 chars, prTitle ≤ 80, decisions ≤ 5 questions, notes ≤ 4 × 220, verify ≤ 8 × 160. Cut words, never split one thought over more items to fit.
 - **summary** — what changed for the user and why it matters, written for Łukasz (smart non-specialist), no file lists, no process narration.
-- **decisions**: only what a test can't settle, max 5. Each one is **3 buttons**, same contract as `/decision-form` (`../decision-form/decisions.mjs`): `yes` · `no` · `more`. `more` is an expanded variant with the `expert` who recommends it and a `detail` line, and exactly one option is `recommended`. Plain strings are rejected. Risks and skipped steps go in `notes`. Omit the key when there's nothing to decide. His click comes back as a `[decision-form]` comment (see decision-form Step 4).
+- **decisions**: only what a test can't settle, max 5. Each one is **3 buttons**, same contract as `/decision-form` (`../decision-form/decisions.mjs`): `yes` · `no` · `more`. `more` is an expanded variant with the `expert` who recommends it and a `detail` line, and exactly one option is `recommended`. Every question also needs `before` + `after` (what is true now / after the answer, ≤ 300 chars; CORE-275). Plain strings are rejected. Risks and skipped steps go in `notes`. Omit the key when there's nothing to decide. His click comes back as a `[decision-form]` comment (see decision-form Step 4).
 - **defaults**: `[{text, test}]`, the choices you made without asking because a test proves them.
 - **Before/after is mandatory.** Backend-only → `beforeAfter` behavior table (request → status per role/territory; `hole` = the bug, `deny`/`allow` = correct). UI (`.vue/.css/.scss` changed) → real screenshots in `images` (the script refuses to render without them), or `mockupHtml` clearly labeled as a mockup when no live render is possible. Real PWA screenshots without a DB: see memory `feedback-always-worktree-always-artifact` (vite + Playwright with `/api/v1/` stubbed).
 - **verify** mirrors the acceptance criteria 1:1.

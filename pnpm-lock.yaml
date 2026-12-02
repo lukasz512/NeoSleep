@@ -413,6 +413,9 @@ importers:
       pinia:
         specifier: 'catalog:'
         version: 4.0.3(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.43(typescript@5.9.3))
+      three:
+        specifier: 0.170.0
+        version: 0.170.0
       vue:
         specifier: 'catalog:'
         version: 3.5.43(typescript@5.9.3)
@@ -432,6 +435,9 @@ importers:
       '@types/google.maps':
         specifier: ^3.66.4
         version: 3.66.4
+      '@types/three':
+        specifier: 0.170.0
+        version: 0.170.0
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
         version: 6.0.9(vite@8.3.1(@types/node@22.20.4)(esbuild@0.28.2)(sass@1.105.0)(terser@5.51.2)(tsx@4.23.15))(vue@3.5.43(typescript@5.9.3))
