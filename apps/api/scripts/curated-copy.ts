@@ -24,7 +24,9 @@ function parseEnvFile(path: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of readFileSync(path, "utf8").split("\n")) {
     const m = /^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
-    if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+    if (!m) continue;
+    const quoted = /^(['"])(.*?)\1(?:\s+#.*)?$/.exec(m[2]);
+    out[m[1]] = quoted ? quoted[2] : m[2].replace(/\s+#.*$/, "");
   }
   return out;
 }
@@ -46,7 +48,13 @@ async function main(): Promise<void> {
   const selection = JSON.parse(readFileSync(selectionPath, "utf8")) as Selection;
   const source = conn(process.env, "source (.env)");
   const target = conn(parseEnvFile(targetEnvPath), "target (--target-env)");
-  if (source.databaseUrl === target.databaseUrl) throw new Error("source and target are the same database");
+  const dbId = (url: string): string => {
+    const u = new URL(url);
+    return `${u.hostname}${u.pathname}`;
+  };
+  if (source.databaseUrl === target.databaseUrl || dbId(source.databaseUrl) === dbId(target.databaseUrl) || source.supabaseUrl === target.supabaseUrl) {
+    throw new Error("source and target are the same database");
+  }
 
   const headers = (c: Conn) => ({ Authorization: `Bearer ${c.serviceKey}`, apikey: c.serviceKey });
   const ensured = new Set<string>();
@@ -69,7 +77,10 @@ async function main(): Promise<void> {
           headers: { ...headers(target), "Content-Type": "application/json" },
           body: JSON.stringify({ id: bucket, name: bucket, public: false }),
         });
-        if (!made.ok && made.status !== 409 && made.status !== 400) throw new Error(`creating bucket ${bucket} failed: ${made.status}`);
+        if (!made.ok) {
+          const text = await made.text();
+          if (made.status !== 409 && !/already exists/i.test(text)) throw new Error(`creating bucket ${bucket} failed: ${made.status}`);
+        }
         ensured.add(bucket);
       }
       const up = await fetch(`${target.supabaseUrl}/storage/v1/object/${bucket}/${objectPath}`, {
