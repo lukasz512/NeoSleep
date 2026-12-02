@@ -61,5 +61,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
+    // The public web app (private /julio page, NEO-263).
+    {
+      command: "pnpm --filter web exec vite --port 5174",
+      url: "http://localhost:5174",
+      reuseExistingServer: !process.env.CI,
+      cwd: "../..",
+      timeout: 60_000,
+    },
   ],
 });
