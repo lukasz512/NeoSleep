@@ -6,7 +6,8 @@ import { DatabaseError } from "../errors.js";
 export interface LibraryVersionRow {
   item_id: string;
   slug: string;
-  title_key: string;
+  title_key: string | null;
+  title: string | null;
   subtitle_key: string | null;
   language: string;
   sort_order: number;
@@ -25,7 +26,7 @@ export interface LibraryVersionRow {
 }
 
 const VERSION_SELECT = `
-  i.id AS item_id, i.slug, i.title_key, i.subtitle_key, i.language, i.sort_order,
+  i.id AS item_id, i.slug, i.title_key, i.title, i.subtitle_key, i.language, i.sort_order,
   v.id AS version_id, v.version_no, v.static_file, v.static_cover,
   v.file_attachment_id, v.cover_attachment_id, v.slides, v.size_bytes, v.filename,
   to_char(v.edition_date, 'YYYY-MM-DD') AS edition_date, v.created_at,
@@ -43,6 +44,7 @@ export async function listLibraryItems(client: PoolClient): Promise<LibraryVersi
          FROM library_item i
          LEFT JOIN library_item_version v ON v.id = i.current_version_id
          ${VERSION_JOINS}
+        WHERE i.deleted_at IS NULL
         ORDER BY i.sort_order, i.slug`
     );
     return rows;
@@ -53,7 +55,7 @@ export async function listLibraryItems(client: PoolClient): Promise<LibraryVersi
 
 export async function getLibraryItemBySlug(client: PoolClient, slug: string): Promise<{ id: string; slug: string } | null> {
   try {
-    const { rows } = await client.query<{ id: string; slug: string }>("SELECT id, slug FROM library_item WHERE slug = $1", [slug]);
+    const { rows } = await client.query<{ id: string; slug: string }>("SELECT id, slug FROM library_item WHERE slug = $1 AND deleted_at IS NULL", [slug]);
     return rows[0] ?? null;
   } catch (err) {
     throw new DatabaseError("getLibraryItemBySlug", err);
@@ -68,7 +70,7 @@ export async function listLibraryVersions(client: PoolClient, itemId: string): P
          FROM library_item_version v
          JOIN library_item i ON i.id = v.item_id
          ${VERSION_JOINS}
-        WHERE v.item_id = $1
+        WHERE v.item_id = $1 AND i.deleted_at IS NULL
         ORDER BY v.version_no DESC`,
       [itemId]
     );
@@ -85,7 +87,7 @@ export async function getLibraryVersion(client: PoolClient, versionId: string): 
          FROM library_item_version v
          JOIN library_item i ON i.id = v.item_id
          ${VERSION_JOINS}
-        WHERE v.id = $1`,
+        WHERE v.id = $1 AND i.deleted_at IS NULL`,
       [versionId]
     );
     return rows[0] ?? null;
@@ -168,13 +170,66 @@ export async function getLibraryAttachmentPath(
     const { rows } = await client.query<{ path: string | null; static_path: string | null }>(
       `SELECT a.path, v.${staticCol} AS static_path
          FROM library_item_version v
+         JOIN library_item i ON i.id = v.item_id
          LEFT JOIN file_attachment a ON a.id = v.${col}
-        WHERE v.id = $1`,
+        WHERE v.id = $1 AND i.deleted_at IS NULL`,
       [versionId]
     );
     const row = rows[0];
     return row ? { path: row.path, staticPath: row.static_path } : null;
   } catch (err) {
     throw new DatabaseError("getLibraryAttachmentPath", err);
+  }
+}
+
+/** Slug from a free-text title: lowercase ascii words joined by "-", at most 60 chars. */
+export function slugFromTitle(title: string): string {
+  const base = title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+    .replace(/-+$/g, "");
+  return base || "document";
+}
+
+/** Creates an empty item (no version yet) with a unique slug; sorts after every existing item. */
+export async function createLibraryItem(client: PoolClient, title: string): Promise<{ id: string; slug: string }> {
+  try {
+    const base = slugFromTitle(title);
+    let slug = base;
+    for (let n = 2; ; n++) {
+      const { rows } = await client.query("SELECT 1 FROM library_item WHERE slug = $1", [slug]);
+      if (rows.length === 0) break;
+      slug = `${base}-${n}`;
+    }
+    const { rows } = await client.query<{ id: string; slug: string }>(
+      `INSERT INTO library_item (slug, title, language, sort_order)
+       VALUES ($1, $2, 'es', (SELECT coalesce(max(sort_order), 0) + 1 FROM library_item))
+       RETURNING id, slug`,
+      [slug, title]
+    );
+    return rows[0]!;
+  } catch (err) {
+    throw new DatabaseError("createLibraryItem", err);
+  }
+}
+
+export async function renameLibraryItem(client: PoolClient, itemId: string, title: string): Promise<void> {
+  try {
+    await client.query("UPDATE library_item SET title = $2 WHERE id = $1", [itemId, title]);
+  } catch (err) {
+    throw new DatabaseError("renameLibraryItem", err);
+  }
+}
+
+/** Soft delete: the item vanishes for everyone, its files stay in storage. */
+export async function softDeleteLibraryItem(client: PoolClient, itemId: string): Promise<void> {
+  try {
+    await client.query("UPDATE library_item SET deleted_at = now() WHERE id = $1", [itemId]);
+  } catch (err) {
+    throw new DatabaseError("softDeleteLibraryItem", err);
   }
 }

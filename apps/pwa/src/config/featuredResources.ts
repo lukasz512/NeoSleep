@@ -17,6 +17,8 @@ export interface LibraryFileRef {
 export interface FeaturedResource {
   id: string;
   titleKey: string;
+  /** Free-text name set by an admin/manager (NEO-261); wins over titleKey. */
+  title?: string | null;
   /** Meta line under the title when there is no edition date and the file is not opened yet. */
   subtitleKey?: string;
   file: LibraryFileRef | null;

@@ -55,7 +55,7 @@ const restoreMock = vi.fn(async (_slug: string, _versionId: string) => undefined
 const historyMock = vi.fn(async (_slug: string): Promise<unknown[]> => []);
 vi.mock("../../composables/useLibrary", async () => {
   const { ref } = await import("vue");
-  return { useLibrary: () => ({ items: ref([]), load: vi.fn(), replace: replaceMock, restore: restoreMock, history: historyMock }) };
+  return { useLibrary: () => ({ items: ref([]), load: vi.fn(), replace: replaceMock, restore: restoreMock, history: historyMock, rename: vi.fn(), remove: vi.fn(), create: vi.fn() }) };
 });
 vi.mock("../../utils/pdfCover", () => ({ readPdfPreview: vi.fn(async () => ({ cover: new Blob(["jpg"]), slides: 7 })) }));
 const showMock = vi.fn();
@@ -313,6 +313,24 @@ describe("Library replace (NEO-261)", () => {
     (rows[1]!.querySelector('[data-testid="library-history-restore"]') as HTMLElement).click();
     await flushPromises();
     expect(restoreMock).toHaveBeenCalledWith("guia-uso", "v1");
+  });
+
+  it("@NEO-261 AC9 Replace, History, Rename and Delete live only in the 3-dots menu; no manage button sits on the card", async () => {
+    asRole("admin");
+    const w = mountTile("guia-uso");
+    expect(w.find('[data-testid="document-replace-button"]').exists()).toBe(false);
+    expect(w.find('[data-testid="document-history-button"]').exists()).toBe(false);
+    await w.get('[data-testid="document-menu"]').trigger("click");
+    for (const id of ["document-replace", "document-history", "document-rename", "document-delete"]) {
+      expect(document.body.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+    }
+    document.body.innerHTML = "";
+    asRole("rep");
+    const w2 = mountTile("guia-uso");
+    await w2.get('[data-testid="document-menu"]').trigger("click");
+    for (const id of ["document-rename", "document-delete"]) {
+      expect(document.body.querySelector(`[data-testid="${id}"]`), id).toBeNull();
+    }
   });
 
   it("@NEO-261 AC6 a stored file is opened through the API url; a card with no file does not open anything", async () => {

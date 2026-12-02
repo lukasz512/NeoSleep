@@ -48,9 +48,8 @@ async function openResources(page: Page) {
 test("@NEO-261 AC1 admin replaces a PDF on its card → new slide count shows at once and after a reload", async ({ page }) => {
   await login(page, E2E_ADMIN_EMAIL);
   const tile = await openResources(page);
-  await expect(tile.getByTestId("document-replace-button")).toBeVisible();
-  await expect(tile.getByTestId("document-history-button")).toBeVisible();
-  await page.screenshot({ path: "test-results/neo-261-card-buttons.png" });
+  await expect(tile.getByTestId("document-replace-button")).toHaveCount(0);
+  await expect(tile.getByTestId("document-history-button")).toHaveCount(0);
   await tile.getByTestId("document-menu").click();
   await expect(page.getByTestId("document-replace")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -101,4 +100,62 @@ test("@NEO-261 AC4 a rep sees no replace or history controls on the cards (the A
   await expect(tile.getByTestId("document-replace-input")).toHaveCount(0);
   await expect(tile.getByTestId("document-replace-button")).toHaveCount(0);
   await expect(tile.getByTestId("document-history-button")).toHaveCount(0);
+});
+
+test("@NEO-261 AC8 admin adds a new file with the plus in the header → a card appears, also after a reload and for a rep", async ({ page }) => {
+  const name = `E2E file ${Date.now()}`;
+  await login(page, E2E_ADMIN_EMAIL);
+  await openResources(page);
+  await page.getByTestId("library-add").click();
+  await page.getByTestId("library-add-input").setInputFiles({ name: "added.pdf", mimeType: "application/pdf", buffer: pdfWithPages(4) });
+  await page.getByTestId("library-add-title").locator("input").fill(name);
+  const created = page.waitForResponse((r) => r.url().endsWith("/api/v1/library/items") && r.request().method() === "POST");
+  await page.getByTestId("library-add-save").click();
+  expect((await created).status()).toBe(201);
+  await expect(page.getByText(name)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(name)).toBeVisible();
+  await page.screenshot({ path: "test-results/neo-261-after-add.png" });
+
+  await page.context().clearCookies();
+  await login(page, E2E_EMAIL);
+  await openResources(page);
+  await expect(page.getByText(name)).toBeVisible();
+});
+
+test("@NEO-261 AC10 admin renames a card from its menu → the new name shows after a reload", async ({ page }) => {
+  const name = `Renamed ${Date.now()}`;
+  await login(page, E2E_ADMIN_EMAIL);
+  const tile = await openResources(page);
+  await tile.getByTestId("document-menu").click();
+  await page.getByTestId("document-rename").click();
+  await page.getByTestId("document-rename-input").locator("input").fill(name);
+  await page.getByTestId("document-rename-save").click();
+  await expect(page.getByText(name)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(name)).toBeVisible();
+});
+
+test("@NEO-261 AC11 admin deletes the card added in AC8 after a confirm → it is gone after a reload", async ({ page }) => {
+  await login(page, E2E_ADMIN_EMAIL);
+  await openResources(page);
+  const tiles = page.getByTestId("resource-document-tile");
+  const before = await tiles.count();
+  await tiles.last().getByTestId("document-menu").click();
+  await page.getByTestId("document-delete").click();
+  const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && r.url().includes("/api/v1/library/items/"));
+  await page.getByRole("button", { name: "Delete" }).click();
+  expect((await deleted).status()).toBe(204);
+  await page.reload();
+  await expect(page.getByTestId("resource-document-tile").first()).toBeVisible();
+  expect(await page.getByTestId("resource-document-tile").count()).toBe(before - 1);
+});
+
+test("@NEO-261 AC12 a rep sees no plus button and no rename or delete items", async ({ page }) => {
+  await login(page, E2E_EMAIL);
+  const tile = await openResources(page);
+  await expect(page.getByTestId("library-add")).toHaveCount(0);
+  await tile.getByTestId("document-menu").click();
+  await expect(page.getByTestId("document-rename")).toHaveCount(0);
+  await expect(page.getByTestId("document-delete")).toHaveCount(0);
 });

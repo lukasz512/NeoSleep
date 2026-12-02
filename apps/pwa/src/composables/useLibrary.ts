@@ -12,7 +12,8 @@ const BASE = "/api/v1/library";
 
 interface ItemDto {
   id: string;
-  titleKey: string;
+  titleKey: string | null;
+  title: string | null;
   subtitleKey: string | null;
   language: string;
   versionId: string;
@@ -48,7 +49,8 @@ const items = ref<FeaturedResource[]>([]);
 function toResource(dto: ItemDto): FeaturedResource {
   return {
     id: dto.id,
-    titleKey: dto.titleKey,
+    titleKey: dto.titleKey ?? "",
+    title: dto.title,
     subtitleKey: dto.subtitleKey ?? undefined,
     language: dto.language,
     versionId: dto.versionId,
@@ -106,6 +108,37 @@ async function history(slug: string): Promise<LibraryVersion[]> {
   return ((await res.json()) as { versions: LibraryVersion[] }).versions;
 }
 
+/** Adds a brand-new file (admin/manager): the PDF, its cover and slide count, and a free-text title. */
+async function create(input: ReplaceInput & { title: string }): Promise<string> {
+  const body = new FormData();
+  body.append("pdf", input.pdf, input.pdf.name);
+  if (input.cover) body.append("cover", input.cover, "cover.jpg");
+  body.append("slides", String(input.slides));
+  body.append("title", input.title);
+  const res = await apiFetch(`${BASE}/items`, { method: "POST", body, handleErrors: false });
+  if (!res.ok) throw new Error(`create failed: ${res.status}`);
+  const dto = ((await res.json()) as { item: ItemDto }).item;
+  upsert(dto);
+  return dto.id;
+}
+
+async function rename(slug: string, title: string): Promise<void> {
+  const res = await apiFetch(`${BASE}/items/${encodeURIComponent(slug)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+    handleErrors: false,
+  });
+  if (!res.ok) throw new Error(`rename failed: ${res.status}`);
+  upsert(((await res.json()) as { item: ItemDto }).item);
+}
+
+async function remove(slug: string): Promise<void> {
+  const res = await apiFetch(`${BASE}/items/${encodeURIComponent(slug)}`, { method: "DELETE", handleErrors: false });
+  if (!res.ok) throw new Error(`delete failed: ${res.status}`);
+  items.value = items.value.filter((i) => i.id !== slug);
+}
+
 export function useLibrary() {
-  return { items, load, replace, restore, history };
+  return { items, load, replace, restore, history, create, rename, remove };
 }

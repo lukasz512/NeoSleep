@@ -183,4 +183,92 @@ describe("library API", () => {
     const junk = await request(app).post(`${BASE}/items/guia-uso/versions/not-a-uuid/restore`).set("Authorization", manager.auth);
     expect(junk.status).toBe(404);
   });
+  function create(auth: string, fields: { pdf?: Buffer; cover?: Buffer; slides?: string; title?: string }) {
+    const req = request(app).post(`${BASE}/items`).set("Authorization", auth);
+    if (fields.pdf) req.attach("pdf", fields.pdf, { filename: "brochure.pdf", contentType: "application/pdf" });
+    if (fields.cover) req.attach("cover", fields.cover, { filename: "cover.jpg", contentType: "image/jpeg" });
+    if (fields.slides !== undefined) req.field("slides", fields.slides);
+    if (fields.title !== undefined) req.field("title", fields.title);
+    return req;
+  }
+
+  it("@NEO-261 AC8 a manager adds a new file; a rep sees it with its cover and slide count after a reload", async () => {
+    const manager = await staff("manager");
+    const rep = await staff("rep");
+    const title = `QA brochure ${Date.now()}`;
+    const res = await create(manager.auth, { pdf: pdfBytes("new-item"), cover: jpegBytes(), slides: "12", title });
+    expect(res.status).toBe(201);
+    expect(res.body.item).toMatchObject({ title, slides: 12, versionNo: 1 });
+    const seen = (await listItems(rep.auth)).find((i) => i.id === res.body.item.id) as (ItemDto & { title: string | null }) | undefined;
+    expect(seen).toMatchObject({ title, slides: 12 });
+    expect(seen!.file?.source).toBe("stored");
+    expect(seen!.cover?.source).toBe("stored");
+    expect((await request(app).get(seen!.file!.url)).status).toBe(200);
+    const twin = await create(manager.auth, { pdf: pdfBytes("twin"), slides: "1", title });
+    expect(twin.status).toBe(201);
+    expect(twin.body.item.id).not.toBe(res.body.item.id);
+  });
+
+  it("@NEO-261 AC10 a manager renames any item, seeded ones included, and it shows after a reload", async () => {
+    const manager = await staff("manager");
+    const created = await create(manager.auth, { pdf: pdfBytes("rename"), slides: "2", title: "Before rename" });
+    const slug = created.body.item.id as string;
+    const renamed = await request(app).patch(`${BASE}/items/${slug}`).set("Authorization", manager.auth).send({ title: "After rename" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.item.title).toBe("After rename");
+    const seeded = await request(app).patch(`${BASE}/items/guia-uso`).set("Authorization", manager.auth).send({ title: "Guide renamed" });
+    expect(seeded.status).toBe(200);
+    const items = (await listItems(manager.auth)) as (ItemDto & { title: string | null })[];
+    expect(items.find((i) => i.id === slug)!.title).toBe("After rename");
+    expect(items.find((i) => i.id === "guia-uso")!.title).toBe("Guide renamed");
+    await withTenant(TENANT_SLUG, (c) => c.query("UPDATE library_item SET title = NULL WHERE slug = 'guia-uso'"));
+  });
+
+  it("@NEO-261 AC11 a manager deletes an item; it disappears for everyone and its file link stops working, but it is audited", async () => {
+    const manager = await staff("manager");
+    const rep = await staff("rep");
+    const created = await create(manager.auth, { pdf: pdfBytes("delete"), slides: "2", title: "To delete" });
+    const slug = created.body.item.id as string;
+    const url = (await listItems(rep.auth)).find((i) => i.id === slug)!.file!.url;
+    const del = await request(app).delete(`${BASE}/items/${slug}`).set("Authorization", manager.auth);
+    expect(del.status).toBe(204);
+    expect((await listItems(rep.auth)).some((i) => i.id === slug)).toBe(false);
+    expect((await request(app).get(url)).status).toBe(404);
+    expect((await request(app).get(`${BASE}/items/${slug}/versions`).set("Authorization", manager.auth)).status).toBe(404);
+    const audit = await withTenant(TENANT_SLUG, (c) =>
+      c.query("SELECT 1 FROM audit_log WHERE entity_type = 'library_item' AND action = 'delete' AND metadata->>'item' = $1", [slug])
+    );
+    expect(audit.rowCount).toBe(1);
+    expect((await request(app).delete(`${BASE}/items/${slug}`).set("Authorization", manager.auth)).status).toBe(404);
+  });
+
+  it("@NEO-261 AC12 other roles get 403 on create, rename and delete", async () => {
+    const admin = await staff("admin");
+    const created = await create(admin.auth, { pdf: pdfBytes("roles"), slides: "2", title: "Roles" });
+    const slug = created.body.item.id as string;
+    for (const role of ["rep", "doctor", "kam", "msl"] as StaffRole[]) {
+      const user = await staff(role);
+      const add = await create(user.auth, { pdf: pdfBytes("nope"), slides: "2", title: "Nope" });
+      const ren = await request(app).patch(`${BASE}/items/${slug}`).set("Authorization", user.auth).send({ title: "Hacked" });
+      const del = await request(app).delete(`${BASE}/items/${slug}`).set("Authorization", user.auth);
+      expect([add.status, ren.status, del.status]).toEqual([403, 403, 403]);
+    }
+    const items = (await listItems(admin.auth)) as (ItemDto & { title: string | null })[];
+    expect(items.find((i) => i.id === slug)!.title).toBe("Roles");
+  });
+
+  it("@NEO-261 AC13 refuses a missing or over-long name, a non-PDF and a missing file when adding, and creates nothing", async () => {
+    const manager = await staff("manager");
+    const count = async () => (await listItems(manager.auth)).length;
+    const before = await count();
+    const noTitle = await create(manager.auth, { pdf: pdfBytes("x"), slides: "2", title: "   " });
+    const longTitle = await create(manager.auth, { pdf: pdfBytes("x"), slides: "2", title: "x".repeat(121) });
+    const notPdf = await create(manager.auth, { pdf: Buffer.from("PK\u0003\u0004"), slides: "2", title: "Ok" });
+    const noFile = await create(manager.auth, { slides: "2", title: "Ok" });
+    const badSlides = await create(manager.auth, { pdf: pdfBytes("x"), slides: "0", title: "Ok" });
+    expect([noTitle.status, longTitle.status, notPdf.status, noFile.status, badSlides.status]).toEqual([400, 400, 400, 400, 400]);
+    const emptyRename = await request(app).patch(`${BASE}/items/guia-uso`).set("Authorization", manager.auth).send({ title: " " });
+    expect(emptyRename.status).toBe(400);
+    expect(await count()).toBe(before);
+  });
 });

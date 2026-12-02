@@ -65,6 +65,8 @@
             <template v-if="canManage">
               <VListItem data-testid="document-replace" :title="t('user.resources.documents.menu.replace')" @click="fileInput?.click()" />
               <VListItem data-testid="document-history" :title="t('user.resources.documents.menu.history')" @click="historyOpen = true" />
+              <VListItem data-testid="document-rename" :title="t('user.resources.documents.menu.rename')" @click="startRename" />
+              <VListItem data-testid="document-delete" :title="t('user.resources.documents.menu.delete')" @click="deleteOpen = true" />
             </template>
           </VList>
         </VMenu>
@@ -79,17 +81,38 @@
           </span>
         </span>
       </span>
-      <span v-if="canManage" class="video-card__manage" data-testid="document-manage" @click.stop @keydown.stop>
-        <AppButton variant="tonal" size="small" data-testid="document-replace-button" :loading="replacing" @click="fileInput?.click()">
-          {{ t("user.resources.documents.menu.replace") }}
-        </AppButton>
-        <AppButton variant="text" size="small" data-testid="document-history-button" @click="historyOpen = true">
-          {{ t("user.resources.documents.menu.history") }}
-        </AppButton>
-      </span>
     </span>
     <input v-if="canManage" ref="fileInput" type="file" accept="application/pdf" hidden data-testid="document-replace-input" @click.stop @change="onPick" />
     <LibraryHistoryDialog v-if="canManage" v-model="historyOpen" :slug="item.id" />
+    <AppFormDialog v-if="canManage" v-model="renameOpen" :title="t('user.resources.documents.rename.title')" :max-width="480">
+      <VTextField
+        v-model="renameValue"
+        :label="t('user.resources.documents.rename.label')"
+        :maxlength="TITLE_MAX"
+        density="comfortable"
+        autofocus
+        data-testid="document-rename-input"
+        @keydown.enter.prevent="submitRename"
+      />
+      <template #actions>
+        <AppButton variant="text" @click="renameOpen = false">{{ t("user.resources.documents.rename.cancel") }}</AppButton>
+        <AppButton :disabled="!renameValue.trim()" :loading="renaming" data-testid="document-rename-save" @click="submitRename">
+          {{ t("user.resources.documents.rename.save") }}
+        </AppButton>
+      </template>
+    </AppFormDialog>
+    <AppConfirmDialog
+      v-if="canManage"
+      v-model="deleteOpen"
+      :title="t('user.resources.documents.delete.title')"
+      :text="t('user.resources.documents.delete.text', { title })"
+      :secondary-label="t('user.resources.documents.delete.cancel')"
+      :primary-label="t('user.resources.documents.delete.confirm')"
+      primary-color="error"
+      :loading="deleting"
+      @secondary="deleteOpen = false"
+      @primary="confirmDelete"
+    />
   </div>
 </template>
 
@@ -98,6 +121,8 @@ import { ref, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { reportCaught } from "@api";
 import AppButton from "../AppButton.vue";
+import AppConfirmDialog from "../AppConfirmDialog.vue";
+import AppFormDialog from "../AppFormDialog.vue";
 import AppIcon from "../AppIcon.vue";
 import LibraryHistoryDialog from "./LibraryHistoryDialog.vue";
 import { useAuthStore } from "../../stores/auth";
@@ -125,7 +150,7 @@ const { t, locale } = useI18n();
 const coverState = ref<"loading" | "ready" | "error">("loading");
 const { opened, markOpened, markNotOpened } = useFeaturedProgress();
 
-const title = computed(() => t(props.item.titleKey));
+const title = computed(() => props.item.title ?? t(props.item.titleKey));
 const isOpened = computed(() => props.item.id in opened);
 const isNew = computed(() => isNewEdition(props.item.editionDate, props.now));
 
@@ -150,13 +175,56 @@ const metaLine = computed(() => {
 });
 
 const auth = useAuthStore();
-const { replace, restore } = useLibrary();
+const { replace, restore, rename, remove } = useLibrary();
 const { show } = useNotifications();
 const canManage = computed(() => auth.user?.role === "admin" || auth.user?.role === "manager");
 const fileInput = ref<HTMLInputElement | null>(null);
 const historyOpen = ref(false);
 const dragging = ref(false);
 const replacing = ref(false);
+
+const TITLE_MAX = 120;
+const renameOpen = ref(false);
+const renameValue = ref("");
+const renaming = ref(false);
+const deleteOpen = ref(false);
+const deleting = ref(false);
+
+function startRename(): void {
+  renameValue.value = title.value;
+  renameOpen.value = true;
+}
+
+async function submitRename(): Promise<void> {
+  const next = renameValue.value.trim();
+  if (!next || renaming.value) return;
+  renaming.value = true;
+  try {
+    await rename(props.item.id, next);
+    renameOpen.value = false;
+    show(t("user.resources.documents.rename.done"), "success");
+  } catch (err) {
+    reportCaught(err, { where: "ResourceDocumentTile.rename" });
+    show(t("user.resources.documents.rename.failed"), "error");
+  } finally {
+    renaming.value = false;
+  }
+}
+
+async function confirmDelete(): Promise<void> {
+  if (deleting.value) return;
+  deleting.value = true;
+  try {
+    await remove(props.item.id);
+    deleteOpen.value = false;
+    show(t("user.resources.documents.delete.done"), "success");
+  } catch (err) {
+    reportCaught(err, { where: "ResourceDocumentTile.delete" });
+    show(t("user.resources.documents.delete.failed"), "error");
+  } finally {
+    deleting.value = false;
+  }
+}
 
 function isPdf(file: File): boolean {
   return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");

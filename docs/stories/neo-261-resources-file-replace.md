@@ -23,6 +23,12 @@
 - [ ] AC5: A non-PDF, an empty file or one over the size limit is refused with a clear message and the current file stays unchanged.
 - [ ] AC6: A rep opens a replaced document → the file served is the new one (signed URL), and the opened/progress meter keeps working for the existing documents.
 - [ ] AC7: The two existing PDFs (protocolo-atencion, guia-uso) appear in the library from data after migration, with no repo-static file or id allowlist needed; the OrthoApnea partner section is unchanged.
+- [ ] AC8: Admin or manager clicks the plus in the top-right of Resources, picks a PDF and a name → a new card appears with cover and slide count, also after a reload and for reps.
+- [ ] AC9: Replace, version history, rename and delete all live under the card's 3-dots menu; no separate visible buttons are on the card.
+- [ ] AC10: Admin or manager renames a card from its menu → the new name shows on the card and after a reload, including for the two seeded documents.
+- [ ] AC11: Admin or manager deletes a card from its menu after a confirm → it disappears for everyone, also after a reload; the files stay in storage and the action is audited.
+- [ ] AC12: A rep, kam, msl or doctor sees no plus and no manage items, and the API answers 403 to create, rename and delete.
+- [ ] AC13: An empty or over-long name, or a non-PDF, is refused with a clear message and nothing is created.
 
 ### Open Questions
 - none (the four decisions are in memory project_file_library_module.md)
