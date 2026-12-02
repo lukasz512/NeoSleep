@@ -91,7 +91,13 @@
       </div>
       <p v-if="checklistApi.loadError.value" class="patient-aside__muted">{{ t("app.clinical.errorLoad") }}</p>
       <template v-else-if="checklist">
-        <AppSegmentProgress :segments="checklistSegments(checklist.items)" :label="t('app.clinical.progress', checklist.summary)" />
+        <AppSegmentProgress
+          v-for="bar in progressBars"
+          :key="bar.category"
+          :data-category="bar.category"
+          :segments="bar.segments"
+          :label="t(bar.labelKey, bar.summary)"
+        />
         <ul class="patient-aside__studies">
           <li v-for="item in shownDocs" :key="item.key">
             <button type="button" class="patient-aside__study" @click="$emit('open-study', item.openKey, item.category)">
@@ -156,7 +162,7 @@ import AppSegmentProgress from "../AppSegmentProgress.vue";
 import NoteComposer from "../NoteComposer.vue";
 import DoctorSignatureDialog from "./DoctorSignatureDialog.vue";
 import ChecklistStatusIcon from "../questionnaire/ChecklistStatusIcon.vue";
-import { CHECKLIST_TAB, checklistSegments, usePatientChecklist, type ChecklistCategory, type ChecklistItem } from "../../composables/usePatientChecklist";
+import { CHECKLIST_TAB, categoryProgress, usePatientChecklist, type ChecklistCategory, type ChecklistItem } from "../../composables/usePatientChecklist";
 import { useVisiblePolling } from "../../composables/useVisiblePolling";
 import { checklistItemTitle } from "../../config/questionnaires";
 import { HC_PRINTABLE_KEY, splitHistoriaClinica } from "../../config/historiaClinica";
@@ -167,7 +173,7 @@ import { usePermissions } from "../../composables/usePermissions";
 
 const RECENT_NOTES = 1;
 /** Rows the documents card shows before "See all" — what fits a 720px-tall window with the rest of the panel. */
-const DOC_ROWS = 6;
+const DOC_ROWS = 5;
 
 const props = defineProps<{
   patient: {
@@ -206,6 +212,19 @@ const checklist = computed(() => checklistApi.checklist.value);
 const patientItems = computed(
   () => checklist.value?.items.filter((item) => item.actions.qr && (item.status === "missing" || item.status === "pending_patient")) ?? [],
 );
+/** Documents and studies each get their own bar; studies only once there's more than one. */
+const progressBars = computed(() => {
+  const items = checklist.value?.items ?? [];
+  const bars = [
+    { category: "document" as const, labelKey: "app.clinical.progressDocuments" },
+    { category: "study" as const, labelKey: "app.clinical.progressStudies" },
+  ];
+  return bars.flatMap((bar) => {
+    const progress = categoryProgress(items, bar.category);
+    return progress ? [{ ...bar, ...progress }] : [];
+  });
+});
+
 /**
  * NEO-258 D2: what "Siguiente paso" offers. The patient's part first (QR); then the
  * Historia clínica sections still open — the doctor's exploration, or a STOP-Bang
