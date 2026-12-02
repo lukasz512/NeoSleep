@@ -14,7 +14,7 @@
         :data-testid="`work-tab-${status}`"
         @click="selectTab(status)"
       >
-        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ grouped[status].length }}</span>
+        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ total(status) }}</span>
       </button>
     </div>
     <div class="work-columns__group work-columns__panel" role="tabpanel" data-testid="work-board-list" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
@@ -23,6 +23,8 @@
           :status="activeTab"
           :items="grouped[activeTab]"
           :draggable="false"
+          :remaining="remainingOf(activeTab)"
+          @more="(status) => emit('more', status)"
           @open="(key) => emit('open', key)"
           @move="(key, step) => emit('move', key, step)"
           @label="(name) => emit('label', name)"
@@ -35,12 +37,14 @@
   <div v-else-if="layout === 'list'" class="work-columns__list" data-testid="work-board-list">
     <section v-for="status in filledColumns" :key="status" class="work-columns__group">
       <h2 class="work-columns__heading">
-        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ grouped[status].length }}</span>
+        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ total(status) }}</span>
       </h2>
       <WorkColumnCards
         :status="status"
         :items="grouped[status]"
         :draggable="false"
+        :remaining="remainingOf(status)"
+        @more="(s) => emit('more', s)"
         @open="(key) => emit('open', key)"
         @move="(key, step) => emit('move', key, step)"
         @label="(name) => emit('label', name)"
@@ -62,12 +66,14 @@
       @drop.prevent="onDrop($event, status)"
     >
       <h2 class="work-columns__heading">
-        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ grouped[status].length }}</span>
+        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ total(status) }}</span>
       </h2>
       <div class="work-columns__cards">
         <WorkColumnCards
           :status="status"
           :items="grouped[status]"
+          :remaining="remainingOf(status)"
+          @more="(s) => emit('more', s)"
           @open="(key) => emit('open', key)"
           @move="(key, step) => emit('move', key, step)"
           @label="(name) => emit('label', name)"
@@ -89,21 +95,43 @@ import type { WorkItem, WorkStatus } from "../../types/workBoard";
  * The status columns for one set of items (CORE-219): the whole board in Priority order, or one
  * label's lane (`lane`) in Label order. A lane leaves the sideways scroll to the board, keeps
  * its columns short and never folds an empty one, so the lanes' columns line up. `canceled` adds
- * the Canceled column (CORE-221). A drop only ever asks for a status change. On a phone the
+ * the Canceled column (CORE-221), `closed` the Done column (hidden by default, CORE-195). The
+ * server pages the closed columns: `totals` is the true count per status (shown in the heading
+ * outside a lane) and `remaining` how many are not loaded yet, which turns into "Show more".
+ * A drop only ever asks for a status change. On a phone the
  * board is `tabs` (one status at a time) and a lane is a `list` grouped by status. The cards
  * of one status are WorkColumnCards.
  */
-const props = defineProps<{ items: readonly WorkItem[]; layout: "columns" | "list" | "tabs"; lane?: boolean; canceled?: boolean }>();
+const props = defineProps<{
+  items: readonly WorkItem[];
+  layout: "columns" | "list" | "tabs";
+  lane?: boolean;
+  closed?: boolean;
+  canceled?: boolean;
+  totals?: Partial<Record<WorkStatus, number>>;
+  remaining?: Partial<Record<WorkStatus, number>>;
+}>();
 const emit = defineEmits<{
   open: [key: string];
   move: [key: string, step: -1 | 1];
   drop: [key: string, status: WorkStatus];
   label: [name: string];
+  more: [status: WorkStatus];
 }>();
 const { t } = useI18n();
 
 const grouped = computed(() => groupByStatus(props.items));
-const columns = computed<readonly WorkStatus[]>(() => (props.canceled ? [...WORK_BOARD_COLUMNS, "canceled"] : WORK_BOARD_COLUMNS));
+const columns = computed<readonly WorkStatus[]>(() => {
+  const base = props.closed ? WORK_BOARD_COLUMNS : WORK_BOARD_COLUMNS.filter((status) => status !== "done");
+  return props.canceled ? [...base, "canceled"] : base;
+});
+/** The count in a heading: the server's total for a closed status, else what is on screen. */
+function total(status: WorkStatus): number {
+  return (!props.lane && props.totals?.[status]) || grouped.value[status].length;
+}
+function remainingOf(status: WorkStatus): number {
+  return props.lane ? 0 : (props.remaining?.[status] ?? 0);
+}
 const filledColumns = computed(() => columns.value.filter((status) => grouped.value[status].length));
 const dropTarget = ref<WorkStatus | null>(null);
 

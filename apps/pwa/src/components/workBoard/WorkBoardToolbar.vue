@@ -48,6 +48,17 @@
           <VSheet class="work-toolbar__menu" rounded="lg" elevation="4" data-testid="work-board-filters-menu">
             <span class="work-toolbar__caption">{{ t("workBoard.filters.labels") }}</span>
             <WorkBoardLabelFilter :labels="labels" :selected="selected" @toggle="(name) => emit('toggle-label', name)" />
+            <span class="work-toolbar__caption">{{ t("workBoard.field.assignee") }}</span>
+            <VSelect
+              v-model="assignee"
+              :items="assigneeItems"
+              :placeholder="t('workBoard.filters.anyAssignee')"
+              variant="outlined"
+              density="compact"
+              hide-details
+              clearable
+              data-testid="work-board-assignee"
+            />
           </VSheet>
         </VMenu>
         <VMenu v-model="viewOpen" :close-on-content-click="false" location="bottom end">
@@ -59,11 +70,10 @@
           <VSheet class="work-toolbar__menu" rounded="lg" elevation="4" data-testid="work-board-view-menu">
             <WorkBoardViewOptions
               v-model:out-of-step-only="outOfStepOnly"
-              v-model:show-canceled="showCanceled"
+              v-model:show-closed="showClosed"
               v-model:dense="dense"
               v-model:sort="sort"
               :out-of-step-count="outOfStepCount"
-              :canceled-count="canceledCount"
               :token-count="tokenCount"
               :tokens-text="tokensText"
               :has-labels="labels.length > 0"
@@ -110,14 +120,26 @@
             <WorkBoardLabelFilter :labels="labels" :selected="selected" touch @toggle="(name) => emit('toggle-label', name)" />
           </section>
           <section class="work-toolbar__section">
+            <span class="work-toolbar__caption">{{ t("workBoard.field.assignee") }}</span>
+            <VSelect
+              v-model="assignee"
+              :items="assigneeItems"
+              :placeholder="t('workBoard.filters.anyAssignee')"
+              variant="outlined"
+              density="compact"
+              hide-details
+              clearable
+              data-testid="work-board-assignee-sheet"
+            />
+          </section>
+          <section class="work-toolbar__section">
             <span class="work-toolbar__caption">{{ t("workBoard.view.title") }}</span>
             <WorkBoardViewOptions
               v-model:out-of-step-only="outOfStepOnly"
-              v-model:show-canceled="showCanceled"
+              v-model:show-closed="showClosed"
               v-model:dense="dense"
               v-model:sort="sort"
               :out-of-step-count="outOfStepCount"
-              :canceled-count="canceledCount"
               :token-count="tokenCount"
               :tokens-text="tokensText"
               :has-labels="labels.length > 0"
@@ -155,7 +177,7 @@ import WorkBoardLabelFilter from "./WorkBoardLabelFilter.vue";
 import WorkBoardViewOptions from "./WorkBoardViewOptions.vue";
 import WorkLabelChip from "./WorkLabelChip.vue";
 import { ALL_TEAMS } from "../../composables/useWorkBoard";
-import type { WorkBoardSort, WorkLabel } from "../../types/workBoard";
+import type { WorkBoardSort, WorkLabel, WorkPerson } from "../../types/workBoard";
 
 /**
  * The top of the board (CORE-219 r2). Desktop: one row (team, search, Claude sessions, Filters,
@@ -170,7 +192,7 @@ const props = defineProps<{
   selected: readonly string[];
   sessionCount: number;
   outOfStepCount: number;
-  canceledCount: number;
+  people: readonly WorkPerson[];
   tokenCount: number | null;
   tokensText: string;
   compact: boolean;
@@ -188,7 +210,10 @@ const sessionsOnly = defineModel<boolean>("sessionsOnly", { required: true });
 const sort = defineModel<WorkBoardSort>("sort", { required: true });
 const dense = defineModel<boolean>("dense", { required: true });
 const outOfStepOnly = defineModel<boolean>("outOfStepOnly", { required: true });
-const showCanceled = defineModel<boolean>("showCanceled", { required: true });
+const showClosed = defineModel<boolean>("showClosed", { required: true });
+/** Email of the assignee the board is narrowed to, "" for everyone (CORE-195). */
+const assignee = defineModel<string | null>("assignee", { required: true });
+const assigneeItems = computed(() => props.people.map((person) => ({ value: person.email, title: person.name || person.email })));
 const { t } = useI18n();
 
 /** Above the fixed bottom navigation, like the app's other sheets. */
@@ -198,11 +223,11 @@ const viewOpen = ref(false);
 const searchRef = ref<{ focus: () => void } | null>(null);
 
 /** What View has switched on that narrows or reshapes the board; the card density is only a look. */
-const viewCount = computed(() => Number(outOfStepOnly.value) + Number(showCanceled.value) + Number(sort.value === "label"));
+const viewCount = computed(() => Number(outOfStepOnly.value) + Number(showClosed.value) + Number(sort.value === "label"));
 /** The phone's button stands for the team and View too, since they are out of sight there. */
-const phoneCount = computed(() => Number(team.value !== ALL_TEAMS) + props.selected.length + viewCount.value);
+const phoneCount = computed(() => Number(team.value !== ALL_TEAMS) + props.selected.length + Number(!!assignee.value) + viewCount.value);
 const filtersText = computed(() => {
-  const count = props.compact ? phoneCount.value : props.selected.length;
+  const count = props.compact ? phoneCount.value : props.selected.length + Number(!!assignee.value);
   return count ? t("workBoard.filters.count", { count }) : t("workBoard.filters.title");
 });
 

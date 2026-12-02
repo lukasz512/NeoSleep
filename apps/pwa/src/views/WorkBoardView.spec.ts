@@ -92,18 +92,50 @@ interface Extra {
   refusedNames?: string[];
 }
 
+/** The list endpoint in miniature (CORE-195): closed hidden unless asked, a limit pages one status, counts per status. */
+function page(items: WorkItem[], path: string): { items: WorkItem[]; next_cursor: string | null; counts: Record<string, number> } {
+  const params = new URLSearchParams(path.split("?")[1] ?? "");
+  const statuses = params.get("status")?.split(",");
+  const labels = params.get("label")?.split(",").map((l) => l.toLowerCase());
+  const team = params.get("team");
+  const q = params.get("q")?.toLowerCase();
+  const wanted = items.filter((i) => {
+    if (team && i.team_key !== team) return false;
+    if (labels && !labels.every((l) => i.labels.some((x) => x.toLowerCase() === l))) return false;
+    if (params.get("assignee") && i.assignee !== params.get("assignee")) return false;
+    if (q && !`${i.key} ${i.title}`.toLowerCase().includes(q)) return false;
+    if (statuses) return statuses.includes(i.status);
+    return params.get("closed") === "1" || !CLOSED.includes(i.status);
+  });
+  const counts: Record<string, number> = {};
+  // Copies, like JSON over the wire: the view must never share objects with the server mock.
+  const copy = (list: WorkItem[]) => list.map((i) => ({ ...i, labels: [...i.labels] }));
+  for (const i of wanted) counts[i.status] = (counts[i.status] ?? 0) + 1;
+  const limit = Number(params.get("limit") ?? 0);
+  if (!limit) return { items: copy(wanted), next_cursor: null, counts };
+  const start = Number(params.get("cursor") ?? 0);
+  const slice = wanted.slice(start, start + limit);
+  return { items: copy(slice), next_cursor: start + limit < wanted.length ? String(start + limit) : null, counts };
+}
+const CLOSED = ["done", "canceled"];
+
 function serve(items: WorkItem[], teams: WorkTeam[] | "forbidden" = TEAMS, extra: Extra = {}): void {
   apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path.endsWith("/platform/work/teams")) {
       if (teams === "forbidden") return refused(403, "Platform admin only");
       return ok({ items: teams });
     }
-    if (path.endsWith("/platform/work/items")) return ok({ items });
+    if (path.split("?")[0]!.endsWith("/platform/work/items")) return ok(page(items, path));
     if (path.endsWith("/platform/work/labels")) return ok({ items: extra.labels ?? [] });
     if (path.includes("/platform/work/labels/")) {
       const patch = JSON.parse(String(init!.body)) as Partial<WorkLabel>;
       if (patch.name && extra.refusedNames?.includes(patch.name)) return refused(400, "Label name is taken");
-      return ok({ item: { ...(extra.labels ?? []).find((l) => l.id === path.split("/").pop())!, ...patch } });
+      const current = (extra.labels ?? []).find((l) => l.id === path.split("/").pop())!;
+      if (patch.name) {
+        // The server renames the label on every ticket that carries it.
+        for (const i of items) i.labels = i.labels.map((x) => (x === current.name ? patch.name! : x));
+      }
+      return ok({ item: { ...current, ...patch } });
     }
     if (path.endsWith("/session-tokens")) return ok({ items: extra.tokens ?? [] });
     if (init?.method === "PATCH") {
@@ -157,7 +189,7 @@ describe("WorkBoardView", () => {
     serve([item({ key: "CORE-1", status: "to_spec" }), item({ key: "NEO-7", status: "needs_review" })]);
     const { wrapper } = await render();
     const columns = wrapper.findAll("[data-testid^='work-column-']").map((c) => c.attributes("data-testid"));
-    expect(columns).toEqual(WORK_BOARD_COLUMNS.map((s) => `work-column-${s}`));
+    expect(columns).toEqual(WORK_BOARD_COLUMNS.filter((s) => s !== "done").map((s) => `work-column-${s}`));
     expect(wrapper.get("[data-testid='work-column-to_spec']").text()).toContain("CORE-1");
     expect(wrapper.get("[data-testid='work-column-needs_review']").text()).toContain("NEO-7");
   });
@@ -174,6 +206,7 @@ describe("WorkBoardView", () => {
     const { wrapper } = await render();
     const neo = wrapper.get("[data-testid='work-board-teams']").findAll("button").find((b) => b.text() === "NEO")!;
     await neo.trigger("click");
+    await flushPromises();
     expect(wrapper.find("[data-testid='work-card-CORE-1']").exists()).toBe(false);
     expect(wrapper.find("[data-testid='work-card-NEO-2']").exists()).toBe(true);
   });
@@ -182,6 +215,7 @@ describe("WorkBoardView", () => {
     serve([item({ key: "CORE-1" }), item({ key: "CORE-2", status: "building", labels: ["session"] })]);
     const { wrapper } = await render();
     await wrapper.get("[data-testid='work-board-session-filter']").trigger("click");
+    await flushPromises();
     expect(wrapper.find("[data-testid='work-card-CORE-1']").exists()).toBe(false);
     expect(wrapper.find("[data-testid='work-card-CORE-2']").exists()).toBe(true);
   });
@@ -325,13 +359,17 @@ describe("WorkBoardView", () => {
     expect(router.currentRoute.value.query.item).toBe("CORE-5");
   });
 
-  it("caps Done at 20 cards until asked for more", async () => {
-    serve(Array.from({ length: 23 }, (_, i) => item({ key: `CORE-${i + 1}`, status: "done" })));
+  it("hides closed tickets, then loads Done 25 at a time (CORE-195)", async () => {
+    serve(Array.from({ length: 30 }, (_, i) => item({ key: `CORE-${i + 1}`, status: "done" })));
     const { wrapper } = await render();
+    expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(false);
+    await openView(wrapper);
+    await press("work-board-closed");
     const done = () => wrapper.get("[data-testid='work-column-done']").findAll("[data-testid^='work-card-CORE']").length;
-    expect(done()).toBe(20);
-    await wrapper.get("[data-testid='work-board-more']").trigger("click");
-    expect(done()).toBe(23);
+    expect(done()).toBe(25);
+    await wrapper.get("[data-testid='work-column-done'] [data-testid='work-board-more']").trigger("click");
+    await flushPromises();
+    expect(done()).toBe(30);
   });
 
   it("folds a status with no tickets into a strip that still takes a drop (CORE-221)", async () => {
@@ -357,7 +395,7 @@ describe("WorkBoardView", () => {
   it("draws each status next to its heading, in the columns and on the phone tabs (CORE-225)", async () => {
     serve([item({ key: "CORE-1", status: "building" })]);
     const desktop = (await render()).wrapper;
-    for (const status of WORK_BOARD_COLUMNS) {
+    for (const status of WORK_BOARD_COLUMNS.filter((s) => s !== "done")) {
       expect(desktop.get(`[data-testid='work-column-${status}'] h2 svg`).attributes("data-status")).toBe(status);
     }
     const glyph = (await render(375)).wrapper.get("[data-testid='work-tab-building'] svg");
@@ -365,22 +403,24 @@ describe("WorkBoardView", () => {
     expect(glyph.attributes("aria-hidden")).toBe("true");
   });
 
-  it("keeps canceled tickets hidden until asked (CORE-221)", async () => {
-    serve([item({ key: "CORE-1" }), item({ key: "CORE-2", status: "canceled" })]);
+  it("keeps closed tickets hidden until asked and shows Canceled only when there is one (CORE-221, CORE-195)", async () => {
+    serve([item({ key: "CORE-1" }), item({ key: "CORE-2", status: "canceled" }), item({ key: "CORE-3", status: "done" })]);
     const { wrapper } = await render();
     expect(wrapper.find("[data-testid='work-column-canceled']").exists()).toBe(false);
+    expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(false);
     await openView(wrapper);
-    expect(inDoc("work-board-canceled")!.textContent!.trim()).toBe("Show canceled (1)");
-    await press("work-board-canceled");
+    await press("work-board-closed");
     expect(wrapper.get("[data-testid='work-column-canceled']").text()).toContain("CORE-2");
+    expect(wrapper.get("[data-testid='work-column-done']").text()).toContain("CORE-3");
   });
 
-  it("offers no canceled toggle when nothing is canceled (CORE-221)", async () => {
-    serve([item({ key: "CORE-1" })]);
+  it("adds no Canceled column when nothing is canceled (CORE-221, CORE-195)", async () => {
+    serve([item({ key: "CORE-1" }), item({ key: "CORE-3", status: "done" })]);
     const { wrapper } = await render();
     await openView(wrapper);
-    expect(inDoc("work-board-density")).not.toBeNull();
-    expect(inDoc("work-board-canceled")).toBeNull();
+    await press("work-board-closed");
+    expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(true);
+    expect(wrapper.find("[data-testid='work-column-canceled']").exists()).toBe(false);
   });
 
   it("marks where the code is on open cards and never on Done (CORE-221)", async () => {
@@ -393,6 +433,8 @@ describe("WorkBoardView", () => {
       item({ key: "CORE-6", status: "needs_review", git_state: "prod", labels: ["hold"] }),
     ]);
     const { wrapper } = await render();
+    await openView(wrapper);
+    await press("work-board-closed");
     // Merged Needs Review tickets sit in a folded group (CORE-233).
     await wrapper.get("[data-testid='work-review-merged-toggle']").trigger("click");
     const marker = (key: string) => wrapper.get(`[data-testid='work-card-${key}']`).find("[data-testid='work-card-git']");
@@ -465,7 +507,9 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     expect(has(wrapper, "work-card-CORE-1")).toBe(true);
     expect(has(wrapper, "work-card-NEO-5")).toBe(false);
     await wrapper.get("[data-testid='work-filter-label-api']").trigger("click");
+    await flushPromises();
     await wrapper.get("[data-testid='work-filter-label-ux']").trigger("click");
+    await flushPromises();
     expect(has(wrapper, "work-card-CORE-3")).toBe(true);
   });
 
@@ -508,7 +552,7 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     const api = wrapper.get("[data-testid='work-lane-api']");
     expect(api.find("[data-testid='work-card-CORE-1']").exists()).toBe(true);
     expect(api.find("[data-testid='work-card-NEO-5']").exists()).toBe(true);
-    expect(api.findAll("[data-testid^='work-column-']")).toHaveLength(WORK_BOARD_COLUMNS.length);
+    expect(api.findAll("[data-testid^='work-column-']")).toHaveLength(WORK_BOARD_COLUMNS.length - 1);
     const none = wrapper.get("[data-testid='work-lane-none']");
     expect(none.text()).toContain("No label");
     expect(none.find("[data-testid='work-card-CORE-3']").exists()).toBe(true);
@@ -612,6 +656,7 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ name: "backend" });
     expect(has(wrapper, "work-filter-label-api")).toBe(false);
     expect(pressed(wrapper, "work-filter-label-backend")).toBe("true");
+    await flushPromises();
     expect(wrapper.get("[data-testid='work-card-CORE-1']").find("[data-testid='work-card-label-backend']").exists()).toBe(true);
   });
 
@@ -635,12 +680,12 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     const { wrapper } = await render();
     const view = wrapper.get("[data-testid='work-board-view']");
     expect(view.text()).toBe("View");
-    for (const id of ["work-board-out-of-step", "work-board-canceled", "work-board-sort", "work-board-density", "work-board-edit-labels", "work-board-tokens"]) {
+    for (const id of ["work-board-out-of-step", "work-board-closed", "work-board-sort", "work-board-density", "work-board-edit-labels", "work-board-tokens"]) {
       expect(has(wrapper, id)).toBe(false);
     }
     await openView(wrapper);
     expect(inDoc("work-board-view-menu")!.textContent).toContain("move the focused card");
-    await press("work-board-canceled");
+    await press("work-board-closed");
     await press("work-board-out-of-step");
     expect(view.text()).toBe("View · 2");
     await press("work-board-sort-label");
@@ -661,6 +706,7 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     expect(wrapper.get("[data-testid='work-board-filters-open']").text()).toBe("Filters · 2");
     expect(wrapper.findAll("[data-testid^='work-filter-label-']").map((chip) => chip.text())).toEqual(["api", "ux"]);
     await wrapper.get("[data-testid='work-filter-label-ux']").trigger("click");
+    await flushPromises();
     expect(has(wrapper, "work-card-NEO-5")).toBe(true);
     await wrapper.get("[data-testid='work-board-clear-filters']").trigger("click");
     await flushPromises();
@@ -673,12 +719,12 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     const { wrapper } = await render(375);
     const tabs = () => wrapper.findAll("[role='tab']");
     const selected = () => tabs().find((tab) => tab.attributes("aria-selected") === "true")!.text();
-    expect(tabs().map((tab) => tab.text())).toEqual(["Backlog 2", "Building 1", "Done 1"]);
+    expect(tabs().map((tab) => tab.text())).toEqual(["Backlog 2", "Building 1"]);
     expect(selected()).toBe("Backlog 2");
     expect(has(wrapper, "work-card-CORE-1")).toBe(true);
     expect(has(wrapper, "work-card-CORE-3")).toBe(false);
-    await wrapper.get("[data-testid='work-tab-done']").trigger("click");
-    expect(has(wrapper, "work-card-CORE-4")).toBe(true);
+    await wrapper.get("[data-testid='work-tab-building']").trigger("click");
+    expect(has(wrapper, "work-card-CORE-3")).toBe(true);
     expect(has(wrapper, "work-card-CORE-1")).toBe(false);
   });
 
@@ -713,6 +759,7 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     const { wrapper } = await render(375);
     expect(has(wrapper, "work-card-CORE-1")).toBe(true);
     await wrapper.get("[data-testid='work-board-session-filter']").trigger("click");
+    await flushPromises();
     expect(wrapper.findAll("[role='tab']").map((tab) => tab.text())).toEqual(["Building 1"]);
     expect(has(wrapper, "work-card-CORE-3")).toBe(true);
   });
@@ -726,11 +773,11 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     expect(has(wrapper, "work-board-view")).toBe(false);
     await openFilters(wrapper);
     const sheet = inDoc("work-board-sheet")!;
-    for (const id of ["work-board-teams", "work-filter-option-api", "work-board-sort", "work-board-density", "work-board-canceled", "work-board-tokens"]) {
+    for (const id of ["work-board-teams", "work-filter-option-api", "work-board-sort", "work-board-density", "work-board-closed", "work-board-tokens"]) {
       expect(sheet.querySelector(`[data-testid='${id}']`), id).not.toBeNull();
     }
     expect(sheet.textContent).not.toContain("move the focused card");
-    await press("work-board-canceled");
+    await press("work-board-closed");
     await press("work-filter-option-api");
     [...sheet.querySelectorAll<HTMLElement>("[data-testid='work-board-teams'] button")].find((b) => b.textContent!.trim() === "NEO")!.click();
     await flushPromises();

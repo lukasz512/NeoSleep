@@ -14,6 +14,7 @@ import type {
   WorkItem,
   WorkItemDraft,
   WorkItemEvent,
+  WorkItemPage,
   WorkItemPatch,
   WorkLabel,
   WorkLabelColor,
@@ -75,18 +76,43 @@ export async function fetchWorkTeams(): Promise<WorkTeam[] | null> {
   }
 }
 
-export async function fetchWorkItems(): Promise<WorkItem[]> {
-  return (await request<{ items: WorkItem[] }>("useWorkBoard.items", `${BASE}/items`)).items;
+/** What the board asks the list endpoint for (CORE-195). Every field is optional. */
+export interface WorkItemQuery {
+  team?: string;
+  labels?: readonly string[];
+  assignee?: string;
+  q?: string;
+  /** Without statuses the server hides done and canceled. */
+  statuses?: readonly WorkStatus[];
+  limit?: number;
+  cursor?: string | null;
+}
+
+export function workItemQueryString(query: WorkItemQuery): string {
+  const params = new URLSearchParams();
+  if (query.team && query.team !== ALL_TEAMS) params.set("team", query.team);
+  if (query.labels?.length) params.set("label", query.labels.join(","));
+  if (query.assignee) params.set("assignee", query.assignee);
+  if (query.q?.trim()) params.set("q", query.q.trim());
+  if (query.statuses?.length) params.set("status", query.statuses.join(","));
+  if (query.limit) params.set("limit", String(query.limit));
+  if (query.cursor) params.set("cursor", query.cursor);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export async function fetchWorkItems(query: WorkItemQuery = {}): Promise<WorkItemPage> {
+  return request<WorkItemPage>("useWorkBoard.items", `${BASE}/items${workItemQueryString(query)}`);
 }
 
 /**
  * The board's own refresh while it stays open (CORE-219): no global loader and no report, so
  * nothing on screen reacts to it. null means this round failed and the board keeps what it shows.
  */
-export async function refreshWorkItems(): Promise<WorkItem[] | null> {
+export async function refreshWorkItems(query: WorkItemQuery = {}): Promise<WorkItemPage | null> {
   try {
-    const res = await backgroundApiFetch(`${BASE}/items`, { handleErrors: false });
-    return res.ok ? ((await res.json()) as { items: WorkItem[] }).items : null;
+    const res = await backgroundApiFetch(`${BASE}/items${workItemQueryString(query)}`, { handleErrors: false });
+    return res.ok ? ((await res.json()) as WorkItemPage) : null;
   } catch {
     return null;
   }

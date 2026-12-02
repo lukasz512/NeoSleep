@@ -13,6 +13,8 @@ export interface WorkBoardFilters {
   team: Ref<string>;
   sessionsOnly: Ref<boolean>;
   selectedLabels: Ref<string[]>;
+  /** Email of the assignee to show, "" for everyone (CORE-195). */
+  assignee: Ref<string>;
   sort: Ref<WorkBoardSort>;
   /** Merges keys into the URL query (undefined removes a key), queued behind earlier writes. */
   patchQuery: (patch: Record<string, string | string[] | undefined>) => void;
@@ -30,6 +32,7 @@ export function useWorkBoardFilters(): WorkBoardFilters {
   const team = ref<string>(queryList(route.query.team)[0] ?? ALL_TEAMS);
   const sessionsOnly = ref(route.query.sessions === "1");
   const selectedLabels = ref<string[]>(queryList(route.query.labels));
+  const assignee = ref<string>(queryList(route.query.assignee)[0] ?? "");
   const sort = ref<WorkBoardSort>(route.query.sort === "label" ? "label" : "priority");
 
   let queue: Promise<unknown> = Promise.resolve();
@@ -55,14 +58,15 @@ export function useWorkBoardFilters(): WorkBoardFilters {
     enqueue(() => patch);
   }
   // The values are read when the write runs, not when the watcher fires, so the last write wins.
-  watch([team, selectedLabels, sessionsOnly, sort], () => {
+  watch([team, selectedLabels, sessionsOnly, assignee, sort], () => {
     enqueue(() => ({
       team: team.value === ALL_TEAMS ? undefined : team.value,
       labels: selectedLabels.value.length ? selectedLabels.value : undefined,
       sessions: sessionsOnly.value ? "1" : undefined,
+      assignee: assignee.value || undefined,
       sort: sort.value === "label" ? "label" : undefined,
     }));
   });
 
-  return { team, sessionsOnly, selectedLabels, sort, patchQuery, urlSettled: () => queue.then(() => undefined) };
+  return { team, sessionsOnly, selectedLabels, assignee, sort, patchQuery, urlSettled: () => queue.then(() => undefined) };
 }

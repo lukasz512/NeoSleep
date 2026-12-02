@@ -74,7 +74,7 @@
   </template>
   <template v-else>
     <WorkItemCard
-      v-for="item in shown"
+      v-for="item in items"
       :key="item.id"
       :item="item"
       :draggable="draggable"
@@ -82,8 +82,8 @@
       @move="(key, step) => emit('move', key, step)"
       @label="(name) => emit('label', name)"
     />
-    <button v-if="hiddenCount" type="button" class="work-cards__more" data-testid="work-board-more" @click="showAllDone = true">
-      {{ t("workBoard.showMore", { count: hiddenCount }) }}
+    <button v-if="remaining > 0" type="button" class="work-cards__more" data-testid="work-board-more" @click="emit('more', status)">
+      {{ t("workBoard.showMore", { count: remaining }) }}
     </button>
   </template>
 </template>
@@ -99,10 +99,14 @@ import type { WorkItem, WorkStatus } from "../../types/workBoard";
  * The cards of one status, for a column, a phone tab or a list section. Needs Review comes in
  * two groups (CORE-233): "Waiting for you" (not merged, or on hold) with the longest wait
  * first, and "Merged, closes by itself", folded until asked. Backlog folds the tickets labeled
- * `later` the same way (CORE-234). Done shows its newest few.
+ * `later` the same way (CORE-234). A closed status shows the page the server sent and, while
+ * `remaining` says more exist, a button that asks for the next page (CORE-195).
  */
-const props = withDefaults(defineProps<{ status: WorkStatus; items: readonly WorkItem[]; draggable?: boolean }>(), { draggable: true });
-const emit = defineEmits<{ open: [key: string]; move: [key: string, step: -1 | 1]; label: [name: string] }>();
+const props = withDefaults(defineProps<{ status: WorkStatus; items: readonly WorkItem[]; draggable?: boolean; remaining?: number }>(), {
+  draggable: true,
+  remaining: 0,
+});
+const emit = defineEmits<{ open: [key: string]; move: [key: string, step: -1 | 1]; label: [name: string]; more: [status: WorkStatus] }>();
 const { t } = useI18n();
 
 const review = computed(() => reviewGroups(props.items));
@@ -110,12 +114,6 @@ const mergedOpen = ref(false);
 
 const backlog = computed(() => backlogGroups(props.items));
 const laterOpen = ref(false);
-
-/** Done keeps growing (all of Linear's history lands there), so it shows the newest few until asked. */
-const DONE_PREVIEW = 20;
-const showAllDone = ref(false);
-const shown = computed(() => (props.status === "done" && !showAllDone.value ? props.items.slice(0, DONE_PREVIEW) : props.items));
-const hiddenCount = computed(() => props.items.length - shown.value.length);
 </script>
 
 <style scoped>

@@ -17,13 +17,14 @@
         v-model:sort="sort"
         v-model:dense="cardsDense"
         v-model:out-of-step-only="outOfStepOnly"
-        v-model:show-canceled="showCanceled"
+        v-model:show-closed="showClosed"
+        v-model:assignee="assignee"
         :team-options="teamOptions"
+        :people="people"
         :labels="labels"
         :selected="selectedLabels"
         :session-count="sessionCount"
         :out-of-step-count="outOfStepCount"
-        :canceled-count="canceledCount"
         :token-count="tokenCount"
         :tokens-text="tokensText"
         :compact="compact"
@@ -51,7 +52,7 @@
       <div
         v-if="sort === 'label' && lanes.length"
         class="work-board__lanes"
-        :class="{ 'work-board__lanes--compact': compact, 'work-board__lanes--canceled': canceledColumn }"
+        :class="{ 'work-board__lanes--compact': compact, 'work-board__lanes--closed': showClosed, 'work-board__lanes--canceled': canceledColumn }"
         data-testid="work-board-lanes"
       >
         <section v-for="lane in lanes" :key="laneId(lane)" class="work-board__lane" :data-testid="`work-lane-${lane.label ?? 'none'}`">
@@ -72,6 +73,7 @@
             v-if="!isCollapsed(lane)"
             :items="lane.items"
             :layout="compact ? 'list' : 'columns'"
+            :closed="showClosed"
             :canceled="canceledColumn"
             lane
             @open="openItem"
@@ -85,11 +87,15 @@
         v-else
         :items="onBoard"
         :layout="compact ? 'tabs' : 'columns'"
+        :closed="showClosed"
         :canceled="canceledColumn"
+        :totals="counts"
+        :remaining="remaining"
         @open="openItem"
         @move="moveBy"
         @drop="moveTo"
         @label="toggleLabel"
+        @more="loadMore"
       />
     </template>
 
@@ -131,19 +137,19 @@ import {
   fetchSessionTokens,
   fetchWorkItems,
   fetchWorkLabels,
+  fetchWorkPeople,
   fetchWorkTeams,
   groupByLabel,
-  matchesLabels,
-  matchesQuery,
   approvedBlocker,
   neighbourStatus,
   outOfStep,
   patchWorkItem,
   refreshWorkItems,
   shownLabels,
+  type WorkItemQuery,
   type WorkLabelLane,
 } from "../composables/useWorkBoard";
-import type { WorkItem, WorkLabel, WorkLabelColor, WorkStatus, WorkTeam } from "../types/workBoard";
+import type { WorkItem, WorkItemPage, WorkLabel, WorkLabelColor, WorkPerson, WorkStatus, WorkTeam } from "../types/workBoard";
 
 /**
  * Platform work board (CORE-177): every team's tickets (CORE + one key per client) as kanban
@@ -156,6 +162,10 @@ import type { WorkItem, WorkLabel, WorkLabelColor, WorkStatus, WorkTeam } from "
  * this browser's own. A phone starts with compact cards and folded lanes.
  */
 const REFRESH_MS = 60_000;
+const SEARCH_DEBOUNCE_MS = 300;
+/** Tickets per closed column page (CORE-195). */
+const PAGE = 25;
+const CLOSED: WorkStatus[] = ["done", "canceled"];
 const { t } = useI18n();
 const route = useRoute();
 const { smAndDown } = useDisplay();
@@ -192,7 +202,14 @@ const labels = ref<WorkLabel[]>([]);
 const query = ref<string | null>("");
 const creating = ref(false);
 /** Only tickets a Claude Code session created (label `session`, CORE-187). */
-const { team, sessionsOnly, selectedLabels, sort, patchQuery } = useWorkBoardFilters();
+const { team, sessionsOnly, selectedLabels, assignee, sort, patchQuery } = useWorkBoardFilters();
+/** Platform staff the assignee filter offers. */
+const people = ref<WorkPerson[]>([]);
+/** Tickets per status for the filters, from the API (CORE-195); a column's heading shows this, not what is loaded. */
+const counts = ref<Partial<Record<WorkStatus, number>>>({});
+/** Next page per closed status; absent when everything is loaded. */
+const cursors = ref<Partial<Record<WorkStatus, string>>>({});
+let loadSeq = 0;
 const dense = ref(prefs.dense);
 const densePhone = ref(prefs.densePhone);
 const collapsed = ref<string[]>(prefs.collapsed);
@@ -200,8 +217,8 @@ const collapsed = ref<string[]>(prefs.collapsed);
 const openedPhone = ref<string[]>([]);
 /** Only Needs Review tickets git disagrees with (CORE-221). */
 const outOfStepOnly = ref(false);
-/** Canceled tickets get a column only when asked for (CORE-221). */
-const showCanceled = ref(false);
+/** Done and Canceled load only when asked for (CORE-195). */
+const showClosed = ref(false);
 const tokensOpen = ref(false);
 const labelsOpen = ref(false);
 /** Tokens that still work; null until the first answer (the key then shows no number). */
@@ -232,22 +249,23 @@ const teamOptions = computed(() => [
   ...(teams.value ?? []).map((tm) => ({ value: tm.key, label: tm.key })),
 ]);
 
-const inTeam = computed(() => items.value.filter((item) => team.value === ALL_TEAMS || item.team_key === team.value));
-const sessionCount = computed(() => inTeam.value.filter((item) => item.labels.includes(SESSION_LABEL)).length);
-const matching = computed(() =>
-  inTeam.value.filter(
-    (item) =>
-      (!sessionsOnly.value || item.labels.includes(SESSION_LABEL)) &&
-      matchesLabels(item, selectedLabels.value) &&
-      matchesQuery(item, query.value ?? ""),
-  ),
-);
-const outOfStepCount = computed(() => matching.value.filter(outOfStep).length);
-const visible = computed(() => (outOfStepOnly.value ? matching.value.filter(outOfStep) : matching.value));
-const canceledCount = computed(() => visible.value.filter((item) => item.status === "canceled").length);
-const canceledColumn = computed(() => showCanceled.value && canceledCount.value > 0);
-/** What the columns and lanes get: canceled tickets only while their column is shown. */
-const onBoard = computed(() => (canceledColumn.value ? visible.value : visible.value.filter((item) => item.status !== "canceled")));
+/** The server already applied team, labels, assignee and text; only "out of step" is still worked out here. */
+const sessionCount = computed(() => items.value.filter((item) => item.labels.includes(SESSION_LABEL)).length);
+const outOfStepCount = computed(() => items.value.filter(outOfStep).length);
+const visible = computed(() => (outOfStepOnly.value ? items.value.filter(outOfStep) : items.value));
+const canceledColumn = computed(() => showClosed.value && (counts.value.canceled ?? 0) > 0);
+/** What the columns and lanes get: closed tickets only while "Show closed" is on. */
+const onBoard = computed(() => (showClosed.value ? visible.value : visible.value.filter((item) => !CLOSED.includes(item.status))));
+/** Tickets still to fetch per closed status; 0 hides the "Show more" button. */
+const remaining = computed(() => {
+  const out: Partial<Record<WorkStatus, number>> = {};
+  for (const status of CLOSED) {
+    if (!cursors.value[status]) continue;
+    const loaded = items.value.filter((item) => item.status === status).length;
+    out[status] = Math.max(1, (counts.value[status] ?? 0) - loaded);
+  }
+  return out;
+});
 const lanes = computed(() => groupByLabel(onBoard.value));
 const tokensText = computed(() =>
   tokenCount.value === null ? t("workBoard.tokens.open") : t("workBoard.tokens.count", { n: tokenCount.value }),
@@ -297,6 +315,57 @@ async function loadTokenCount(): Promise<void> {
   }
 }
 
+async function loadPeople(): Promise<void> {
+  try {
+    people.value = await fetchWorkPeople();
+  } catch {
+    // benign: already reported by the composable; the assignee filter stays empty
+  }
+}
+
+/** The filters the server applies: team, labels (a Claude-session filter is the `session` label), assignee, text. */
+function baseQuery(): WorkItemQuery {
+  return {
+    team: team.value,
+    labels: sessionsOnly.value ? [...selectedLabels.value, SESSION_LABEL] : selectedLabels.value,
+    assignee: assignee.value || undefined,
+    q: query.value ?? "",
+  };
+}
+
+interface Board {
+  items: WorkItem[];
+  counts: Partial<Record<WorkStatus, number>>;
+  cursors: Partial<Record<WorkStatus, string>>;
+}
+
+type Fetcher = (query: WorkItemQuery) => Promise<WorkItemPage | null>;
+
+/** The open tickets, plus the first page of Done and Canceled while they are shown. Null when any page failed. */
+async function fetchBoard(fetcher: Fetcher, withClosed: boolean): Promise<Board | null> {
+  const base = baseQuery();
+  const closed = withClosed ? CLOSED : [];
+  const pages = await Promise.all([
+    fetcher(base),
+    ...closed.map((status) => fetcher({ ...base, statuses: [status], limit: PAGE })),
+  ]);
+  const board: Board = { items: [], counts: {}, cursors: {} };
+  for (const [index, page] of pages.entries()) {
+    if (!page) return null;
+    board.items.push(...page.items);
+    Object.assign(board.counts, page.counts);
+    const status = closed[index - 1];
+    if (status && page.next_cursor) board.cursors[status] = page.next_cursor;
+  }
+  return board;
+}
+
+function apply(board: Board): void {
+  items.value = board.items;
+  counts.value = board.counts;
+  cursors.value = board.cursors;
+}
+
 async function load(): Promise<void> {
   loading.value = true;
   loadFailure.value = null;
@@ -304,10 +373,12 @@ async function load(): Promise<void> {
     teams.value = await fetchWorkTeams();
     if (teams.value) {
       if (team.value !== ALL_TEAMS && !teams.value.some((tm) => tm.key === team.value)) team.value = ALL_TEAMS;
-      items.value = await fetchWorkItems();
+      const board = await fetchBoard(fetchWorkItems, showClosed.value);
+      if (board) apply(board);
       now.value = Date.now();
       void loadLabels();
       void loadTokenCount();
+      void loadPeople();
     }
   } catch (err) {
     loadFailure.value = err;
@@ -316,14 +387,50 @@ async function load(): Promise<void> {
   }
 }
 
+/** A filter changed: fetch the board again without the full-page loader; an older answer never lands after a newer one. */
+async function reload(): Promise<void> {
+  if (loading.value || loadFailure.value || !teams.value) return;
+  const seq = ++loadSeq;
+  const board = await fetchBoard(refreshWorkItems, showClosed.value);
+  if (board && seq === loadSeq) apply(board);
+}
+
 /** Moves in flight; a refresh that lands meanwhile would put the card back where it was. */
 let moving = 0;
 async function refresh(): Promise<void> {
   if (loading.value || loadFailure.value || !teams.value) return;
   now.value = Date.now();
-  const fresh = await refreshWorkItems();
-  if (fresh && !moving) items.value = fresh;
+  const seq = loadSeq;
+  const fresh = await fetchBoard(refreshWorkItems, false);
+  if (!fresh || moving || seq !== loadSeq) return;
+  // Only the open tickets are replaced; the closed pages already loaded stay.
+  items.value = [...fresh.items, ...items.value.filter((item) => CLOSED.includes(item.status))];
+  const next = { ...counts.value };
+  for (const status of Object.keys(next) as WorkStatus[]) if (!CLOSED.includes(status)) next[status] = 0;
+  counts.value = { ...next, ...fresh.counts };
 }
+
+async function loadMore(status: WorkStatus): Promise<void> {
+  const cursor = cursors.value[status];
+  if (!cursor) return;
+  const seq = loadSeq;
+  const page = await refreshWorkItems({ ...baseQuery(), statuses: [status], limit: PAGE, cursor });
+  if (!page || seq !== loadSeq) return;
+  const known = new Set(items.value.map((item) => item.id));
+  items.value = [...items.value, ...page.items.filter((item) => !known.has(item.id))];
+  counts.value = { ...counts.value, [status]: page.counts[status] ?? counts.value[status] ?? 0 };
+  const rest = { ...cursors.value };
+  if (page.next_cursor) rest[status] = page.next_cursor;
+  else delete rest[status];
+  cursors.value = rest;
+}
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch([team, selectedLabels, sessionsOnly, assignee, showClosed], () => void reload());
+watch(query, () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => void reload(), SEARCH_DEBOUNCE_MS);
+});
 
 function openItem(key: string): void {
   patchQuery({ item: key });
@@ -372,12 +479,20 @@ async function moveTo(key: string, status: WorkStatus): Promise<void> {
   notice.value = missing ? { key, missing } : null;
   if (missing) return;
   const before = item.status;
+  const shift = (from: WorkStatus, to: WorkStatus) => {
+    const next = { ...counts.value };
+    if (next[from] !== undefined) next[from] = Math.max(0, next[from] - 1);
+    next[to] = (next[to] ?? 0) + 1;
+    counts.value = next;
+  };
   upsert({ ...item, status, status_changed_at: new Date().toISOString() });
+  shift(before, status);
   moving += 1;
   try {
     upsert(await patchWorkItem(key, { status }));
   } catch {
     upsert({ ...item, status: before });
+    shift(status, before);
   } finally {
     moving -= 1;
   }
@@ -430,6 +545,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
   document.removeEventListener("visibilitychange", onVisibility);
   clearInterval(timer);
+  clearTimeout(searchTimer);
 });
 </script>
 
@@ -462,9 +578,13 @@ onBeforeUnmount(() => {
   min-width: 2004px;
 }
 
-/* One more column while canceled tickets are shown. */
-.work-board__lanes--canceled .work-board__lane {
+/* One more column while Done is shown, and another for Canceled. */
+.work-board__lanes--closed .work-board__lane {
   min-width: 2256px;
+}
+
+.work-board__lanes--closed.work-board__lanes--canceled .work-board__lane {
+  min-width: 2508px;
 }
 
 .work-board__lanes--compact .work-board__lane {
