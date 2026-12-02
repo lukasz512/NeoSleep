@@ -102,7 +102,7 @@ test("@NEO-261 AC4 a rep sees no replace or history controls on the cards (the A
   await expect(tile.getByTestId("document-history-button")).toHaveCount(0);
 });
 
-test("@NEO-261 AC8 admin adds a new file with the plus in the header → a card appears, also after a reload and for a rep", async ({ page }) => {
+test("@NEO-261 AC8 admin adds a new file with the plus in the header → a card appears, also after a reload and for a rep", async ({ page, browser }) => {
   const name = `E2E file ${Date.now()}`;
   await login(page, E2E_ADMIN_EMAIL);
   await openResources(page);
@@ -117,10 +117,12 @@ test("@NEO-261 AC8 admin adds a new file with the plus in the header → a card 
   await expect(page.getByText(name)).toBeVisible();
   await page.screenshot({ path: "test-results/neo-261-after-add.png" });
 
-  await page.context().clearCookies();
-  await login(page, E2E_EMAIL);
-  await openResources(page);
-  await expect(page.getByText(name)).toBeVisible();
+  const repContext = await browser.newContext();
+  const repPage = await repContext.newPage();
+  await login(repPage, E2E_EMAIL);
+  await openResources(repPage);
+  await expect(repPage.getByText(name)).toBeVisible();
+  await repContext.close();
 });
 
 test("@NEO-261 AC10 admin renames a card from its menu → the new name shows after a reload", async ({ page }) => {

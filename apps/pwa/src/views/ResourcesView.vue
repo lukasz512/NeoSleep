@@ -189,39 +189,39 @@
           </button>
         </div>
       </Teleport>
-      <!-- Add a file (NEO-261): admin/manager only, top-right of the header like the + on Patients. -->
-      <Teleport v-if="canManage" :to="pageHeader.to" defer :disabled="pageHeader.disabled.value">
-        <VTooltip location="bottom">
-          <template #activator="{ props: tooltipProps }">
-            <AppButton v-bind="tooltipProps" icon variant="flat" size="large" :aria-label="t('user.resources.documents.add.tooltip')" data-testid="library-add" @click="openCreate">
-              <AppIcon name="plus" />
-            </AppButton>
-          </template>
-          <span>{{ t("user.resources.documents.add.tooltip") }}</span>
-        </VTooltip>
-      </Teleport>
-      <AppFormDialog v-if="canManage" v-model="createOpen" :title="t('user.resources.documents.add.title')" :max-width="480">
-        <input ref="createInput" type="file" accept="application/pdf" hidden data-testid="library-add-input" @change="onCreatePick" />
-        <AppButton variant="outlined" block data-testid="library-add-pick" @click="createInput?.click()">
-          {{ createFile ? createFile.name : t("user.resources.documents.add.pick") }}
-        </AppButton>
-        <VTextField
-          v-model="createTitle"
-          class="mt-4"
-          :label="t('user.resources.documents.rename.label')"
-          :maxlength="120"
-          density="comfortable"
-          data-testid="library-add-title"
-          @keydown.enter.prevent="submitCreate"
-        />
-        <template #actions>
-          <AppButton variant="text" @click="createOpen = false">{{ t("user.resources.documents.rename.cancel") }}</AppButton>
-          <AppButton :disabled="!createFile || !createTitle.trim()" :loading="creating" data-testid="library-add-save" @click="submitCreate">
-            {{ t("user.resources.documents.add.save") }}
+    </template>
+    <!-- Add a file (NEO-261): admin/manager only, top-right of the header like the + on Patients. -->
+    <Teleport v-if="canManage" :to="pageHeader.to" defer :disabled="pageHeader.disabled.value">
+      <VTooltip location="bottom">
+        <template #activator="{ props: tooltipProps }">
+          <AppButton v-bind="tooltipProps" icon variant="flat" size="large" :aria-label="t('user.resources.documents.add.tooltip')" data-testid="library-add" @click="openCreate">
+            <AppIcon name="plus" />
           </AppButton>
         </template>
-      </AppFormDialog>
-    </template>
+        <span>{{ t("user.resources.documents.add.tooltip") }}</span>
+      </VTooltip>
+    </Teleport>
+    <AppFormDialog v-if="canManage" v-model="createOpen" :title="t('user.resources.documents.add.title')" :max-width="480">
+      <input ref="createInput" type="file" accept="application/pdf" hidden data-testid="library-add-input" @change="onCreatePick" />
+      <AppButton variant="outlined" block data-testid="library-add-pick" @click="createInput?.click()">
+        {{ createFile ? createFile.name : t("user.resources.documents.add.pick") }}
+      </AppButton>
+      <VTextField
+        v-model="createTitle"
+        class="mt-4"
+        :label="t('user.resources.documents.rename.label')"
+        :maxlength="120"
+        density="comfortable"
+        data-testid="library-add-title"
+        @keydown.enter.prevent="submitCreate"
+      />
+      <template #actions>
+        <AppButton variant="text" @click="createOpen = false">{{ t("user.resources.documents.rename.cancel") }}</AppButton>
+        <AppButton :disabled="!createFile || !createTitle.trim()" :loading="creating" data-testid="library-add-save" @click="submitCreate">
+          {{ t("user.resources.documents.add.save") }}
+        </AppButton>
+      </template>
+    </AppFormDialog>
   </div>
 </template>
 
