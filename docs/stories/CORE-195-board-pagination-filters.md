@@ -25,6 +25,6 @@
 - [x] AC4: `label`, `assignee` and `q` narrow the list server-side (label match is case-insensitive and requires all labels).
 - [x] AC5: Archived tickets never appear in lists or counts, but `GET /items/<KEY>` still returns them.
 - [x] AC6: `POST /platform/work/archive { days: 30 }` archives done/canceled tickets whose last status change is older than that, and returns how many; it refuses agent and session-token callers and a non-positive `days`.
-- [x] AC7: The board opens without a Done or Canceled column load; "Show closed" in the view menu loads the Done column first page (25) and a "Show more" button pages further, with the count from `counts`.
+- [x] AC7: Done (and Canceled, when it has tickets) is visible on the board as a folded column showing its server count, but its tickets are not fetched on open; opening the column loads the first page (25) and a "Show more" button pages further.
 - [x] AC8: The toolbar has an assignee filter; team, labels, assignee and text are sent to the server and the board refetches when they change (search debounced).
-- [x] AC9: Real backend: with 30 seeded closed tickets the board shows no closed column, "Show closed" shows 25 and "Show more" the remaining 5.
+- [x] AC9: Real backend: with 30 seeded closed tickets the closed column is folded with count 30 and no cards, opening it shows 25 and "Show more" the remaining 5.

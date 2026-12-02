@@ -110,7 +110,14 @@ function page(items: WorkItem[], path: string): { items: WorkItem[]; next_cursor
   const counts: Record<string, number> = {};
   // Copies, like JSON over the wire: the view must never share objects with the server mock.
   const copy = (list: WorkItem[]) => list.map((i) => ({ ...i, labels: [...i.labels] }));
-  for (const i of wanted) counts[i.status] = (counts[i.status] ?? 0) + 1;
+  // Like the API: counts cover every status of the filtered set, closed ones included, whatever is listed.
+  for (const i of items) {
+    if (team && i.team_key !== team) continue;
+    if (labels && !labels.every((l) => i.labels.some((x) => x.toLowerCase() === l))) continue;
+    if (params.get("assignee") && i.assignee !== params.get("assignee")) continue;
+    if (q && !`${i.key} ${i.title}`.toLowerCase().includes(q)) continue;
+    counts[i.status] = (counts[i.status] ?? 0) + 1;
+  }
   const limit = Number(params.get("limit") ?? 0);
   if (!limit) return { items: copy(wanted), next_cursor: null, counts };
   const start = Number(params.get("cursor") ?? 0);
@@ -189,7 +196,8 @@ describe("WorkBoardView", () => {
     serve([item({ key: "CORE-1", status: "to_spec" }), item({ key: "NEO-7", status: "needs_review" })]);
     const { wrapper } = await render();
     const columns = wrapper.findAll("[data-testid^='work-column-']").map((c) => c.attributes("data-testid"));
-    expect(columns).toEqual(WORK_BOARD_COLUMNS.filter((s) => s !== "done").map((s) => `work-column-${s}`));
+    // Done is always there (folded); Canceled only when something is canceled.
+    expect(columns).toEqual(WORK_BOARD_COLUMNS.map((s) => `work-column-${s}`));
     expect(wrapper.get("[data-testid='work-column-to_spec']").text()).toContain("CORE-1");
     expect(wrapper.get("[data-testid='work-column-needs_review']").text()).toContain("NEO-7");
   });
@@ -362,7 +370,7 @@ describe("WorkBoardView", () => {
   it("hides closed tickets, then loads Done 25 at a time (CORE-195)", async () => {
     serve(Array.from({ length: 30 }, (_, i) => item({ key: `CORE-${i + 1}`, status: "done" })));
     const { wrapper } = await render();
-    expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(false);
+    expect(wrapper.get("[data-testid='work-column-done']").classes()).toContain("work-columns__column--folded");
     await openView(wrapper);
     await press("work-board-closed");
     const done = () => wrapper.get("[data-testid='work-column-done']").findAll("[data-testid^='work-card-CORE']").length;
@@ -406,8 +414,11 @@ describe("WorkBoardView", () => {
   it("keeps closed tickets hidden until asked and shows Canceled only when there is one (CORE-221, CORE-195)", async () => {
     serve([item({ key: "CORE-1" }), item({ key: "CORE-2", status: "canceled" }), item({ key: "CORE-3", status: "done" })]);
     const { wrapper } = await render();
-    expect(wrapper.find("[data-testid='work-column-canceled']").exists()).toBe(false);
-    expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(false);
+    for (const status of ["canceled", "done"]) {
+      const column = wrapper.get(`[data-testid='work-column-${status}']`);
+      expect(column.classes()).toContain("work-columns__column--folded");
+      expect(column.find("[data-testid^='work-card-CORE']").exists()).toBe(false);
+    }
     await openView(wrapper);
     await press("work-board-closed");
     expect(wrapper.get("[data-testid='work-column-canceled']").text()).toContain("CORE-2");
@@ -417,6 +428,7 @@ describe("WorkBoardView", () => {
   it("adds no Canceled column when nothing is canceled (CORE-221, CORE-195)", async () => {
     serve([item({ key: "CORE-1" }), item({ key: "CORE-3", status: "done" })]);
     const { wrapper } = await render();
+    expect(wrapper.find("[data-testid='work-column-canceled']").exists()).toBe(false);
     await openView(wrapper);
     await press("work-board-closed");
     expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(true);
@@ -719,7 +731,7 @@ describe("WorkBoardView labels and lanes (CORE-219)", () => {
     const { wrapper } = await render(375);
     const tabs = () => wrapper.findAll("[role='tab']");
     const selected = () => tabs().find((tab) => tab.attributes("aria-selected") === "true")!.text();
-    expect(tabs().map((tab) => tab.text())).toEqual(["Backlog 2", "Building 1"]);
+    expect(tabs().map((tab) => tab.text())).toEqual(["Backlog 2", "Building 1", "Done 1"]); // Done: folded tab, loads when picked (CORE-195)
     expect(selected()).toBe("Backlog 2");
     expect(has(wrapper, "work-card-CORE-1")).toBe(true);
     expect(has(wrapper, "work-card-CORE-3")).toBe(false);

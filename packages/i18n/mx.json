@@ -3390,6 +3390,7 @@
   "workBoard.outOfStep": "Desfasados · {count}",
   "workBoard.outOfStepHint": "Tickets en Needs Review sin nada fusionado o que ya están en prod",
   "workBoard.showClosed": "Mostrar cerrados",
+  "workBoard.expandColumn": "Abrir la columna {status}",
   "workBoard.git.none": "Sin fusionar",
   "workBoard.git.dev": "En dev",
   "workBoard.git.prod": "En prod",

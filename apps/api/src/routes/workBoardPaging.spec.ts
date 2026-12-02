@@ -78,6 +78,8 @@ describe("work board paging, filters and archive", () => {
     const open = await list("");
     expect(open.status).toBe(200);
     expect(open.body.items.map((i: Row) => i.status).sort()).toEqual(["approved", "building"]);
+    // The tickets stay out, the heading counts do not.
+    expect(open.body.counts).toMatchObject({ approved: 1, building: 1, done: 8, canceled: 2 });
     expect((await list("&closed=1")).body.items).toHaveLength(12);
     const done = await list("&status=done");
     expect(done.body.items).toHaveLength(8);

@@ -52,7 +52,7 @@
       <div
         v-if="sort === 'label' && lanes.length"
         class="work-board__lanes"
-        :class="{ 'work-board__lanes--compact': compact, 'work-board__lanes--closed': showClosed, 'work-board__lanes--canceled': canceledColumn }"
+        :class="{ 'work-board__lanes--compact': compact, 'work-board__lanes--closed': openClosed.includes('done'), 'work-board__lanes--canceled': canceledColumn && openClosed.includes('canceled') }"
         data-testid="work-board-lanes"
       >
         <section v-for="lane in lanes" :key="laneId(lane)" class="work-board__lane" :data-testid="`work-lane-${lane.label ?? 'none'}`">
@@ -73,7 +73,7 @@
             v-if="!isCollapsed(lane)"
             :items="lane.items"
             :layout="compact ? 'list' : 'columns'"
-            :closed="showClosed"
+            :expanded="openClosed"
             :canceled="canceledColumn"
             lane
             @open="openItem"
@@ -87,7 +87,7 @@
         v-else
         :items="onBoard"
         :layout="compact ? 'tabs' : 'columns'"
-        :closed="showClosed"
+        :expanded="openClosed"
         :canceled="canceledColumn"
         :totals="counts"
         :remaining="remaining"
@@ -96,6 +96,7 @@
         @drop="moveTo"
         @label="toggleLabel"
         @more="loadMore"
+        @expand="expandClosed"
       />
     </template>
 
@@ -217,8 +218,15 @@ const collapsed = ref<string[]>(prefs.collapsed);
 const openedPhone = ref<string[]>([]);
 /** Only Needs Review tickets git disagrees with (CORE-221). */
 const outOfStepOnly = ref(false);
-/** Done and Canceled load only when asked for (CORE-195). */
-const showClosed = ref(false);
+/** Done and Canceled show folded with their count; a closed column loads only once it is opened (CORE-195). */
+const openClosed = ref<WorkStatus[]>([]);
+const showClosed = computed({
+  get: () => CLOSED.every((status) => openClosed.value.includes(status)),
+  set: (value: boolean) => {
+    if (value) for (const status of CLOSED) void expandClosed(status);
+    else foldClosed();
+  },
+});
 const tokensOpen = ref(false);
 const labelsOpen = ref(false);
 /** Tokens that still work; null until the first answer (the key then shows no number). */
@@ -253,9 +261,9 @@ const teamOptions = computed(() => [
 const sessionCount = computed(() => items.value.filter((item) => item.labels.includes(SESSION_LABEL)).length);
 const outOfStepCount = computed(() => items.value.filter(outOfStep).length);
 const visible = computed(() => (outOfStepOnly.value ? items.value.filter(outOfStep) : items.value));
-const canceledColumn = computed(() => showClosed.value && (counts.value.canceled ?? 0) > 0);
-/** What the columns and lanes get: closed tickets only while "Show closed" is on. */
-const onBoard = computed(() => (showClosed.value ? visible.value : visible.value.filter((item) => !CLOSED.includes(item.status))));
+const canceledColumn = computed(() => (counts.value.canceled ?? 0) > 0);
+/** What the columns and lanes get: closed tickets only for the closed columns that are open. */
+const onBoard = computed(() => visible.value.filter((item) => !CLOSED.includes(item.status) || openClosed.value.includes(item.status)));
 /** Tickets still to fetch per closed status; 0 hides the "Show more" button. */
 const remaining = computed(() => {
   const out: Partial<Record<WorkStatus, number>> = {};
@@ -341,10 +349,9 @@ interface Board {
 
 type Fetcher = (query: WorkItemQuery) => Promise<WorkItemPage | null>;
 
-/** The open tickets, plus the first page of Done and Canceled while they are shown. Null when any page failed. */
-async function fetchBoard(fetcher: Fetcher, withClosed: boolean): Promise<Board | null> {
+/** The open tickets, plus the first page of each closed column that is open. Null when any page failed. */
+async function fetchBoard(fetcher: Fetcher, closed: readonly WorkStatus[]): Promise<Board | null> {
   const base = baseQuery();
-  const closed = withClosed ? CLOSED : [];
   const pages = await Promise.all([
     fetcher(base),
     ...closed.map((status) => fetcher({ ...base, statuses: [status], limit: PAGE })),
@@ -373,7 +380,7 @@ async function load(): Promise<void> {
     teams.value = await fetchWorkTeams();
     if (teams.value) {
       if (team.value !== ALL_TEAMS && !teams.value.some((tm) => tm.key === team.value)) team.value = ALL_TEAMS;
-      const board = await fetchBoard(fetchWorkItems, showClosed.value);
+      const board = await fetchBoard(fetchWorkItems, openClosed.value);
       if (board) apply(board);
       now.value = Date.now();
       void loadLabels();
@@ -391,7 +398,7 @@ async function load(): Promise<void> {
 async function reload(): Promise<void> {
   if (loading.value || loadFailure.value || !teams.value) return;
   const seq = ++loadSeq;
-  const board = await fetchBoard(refreshWorkItems, showClosed.value);
+  const board = await fetchBoard(refreshWorkItems, openClosed.value);
   if (board && seq === loadSeq) apply(board);
 }
 
@@ -401,7 +408,7 @@ async function refresh(): Promise<void> {
   if (loading.value || loadFailure.value || !teams.value) return;
   now.value = Date.now();
   const seq = loadSeq;
-  const fresh = await fetchBoard(refreshWorkItems, false);
+  const fresh = await fetchBoard(refreshWorkItems, []);
   if (!fresh || moving || seq !== loadSeq) return;
   // Only the open tickets are replaced; the closed pages already loaded stay.
   items.value = [...fresh.items, ...items.value.filter((item) => CLOSED.includes(item.status))];
@@ -410,9 +417,22 @@ async function refresh(): Promise<void> {
   counts.value = { ...next, ...fresh.counts };
 }
 
-async function loadMore(status: WorkStatus): Promise<void> {
-  const cursor = cursors.value[status];
-  if (!cursor) return;
+/** Opens a folded closed column and fetches its first page. */
+async function expandClosed(status: WorkStatus): Promise<void> {
+  if (openClosed.value.includes(status)) return;
+  openClosed.value = [...openClosed.value, status];
+  await loadMore(status, true);
+}
+
+function foldClosed(): void {
+  openClosed.value = [];
+  items.value = items.value.filter((item) => !CLOSED.includes(item.status));
+  cursors.value = {};
+}
+
+async function loadMore(status: WorkStatus, first = false): Promise<void> {
+  const cursor = first ? undefined : cursors.value[status];
+  if (!first && !cursor) return;
   const seq = loadSeq;
   const page = await refreshWorkItems({ ...baseQuery(), statuses: [status], limit: PAGE, cursor });
   if (!page || seq !== loadSeq) return;
@@ -426,7 +446,7 @@ async function loadMore(status: WorkStatus): Promise<void> {
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch([team, selectedLabels, sessionsOnly, assignee, showClosed], () => void reload());
+watch([team, selectedLabels, sessionsOnly, assignee], () => void reload());
 watch(query, () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => void reload(), SEARCH_DEBOUNCE_MS);

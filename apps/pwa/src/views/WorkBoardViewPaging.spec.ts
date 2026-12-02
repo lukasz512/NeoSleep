@@ -79,8 +79,14 @@ function serve(items: WorkItem[]): void {
       if (statuses) return statuses.includes(i.status);
       return params.get("closed") === "1" || !CLOSED.includes(i.status);
     });
+    // Counts cover every status of the filtered set, closed ones included, whatever is listed.
     const counts: Record<string, number> = {};
-    for (const i of wanted) counts[i.status] = (counts[i.status] ?? 0) + 1;
+    for (const i of items) {
+      if (params.get("team") && i.team_key !== params.get("team")) continue;
+      if (params.get("assignee") && i.assignee !== params.get("assignee")) continue;
+      if (q && !`${i.key} ${i.title}`.toLowerCase().includes(q)) continue;
+      counts[i.status] = (counts[i.status] ?? 0) + 1;
+    }
     const limit = Number(params.get("limit") ?? 0);
     const copy = (list: WorkItem[]) => list.map((i) => ({ ...i, labels: [...i.labels] }));
     if (!limit) return ok({ items: copy(wanted), next_cursor: null, counts });
@@ -118,17 +124,19 @@ async function render(search = ""): Promise<VueWrapper> {
 const doneCards = (w: VueWrapper) => w.get("[data-testid='work-column-done']").findAll("[data-testid^='work-card-CORE']").length;
 
 describe("board paging", () => {
-  it("@CORE-195 AC7 opens without closed tickets, Show closed loads 25 and Show more pages on, heading from counts", async () => {
+  it("@CORE-195 AC7 shows Done folded with its count, loads nothing closed on open, opens to 25 and Show more pages on", async () => {
     serve(Array.from({ length: 30 }, (_, i) => item(`CORE-${i + 1}`, { status: "done" })));
     const wrapper = await render();
-    expect(wrapper.find("[data-testid='work-column-done']").exists()).toBe(false);
+    // Visible but folded: the count is there, the cards are not.
+    expect(wrapper.get("[data-testid='work-column-done']").classes()).toContain("work-columns__column--folded");
+    expect(wrapper.get("[data-testid='work-column-done'] .work-columns__count").text()).toBe("30");
+    expect(doneCards(wrapper)).toBe(0);
     // Nothing closed was asked for on open.
     expect(listCalls().some((p) => /closed=1|status=[^&]*done/.test(p))).toBe(false);
 
-    await wrapper.get("[data-testid='work-board-view']").trigger("click");
+    await wrapper.get("[data-testid='work-column-done']").trigger("click");
     await flushPromises();
-    document.querySelector<HTMLElement>("[data-testid='work-board-closed']")!.click();
-    await flushPromises();
+    expect(wrapper.get("[data-testid='work-column-done']").classes()).not.toContain("work-columns__column--folded");
     expect(doneCards(wrapper)).toBe(25);
     expect(wrapper.get("[data-testid='work-column-done'] .work-columns__count").text()).toBe("30");
 

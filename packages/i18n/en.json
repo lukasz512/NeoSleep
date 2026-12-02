@@ -3390,6 +3390,7 @@
   "workBoard.outOfStep": "Out of step · {count}",
   "workBoard.outOfStepHint": "Needs Review tickets with nothing merged, or already on prod",
   "workBoard.showClosed": "Show closed",
+  "workBoard.expandColumn": "Open the {status} column",
   "workBoard.git.none": "Not merged",
   "workBoard.git.dev": "On dev",
   "workBoard.git.prod": "On prod",

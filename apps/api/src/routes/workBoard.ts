@@ -504,10 +504,14 @@ workBoardRouter.get(
     let statuses: WorkStatus[] | null = explicit
       ? explicit.split(",").map(statusValue)
       : null;
+    // The heading counts cover Done and Canceled even while their tickets are left out.
+    let countStatuses: WorkStatus[] = statuses ?? [...WORK_STATUSES];
     if (!statuses && req.query.closed !== "1")
       statuses = WORK_STATUSES.filter((s) => !WORK_CLOSED_STATUSES.includes(s));
-    if (actorOf(res).kind !== "human")
+    if (actorOf(res).kind !== "human") {
       statuses = (statuses ?? [...WORK_STATUSES]).filter((s) => s !== "triage");
+      countStatuses = countStatuses.filter((s) => s !== "triage");
+    }
 
     let limit: number | null = null;
     if (req.query.limit !== undefined) {
@@ -527,6 +531,7 @@ workBoardRouter.get(
     const page = await listWorkItems({
       team,
       statuses,
+      countStatuses,
       labels: (queryText(req.query.label) ?? "")
         .split(",")
         .map((l) => l.trim())

@@ -3390,6 +3390,7 @@
   "workBoard.outOfStep": "Coś nie gra · {count}",
   "workBoard.outOfStepHint": "Zadania w Needs Review bez żadnego merge'a albo już na prodzie",
   "workBoard.showClosed": "Pokaż zamknięte",
+  "workBoard.expandColumn": "Otwórz kolumnę {status}",
   "workBoard.git.none": "Niezmergowane",
   "workBoard.git.dev": "Na dev",
   "workBoard.git.prod": "Na prod",

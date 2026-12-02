@@ -299,6 +299,8 @@ export const WORK_CLOSED_STATUSES: readonly WorkStatus[] = ["done", "canceled"];
 export interface WorkItemFilter {
   team?: string | null;
   statuses?: readonly WorkStatus[] | null;
+  /** Statuses `counts` covers when wider than `statuses` (Done's heading count without its tickets, CORE-195). */
+  countStatuses?: readonly WorkStatus[] | null;
   /** Every label must be on the ticket (any case). */
   labels?: readonly string[];
   assignee?: string | null;
@@ -367,7 +369,7 @@ export async function listWorkItems(
   const counts: Partial<Record<WorkStatus, number>> = {};
   const countRows = await getDb().query<{ status: WorkStatus; n: string }>(
     `SELECT status, count(*) AS n FROM platform.work_item WHERE ${where} GROUP BY status`,
-    base,
+    [base[0], filter.countStatuses ?? filter.statuses ?? null, ...base.slice(2)],
   );
   for (const r of countRows.rows) counts[r.status] = Number(r.n);
 

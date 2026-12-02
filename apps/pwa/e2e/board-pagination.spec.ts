@@ -15,7 +15,7 @@ async function login(page: Page): Promise<string> {
   return token;
 }
 
-test("@CORE-195 AC9 closed tickets stay off the board until asked for, 25 at a time", async ({ page }) => {
+test("@CORE-195 AC9 closed columns are folded with their count, load only when opened, 25 at a time", async ({ page }) => {
   const headers = { Authorization: `Bearer ${await login(page)}` };
   // A label of its own keeps the count exact however many tickets other specs left on the board.
   const label = `pg${Date.now().toString(36)}`;
@@ -34,12 +34,15 @@ test("@CORE-195 AC9 closed tickets stay off the board until asked for, 25 at a t
 
   await page.goto(`/platform/board?labels=${label}`);
   const cards = page.getByTestId("work-column-canceled").locator("article");
-  // The open columns are there, the closed one is not.
+  // The closed column is visible but folded: its count shows, no ticket was fetched.
   await expect(page.getByTestId("work-column-backlog")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId("work-column-canceled")).toHaveCount(0);
+  const column = page.getByTestId("work-column-canceled");
+  await expect(column).toBeVisible();
+  await expect(column).toHaveClass(/work-columns__column--folded/);
+  await expect(column.locator(".work-columns__count")).toHaveText("30");
+  await expect(cards).toHaveCount(0);
 
-  await page.getByTestId("work-board-view").click();
-  await page.getByTestId("work-board-closed").click();
+  await column.click();
   await expect(cards).toHaveCount(25);
 
   await page.getByTestId("work-column-canceled").getByTestId("work-board-more").click();
