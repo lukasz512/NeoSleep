@@ -26,7 +26,7 @@ const FEATURED_RESOURCES: FeaturedResource[] = [
     subtitleKey: "user.resources.featured.protocol.subtitle",
     file: { source: "static", url: "files/protocolo-atencion-neosleep.pdf" },
     cover: { source: "static", url: "files/protocolo-atencion-neosleep.cover.jpg" },
-    slides: 24,
+    slides: 29,
     language: "es",
   },
   {
