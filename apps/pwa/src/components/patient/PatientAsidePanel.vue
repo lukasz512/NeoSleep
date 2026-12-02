@@ -173,7 +173,7 @@ import { usePermissions } from "../../composables/usePermissions";
 
 const RECENT_NOTES = 1;
 /** Rows the documents card shows before "See all" — what fits a 720px-tall window with the rest of the panel. */
-const DOC_ROWS = 6;
+const DOC_ROWS = 5;
 
 const props = defineProps<{
   patient: {
