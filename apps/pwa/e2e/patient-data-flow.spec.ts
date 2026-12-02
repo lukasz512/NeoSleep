@@ -48,7 +48,9 @@ test("@CORE-181 AC1 a visit booked on the patient card shows on the card at once
 
     // The calendar holds the same visit.
     await page.goto(`/calendar?appointment=${appointment.id}`);
-    await expect(page.getByTestId("appointment-status")).toBeVisible();
+    // First visit to /calendar in this run: the dev server compiles the grid components on demand,
+    // which on a CI runner takes longer than the default 5 s (the booking itself had succeeded).
+    await expect(page.getByTestId("appointment-status")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("dialog")).toContainText("Eva E2E Doctor");
     await expect(page.getByRole("dialog")).toContainText("Pablo");
   } finally {
