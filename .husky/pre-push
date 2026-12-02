@@ -32,6 +32,13 @@ done
 
 AFFECTED_DIRS="$(printf '%s\n' "$ALL_CHANGED" | "$REPO_ROOT/infrastructure/scripts/affected-workspaces.sh")"
 
+# CORE-182: the branch's ticket story has a tagged test for every acceptance criterion
+# (and a real-backend e2e for a UI change). Same check as CI; takes well under a second.
+if ! node "$REPO_ROOT/infrastructure/scripts/story-coverage.mjs" --branch "$(git rev-parse --abbrev-ref HEAD)" --changed-from origin/dev; then
+  echo "pre-push: acceptance criteria without a test (above) — write the tests, tag them \"@<TICKET> ACn\", then push." >&2
+  exit 1
+fi
+
 if [ -z "$AFFECTED_DIRS" ]; then
   exit 0
 fi
@@ -49,6 +56,12 @@ EOF
 # shellcheck disable=SC2086
 if ! pnpm $FILTER_ARGS test; then
   echo "pre-push: tests failed — fix the failures above, or push with --no-verify if you really must skip this." >&2
+  exit 1
+fi
+
+# CORE-175: depcruise moved here from the Stop gate (it ran after every Claude reply).
+if ! pnpm depcruise; then
+  echo "pre-push: dependency rules broken (pnpm depcruise) — fix the imports above before pushing." >&2
   exit 1
 fi
 

@@ -11,12 +11,17 @@ import {
 } from "../queries/patientChecklist.js";
 import { AuditHealthDataReadCommand } from "./healthDataReadAudit.js";
 import { GetCurrentDocumentContentQuery } from "../queries/documentContent.js";
+import { INFORMED_CONSENT_KEY } from "../db/informedConsentState.js";
 import { renderDocumentHtml, renderDocumentFooterHtml, getDocumentRefCode, documentT, DOCUMENT_MANIFEST } from "@neo/documents";
 import { renderHtmlToPdf, type ChoiceField } from "../services/documentRenderer.js";
 import { formatFormDate, formatFormDateTime } from "../utils/formDate.js";
-import { uploadPartnerDocument, deletePartnerDocument, getPartnerDocumentSignedUrl } from "../services/partnerDocuments.js";
-import { NotFoundError, ValidationError } from "../errors.js";
+import { uploadPartnerDocument, deletePartnerDocument, downloadPartnerDocument, getPartnerDocumentSignedUrl } from "../services/partnerDocuments.js";
+import { listConsentsForEntity } from "../db/consent.js";
+import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
+import { isSignatureDataUrl } from "../utils/signatureDataUrl.js";
+import { signaturePngFromPdf } from "../utils/pdfSignatureImage.js";
 import { MEDICAL_HISTORY_QUESTIONS, ORAL_EXAM_QUESTIONS, STOP_QUESTIONS, BANG_QUESTIONS, TMJ_FINDINGS } from "./clinicalRecordFields.js";
+import { historiaClinicaPrintFields, formatMeasure } from "./historiaClinicaPrint.js";
 
 /**
  * COMMANDS — the patient Estudios checklist (NEO-36 part 2, ADR-024):
@@ -50,12 +55,6 @@ function stopBangZones(locale: string, score: number | null): ChoiceField {
 function patientStamp(locale: string, source: string | undefined, answeredAt: Date | undefined): string {
   if (source !== "patient" || !answeredAt) return "";
   return documentT(locale, "documents.common.patientStamp", { date: formatFormDateTime(answeredAt, locale) });
-}
-
-/** A measurement as printed on the form: one decimal, dropped when whole, decimal comma except for English. */
-function formatMeasure(value: number, locale: string): string {
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  return locale === "en" ? text : text.replace(".", ",");
 }
 
 /** What the specialist measured for B and N, printed under those two questions (migration 034). Empty when answered as a plain yes/no. */
@@ -99,6 +98,26 @@ export type PrintResult =
   /** An already stored document (a consent the patient signed) — a short-lived signed URL to it. */
   | { kind: "stored"; url: string };
 
+/**
+ * The drawn signature of a consent signed through the patient link, as a PNG data URL: the one stored on its own
+ * (consent.metadata.signature_path, NEO-252), or else the one inside the signed PDF (signed before NEO-252, NEO-255 D2).
+ * Null when there is none or storage can't serve it: the print then keeps the stamp alone.
+ */
+async function consentSignatureDataUrl(ctx: TenantContext, patientId: string, consentId: string): Promise<string | null> {
+  const consent = (await listConsentsForEntity(ctx.client, "patient", patientId)).find((c) => c.id === consentId);
+  const path = consent?.metadata?.signature_path;
+  const attachmentId = consent?.metadata?.file_attachment_id;
+  try {
+    if (typeof path === "string") return `data:image/png;base64,${Buffer.from(await downloadPartnerDocument(path)).toString("base64")}`;
+    if (typeof attachmentId !== "string") return null;
+    const file = await getFileAttachmentById(ctx.client, attachmentId);
+    return file?.path ? signaturePngFromPdf(await downloadPartnerDocument(file.path)) : null;
+  } catch (err) {
+    console.error(`[patientChecklist] could not load the signature of consent ${consentId}:`, err);
+    return null;
+  }
+}
+
 function recordOf<T>(item: ChecklistItem, recordId: string | undefined): T | null {
   const entries = item.history.filter((h) => h.type === "record" && h.record);
   const entry = recordId ? entries.find((h) => h.id === recordId) : entries[0];
@@ -106,12 +125,32 @@ function recordOf<T>(item: ChecklistItem, recordId: string | undefined): T | nul
   return (entry?.record as T | undefined) ?? null;
 }
 
+export interface PrintOptions {
+  recordId?: string;
+  /**
+   * NEO-255 D1: the doctor's signature, drawn in the print dialog (a PNG data URL), for the
+   * Historia clínica only. Used for this one PDF, never stored; the signing is audit-logged.
+   */
+  doctorSignature?: unknown;
+  /**
+   * NEO-260: what the print dialog picked for the Historia clínica. The Consentimiento informado
+   * exists once: its page is in the HC PDF only when picked, and a consent already signed prints
+   * marked as a copy (the signed original stays in the patient's documents).
+   */
+  include?: { consent?: boolean };
+}
+
 export async function PrintChecklistItemCommand(
   ctx: TenantContext,
   patientId: string,
   key: string,
-  recordId?: string
+  { recordId, doctorSignature, include }: PrintOptions = {}
 ): Promise<PrintResult> {
+  if (doctorSignature != null) {
+    if (key !== "historiaEndo") throw new ValidationError(`"${key}" has no doctor signature`);
+    if (ctx.user.role !== "doctor") throw new ForbiddenError("Only a doctor can sign the Historia clínica");
+    if (!isSignatureDataUrl(doctorSignature)) throw new ValidationError("A drawn signature (PNG) is required");
+  }
   const checklist = await GetPatientChecklistQuery(ctx, patientId); // territory-checked
   const item = checklist.items.find((i) => i.key === key);
   if (!item) throw new NotFoundError("Checklist item", key);
@@ -130,6 +169,8 @@ export async function PrintChecklistItemCommand(
   let date = new Date();
   const fields: Record<string, string> = {};
   const choices: Record<string, ChoiceField> = {};
+  const states: Record<string, string> = {};
+  const images: Record<string, string> = {};
 
   if (key === "medicalHistory" || key === "historiaEndo") {
     const history =
@@ -159,10 +200,49 @@ export async function PrintChecklistItemCommand(
     if (key === "tmjExam" && exam) date = exam.created_at;
   }
   if (key === "historiaEndo") {
-    // The Historia clínica carries the latest STOP-Bang result next to the other sections (NEO-231 D2).
-    const screening = recordOf<StopBangRecord>(checklist.items.find((i) => i.key === "stopBang") ?? item, undefined);
+    // The Historia clínica carries the latest STOP-Bang result next to the other sections (NEO-231 D2),
+    // drawn as its summary tiles, skull and STOP-Bang table (v2, 2026-10-05).
+    const latest = <T>(itemKey: string): T | null => {
+      const source = checklist.items.find((i) => i.key === itemKey);
+      return source ? recordOf<T>(source, undefined) : null;
+    };
+    const screening = latest<StopBangRecord>("stopBang");
     fields.score = screening?.score == null ? "" : String(screening.score);
-    choices.score_zone = stopBangZones(locale, screening?.score ?? null);
+    Object.assign(fields, measurementDetails(locale, screening));
+    const print = historiaClinicaPrintFields(locale, {
+      patientPhone: pdfContext.patient_phone,
+      patientEmail: pdfContext.patient_email,
+      birthDate: pdfContext.patient_birth_date,
+      gender: pdfContext.patient_gender,
+      today: date,
+      history: latest<MedicalHistoryRecord>("medicalHistory"),
+      oral: latest<OralExamRecord>("oralExam"),
+      tmj: latest<TmjExamRecord>("tmjExam"),
+      screening,
+    });
+    // NEO-249 D2: a consent already signed electronically prints as a dated stamp, not an empty line.
+    const signedConsent = checklist.items.find((i) => i.key === INFORMED_CONSENT_KEY)?.history.find((h) => h.type === "consent");
+    fields.consent_stamp = signedConsent
+      ? documentT(locale, "documents.historiaEndo.consentSignedStamp", { date: formatFormDate(signedConsent.created_at, locale) })
+      : "";
+    if (include?.consent === true) states.consent_page = signedConsent ? "copy" : "on";
+    // NEO-252: and the patient's drawn signature above it (stored on its own, or recovered from the signed PDF: NEO-255 D2).
+    if (signedConsent) {
+      const signature = await consentSignatureDataUrl(ctx, patientId, signedConsent.id);
+      if (signature) images.firma_paciente = signature;
+    }
+    // NEO-255 D1: the doctor's panels carry who signed; without a drawn signature they keep the patient's doctor and a blank line.
+    fields.nombre_medico_firma = pdfContext.practitioner_name ?? "";
+    fields.doctor_stamp = "";
+    if (isSignatureDataUrl(doctorSignature)) {
+      const signer = ctx.user.name?.trim() || ctx.user.email;
+      images.firma_doctor = doctorSignature;
+      fields.nombre_medico_firma = signer;
+      fields.doctor_stamp = documentT(locale, "documents.historiaEndo.doctorSignedStamp", { name: signer, date: formatFormDate(new Date(), locale) });
+    }
+    Object.assign(fields, print.fields);
+    Object.assign(choices, print.choices);
+    Object.assign(states, print.states);
   }
   if (key === "stopBang") {
     const screening = recordOf<StopBangRecord>(item, recordId);
@@ -183,9 +263,11 @@ export async function PrintChecklistItemCommand(
   } catch (err) {
     if (!(err instanceof NotFoundError)) throw err;
   }
+  // The Historia clínica carries the full Consentimiento informado as its last page, for every patient (NEO-249).
+  const slots = key === "historiaEndo" ? { informedConsent: (await GetCurrentDocumentContentQuery(INFORMED_CONSENT_KEY, locale)).content_html } : undefined;
   let html: string;
   try {
-    html = renderDocumentHtml(key, locale, content);
+    html = renderDocumentHtml(key, locale, content, slots);
   } catch {
     html = renderDocumentHtml(key, locale); // content exists but this template has no slot for it
   }
@@ -204,6 +286,8 @@ export async function PrintChecklistItemCommand(
       ...fields,
     },
     choiceFields: choices,
+    stateFields: states,
+    dataImages: images,
   });
 
   await insertAuditLog(ctx.client, {
@@ -211,7 +295,12 @@ export async function PrintChecklistItemCommand(
     action: "read",
     entity_type: "ChecklistItemPrint",
     entity_id: patientId,
-    entity_after: { item: key, record_id: recordId ?? null },
+    entity_after: {
+      item: key,
+      record_id: recordId ?? null,
+      ...(images.firma_doctor ? { doctor_signed: true } : {}),
+      ...(key === "historiaEndo" ? { include: { consent: include?.consent === true } } : {}),
+    },
     request_id: ctx.requestId,
   });
 

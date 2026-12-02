@@ -1,11 +1,12 @@
 import { Router, type Router as RouterType, type Request, type Response } from "express";
 import { asyncHandler } from "../middleware/errorHandler.js";
-import { inviteAcceptLimiter, invitePreviewLimiter } from "../middleware/rateLimiter.js";
+import { inviteAcceptLimiter, invitePreviewLimiter, signatureHandoffLimiter } from "../middleware/rateLimiter.js";
 import { withTenant, tenantSlugFromHost, insertAuditLog } from "../db.js";
 import {
   ValidateInviteTokenQuery,
   AcceptPractitionerInviteCommand,
   GetPartnerDocumentPreviewQuery,
+  StartPartnerSignHandoffCommand,
 } from "../commands/invitePractitioner.js";
 import { sendSignedDocumentsEmail } from "../mailer.js";
 import { resolveFrontendOrigin } from "../utils/frontendOrigin.js";
@@ -63,12 +64,34 @@ inviteRouter.get(
   })
 );
 
-// ---------------------------------------------------------------------------
-// POST /api/v1/invite/accept — set password, confirm details, sign + acknowledge
-// ---------------------------------------------------------------------------
 function str(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
+
+// ---------------------------------------------------------------------------
+// POST /api/v1/invite/sign-handoff — the QR next to the agreement's signature
+// pad (CORE-166). The phone and the pickup use the shared public routes
+// (/public/signature-handoff/*, routes/public.ts, CORE-172).
+// ---------------------------------------------------------------------------
+inviteRouter.post(
+  "/invite/sign-handoff",
+  signatureHandoffLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const slug = tenantSlugFromHost(req.hostname);
+    const started = await withTenant(slug, (client) => StartPartnerSignHandoffCommand(client, str(body.token)));
+    if (!started) {
+      res.status(404).json({ error: "Invalid or expired invitation link." });
+      return;
+    }
+    res.set("Cache-Control", "no-store");
+    res.json(started);
+  })
+);
+
+// ---------------------------------------------------------------------------
+// POST /api/v1/invite/accept — set password, confirm details, sign + acknowledge
+// ---------------------------------------------------------------------------
 
 inviteRouter.post(
   "/invite/accept",
@@ -84,6 +107,10 @@ inviteRouter.post(
         {
           token: str(body.token),
           password: str(body.password),
+          firstName: str(body.firstName),
+          lastName: str(body.lastName),
+          email: str(body.email),
+          phone: str(body.phone),
           clinicName: str(body.clinicName),
           clinicEmail: str(body.clinicEmail),
           clinicPhone: str(body.clinicPhone),

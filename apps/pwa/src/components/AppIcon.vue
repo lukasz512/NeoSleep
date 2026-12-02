@@ -340,6 +340,38 @@ const ICONS = {
             <path d="M3 8v8l9 5 9-5V8" />
             <line x1="12" y1="13" x2="12" y2="21" />`,
   },
+  "nav-issues": {
+    strokeWidth: 2,
+    paths: `<path d="M4 21V4" />
+            <path d="M4 4h12l-2 4 2 4H4" />`,
+  },
+  // Three kanban columns of different heights — the platform work board (CORE-177).
+  "nav-work-board": {
+    strokeWidth: 2,
+    paths: `<rect x="3" y="3" width="5" height="14" rx="1" />
+            <rect x="10" y="3" width="5" height="9" rx="1" />
+            <rect x="17" y="3" width="4" height="18" rx="1" />`,
+  },
+  // Speech bubble with a spark — NeoSleep AI (CORE-274).
+  "nav-ai": {
+    strokeWidth: 2,
+    paths: `<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+            <path d="M12 8v6" />
+            <path d="M9 11h6" />`,
+  },
+  // Speech bubble with an exclamation mark — "report a problem / feedback" in the account menu.
+  // The bubble is a circle around the viewBox centre (12, 12) with its tail at the lower left,
+  // so the "!" sits in its middle (CORE-158).
+  "feedback": {
+    strokeWidth: 2,
+    paths: `<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />`,
+  },
+  "paperclip": {
+    strokeWidth: 2,
+    paths: `<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" />`,
+  },
   "nav-territories": {
     strokeWidth: 2,
     paths: `<path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" />
@@ -650,6 +682,12 @@ const ICONS = {
     strokeWidth: 1.75,
     paths: `<path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" />
             <circle cx="12" cy="10" r="2.5" />`,
+  },
+  /** CORE-161: pins the calendar's day list to the side. */
+  "pin": {
+    strokeWidth: 1.75,
+    paths: `<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6z" />
+            <path d="M12 15v6" />`,
   },
   "at": {
     strokeWidth: 1.75,

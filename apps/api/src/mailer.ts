@@ -12,6 +12,8 @@ import {
   type EmailIconName,
 } from "@neo/email";
 import { maskEmail } from "./utils/maskEmail.js";
+import { utcOffsetLabel } from "./utils/timezones.js";
+import { patientEmailLocale } from "./utils/patientEmailLocale.js";
 import { AppError } from "./errors.js";
 import { RESEND_API_KEY, RESEND_FROM_EMAIL, RESEND_NOTIFY_TO, PARTNER_DOCS_CC_EMAIL, RESEND_WEBHOOK_SECRET } from "./env.js";
 
@@ -36,12 +38,13 @@ export interface EmailSender {
   email: string;
 }
 
-/** Active-market region -> email locale (see CLAUDE.md's active markets). Falls back to English elsewhere. */
-export function localeForRegion(region: string | null | undefined): string {
-  const normalized = (region ?? "").trim().toUpperCase();
-  if (normalized === "PL") return "pl";
-  if (normalized === "MX") return "mx";
-  return "en";
+/**
+ * Email language for any recipient (CORE-259): an explicit pl/es language wins, otherwise the
+ * recipient's region (identities.language defaults to 'en', so 'en' alone never beats a PL/MX region),
+ * otherwise English. Always resolve from the RECIPIENT, never from a third party such as the patient.
+ */
+export function emailLocale(recipient: EmailRecipient): string {
+  return patientEmailLocale(recipient.language ?? null, recipient.region ?? null);
 }
 
 /** Intl.DateTimeFormat locale for each supported email language — used to format the demo-booking meeting time. */
@@ -133,7 +136,7 @@ export async function sendContactEmail(subject: string, rows: [string, string][]
   }
 
   const tableRows = rows
-    .map(([label, value]) => `<tr><td style="padding:4px 12px 4px 0;font-weight:600;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`)
+    .map(([label, value]) => `<tr><td style="padding:4px 12px 4px 0;font-weight:600;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td><td style="padding:4px 0;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(value)}</td></tr>`)
     .join("");
 
   // Internal notification (always to the fixed RESEND_NOTIFY_TO admin inbox), so this stays
@@ -161,8 +164,8 @@ export async function sendContactEmail(subject: string, rows: [string, string][]
   });
 }
 
-export async function sendPasswordResetEmail(to: string, resetLink: string, recipient: EmailRecipient): Promise<void> {
-  const locale = recipient.language;
+export async function sendPasswordResetEmail(to: string, resetLink: string, recipient: EmailRecipient, tags?: EmailTags): Promise<string | null> {
+  const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
 
   const bodyHtml = `
@@ -184,11 +187,124 @@ export async function sendPasswordResetEmail(to: string, resetLink: string, reci
     socials,
   });
 
-  await sendEmail("password reset email", {
+  return sendEmail("password reset email", {
     to,
     subject: emailT(locale, "email.passwordReset.subject"),
     html,
     attachments: getEmailAttachments(socials),
+    ...(tags ? { tags } : {}),
+  });
+}
+
+export interface AccountCreatedContext {
+  /** Who created the account (shown as "<inviter> created ..."). */
+  inviterName: string;
+  tenantName: string;
+}
+
+/**
+ * Welcome email for a staff account an admin/manager just created (CORE-199): a
+ * set-password link (reuses the password-reset token flow, 7-day expiry) plus a
+ * note that Google sign-in works too. Locale: the user's language, else their region's.
+ * Returns the Resend message id, or null when Resend isn't configured (nothing sent).
+ */
+export async function sendAccountCreatedEmail(
+  to: string,
+  setPasswordLink: string,
+  recipient: EmailRecipient,
+  context: AccountCreatedContext,
+  tags?: EmailTags
+): Promise<string | null> {
+  const locale = emailLocale(recipient);
+  const greetingName = formatGreetingName(recipient, to);
+  const params = { inviter: context.inviterName, tenant: context.tenantName };
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.accountCreated.title", params))}</h1>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.greeting", { name: greetingName }))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.accountCreated.body", params))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.accountCreated.google"))}</p>
+    <p style="margin:0;font-size:13px;color:#7a827e;">${escapeHtml(emailT(locale, "email.accountCreated.expiry"))}</p>`;
+
+  const socials = getSocialsForRegion(recipient.region);
+  const html = renderEmailLayout({
+    preheader: emailT(locale, "email.accountCreated.title", params),
+    bodyHtml,
+    cta: { text: emailT(locale, "email.accountCreated.cta"), href: setPasswordLink },
+    footerTagline: emailT(locale, "email.footer.tagline"),
+    footerCities: emailT(locale, "email.footer.cities"),
+    footerCopyright: emailT(locale, "email.footer.copyright", { year: String(new Date().getFullYear()) }),
+    supportLeadIn: emailT(locale, "email.footer.support"),
+    socials,
+  });
+
+  return sendEmail("account created email", {
+    to,
+    subject: emailT(locale, "email.accountCreated.subject", params),
+    html,
+    attachments: getEmailAttachments(socials),
+    ...(tags ? { tags } : {}),
+  });
+}
+
+/** Trackable reports: which reporter email — the receipt, or the closing one (D3). */
+export type ProblemReportEmailKind = "received" | "resolved" | "dismissed";
+
+export interface ProblemReportEmail {
+  kind: ProblemReportEmailKind;
+  number: number | string;
+  /** The ticket it was filed under (e.g. CORE-123), when an admin linked one. */
+  trackerRef: string | null;
+  /** The admin's PHI-free reply to the reporter; never the internal admin note. */
+  reply: string | null;
+  /** "My reports", opened on this report. */
+  link: string;
+}
+
+/**
+ * Trackable reports: the email the reporter gets when a report arrives and
+ * when it is resolved or won't be fixed. Never carries the report's own text
+ * (it may hold patient data): only its number, the linked ticket and the
+ * admin's reply. Pure, so the copy is testable without Resend.
+ */
+export function buildProblemReportEmail(to: string, recipient: EmailRecipient, report: ProblemReportEmail): { subject: string; html: string } {
+  const locale = emailLocale(recipient);
+  const t = (key: string, params?: Record<string, string>) => emailT(locale, `email.problemReport.${report.kind}.${key}`, params);
+  const number = String(report.number);
+  const muted = (text: string) => `<p style="margin:0 0 16px;font-size:13px;color:#7a827e;">${escapeHtml(text)}</p>`;
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(t("title", { number }))}</h1>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.greeting", { name: formatGreetingName(recipient, to) }))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(t("body", { number }))}</p>${
+    report.trackerRef ? `
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.problemReport.ticket", { ticket: report.trackerRef }))}</p>` : ""}${
+    report.reply ? `
+    <p style="margin:0 0 4px;font-weight:bold;">${escapeHtml(emailT(locale, "email.problemReport.replyLabel"))}</p>
+    <p style="margin:0 0 16px;white-space:pre-line;">${escapeHtml(report.reply)}</p>` : ""}
+    ${muted(emailT(locale, "email.problemReport.track"))}`;
+
+  const socials = getSocialsForRegion(recipient.region);
+  const html = renderEmailLayout({
+    preheader: t("title", { number }),
+    bodyHtml,
+    cta: { text: emailT(locale, "email.problemReport.cta"), href: report.link },
+    footerTagline: emailT(locale, "email.footer.tagline"),
+    footerCities: emailT(locale, "email.footer.cities"),
+    footerCopyright: emailT(locale, "email.footer.copyright", { year: String(new Date().getFullYear()) }),
+    supportLeadIn: emailT(locale, "email.footer.support"),
+    socials,
+  });
+  return { subject: t("subject", { number }), html };
+}
+
+export async function sendProblemReportEmail(to: string, recipient: EmailRecipient, report: ProblemReportEmail): Promise<void> {
+  const { subject, html } = buildProblemReportEmail(to, recipient, report);
+  await sendEmail(`problem report ${report.kind} email`, {
+    to,
+    subject,
+    html,
+    attachments: getEmailAttachments(getSocialsForRegion(recipient.region)),
   });
 }
 
@@ -207,7 +323,7 @@ export async function sendQuestionnaireLinkEmail(
   tags?: EmailTags,
   validDays?: number
 ): Promise<string | null> {
-  const locale = recipient.language;
+  const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
   const clinicName = clinic.name ?? emailT(locale, "email.questionnaireLink.yourClinic");
 
@@ -244,6 +360,52 @@ export async function sendQuestionnaireLinkEmail(
   return id;
 }
 
+/**
+ * NEO-258 D1: a link to the patient's signed Historia clínica, valid `validDays`, never the PDF itself — an inbox keeps an
+ * attachment forever. Like the questionnaire link, the email names nothing clinical; replies go to the clinic.
+ */
+export async function sendDocumentLinkEmail(
+  to: string,
+  link: string,
+  recipient: EmailRecipient,
+  clinic: { name: string | null; email: string | null },
+  validDays: number,
+  tags?: EmailTags
+): Promise<string | null> {
+  const locale = emailLocale(recipient);
+  const greetingName = formatGreetingName(recipient, to);
+  const clinicName = clinic.name ?? emailT(locale, "email.questionnaireLink.yourClinic");
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.documentLink.title"))}</h1>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.greeting", { name: greetingName }))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.documentLink.body", { clinic: clinicName }))}</p>
+    <p style="margin:0 0 16px;font-size:13px;color:#7a827e;">${escapeHtml(emailT(locale, "email.documentLink.expiryDays", { days: String(validDays) }))}</p>
+    <p style="margin:0;font-size:13px;color:#7a827e;">${escapeHtml(emailT(locale, "email.signedCopy.ignore"))}</p>`;
+
+  const socials = getSocialsForRegion(recipient.region);
+  const html = renderEmailLayout({
+    preheader: emailT(locale, "email.documentLink.title"),
+    bodyHtml,
+    cta: { text: emailT(locale, "email.documentLink.cta"), href: link },
+    footerTagline: emailT(locale, "email.footer.tagline"),
+    footerCities: emailT(locale, "email.footer.cities"),
+    footerCopyright: emailT(locale, "email.footer.copyright", { year: String(new Date().getFullYear()) }),
+    supportLeadIn: emailT(locale, "email.footer.support"),
+    socials,
+  });
+
+  return sendEmail("document link email", {
+    to,
+    subject: emailT(locale, "email.documentLink.subject", { clinic: clinicName }),
+    html,
+    attachments: getEmailAttachments(socials),
+    ...(clinic.email ? { replyTo: clinic.email } : {}),
+    fromName: clinicFromName(clinic.name),
+    ...(tags ? { tags } : {}),
+  });
+}
+
 export interface LeadOfferLinks {
   /** Plain link to the marketing page — no prefill, just "learn more". */
   offerLink: string;
@@ -257,7 +419,7 @@ export async function sendLeadOfferEmail(
   recipient: EmailRecipient,
   sender: EmailSender
 ): Promise<void> {
-  const locale = recipient.language;
+  const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
 
   const bodyHtml = `
@@ -296,7 +458,7 @@ export interface DemoBookingMeeting {
 }
 
 export async function sendDemoBookingConfirmationEmail(to: string, meeting: DemoBookingMeeting, recipient: EmailRecipient): Promise<void> {
-  const locale = recipient.language;
+  const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
   const intlLocale = INTL_LOCALE[locale ?? "en"] ?? INTL_LOCALE.en;
   const formattedDateTime = `${new Intl.DateTimeFormat(intlLocale, {
@@ -335,18 +497,30 @@ export async function sendDemoBookingConfirmationEmail(to: string, meeting: Demo
   });
 }
 
+/**
+ * Partner emails (invite, signed documents) open with a formal address line ("Dr First Last,"),
+ * never the casual "Hi …," greeting and never the bare email address. Every partner is a doctor,
+ * so a missing salutation on the record falls back to the locale's "Dr" rather than dropping it.
+ */
+function formatPartnerAddress(recipient: EmailRecipient, to: string): string {
+  const locale = emailLocale(recipient);
+  const hasName = !!(recipient.firstName?.trim() || recipient.lastName?.trim());
+  const title = recipient.title?.trim() || (hasName ? emailT(locale, "email.partner.defaultTitle") : null);
+  return emailT(locale, "email.partner.address", { name: formatGreetingName({ ...recipient, title }, to) });
+}
+
 export async function sendPartnerInviteEmail(
   to: string,
   registerLink: string,
   recipient: EmailRecipient,
-  sender: EmailSender
-): Promise<void> {
-  const locale = recipient.language;
-  const greetingName = formatGreetingName(recipient, to);
+  sender: EmailSender,
+  tags?: EmailTags
+): Promise<string | null> {
+  const locale = emailLocale(recipient);
 
   const bodyHtml = `
     <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.partnerInvite.title"))}</h1>
-    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.greeting", { name: greetingName }))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(formatPartnerAddress(recipient, to))}</p>
     <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.partnerInvite.body"))}</p>
     <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.partnerInvite.deviceNote"))}</p>
     <p style="margin:0 0 16px;font-size:13px;color:#7a827e;">${escapeHtml(emailT(locale, "email.partnerInvite.expiry"))}</p>`;
@@ -363,12 +537,13 @@ export async function sendPartnerInviteEmail(
     socials,
   });
 
-  await sendEmail("partner invite email", {
+  return sendEmail("partner invite email", {
     to,
     subject: emailT(locale, "email.partnerInvite.subject"),
     html,
     attachments: getEmailAttachments(socials),
     replyTo: sender.email,
+    ...(tags ? { tags } : {}),
   });
 }
 
@@ -378,8 +553,8 @@ export async function sendPartnerInviteEmail(
  * actual set-password/register invite (sendPartnerInviteEmail) is deferred
  * to ActivatePractitionerCommand, once training/capacitation is finished.
  */
-export async function sendPartnerJoinThankYouEmail(to: string, recipient: EmailRecipient, sender: EmailSender): Promise<void> {
-  const locale = recipient.language;
+export async function sendPartnerJoinThankYouEmail(to: string, recipient: EmailRecipient, sender: EmailSender, tags?: EmailTags): Promise<string | null> {
+  const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
 
   const bodyHtml = `
@@ -398,12 +573,13 @@ export async function sendPartnerJoinThankYouEmail(to: string, recipient: EmailR
     socials,
   });
 
-  await sendEmail("partner join thank-you email", {
+  return sendEmail("partner join thank-you email", {
     to,
     subject: emailT(locale, "email.partnerJoinThankYou.subject"),
     html,
     attachments: getEmailAttachments(socials),
     replyTo: sender.email,
+    ...(tags ? { tags } : {}),
   });
 }
 
@@ -422,7 +598,7 @@ export async function sendPatientSignedCopyEmail(
   signedOn: string,
   tags?: EmailTags
 ): Promise<string | null> {
-  const locale = recipient.language;
+  const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
   const clinicName = clinic.name ?? emailT(locale, "email.questionnaireLink.yourClinic");
 
@@ -501,6 +677,24 @@ export function formatAppointmentWhen(startAt: string, endAt: string, timezone: 
   return { date, time: `${clock.format(new Date(startAt))} – ${clock.format(new Date(endAt))}` };
 }
 
+/**
+ * CORE-244: "Mexico City time (GMT-6)" — names the clinic's zone next to every
+ * time the patient reads, so a calendar app showing the viewer's own hour
+ * can't be mistaken for a different appointment. A zone without a name in
+ * i18n reads "clinic time (GMT+9)".
+ */
+export function clinicZoneLabel(startAt: string, timezone: string, locale: string | null | undefined): string {
+  const key = `timezoneName.${timezone.replaceAll("/", "_")}`;
+  const name = emailT(locale, key);
+  return `${name === key ? emailT(locale, "email.appointment.clinicTime") : name} (${utcOffsetLabel(startAt, timezone)})`;
+}
+
+/** "11:00 AM" — the start as the clinic's clock shows it, in the patient's language. */
+export function formatAppointmentStart(startAt: string, timezone: string, locale: string | null | undefined): string {
+  const intlLocale = INTL_LOCALE[locale ?? "en"] ?? INTL_LOCALE.en;
+  return new Intl.DateTimeFormat(intlLocale, { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(new Date(startAt));
+}
+
 /** The pieces of the calendar-page date tile: "OCT 2031", "15", "WEDNESDAY", plus the start time on its own. */
 function dateTileParts(startAt: string, timezone: string, locale: string | null | undefined): { monthYear: string; day: string; weekday: string; start: string } {
   const intlLocale = INTL_LOCALE[locale ?? "en"] ?? INTL_LOCALE.en;
@@ -545,7 +739,7 @@ const iconImg = (name: EmailIconName, size = 20): string =>
  * link; the clinic leads the sender name and receives replies.
  */
 export async function sendAppointmentPatientEmail(to: string, recipient: EmailRecipient, appointment: AppointmentEmail, tags?: EmailTags): Promise<string | null> {
-  const locale = recipient.language;
+  const locale = emailLocale(recipient);
   const t = (key: string, params?: Record<string, string>): string => emailT(locale, `email.appointment.${key}`, params);
   const greetingName = formatGreetingName(recipient, to);
   const clinicName = appointment.clinicName ?? emailT(locale, "email.questionnaireLink.yourClinic");
@@ -573,7 +767,7 @@ export async function sendAppointmentPatientEmail(to: string, recipient: EmailRe
         <tr><td style="font-size:11px;color:${APPT.muted};padding:0 0 6px;">${escapeHtml(tile.weekday)}</td></tr>
       </table></td>
       <td valign="middle" style="padding-left:16px;"><div style="font-size:26px;font-weight:bold;color:${APPT.ink};${strike}">${escapeHtml(tile.start)}</div>
-      <div style="font-size:13px;color:${APPT.muted};">${escapeHtml(t("clinicTime"))} · ${escapeHtml(t("minutes", { n: String(minutes) }))}</div></td>
+      <div style="font-size:13px;color:${APPT.muted};">${escapeHtml(clinicZoneLabel(appointment.startAt, appointment.timezone, locale))} ·${escapeHtml(t("minutes", { n: String(minutes) }))}</div></td>
     </tr></table>`;
 
   const row = (icon: EmailIconName, label: string, valueHtml: string): string => `
@@ -713,17 +907,11 @@ export async function sendSignedDocumentsEmail(
   loginLink: string,
   ccEmail?: string | null
 ): Promise<string | null> {
-  const locale = recipient.language;
-  // These are the signed legal documents, so the address line is formal ("Dr First Last,"), never
-  // the casual "Hi …," greeting and never the bare email address. Every partner is a doctor, so a
-  // missing salutation on the record falls back to the locale's "Dr" rather than dropping the title.
-  const hasName = !!(recipient.firstName?.trim() || recipient.lastName?.trim());
-  const title = recipient.title?.trim() || (hasName ? emailT(locale, "email.signedDocuments.defaultTitle") : null);
-  const addressName = formatGreetingName({ ...recipient, title }, to);
+  const locale = emailLocale(recipient);
 
   const bodyHtml = `
     <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.signedDocuments.title"))}</h1>
-    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.signedDocuments.address", { name: addressName }))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(formatPartnerAddress(recipient, to))}</p>
     <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.signedDocuments.body"))}</p>`;
 
   const socials = getSocialsForRegion(recipient.region);
@@ -781,9 +969,10 @@ export function verifyResendWebhook(
  */
 export async function sendEmailSentConfirmation(
   to: string,
-  info: { patient: string; sentTo: string; count: number; clinic: string | null; language: string }
+  info: { patient: string; sentTo: string; count: number; clinic: string | null },
+  recipient: EmailRecipient
 ): Promise<void> {
-  const locale = info.language;
+  const locale = emailLocale(recipient);
   const when = new Intl.DateTimeFormat(INTL_LOCALE[locale] ?? "en-US", { dateStyle: "medium", timeStyle: "short" }).format(new Date());
   const bodyHtml = `
     <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.sendConfirmation.title"))}</h1>
@@ -844,7 +1033,7 @@ export async function sendDeviceOrderReconciliationAlert(to: string, alert: Reco
     ["Listed by the lab", String(alert.labTotal)],
   ];
   const tableRows = rows
-    .map(([label, value]) => `<tr><td style="padding:4px 12px 4px 0;font-weight:600;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td><td style="padding:4px 0">${escapeHtml(value)}</td></tr>`)
+    .map(([label, value]) => `<tr><td style="padding:4px 12px 4px 0;font-weight:600;white-space:nowrap;vertical-align:top">${escapeHtml(label)}</td><td style="padding:4px 0;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(value)}</td></tr>`)
     .join("");
   const list =
     alert.lines.length > 0

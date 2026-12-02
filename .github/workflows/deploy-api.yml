@@ -43,9 +43,10 @@ permissions:
 env:
   REGION: us-west2
   IMAGE: us-west2-docker.pkg.dev/${{ secrets.GCP_API_PROJECT }}/api/neosleep-api
-  # 1 = one instance always warm (no 5 s cold start) for the 2026-10-07 live demo
-  # (CORE-66). Costs a few $/month per service; set back to 0 after the demo week.
-  MIN_INSTANCES: "1"
+  # prod keeps one instance always warm (no 5 s cold start for real users); dev scales
+  # to zero, so it stays inside the free tier (CORE-193). An always-on instance is
+  # billed even when idle: ~25 PLN/month per service.
+  MIN_INSTANCES: ${{ github.ref_name == 'prod' && '1' || '0' }}
 
 jobs:
   deploy:
@@ -72,6 +73,10 @@ jobs:
         run: |
           SERVICE="neosleep-api-${GITHUB_REF_NAME}"
           SECRETS="$(grep -Ev '^\s*(#|$)' infrastructure/cloud-run/secrets.list | sed 's/.*/&=&:latest/' | paste -sd, -)"
+          # CORE-189: dev has its own database; its connection secrets carry a DEV_ prefix. Prod keeps the unprefixed ones until it is repointed.
+          if [ "$GITHUB_REF_NAME" = "dev" ]; then
+            SECRETS="$(echo "$SECRETS" | sed -E 's/(^|,)(DATABASE_URL|DATABASE_POOL_URL|SUPABASE_SERVICE_KEY)=[A-Z_]+:latest/\1\2=DEV_\2:latest/g')"
+          fi
           gcloud run deploy "$SERVICE" \
             --project "${{ secrets.GCP_API_PROJECT }}" \
             --region "$REGION" \

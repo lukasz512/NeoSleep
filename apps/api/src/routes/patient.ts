@@ -5,6 +5,7 @@ import { requireRole } from "../middleware/requireRole.js";
 import { requireStudyRole } from "../middleware/requireClinicalRole.js";
 import { withTenant, tenantSlugFromHost } from "../db.js";
 import { buildContext } from "../context/TenantContext.js";
+import { requestContextMiddleware } from "../context/requestContext.js";
 import { CreatePatientCommand, UpdatePatientCommand, DeletePatientCommand } from "../commands/patient.js";
 import { GetPatientListQuery, GetPatientByIdQuery } from "../queries/patient.js";
 import { ListCareTeamQuery, AddCareTeamMemberCommand, RemoveCareTeamMemberCommand } from "../commands/careTeam.js";
@@ -18,12 +19,14 @@ import { isClinicalRecordKind, type ClinicalRecordKind } from "../commands/clini
 import { ListClinicalRecordsQuery } from "../queries/clinicalRecords.js";
 import { GetLatestSleepStudyRefQuery } from "../queries/sleepStudy.js";
 import { GetPatientSummaryQuery } from "../queries/patientSummary.js";
+import { GetPatientCardVersionQuery } from "../queries/patientCardVersion.js";
 import {
   CreateQuestionnaireRequestCommand,
   CancelQuestionnaireRequestCommand,
   SendQuestionnaireEmailCommand,
   GetQuestionnaireRequestStatusQuery,
 } from "../commands/questionnaireRequest.js";
+import { SendHistoriaClinicaEmailCommand } from "../commands/historiaClinicaEmail.js";
 import { AuditHealthDataReadCommand } from "../commands/healthDataReadAudit.js";
 import { resolveFrontendOrigin } from "../utils/frontendOrigin.js";
 import { GetPatientEmailSendsQuery } from "../queries/patientEmailSend.js";
@@ -112,6 +115,22 @@ patientRouter.get(
     });
 
     res.json(history);
+  })
+);
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/patient/:id/version: the open patient card polls this and
+// reloads only when it moved. Any staff role; a fingerprint without health
+// data, so no read audit row (same as /checklist/version, NEO-173).
+// ---------------------------------------------------------------------------
+patientRouter.get(
+  "/patient/:id/version",
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = uuidParam(req, "id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const version = await withTenant(slug, async (client) => GetPatientCardVersionQuery(await buildContext(req, client, slug), id));
+    res.json({ version });
   })
 );
 
@@ -334,10 +353,13 @@ patientRouter.post(
     const id = uuidParam(req, "id");
     const key = routeParam(req, "key")?.trim() ?? "";
     const recordId = typeof req.body?.recordId === "string" && UUID_RE.test(req.body.recordId) ? req.body.recordId : undefined;
+    const doctorSignature: unknown = req.body?.doctorSignature;
+    // NEO-260: the print dialog's picks; anything but a literal true leaves the consent page out.
+    const include = { consent: req.body?.include?.consent === true };
     const slug = tenantSlugFromHost(req.hostname);
     const result = await withTenant(slug, async (client) => {
       const ctx = await buildContext(req, client, slug);
-      return PrintChecklistItemCommand(ctx, id, key, recordId);
+      return PrintChecklistItemCommand(ctx, id, key, { recordId, doctorSignature, include });
     });
     if (result.kind === "stored") {
       res.json({ url: result.url });
@@ -353,6 +375,7 @@ patientRouter.post(
   "/patient/:id/studies/uploads",
   requireStudyRole,
   studyUpload.single("file"),
+  requestContextMiddleware,
   asyncHandler(async (req: Request, res: Response) => {
     const id = uuidParam(req, "id");
     if (!req.file) throw new ValidationError("A file is required");
@@ -374,7 +397,7 @@ patientRouter.post(
 
 patientRouter.delete(
   "/patient/:id/studies/uploads/:attachmentId",
-  requireRole("admin"),
+  requireRole("admin", "manager"),
   asyncHandler(async (req: Request, res: Response) => {
     const id = uuidParam(req, "id");
     const attachmentId = uuidParam(req, "attachmentId");
@@ -416,9 +439,25 @@ patientRouter.post(
     const origin = resolveFrontendOrigin(req);
     const result = await withTenant(slug, async (client) => {
       const ctx = await buildContext(req, client, slug);
-      return SendQuestionnaireEmailCommand(ctx, id, origin, (req.body ?? {}) as { items?: unknown; copy_to_me?: unknown });
+      return SendQuestionnaireEmailCommand(ctx, id, origin, (req.body ?? {}) as { items?: unknown; copy_to_me?: unknown; language?: unknown });
     });
     res.status(201).json({ ...result.request, sent_to: result.sent_to, url: result.url });
+  })
+);
+
+// NEO-258: the finished Historia clínica, signed by the doctor, emailed to the patient as a 7-day link.
+patientRouter.post(
+  "/patient/:id/historia-clinica/email",
+  requireStudyRole,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = uuidParam(req, "id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const origin = resolveFrontendOrigin(req);
+    const result = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return SendHistoriaClinicaEmailCommand(ctx, id, origin, { doctorSignature: req.body?.doctorSignature, language: req.body?.language });
+    });
+    res.status(201).json({ sent_to: result.sent_to, expires_at: result.link.expires_at });
   })
 );
 
@@ -579,7 +618,7 @@ patientRouter.patch(
       email?: string; phone?: string;
       gender?: string | null; date_of_birth?: string | null;
       practitioner_id?: string; hcp_id?: string;
-      status?: string; region?: string; territory_id?: string | null;
+      status?: string; region?: string; language?: string; territory_id?: string | null;
       country_code?: string | null;
       ahi_baseline?: number; cpap_device?: string; medical_record?: string;
       height_cm?: number | string | null;
@@ -601,6 +640,7 @@ patientRouter.patch(
         hcp_id:          body.hcp_id           !== undefined ? body.hcp_id            : undefined,
         status:          typeof body.status    === "string"  ? body.status            : undefined,
         region:          typeof body.region    === "string"  ? body.region            : undefined,
+        language:        typeof body.language  === "string"  ? body.language          : undefined,
         territory_id:    body.territory_id === null ? null : typeof body.territory_id === "string" ? body.territory_id || null : undefined,
         country_code:    body.country_code     !== undefined ? body.country_code      : undefined,
         ahi_baseline:    typeof body.ahi_baseline === "number" ? body.ahi_baseline    : undefined,
@@ -622,7 +662,7 @@ patientRouter.patch(
 // ---------------------------------------------------------------------------
 patientRouter.delete(
   "/patient/:id",
-  requireRole("admin"),
+  requireRole("admin", "manager"),
   asyncHandler(async (req: Request, res: Response) => {
     const id = routeParam(req, "id")?.trim();
     if (!id) throw new ValidationError("Missing patient id");

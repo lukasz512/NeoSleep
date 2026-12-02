@@ -32,6 +32,20 @@ export const invitePreviewLimiter = rateLimit({
   message: { error: "Too many requests, please try again later" },
 });
 
+/**
+ * Applied to the "sign on your phone" routes (CORE-166, CORE-172) — public, token-gated.
+ * The desktop polls pickup every 4 s while the QR (15 min) is open: ≤225
+ * requests, plus the phone's few; 300 per 15 minutes per IP covers one
+ * session and still caps guessing.
+ */
+export const signatureHandoffLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
 /** Applied to GET /booking/slots and POST /booking/book — public, unauthenticated; 20 requests per 15 minutes per IP. */
 export const bookingLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -143,4 +157,41 @@ export const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many requests, please try again later" },
+});
+
+/**
+ * Applied to POST /problem-reports — signed-in users only, so it is keyed by user
+ * (not IP): 5 reports per hour each. Mount it after requireAuth.
+ */
+export const problemReportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => `problem-report:${req.user?.sub ?? "anonymous"}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many reports, please try again later" },
+});
+
+/**
+ * Applied to POST /ai/chat (CORE-274) — per signed-in user, not IP: 20 questions per
+ * 10 minutes each. Every question costs tokens, so this is also the budget cap.
+ * Mount it after requireAuth.
+ */
+export const aiChatLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req) => `ai-chat:${req.user?.sub ?? "anonymous"}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many questions, please try again later" },
+});
+
+/** POST /api/v1/search (CORE-292): 30 searches per 10 minutes per user. Mount after requireAuth. */
+export const searchLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 30,
+  keyGenerator: (req) => `search:${req.user?.sub ?? "anonymous"}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many searches, please try again later" },
 });

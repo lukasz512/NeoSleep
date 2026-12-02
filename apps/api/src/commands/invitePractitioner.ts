@@ -27,7 +27,10 @@ import {
   insertAuditLog,
   getIdentityIdForUser,
   getActiveAdminManagerIdentityIds,
+  clearSignatureHandoffsFor,
+  isUserLinkedToPractitioner,
 } from "../db.js";
+import { StartSignatureHandoffCommand, type StartedSignatureHandoff } from "./signatureHandoff.js";
 import { notify } from "../notifications/notify.js";
 import type { Organization } from "../db/organization.js";
 import {
@@ -37,12 +40,17 @@ import {
   StaleDocumentVersionError,
   ValidationError,
 } from "../errors.js";
+import { assertEmailNotTaken } from "../db/identityEmail.js";
 import { hashToken } from "../utils/hashToken.js";
+import { localeForCountry, resolveSendLanguage } from "../utils/patientEmailLocale.js";
 import { normalizeNationalIds } from "../utils/nationalIds.js";
 import { sendPartnerJoinThankYouEmail } from "../mailer.js";
+import { insertEmailSend } from "../db/emailSend.js";
+import { maskEmail } from "../utils/maskEmail.js";
 import { uploadPartnerDocument } from "../services/partnerDocuments.js";
 import { renderHtmlToPdf } from "../services/documentRenderer.js";
 import type { PartnerJurisdiction } from "../db/partnerSignatories.js";
+import { isSignatureDataUrl } from "../utils/signatureDataUrl.js";
 import {
   buildAgreementDocument,
   buildNoticeDocument,
@@ -78,13 +86,6 @@ import {
 
 const BCRYPT_ROUNDS = 12;
 
-export function inferLanguage(region: string | null | undefined): string {
-  const r = (region || "").toUpperCase();
-  if (r === "PL") return "pl";
-  if (r === "MX") return "mx";
-  return "en";
-}
-
 /** Best-effort single display line from Organization's structured address columns — the
  * invite form still collects/edits clinic address as one free-text field (see
  * AcceptInviteInput.billingAddress), so a pre-filled value needs flattening. */
@@ -112,6 +113,8 @@ export interface InvitePractitionerInput {
   /** Licence number (PL pwz / MX cedula) — falls back to the lead's own
    *  metadata.pwz/cedula (leadForm.ts) when not sent (NEO-51). */
   national_ids?: Record<string, string>;
+  /** CORE-313: language of the thank-you mail for this one send (en|pl|mx); never stored. */
+  language?: unknown;
 }
 
 export async function InvitePractitionerCommand(
@@ -123,6 +126,8 @@ export async function InvitePractitionerCommand(
   input: InvitePractitionerInput = {}
 ): Promise<void> {
   if (!leadId?.trim()) throw new ValidationError("lead id is required");
+  // CORE-313: a bad language stops the invite before the login or practitioner is created.
+  const mailOverride = input.language ? resolveSendLanguage(input.language, null, null).language : null;
 
   const lead = await getLeadById(ctx.client, leadId);
   if (!lead) throw new NotFoundError("Lead", leadId);
@@ -177,7 +182,7 @@ export async function InvitePractitionerCommand(
   // after they accept the invite. insertPractitioner upserts `identities` by
   // email (same email as above) and no-ops if a practitioner row already
   // exists for that identity — see ADR-012 follow-up notes.
-  await insertPractitioner(ctx.client, {
+  const practitioner = await insertPractitioner(ctx.client, {
     first_name: firstName,
     last_name: lastName,
     email,
@@ -188,6 +193,14 @@ export async function InvitePractitionerCommand(
     institution: lead.institution ?? undefined,
     national_ids: nationalIds && Object.keys(nationalIds).length > 0 ? nationalIds : null,
   });
+  // CORE-173: the login and the practitioner record must be one identity, or the
+  // doctor logs in to an empty app. Fail the invite now, not at their first login.
+  if (!(await isUserLinkedToPractitioner(ctx.client, user.id, practitioner.id))) {
+    throw new ConflictError(
+      `The login for ${email} would not be linked to its practitioner record — fix the duplicate person first`,
+      "DOCTOR_LINK_MISMATCH"
+    );
+  }
 
   // The actual "set your password" registration email (with its 7-day-expiry
   // token) is deliberately NOT sent here — it's deferred to
@@ -195,22 +208,31 @@ export async function InvitePractitionerCommand(
   // commands/practitioner.ts), since capacitation can easily take longer
   // than 7 days and a token minted now would expire unused. This is just a
   // holding "thank you for joining" email.
-  await sendPartnerJoinThankYouEmail(
+  const thankYouMessageId = await sendPartnerJoinThankYouEmail(
     email,
     {
       title: lead.salutation,
       firstName,
       lastName,
-      language: inferLanguage(lead.region),
+      language: mailOverride ?? localeForCountry(lead.region),
       region: lead.region,
     },
-    { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email }
+    { name: ctx.user.name ?? "NeoSleep", email: ctx.user.email },
+    { tenant: ctx.slug, kind: "partner_thank_you" }
   );
+  await insertEmailSend(ctx.client, {
+    recipientType: "practitioner",
+    recipientId: practitioner.id,
+    sentBy: ctx.user.id,
+    kind: "partner_thank_you",
+    sentToMasked: maskEmail(email),
+    providerMessageId: thankYouMessageId ?? null,
+  });
 
   await insertAuditLog(ctx.client, {
     user_id: ctx.user.id,
     action: "invite",
-    entity_type: "Person",
+    entity_type: "User",
     entity_id: user.id,
     entity_after: { lead_id: leadId, email, role: "doctor" },
     request_id: ctx.requestId,
@@ -225,6 +247,8 @@ export interface InvitePreview {
   email: string;
   firstName: string | null;
   lastName: string | null;
+  /** The doctor's personal phone (identities.phone) — prefilled, editable, never printed in the contract (NEO-270). */
+  phone: string | null;
   /** Pre-fill for the registration form's clinic-details review step — all nullable, since it
    * depends on a rep/KAM having already created a proper HCO record linked to this practitioner
    * (practitioner.organization_id). Absent that, the invitee sees empty, still-editable fields. */
@@ -292,6 +316,7 @@ export async function ValidateInviteTokenQuery(client: PoolClient, token: string
     email: invite.email,
     firstName: invite.first_name,
     lastName: invite.last_name,
+    phone: invite.phone,
     clinicName: organization?.name ?? null,
     clinicEmail: organization?.email ?? null,
     clinicPhone: organization?.phone ?? null,
@@ -379,6 +404,13 @@ export async function GetPartnerDocumentPreviewQuery(
 export interface AcceptInviteInput {
   token: string;
   password: string;
+  /** NEO-270 — the doctor's own data, reviewed on the "Tus datos" card. */
+  firstName: string;
+  lastName: string;
+  /** Becomes the sign-in email when it differs from the invited one. */
+  email: string;
+  /** Personal phone: stored on the profile only, never printed in the contract. */
+  phone: string;
   clinicName: string;
   clinicEmail: string;
   clinicPhone: string;
@@ -425,8 +457,6 @@ export interface AcceptInviteResult {
   documents: SignedDocumentResult[];
 }
 
-const SIGNATURE_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-
 function sha256Hex(bytes: Uint8Array): string {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
@@ -442,6 +472,11 @@ export async function AcceptPractitionerInviteCommand(
   const tokenStr = input.token?.trim();
   if (!tokenStr) throw new ValidationError("Invitation token is required", "token");
   if (!input.password || input.password.length < 8) throw new ValidationError("Password must be at least 8 characters", "password");
+  if (!input.firstName?.trim()) throw new ValidationError("First name is required", "firstName");
+  if (!input.lastName?.trim()) throw new ValidationError("Last name is required", "lastName");
+  const newEmail = (input.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) throw new ValidationError("A valid email is required", "email");
+  if (!input.phone?.trim()) throw new ValidationError("Phone is required", "phone");
   if (!input.clinicName?.trim()) throw new ValidationError("Clinic name is required", "clinicName");
   if (!input.clinicEmail?.trim()) throw new ValidationError("Clinic email is required", "clinicEmail");
   if (!input.clinicPhone?.trim()) throw new ValidationError("Clinic phone is required", "clinicPhone");
@@ -451,7 +486,7 @@ export async function AcceptPractitionerInviteCommand(
   }
   const practiceRole: PracticeRole = input.practiceRole;
   if (practiceRole === "owner" && !input.taxId?.trim()) throw new ValidationError("Tax ID is required", "taxId");
-  if (!input.agreementSignatureDataUrl || !SIGNATURE_DATA_URL_RE.test(input.agreementSignatureDataUrl)) {
+  if (!isSignatureDataUrl(input.agreementSignatureDataUrl)) {
     throw new ValidationError("A handwritten signature on the partner agreement is required");
   }
   if (!input.noticeAcknowledged) throw new ValidationError("Please confirm you have read the privacy notice");
@@ -487,7 +522,13 @@ export async function AcceptPractitionerInviteCommand(
     throw new StaleDocumentVersionError();
   }
 
-  const signerName = `${invite.first_name ?? ""} ${invite.last_name ?? ""}`.trim() || invite.email;
+  // NEO-111: refuse an email another user or doctor holds — before any write.
+  await assertEmailNotTaken(client, newEmail, invite.identity_id);
+
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  const phone = input.phone.trim();
+  const signerName = `${firstName} ${lastName}`.trim();
   const signedAt = new Date();
   const counterpartySignedAt = invite.metadata?.counterparty_signed_at
     ? new Date(invite.metadata.counterparty_signed_at)
@@ -504,7 +545,7 @@ export async function AcceptPractitionerInviteCommand(
       clinicName: input.clinicName.trim(),
       taxId: input.taxId?.trim() ?? "",
       clinicAddress: input.billingAddress.trim(),
-      email: invite.email,
+      email: newEmail,
       practiceRole,
     },
     { counterpartySignedAt, signerSignedAt: signedAtLabel },
@@ -530,6 +571,37 @@ export async function AcceptPractitionerInviteCommand(
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   await setUserPassword(client, user.id, passwordHash, false);
   await updateUser(client, user.id, { status: "active" });
+
+  // 2a. The doctor's own data (NEO-270). A changed email becomes the sign-in
+  // (login_email cleared so it can't shadow it); the change is audited.
+  const personBefore = {
+    first_name: invite.first_name,
+    last_name: invite.last_name,
+    email: invite.email,
+    phone: invite.phone,
+  };
+  const personAfter = { first_name: firstName, last_name: lastName, email: newEmail, phone };
+  const personChanged = (Object.keys(personAfter) as (keyof typeof personAfter)[]).some(
+    (key) => (personBefore[key] ?? "") !== personAfter[key],
+  );
+  if (personChanged) {
+    await updateUser(client, user.id, { first_name: firstName, last_name: lastName, phone });
+    if (personBefore.email !== newEmail) {
+      await client.query(`UPDATE identities SET email = $1, updated_at = now() WHERE id = $2`, [newEmail, invite.identity_id]);
+      await client.query(`UPDATE users SET login_email = NULL, updated_at = now() WHERE id = $1`, [user.id]);
+    }
+    await insertAuditLog(client, {
+      user_id: user.id,
+      action: "edit_person_details",
+      entity_type: "User",
+      entity_id: user.id,
+      entity_before: personBefore,
+      entity_after: personAfter,
+      user_ip: meta.ip,
+      user_agent: meta.userAgent,
+      request_id: meta.requestId,
+    });
+  }
 
   // 2b. This is the real "doctor accepted" moment — practitioner.status
   // only becomes "active" here, not when staff clicked Activate/Resend
@@ -708,8 +780,9 @@ export async function AcceptPractitionerInviteCommand(
     request_id: meta.requestId,
   });
 
-  // 5. Consume the token.
+  // 5. Consume the token. A phone signature nobody picked up (CORE-172) must not outlive the invite.
   await markInviteTokenUsed(client, invite.id);
+  await clearSignatureHandoffsFor(client, "partner_agreement", invite.id);
 
   // 6. Convert the originating Lead, if any.
   if (invite.lead_id) {
@@ -719,7 +792,7 @@ export async function AcceptPractitionerInviteCommand(
   await insertAuditLog(client, {
     user_id: user.id,
     action: "accept_invite",
-    entity_type: "Person",
+    entity_type: "User",
     entity_id: user.id,
     user_ip: meta.ip,
     user_agent: meta.userAgent,
@@ -753,13 +826,51 @@ export async function AcceptPractitionerInviteCommand(
 
   return {
     userId: user.id,
-    email: invite.email,
+    email: newEmail,
     locale: set.locale,
     title: practitioner?.salutation ?? null,
-    firstName: invite.first_name ?? practitioner?.first_name ?? null,
-    lastName: invite.last_name ?? practitioner?.last_name ?? null,
+    firstName,
+    lastName,
     region: practitioner?.region ?? user.region ?? null,
     ccEmail: set.signatory.ccEmail,
     documents: documents.map(({ type, filename, bytes }) => ({ type, filename, bytes })),
   };
 }
+
+// ---------------------------------------------------------------------------
+// SIGN ON YOUR PHONE — public, invite-token-gated (CORE-166, CORE-172)
+// ---------------------------------------------------------------------------
+
+/**
+ * The QR next to the agreement's signature pad. The invite token proves the
+ * caller; the phone then only sees the doctor's name and the agreement version
+ * (commands/signatureHandoff.ts). Null when the invite is invalid.
+ */
+export async function StartPartnerSignHandoffCommand(
+  client: PoolClient,
+  inviteToken: string,
+  now: Date = new Date(),
+): Promise<StartedSignatureHandoff | null> {
+  const tokenStr = inviteToken?.trim();
+  if (!tokenStr) return null;
+  const invite = await getInviteTokenByHash(client, hashToken(tokenStr));
+  if (!invite) return null;
+  const { practitioner } = await loadInviteParty(client, invite.identity_id);
+  const jurisdiction = inviteJurisdiction(invite, practitioner?.region);
+  let versionLabel: string | null = null;
+  if (jurisdiction) {
+    try {
+      const set = await resolvePartnerDocumentSet(client, jurisdiction);
+      versionLabel = `${set.agreement.version_number}.${set.dpa.version_number}`;
+    } catch (err) {
+      if (!(err instanceof PartnerDocumentsNotReadyError)) throw err;
+    }
+  }
+  const signerName = [invite.first_name, invite.last_name].filter(Boolean).join(" ") || null;
+  return StartSignatureHandoffCommand(
+    client,
+    { purpose: "partner_agreement", ownerRef: invite.id, label: { signerName, versionLabel } },
+    now,
+  );
+}
+

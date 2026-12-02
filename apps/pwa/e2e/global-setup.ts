@@ -1,17 +1,23 @@
 import { execFileSync } from "node:child_process";
 import { chromium, type FullConfig } from "@playwright/test";
-
-const EMAIL = "e2e-auth@neosleepcare.com";
-const PASSWORD = "e2e-correct-horse-battery-staple";
+import { E2E_EMAIL as EMAIL, e2ePassword, ensureE2EPassword } from "./credentials";
 
 /** Seeds the one deterministic user every auth.spec.ts scenario logs in as —
  *  see apps/api/scripts/seed-e2e-user.ts. Runs once before the whole suite,
  *  against whichever DATABASE_URL the API webServer process is using. */
 function seedE2EUser(): void {
-  execFileSync("pnpm", ["--filter", "@neo/api", "seed:e2e-user"], {
+  const out = execFileSync("pnpm", ["--filter", "@neo/api", "seed:e2e-user"], {
     cwd: "../..",
-    stdio: "inherit",
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
   });
+  // CORE-181: the seeded patient/doctor ids reach every test worker through env.
+  const line = out.split("\n").find((l) => l.startsWith("E2E_SEED "));
+  if (!line) throw new Error(`seed:e2e-user printed no E2E_SEED line:\n${out}`);
+  const ids = JSON.parse(line.slice("E2E_SEED ".length)) as { patientId: string; practitionerId: string; inviteeId: string };
+  process.env.E2E_PATIENT_ID = ids.patientId;
+  process.env.E2E_PRACTITIONER_ID = ids.practitionerId;
+  process.env.E2E_INVITEE_ID = ids.inviteeId;
 }
 
 /**
@@ -32,7 +38,7 @@ async function warmUpDevServer(baseURL: string): Promise<void> {
     page.setDefaultTimeout(180_000);
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill(EMAIL);
-    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/leads");
     await page.waitForLoadState("networkidle");
@@ -47,6 +53,7 @@ async function warmUpDevServer(baseURL: string): Promise<void> {
 }
 
 export default async function globalSetup(config: FullConfig): Promise<void> {
+  ensureE2EPassword();
   seedE2EUser();
   const baseURL = config.projects[0]?.use.baseURL;
   if (baseURL) await warmUpDevServer(baseURL);

@@ -27,12 +27,14 @@ Ask only what a test can't settle: product, business, legal and priority calls. 
   "title": "Remembered filters",
   "summary": "≤ 2 sentences: where things stand and what the answers unblock.",
   "context": ["Facts needed to answer. Short, optional."],
-  "links": [{"label": "CORE-45", "url": "https://linear.app/neosleep/issue/CORE-45"}],
+  "links": [{"label": "CORE-45", "url": "https://pwa.neosleepcare.com/platform/board?item=CORE-45"}],
   "ui": {"send": "Wyślij do Claude", "notesTitle": "Notatki", "recommended": "rekomendacja", "defaultsTitle": "Zdecydowane bez pytania — test to udowodni"},
   "defaults": [{"text": "Page number resets on reload", "test": "useEntityList.spec › page resets to 1"}],
   "questions": [{
     "id": "D1", "short": "Search text",
     "text": "Save the search box text?",
+    "before": "Today the search box is empty after every reload.",
+    "after": "After the change the text comes back after reload.",
     "context": "Optional one-line background.",
     "options": [
       {"kind": "yes",  "label": "Save it"},
@@ -44,6 +46,7 @@ Ask only what a test can't settle: product, business, legal and priority calls. 
 ```
 
 - **Exactly 3 options per question, in the order `yes`, `no`, `more`.** `more` is the expanded variant: something better than a plain yes, recommended by a specialist from the relevant field (`expert`: UX, Legal, QA, Arch, DBA, Rep, HCP, …) with a one-line `detail`. Exactly one option is `recommended`. The build enforces all of this, and the tests are in `decisions.test.mjs`.
+- **`before` and `after` are required on every question** (CORE-275, ≤ 300 chars each): what is true today, and what is true once he answers. Titles alone are not enough for him to understand the direction. Each option may also carry its own `after` (≤ 160 chars), the concrete result of that pick. The build rejects a question without them. Chrome labels: `ui.before`, `ui.after` (default "Now" / "After").
 - Write in Łukasz's language (Polish chat → Polish `ui`, questions and labels). The chrome is English by default.
 - `short` keeps the answer sheet under the 4 KiB comment limit.
 

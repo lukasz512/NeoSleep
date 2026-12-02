@@ -3,6 +3,7 @@
     <FormRenderer
       v-model="showEditModal"
       :fields="userFormFields"
+      :derive="userFormDerive"
       :initial-data="user ?? undefined"
       title-key="user.users.form.title"
       edit-title-key="user.users.form.editTitle"
@@ -156,6 +157,12 @@
                 <span v-else class="view-item__empty">—</span>
               </dd>
             </div>
+            <div v-if="user.login_email" class="view-item__row">
+              <dt class="view-item__label">
+                {{ t("user.users.detail.loginEmail") }}
+              </dt>
+              <dd class="view-item__value">{{ user.login_email }}</dd>
+            </div>
             <div class="view-item__row">
               <dt class="view-item__label">
                 {{ t("user.users.detail.role") }}
@@ -177,6 +184,12 @@
                 {{ t("user.users.detail.region") }}
               </dt>
               <dd class="view-item__value">{{ user.region || "—" }}</dd>
+            </div>
+            <div class="view-item__row">
+              <dt class="view-item__label">
+                {{ t("user.users.detail.language") }}
+              </dt>
+              <dd class="view-item__value">{{ user.language ? t(`app.language.${user.language}`) : "—" }}</dd>
             </div>
             <div class="view-item__row">
               <dt class="view-item__label">
@@ -268,7 +281,7 @@ import AppIcon from "../components/AppIcon.vue";
 import AppAvatar from "../components/AppAvatar.vue";
 import IdentityDetails from "../components/IdentityDetails.vue";
 import AppLoadingState from "../components/AppLoadingState.vue";
-import { userFormFields } from "../config/forms/userForm";
+import { userFormFields, userFormDerive } from "../config/forms/userForm";
 import {
   entityActionIcon,
   entityActionBtnClass,
@@ -286,9 +299,11 @@ interface UserDetail {
   first_name: string | null;
   last_name: string | null;
   email: string;
+  login_email?: string | null;
   role: string;
   status: string;
   region: string | null;
+  language: string | null;
   territory_id: string | null;
   territory_name: string | null;
   phone?: string | null;
@@ -300,7 +315,7 @@ const router = useRouter();
 const notifications = useNotifications();
 const { submit } = useEntitySubmit();
 const authStore = useAuthStore();
-const isAdmin = computed(() => authStore.user?.role === "admin");
+const isAdmin = computed(() => authStore.user?.role === "admin" || authStore.user?.role === "manager");
 
 interface UserDocument {
   id: string;

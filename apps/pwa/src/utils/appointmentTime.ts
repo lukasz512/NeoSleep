@@ -56,6 +56,18 @@ export function zonedInputToIso(wall: string, timeZone: string): string {
   return new Date(guess).toISOString();
 }
 
+/**
+ * Default start of a new booking (CORE-167): tomorrow as the viewer sees it, at
+ * the clinic's next full hour. Reading the date in the clinic zone put it on
+ * "yesterday" for a viewer already past midnight (PL viewer, MX clinic).
+ */
+export function defaultBookingWall(now: Date, clinicZone: string, viewerZone: string): string {
+  const nextHour = new Date(Math.floor(now.getTime() / 3_600_000 + 1) * 3_600_000).toISOString();
+  const [y, m, d] = zonedDateKey(now.toISOString(), viewerZone).split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10);
+  return `${tomorrow}T${toZonedInputValue(nextHour, clinicZone).slice(11)}`;
+}
+
 /** The viewer's own zone — used for a new booking, before the server has fixed the clinic's. */
 export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -76,6 +88,16 @@ export function formatDayLabel(iso: string, timeZone: string, locale: string): s
 export function timeZoneLabel(iso: string, timeZone: string, locale: string): string {
   const parts = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" }).formatToParts(new Date(iso));
   return parts.find((p) => p.type === "timeZoneName")?.value ?? timeZone;
+}
+
+/** "GMT-6", "GMT+5:30" — the zone's offset at `iso`, the same in every language (CORE-244). */
+export function utcOffsetLabel(iso: string, timeZone: string): string {
+  const p = zonedParts(iso, timeZone);
+  const at = new Date(iso);
+  const minutes = Math.round((Date.UTC(p.y, p.m - 1, p.d, p.h, p.min) - at.setUTCSeconds(0, 0)) / 60_000);
+  const abs = Math.abs(minutes);
+  const rest = abs % 60 ? `:${pad(abs % 60)}` : "";
+  return `GMT${minutes < 0 ? "-" : "+"}${Math.floor(abs / 60)}${rest}`;
 }
 
 /**

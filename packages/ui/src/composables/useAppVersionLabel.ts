@@ -3,10 +3,12 @@ import { useI18n } from "vue-i18n";
 import { APP_VERSION_KEY } from "@stores";
 
 export interface AppVersionParts {
-  /** "Version 1.0.0 (build 12)" — empty when the app provides no APP_VERSION_KEY. */
+  /** "Version 1.1.0.12" — empty when the app provides no APP_VERSION_KEY. */
   version: string;
   /** "DEV" / "LOCAL" on non-prod builds, null on prod. */
   channel: string | null;
+  /** "DEV 1.1.0.12" for the app bar badge (CORE-178), null on prod. */
+  badge: string | null;
 }
 
 /** The version and the channel as separate pieces, for places that show the
@@ -16,20 +18,23 @@ export function useAppVersionParts(): ComputedRef<AppVersionParts> {
   const { t } = useI18n();
   const appVersion = inject(APP_VERSION_KEY, undefined);
   return computed(() => {
-    if (!appVersion) return { version: "", channel: null };
+    if (!appVersion) return { version: "", channel: null, badge: null };
     const { version, build, channel } = appVersion;
     const base = build === null
       ? t("user.login.appVersion", { version })
       : t("user.login.appVersionBuild", { version, build });
-    if (channel === "prod") return { version: base, channel: null };
+    if (channel === "prod") return { version: base, channel: null, badge: null };
+    const channelLabel = channel === "dev" ? t("user.login.appChannelDev") : t("user.login.appChannelLocal");
+    const number = build === null ? version : `${version}.${build}`;
     return {
       version: base,
-      channel: channel === "dev" ? t("user.login.appChannelDev") : t("user.login.appChannelLocal"),
+      channel: channelLabel,
+      badge: t("user.login.appChannelBadge", { channel: channelLabel, number }),
     };
   });
 }
 
-/** "Version 1.0.0 (build 12) · DEV" — prod shows no channel suffix. Used by
+/** "Version 1.1.0.12 · DEV" — prod shows no channel suffix. Used by
  *  the login badge (AuthView). Empty string when the app provides no
  *  APP_VERSION_KEY, so callers can just v-if on it. */
 export function useAppVersionLabel(): ComputedRef<string> {

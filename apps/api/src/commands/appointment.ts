@@ -42,6 +42,9 @@ import { addCareTeamMember, releaseCareTeamAfterVisit } from "./careTeam.js";
  *   - reschedule / cancel: those three plus whoever booked it
  *   - the patient is emailed on book / reschedule / cancel (CORE-25): pass
  *     `effects` and the route sends what it collects after the commit
+ *   - after "I can't come" (NEO-254): whoever may reschedule may record that the
+ *     patient will come after all (patient_response "confirmed", no email), and
+ *     a cancel stores cancel_reason 'patient_cannot_attend'
  */
 
 export const DEFAULT_DURATION_MINUTES = 60;
@@ -158,6 +161,8 @@ export interface CreateAppointmentInput {
   treatment_plan_id?: string;
   /** CORE-132 D4: the booker confirms that a doctor outside the care team gets the patient's record. */
   grant_access?: boolean;
+  /** CORE-313: language of the patient mail for this one send (en|pl|mx); never stored. */
+  language?: unknown;
 }
 
 export async function CreateAppointmentCommand(ctx: TenantContext, input: CreateAppointmentInput, effects?: AppointmentEffects): Promise<AppointmentView> {
@@ -171,10 +176,10 @@ export async function CreateAppointmentCommand(ctx: TenantContext, input: Create
   let practitionerId = input.practitioner_id ?? patient.practitioner_id ?? undefined;
   if (viewer.kind === "doctor") {
     if (input.practitioner_id && input.practitioner_id !== viewer.practitionerId) {
-      throw new ForbiddenError("A doctor can only book appointments with themselves");
+      throw new ForbiddenError("A doctor can only book appointments with themselves", "OTHER_DOCTOR");
     }
     if (!(await isOnCareTeam(ctx.client, patient.id, viewer.practitionerId!))) {
-      throw new ForbiddenError("A doctor can only book their own patients");
+      throw new ForbiddenError("A doctor can only book their own patients", "NOT_OWN_PATIENT");
     }
     practitionerId = viewer.practitionerId!;
   } else if (viewer.kind !== "admin") {
@@ -191,7 +196,7 @@ export async function CreateAppointmentCommand(ctx: TenantContext, input: Create
   }
 
   if (viewer.kind === "field" && (input.notes || input.sleep_study_id || input.treatment_plan_id)) {
-    throw new ForbiddenError("Notes and clinical links are for clinical staff only");
+    throw new ForbiddenError("Notes and clinical links are for clinical staff only", "CLINICAL_FIELDS");
   }
   await assertClinicalLinks(ctx, patient.id, input.sleep_study_id, input.treatment_plan_id);
 
@@ -226,7 +231,7 @@ export async function CreateAppointmentCommand(ctx: TenantContext, input: Create
     await addCareTeamMember(ctx, { patientId: patient.id, practitionerId, source: "appointment", appointmentId: appointment.id });
   }
   if (viewer.practitionerId !== appointment.practitioner_id) await notifyDoctor(ctx, appointment, "appointment_booked");
-  if (effects) effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, appointment, "booked", ctx.user.id));
+  if (effects) effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, appointment, "booked", ctx.user.id, undefined, undefined, input.language));
 
   return redactForViewer(viewer, appointment);
 }
@@ -241,6 +246,10 @@ export interface UpdateAppointmentInput {
   notes?: string | null;
   sleep_study_id?: string | null;
   treatment_plan_id?: string | null;
+  /** Only "confirmed": staff record the patient will come after all (NEO-254). */
+  patient_response?: string;
+  /** CORE-313: language of the patient mail for this one send (en|pl|mx); never stored. */
+  language?: unknown;
 }
 
 export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, input: UpdateAppointmentInput, effects?: AppointmentEffects): Promise<AppointmentView> {
@@ -250,20 +259,32 @@ export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, i
   await assertCanSeeAppointment(ctx, viewer, before);
 
   const isBooker = before.created_by_user_id === ctx.user.id;
-  if (viewer.kind === "field" && !isBooker) throw new ForbiddenError("Only whoever booked this appointment can change it");
+  if (viewer.kind === "field" && !isBooker) throw new ForbiddenError("Only whoever booked this appointment can change it", "NOT_BOOKER");
 
   const status = input.status as AppointmentStatus | undefined;
   if (status !== undefined && !APPOINTMENT_STATUSES.includes(status)) {
     throw new ValidationError(`Invalid status '${input.status}' — expected one of ${APPOINTMENT_STATUSES.join(", ")}`);
   }
   if (status && status !== "cancelled" && !canCloseAppointments(viewer)) {
-    throw new ForbiddenError("Only the doctor, a manager or an admin can mark an appointment completed or no-show");
+    throw new ForbiddenError("Only the doctor, a manager or an admin can mark an appointment completed or no-show", "CANNOT_CLOSE");
   }
   const touchesClinical = input.notes !== undefined || input.sleep_study_id !== undefined || input.treatment_plan_id !== undefined;
-  if (viewer.kind === "field" && touchesClinical) throw new ForbiddenError("Notes and clinical links are for clinical staff only");
+  if (viewer.kind === "field" && touchesClinical) throw new ForbiddenError("Notes and clinical links are for clinical staff only", "CLINICAL_FIELDS");
   await assertClinicalLinks(ctx, before.patient_id, input.sleep_study_id, input.treatment_plan_id);
+  if (input.patient_response !== undefined && input.patient_response !== "confirmed") {
+    throw new ValidationError("patient_response can only be set to 'confirmed'", "patient_response");
+  }
+  if (input.patient_response !== undefined && before.status !== "scheduled") {
+    throw new ValidationError("Only a scheduled appointment can be confirmed", "patient_response");
+  }
 
   const update: AppointmentUpdate = { status, notes: input.notes, sleep_study_id: input.sleep_study_id, treatment_plan_id: input.treatment_plan_id };
+  if (input.patient_response === "confirmed" && before.patient_response !== "confirmed") update.patient_response = "confirmed";
+  if (status === "cancelled" && before.status !== "cancelled") {
+    update.cancel_reason = before.patient_response === "cannot_attend" ? "patient_cannot_attend" : null;
+  } else if (status !== undefined && status !== "cancelled" && before.status === "cancelled") {
+    update.cancel_reason = null;
+  }
   if (input.start_at !== undefined || input.start_local !== undefined || input.end_at !== undefined || input.duration_minutes !== undefined) {
     const start = resolveStart(input, before.timezone) ?? new Date(before.start_at);
     const keepLength = input.end_at === undefined && input.duration_minutes === undefined;
@@ -281,8 +302,8 @@ export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, i
     action: "update",
     entity_type: "Appointment",
     entity_id: id,
-    entity_before: { start_at: before.start_at, end_at: before.end_at, status: before.status },
-    entity_after: { start_at: after.start_at, end_at: after.end_at, status: after.status, timezone: after.timezone },
+    entity_before: { start_at: before.start_at, end_at: before.end_at, status: before.status, patient_response: before.patient_response },
+    entity_after: { start_at: after.start_at, end_at: after.end_at, status: after.status, timezone: after.timezone, patient_response: after.patient_response, cancel_reason: after.cancel_reason },
     request_id: ctx.requestId,
   });
 
@@ -299,7 +320,7 @@ export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, i
   }
   // A reschedule of a cancelled appointment tells the patient nothing new.
   if (change && effects && (change === "cancelled" || after.status === "scheduled")) {
-    effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, after, change, ctx.user.id));
+    effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, after, change, ctx.user.id, undefined, undefined, input.language));
   }
 
   const latest = change && effects ? await getAppointmentById(ctx.client, id) : after;

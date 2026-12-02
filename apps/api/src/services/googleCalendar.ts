@@ -170,7 +170,9 @@ export async function bookSlot(input: BookSlotInput): Promise<{ start: string; e
     throw new ValidationError("Invalid start/end time");
   }
   if (!input.name?.trim()) throw new ValidationError("name is required");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email ?? "")) throw new ValidationError("Invalid email format");
+  const email = input.email ?? "";
+  // Length cap first: bounds the regex input so it cannot backtrack polynomially (RFC 5321 max is 254).
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ValidationError("Invalid email format");
 
   // Defense in depth — never trust the client to only submit a slot that was
   // actually in the list it was shown (min 1 day out, max 2 months out).

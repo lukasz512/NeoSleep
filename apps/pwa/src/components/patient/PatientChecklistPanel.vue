@@ -168,13 +168,15 @@
       :items="emailableItems"
       :open-keys="openEmailKeys"
       :recipient="emailDialog.recipient"
+      :language="emailDialog.language"
       :sends="emailDialog.sends"
       :sending="emailing"
-      :last-url="emailDialog.lastUrl"
+      :error="emailDialog.error"
       :item-title="itemTitle"
       :format-date-time="formatDateTime"
       @send="onEmailSend"
     />
+    <HistoriaPrintDialog v-model="historiaPrintOpen" :can-sign="isDoctor" :consent-signed-on="consentSignedOn" @print="onHistoriaPrint" />
     <StudyUploadDialog
       v-model="uploadDialog.open"
       :items="items"
@@ -380,6 +382,7 @@ import AppIcon from "../AppIcon.vue";
 import AppLoadingState from "../AppLoadingState.vue";
 import AppErrorState from "../AppErrorState.vue";
 import ClinicalQuestionnaireDialog from "../questionnaire/ClinicalQuestionnaireDialog.vue";
+import HistoriaPrintDialog, { type HistoriaPrintSelection } from "./HistoriaPrintDialog.vue";
 import QuestionnaireQrDialog from "../questionnaire/QuestionnaireQrDialog.vue";
 import QrStatusButton from "../questionnaire/QrStatusButton.vue";
 import StudyUploadDialog from "../questionnaire/StudyUploadDialog.vue";
@@ -451,7 +454,7 @@ const props = defineProps<{
 const { t, locale } = useI18n();
 const notifications = useNotifications();
 const authStore = useAuthStore();
-const isAdmin = computed(() => authStore.user?.role === "admin");
+const isAdmin = computed(() => authStore.user?.role === "admin" || authStore.user?.role === "manager");
 
 const checklistApi = usePatientChecklist(() => props.patientId);
 const checklist = computed(() => checklistApi.checklist.value);
@@ -682,13 +685,39 @@ const PRINT_KEY_FOR_FORM: Record<ClinicalRecordKind, string> = {
   tmj_exam: "tmjExam",
 };
 
+/**
+ * NEO-260 D7: the Historia clínica asks what to print first (every role); a doctor
+ * also signs there (NEO-255 D1). The consent's state sets the dialog's defaults.
+ */
+const HISTORIA_CLINICA_KEY = "historiaEndo";
+const historiaPrintOpen = ref(false);
+const isDoctor = computed(() => authStore.user?.role === "doctor");
+const consentSignedOn = computed(() => {
+  const signed = checklist.value?.items.find((i) => i.key === "informedConsent")?.history.find((h) => h.type === "consent");
+  return signed ? formatDate(signed.created_at) : null;
+});
+
 async function onPrint(key: string, recordId?: string) {
+  if (key === HISTORIA_CLINICA_KEY && !recordId) {
+    historiaPrintOpen.value = true;
+    return;
+  }
+  await printNow(key, recordId);
+}
+
+async function printNow(key: string, recordId?: string, doctorSignature?: string, include?: { consent: boolean }) {
   printingKey.value = key;
   try {
-    await checklistApi.print(key, recordId);
+    await checklistApi.print(key, recordId, doctorSignature, include);
   } finally {
     printingKey.value = null;
   }
+}
+
+/** Called inside the dialog's click, so the PDF tab still opens past popup blockers. */
+function onHistoriaPrint(selection: HistoriaPrintSelection) {
+  historiaPrintOpen.value = false;
+  void printNow(HISTORIA_CLINICA_KEY, undefined, selection.signature ?? undefined, { consent: selection.consent });
 }
 
 function onPrintRecord() {
@@ -839,11 +868,12 @@ watch(
  * delivery status, and can copy the link right after sending.
  */
 const emailing = ref(false);
-const emailDialog = reactive<{ open: boolean; recipient: string | null; sends: EmailSend[]; lastUrl: string | null }>({
+const emailDialog = reactive<{ open: boolean; recipient: string | null; language: string; sends: EmailSend[]; error: string | null }>({
   open: false,
   recipient: null,
+  language: "en",
   sends: [],
-  lastUrl: null,
+  error: null,
 });
 const emailableItems = computed(() => (checklist.value?.items ?? []).filter((item) => item.actions.qr));
 const openEmailKeys = computed(() =>
@@ -853,19 +883,22 @@ async function refreshEmailSends() {
   const data = await checklistApi.loadEmailSends();
   if (!data) return;
   emailDialog.recipient = data.recipient;
+  emailDialog.language = data.language;
   emailDialog.sends = data.sends;
 }
 async function openEmailDialog() {
-  emailDialog.lastUrl = null;
+  emailDialog.error = null;
   emailDialog.open = true;
   await refreshEmailSends();
 }
-async function onEmailSend({ items, copyToMe }: { items: string[]; copyToMe: boolean }) {
+async function onEmailSend({ items, copyToMe, language }: { items: string[]; copyToMe: boolean; language: string }) {
   emailing.value = true;
+  emailDialog.error = null;
   try {
-    const sent = await checklistApi.sendByEmail({ items, copyToMe });
-    if (sent) emailDialog.lastUrl = sent.url;
-    await refreshEmailSends();
+    const result = await checklistApi.sendByEmail({ items, copyToMe, language });
+    // Success: the toast confirms and the dialog closes. Failure: it stays open with the reason.
+    if (result.ok) emailDialog.open = false;
+    else emailDialog.error = result.message;
   } finally {
     emailing.value = false;
   }

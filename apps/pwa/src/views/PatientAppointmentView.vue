@@ -89,6 +89,26 @@
                 <AppIcon name="mail" /> {{ appointment.contact_email }}
               </a>
             </div>
+            <!-- NEO-254: an optional day/time the patient prefers; the doctor sees it in the appointment dialog. -->
+            <p v-if="appointment.patient_response_note" class="patient-appointment__suggest-done" data-testid="appointment-suggest-done">
+              {{ t("publicAppointment.suggestDone", { note: appointment.patient_response_note }) }}
+            </p>
+            <div v-else class="patient-appointment__suggest" data-testid="appointment-suggest">
+              <label for="patient-appointment-suggest" class="patient-appointment__suggest-label">{{ t("publicAppointment.suggestLabel") }}</label>
+              <VTextarea
+                id="patient-appointment-suggest"
+                v-model="suggestion"
+                :placeholder="t('publicAppointment.suggestPlaceholder')"
+                :maxlength="SUGGESTION_MAX"
+                rows="2"
+                auto-grow
+                variant="outlined"
+                hide-details="auto"
+              />
+              <AppButton variant="tonal" color="primary" block data-testid="appointment-suggest-send" :disabled="busy || !suggestion.trim()" @click="sendSuggestion">
+                {{ t("publicAppointment.suggestSend") }}
+              </AppButton>
+            </div>
             <button type="button" class="patient-appointment__link" @click="changing = true">{{ t("publicAppointment.changeAnswer") }}</button>
           </section>
 
@@ -125,7 +145,7 @@
 
         <dl class="patient-appointment__details" :class="{ 'patient-appointment__details--cancelled': appointment.status === 'cancelled' }" data-testid="appointment-details">
           <div><dt>{{ t("publicAppointment.date") }}</dt><dd>{{ when.date }}</dd></div>
-          <div><dt>{{ t("publicAppointment.time") }}</dt><dd>{{ when.time }}</dd></div>
+          <div><dt>{{ t("publicAppointment.time") }}</dt><dd>{{ when.time }} · {{ when.zone }}</dd></div>
           <div v-if="appointment.clinic_name"><dt>{{ t("publicAppointment.clinic") }}</dt><dd>{{ appointment.clinic_name }}</dd></div>
           <div v-if="appointment.clinic_address"><dt>{{ t("publicAppointment.address") }}</dt><dd>{{ appointment.clinic_address }}</dd></div>
           <div v-if="appointment.doctor_name"><dt>{{ t("publicAppointment.doctor") }}</dt><dd>{{ appointment.doctor_name }}</dd></div>
@@ -167,6 +187,7 @@ import AppLoadingState from "../components/AppLoadingState.vue";
 import PatientTopBar from "../components/questionnaire/PatientTopBar.vue";
 import { apiFetch } from "../composables/useApi";
 import { calendarTargets, type CalendarTarget } from "../utils/calendarTargets";
+import { utcOffsetLabel } from "../utils/appointmentTime";
 
 /**
  * The patient's appointment page (CORE-25), opened from the appointment
@@ -191,6 +212,8 @@ interface PublicAppointment {
   contact_phone: string | null;
   contact_email: string | null;
   patient_response: Response | null;
+  /** NEO-254: the day/time this patient suggested with "I can't come". */
+  patient_response_note: string | null;
   opted_out: boolean;
   locale: string;
   /** CORE-116: the same event as .ics + Google / Outlook links; null once cancelled or over. */
@@ -198,9 +221,11 @@ interface PublicAppointment {
 }
 
 const DATE_LOCALES: Record<string, string> = { en: "en-GB", pl: "pl-PL", mx: "es-MX" };
+/** Same limit as the API (PATIENT_RESPONSE_NOTE_MAX). */
+const SUGGESTION_MAX = 200;
 
 const route = useRoute();
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 
 const token = computed(() => route.hash.replace(/^#/, ""));
 const intent = computed(() => (typeof route.query.r === "string" ? route.query.r : null));
@@ -211,16 +236,20 @@ const busy = ref(false);
 const changing = ref(false);
 const actionError = ref(false);
 const optOutOpen = ref(intent.value === "stop");
+const suggestion = ref("");
 
 const open = computed(() => appointment.value?.status === "scheduled" && !appointment.value.past);
 
 const when = computed(() => {
   const a = appointment.value;
-  if (!a) return { date: "", time: "" };
+  if (!a) return { date: "", time: "", zone: "" };
   const intlLocale = DATE_LOCALES[locale.value as string] ?? "es-MX";
   const date = new Intl.DateTimeFormat(intlLocale, { timeZone: a.timezone, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(a.start_at));
   const clock = new Intl.DateTimeFormat(intlLocale, { timeZone: a.timezone, hour: "2-digit", minute: "2-digit" });
-  return { date, time: `${clock.format(new Date(a.start_at))} – ${clock.format(new Date(a.end_at))}` };
+  // CORE-244: the same "Mexico City time (GMT-6)" as the email and the calendar entry.
+  const zoneKey = `timezoneName.${a.timezone.replaceAll("/", "_")}`;
+  const zone = `${t(te(zoneKey) ? zoneKey : "email.appointment.clinicTime")} (${utcOffsetLabel(a.start_at, a.timezone)})`;
+  return { date, time: `${clock.format(new Date(a.start_at))} – ${clock.format(new Date(a.end_at))}`, zone };
 });
 
 const targets = calendarTargets(typeof navigator === "undefined" ? "" : navigator.userAgent);
@@ -312,6 +341,11 @@ async function act(path: "respond" | "opt-out", body: Record<string, unknown> = 
 
 async function respond(response: Response) {
   if (await act("respond", { response })) changing.value = false;
+}
+
+async function sendSuggestion() {
+  const note = suggestion.value.trim();
+  if (note && (await act("respond", { response: "cannot_attend", note }))) suggestion.value = "";
 }
 
 async function optOut() {
@@ -680,6 +714,25 @@ onMounted(load);
   color: rgb(var(--v-theme-on-primary));
   font-weight: 700;
   text-decoration: none;
+}
+
+.patient-appointment__suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.patient-appointment__suggest-label {
+  font-weight: 600;
+  text-align: center;
+}
+
+.patient-appointment__suggest-done {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-primary), 0.06);
+  text-align: center;
 }
 
 .patient-appointment__contact-btn--quiet {

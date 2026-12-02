@@ -67,7 +67,7 @@ describe("/api/v1/patient/:id/clinical-records", () => {
     expect([read.status, link.status]).toEqual([403, 403]);
   });
 
-  it("manager reads and edits the patient's studies and reads the Documents tab (NEO-83), but cannot hard delete", async () => {
+  it("manager reads and edits the patient's studies and reads the Documents tab (NEO-83), and hard deletes (NEO-266)", async () => {
     const { auth, patientId } = await authAndPatient("manager");
     const records = await request(app).get(`/api/v1/patient/${patientId}/clinical-records`).set("Authorization", auth);
     const checklist = await request(app).get(`/api/v1/patient/${patientId}/checklist`).set("Authorization", auth);
@@ -81,7 +81,7 @@ describe("/api/v1/patient/:id/clinical-records", () => {
     const hardDelete = await request(app).delete(`/api/v1/sleep-study/${created.body.id}`).set("Authorization", auth);
     const docs = await request(app).get(`/api/v1/patient/${patientId}/documents`).set("Authorization", auth);
     expect([records.status, checklist.status, exam.status, created.status, updated.status, listed.status, hardDelete.status, docs.status])
-      .toEqual([200, 200, 201, 201, 200, 200, 403, 200]);
+      .toEqual([200, 200, 201, 201, 200, 200, 200, 200]);
     expect(Number(updated.body.ahi_score)).toBe(12);
   });
 
@@ -439,6 +439,30 @@ describe("/api/v1/patient/:id/checklist + print + uploads (Estudios, ADR-024)", 
     expect(Buffer.from(res.body as Buffer).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   }, 60000);
 
+  it("print takes a real-size drawn doctor signature past the 50 KB default body limit (NEO-255)", async () => {
+    const { auth, patientId } = await authAndPatient("doctor");
+    const doctorSignature = `data:image/png;base64,${"A".repeat(100_000)}`;
+    const res = await request(app).post(`/api/v1/patient/${patientId}/checklist/medicalHistory/print`).set("Authorization", auth).send({ doctorSignature });
+    expect(res.status).toBe(400); // parsed and rejected by the command (wrong document), not a 413
+  });
+
+  it("emailing the Historia clínica: 403 for rep, a real-size signature passes the body limit, an incomplete one is refused (NEO-258)", async () => {
+    const rep = await authAndPatient("rep");
+    const denied = await request(app).post(`/api/v1/patient/${rep.patientId}/historia-clinica/email`).set("Authorization", rep.auth).send({});
+    expect(denied.status).toBe(403);
+
+    const { auth, patientId } = await authAndPatient("doctor");
+    const doctorSignature = `data:image/png;base64,${"A".repeat(100_000)}`;
+    const res = await request(app).post(`/api/v1/patient/${patientId}/historia-clinica/email`).set("Authorization", auth).send({ doctorSignature });
+    expect(res.status).toBe(400); // parsed (not a 413) and refused: no section is done yet
+  });
+
+  it("the public document link: 410 for an unknown token, whatever its shape (NEO-258)", async () => {
+    const res = await request(app).post("/api/v1/public/document").send({ token: "A".repeat(43) });
+    expect(res.status).toBe(410);
+    expect(res.body.code).toBe("LINK_INVALID");
+  });
+
   it("uploads a study (multipart) that completes polysomnography; only an admin may delete it", async () => {
     const { auth, patientId } = await authAndPatient("doctor");
     const upload = await request(app)
@@ -583,6 +607,33 @@ describe("Estudios live refresh + Nuevo (NEO-173)", () => {
     const repVersion = await request(app).get(`/api/v1/patient/${patientId}/checklist/version`).set("Authorization", rep.auth);
     const repOpened = await request(app).post(`/api/v1/patient/${patientId}/checklist/entries/${exam.body.id}/opened`).set("Authorization", rep.auth);
     expect([repVersion.status, repOpened.status]).toEqual([403, 403]);
+  });
+});
+
+describe("GET /api/v1/patient/:id/version (patient card live refresh)", () => {
+  it("is a stable fingerprint that moves when the record or its visits change, and leaves no read audit row", async () => {
+    const { auth, patientId } = await authAndPatient("doctor");
+    const v1 = await request(app).get(`/api/v1/patient/${patientId}/version`).set("Authorization", auth);
+    const v2 = await request(app).get(`/api/v1/patient/${patientId}/version`).set("Authorization", auth);
+    expect(v1.status).toBe(200);
+    expect(v1.body.version).toMatch(/^[0-9a-f]{32}$/);
+    expect(v2.body.version).toBe(v1.body.version);
+
+    await withTenant(TENANT_SLUG, (client) => client.query(`UPDATE patient SET medical_record = 'EXP-1' WHERE id = $1`, [patientId]));
+    const v3 = await request(app).get(`/api/v1/patient/${patientId}/version`).set("Authorization", auth);
+    expect(v3.body.version).not.toBe(v1.body.version);
+
+    const reads = await withTenant(TENANT_SLUG, (client) =>
+      client.query(`SELECT 1 FROM audit_log WHERE action = 'read' AND metadata->>'patient_id' = $1`, [patientId]),
+    );
+    expect(reads.rowCount).toBe(0);
+  });
+
+  it("any staff role may poll it (no health data); an unknown patient is a 404", async () => {
+    const rep = await authAndPatient("rep");
+    const ok = await request(app).get(`/api/v1/patient/${rep.patientId}/version`).set("Authorization", rep.auth);
+    const missing = await request(app).get(`/api/v1/patient/${crypto.randomUUID()}/version`).set("Authorization", rep.auth);
+    expect([ok.status, missing.status]).toEqual([200, 404]);
   });
 });
 

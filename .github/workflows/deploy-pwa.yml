@@ -16,10 +16,32 @@
 
 name: Deploy NeoSleepCare App
 
+# Deploys only when something this app is built from changed (CORE-144):
+# its own code, the shared packages it imports, or the root build files. A
+# change elsewhere (API, docs, the other app) no longer rebuilds and re-uploads
+# it. Run it by hand (workflow_dispatch) to redeploy without a change.
 on:
   push:
     branches: [prod, dev]
+    paths:
+      - "apps/pwa/**"
+      - "packages/**"
+      - "apps/api/client/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - "tsconfig.base.json"
+      - "tsconfig.json"
+      - ".github/workflows/deploy-pwa.yml"
   workflow_dispatch:
+
+# A newer merge replaces a deploy that is still waiting for a runner, instead
+# of queueing behind it. A deploy that already started is never cancelled — a
+# half-finished FTP upload leaves the site pointing at missing assets.
+concurrency:
+  group: deploy-pwa-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -27,6 +49,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history: the build number below counts commits since the
+          # last version bump in apps/pwa/package.json.
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -40,29 +66,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # API_URL_PROD / API_URL_DEV point at the Cloud Run services (NEO-45). Until
-      # they are set, the old RENDER_API_URL_* secrets are used, so switching the
-      # frontend over (or rolling back to Render) is just changing a secret and
-      # re-running this workflow. See docs/RUNBOOK_API_CLOUD_RUN.md.
+      # API_URL_PROD / API_URL_DEV point at the Cloud Run services (NEO-45; Render
+      # removed in CORE-188). See docs/RUNBOOK_API_CLOUD_RUN.md.
       - name: Set API URL for build
         run: |
           if [ "${{ github.ref }}" = "refs/heads/prod" ]; then
-            echo "VITE_API_URL=${{ secrets.API_URL_PROD || secrets.RENDER_API_URL_PROD }}" >> $GITHUB_ENV
+            echo "VITE_API_URL=${{ secrets.API_URL_PROD }}" >> $GITHUB_ENV
             echo "VITE_GA_ID=${{ secrets.VITE_GA_ID_PROD }}" >> $GITHUB_ENV
           else
-            echo "VITE_API_URL=${{ secrets.API_URL_DEV || secrets.RENDER_API_URL_DEV }}" >> $GITHUB_ENV
+            echo "VITE_API_URL=${{ secrets.API_URL_DEV }}" >> $GITHUB_ENV
             echo "VITE_GA_ID=${{ secrets.VITE_GA_ID_DEV }}" >> $GITHUB_ENV
           fi
 
-      # Shown under the login badge as "Version <package.json version> (build N)".
-      # N = this workflow's run number minus BUILD_BASE, so numbering started at 1
-      # with NEO-12 (run 114 was the last deploy before it). Never lower
-      # BUILD_BASE — build numbers must only ever go up.
+      # Shown under the login badge as "Version <package.json version>.N" (CORE-154).
+      # N = commits since the commit that last changed the "version" line in
+      # apps/pwa/package.json, plus one. Bumping the version restarts N at 1;
+      # within a version N only goes up. Nothing to maintain by hand.
       - name: Set app build number and channel
-        env:
-          BUILD_BASE: 114
         run: |
-          echo "VITE_APP_BUILD=$(( ${{ github.run_number }} - BUILD_BASE ))" >> $GITHUB_ENV
+          VERSION_COMMIT=$(git log -1 --format=%H -G'"version"' -- apps/pwa/package.json)
+          echo "VITE_APP_BUILD=$(( $(git rev-list --count "${VERSION_COMMIT}..HEAD") + 1 ))" >> $GITHUB_ENV
           if [ "${{ github.ref }}" = "refs/heads/prod" ]; then
             echo "VITE_APP_CHANNEL=prod" >> $GITHUB_ENV
           else

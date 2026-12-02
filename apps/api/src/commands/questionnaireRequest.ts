@@ -25,17 +25,20 @@ import { GetCurrentDocumentContentQuery } from "../queries/documentContent.js";
 import { sanitizeDocumentContentHtml } from "./documentContent.js";
 import { renderDocumentHtml, renderDocumentFooterHtml, getDocumentRefCode, fillContentForLocale, documentT, DOCUMENT_MANIFEST } from "@neo/documents";
 import { renderHtmlToPdf } from "../services/documentRenderer.js";
-import { uploadPartnerDocument, deletePartnerDocument } from "../services/partnerDocuments.js";
+import { uploadPartnerDocument, deletePartnerDocument, type UploadedDocument } from "../services/partnerDocuments.js";
 import { hashToken } from "../utils/hashToken.js";
 import { generateToken } from "../utils/generateToken.js";
 import { AppError, NotFoundError, ValidationError } from "../errors.js";
 import { sendQuestionnaireLinkEmail, sendPatientSignedCopyEmail, sendEmailSentConfirmation } from "../mailer.js";
+import { getUserById } from "../db/users.js";
 import { isPatientEmailHeldByAnother } from "../db/identityEmail.js";
 import { insertPatientEmailSend } from "../db/patientEmailSend.js";
 import { maskEmail } from "../utils/maskEmail.js";
-import { patientEmailLocale } from "../utils/patientEmailLocale.js";
+import { patientEmailLocale, resolveSendLanguage } from "../utils/patientEmailLocale.js";
 import { PRIVACY_NOTICE_URL } from "../env.js";
 import { validateMedicalHistory, validateStop } from "./clinicalRecordFields.js";
+import { isSignatureDataUrl } from "../utils/signatureDataUrl.js";
+import { StartSignatureHandoffCommand, type StartedSignatureHandoff } from "./signatureHandoff.js";
 
 /**
  * COMMANDS — patient QR link (migrations 030 + 031, ADR-023/024).
@@ -61,10 +64,6 @@ export const QUESTIONNAIRE_LINK_RETENTION_DAYS = 30;
  * app.questionnaire.consent) — stored on every patient-submitted record.
  */
 export const PATIENT_CONSENT_VERSION = "patient-self-fill-2026-09-26";
-
-/** Largest accepted drawn signature (a PNG data URL) — a finger signature on a phone is ~10-60 KB. */
-const MAX_SIGNATURE_DATA_URL_LENGTH = 400_000;
-const SIGNATURE_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
 
 /** Unknown, used, cancelled and expired links all look identical from outside — no signal about which tokens ever existed. */
 export class QuestionnaireLinkInvalidError extends AppError {
@@ -175,8 +174,10 @@ export async function SendQuestionnaireEmailCommand(
   ctx: TenantContext,
   patientId: string,
   frontendOrigin: string,
-  body: { items?: unknown; copy_to_me?: unknown } = {}
+  body: { items?: unknown; copy_to_me?: unknown; language?: unknown } = {}
 ): Promise<{ request: CreatedQuestionnaireRequest["request"]; sent_to: string; url: string }> {
+  // CORE-268: reject a bad language before a link is created.
+  resolveSendLanguage(body.language, null, null);
   // NEO-192: the doctor picks the items in the send dialog; none picked = everything still open.
   const created = await CreateQuestionnaireRequestCommand(
     ctx,
@@ -190,6 +191,7 @@ export async function SendQuestionnaireEmailCommand(
   const email = context.patient_email?.trim();
   if (!email) throw new PatientHasNoEmailError();
 
+  const mailLocale = resolveSendLanguage(body.language, context.patient_language, context.patient_region);
   const sent = await sendQuestionnaireLinkEmail(
     email,
     created.url,
@@ -197,8 +199,8 @@ export async function SendQuestionnaireEmailCommand(
       title: context.patient_salutation,
       firstName: context.patient_first_name,
       lastName: context.patient_last_name,
-      language: patientEmailLocale(context.patient_language, context.patient_region),
-      region: context.patient_region,
+      language: mailLocale.language,
+      region: mailLocale.region,
     },
     { name: context.organization_name, email: context.organization_email },
     created.request.items.length,
@@ -228,13 +230,17 @@ export async function SendQuestionnaireEmailCommand(
 
   // D4: the doctor's own confirmation — who, how many, when; never the patient's link.
   if (body.copy_to_me === true && ctx.user.email) {
-    await sendEmailSentConfirmation(ctx.user.email, {
-      patient: shortPatientName(context.patient_first_name, context.patient_last_name),
-      sentTo,
-      count: created.request.items.length,
-      clinic: context.organization_name,
-      language: patientEmailLocale(context.patient_language, context.patient_region),
-    }).catch((err: unknown) => console.error("[questionnaireRequest] send confirmation email failed:", err));
+    const doctor = await getUserById(ctx.client, ctx.user.id);
+    await sendEmailSentConfirmation(
+      ctx.user.email,
+      {
+        patient: shortPatientName(context.patient_first_name, context.patient_last_name),
+        sentTo,
+        count: created.request.items.length,
+        clinic: context.organization_name,
+      },
+      { language: doctor?.language, region: doctor?.region ?? doctor?.country_code }
+    ).catch((err: unknown) => console.error("[questionnaireRequest] send confirmation email failed:", err));
   }
   return { request: created.request, sent_to: sentTo, url: created.url };
 }
@@ -446,6 +452,24 @@ export async function MarkPublicQuestionnaireOpenedCommand(client: PoolClient, t
   if (request) await markQuestionnaireRequestOpened(client, request.id);
 }
 
+/**
+ * The QR next to the consent signature pad when /q is open on a computer
+ * (CORE-172). The questionnaire token proves the caller; the phone sees only
+ * "First L.", the same as the page itself.
+ */
+export async function StartPatientSignHandoffCommand(client: PoolClient, token: string): Promise<StartedSignatureHandoff> {
+  if (!validTokenShape(token)) throw new QuestionnaireLinkInvalidError();
+  const request = await getUsableQuestionnaireRequestByHash(client, hashToken(token), { forUpdate: false });
+  if (!request) throw new QuestionnaireLinkInvalidError();
+  const context = await getPatientPdfContext(client, request.patient_id);
+  if (!context) throw new QuestionnaireLinkInvalidError();
+  return StartSignatureHandoffCommand(client, {
+    purpose: "patient_consent",
+    ownerRef: request.id,
+    label: { signerName: signerDisplayName(context.patient_first_name, context.patient_last_name) },
+  });
+}
+
 export interface PublicSubmissionMeta {
   ip: string | null;
   userAgent: string | null;
@@ -562,7 +586,7 @@ export async function SubmitPublicQuestionnaireCommand(
   if (type !== "consent") throw new QuestionnaireLinkInvalidError();
 
   const signature = body.signatureDataUrl;
-  if (typeof signature !== "string" || signature.length > MAX_SIGNATURE_DATA_URL_LENGTH || !SIGNATURE_DATA_URL_RE.test(signature)) {
+  if (!isSignatureDataUrl(signature)) {
     throw new ValidationError("A drawn signature (PNG) is required");
   }
   const locale = documentLocale(step, body.locale);
@@ -608,6 +632,18 @@ export async function SubmitPublicQuestionnaireCommand(
     pdfBytes,
     "application/pdf"
   );
+  // The drawn signature on its own too, so later prints (the Historia clínica's consent page, NEO-252) can show it.
+  let signatureUpload: UploadedDocument;
+  try {
+    signatureUpload = await uploadPartnerDocument(
+      `patient/${prepared.patientId}/consent-${step}-${signedAt.getTime()}-signature.png`,
+      Buffer.from(signature.slice(signature.indexOf(",") + 1), "base64"),
+      "image/png"
+    );
+  } catch (err) {
+    await deletePartnerDocument(uploaded.path).catch(() => undefined);
+    throw err;
+  }
 
   // (3) re-lock, record, mark the step — or undo the upload
   let result: PublicStepResult;
@@ -646,6 +682,7 @@ export async function SubmitPublicQuestionnaireCommand(
           template_key: step,
           content_version_id: prepared.version.id,
           file_attachment_id: attachment.id,
+          signature_path: signatureUpload.path,
           questionnaire_request_id: request.id,
           signature_method: "drawn",
           read_to_end: readToEnd,
@@ -683,9 +720,11 @@ export async function SubmitPublicQuestionnaireCommand(
       };
     });
   } catch (err) {
-    await deletePartnerDocument(uploaded.path).catch((cleanupErr: unknown) =>
-      console.error(`[questionnaireRequest] could not delete orphaned signed consent ${uploaded.path}:`, cleanupErr)
-    );
+    for (const path of [uploaded.path, signatureUpload.path]) {
+      await deletePartnerDocument(path).catch((cleanupErr: unknown) =>
+        console.error(`[questionnaireRequest] could not delete orphaned signed consent ${path}:`, cleanupErr)
+      );
+    }
     throw err;
   }
 

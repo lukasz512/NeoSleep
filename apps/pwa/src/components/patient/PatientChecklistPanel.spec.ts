@@ -23,6 +23,7 @@ import "../FormRenderer.vue";
 import { useAuthStore } from "../../stores/auth";
 import PatientChecklistPanel from "./PatientChecklistPanel.vue";
 import QuestionnaireQrDialog from "../questionnaire/QuestionnaireQrDialog.vue";
+import HistoriaPrintDialog from "./HistoriaPrintDialog.vue";
 
 function jsonResponse(ok: boolean, status: number, body: unknown, contentType = "application/json") {
   return {
@@ -125,9 +126,9 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function mountPanel(extraProps: Record<string, unknown> = {}): Promise<VueWrapper> {
+async function mountPanel(extraProps: Record<string, unknown> = {}, role = "doctor"): Promise<VueWrapper> {
   setActivePinia(createPinia());
-  useAuthStore().user = { id: "u-1", email: "doc@clinic.test", name: "Dra. Test", role: "doctor" } as ReturnType<typeof useAuthStore>["user"];
+  useAuthStore().user = { id: "u-1", email: "doc@clinic.test", name: "Dra. Test", role } as ReturnType<typeof useAuthStore>["user"];
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives });
   const wrapper = mount(PatientChecklistPanel, { props: { patientId: "patient-1", ...extraProps }, attachTo: document.body, global: { plugins: [i18n, vuetify] } });
@@ -195,7 +196,9 @@ describe("PatientChecklistPanel — the Estudios checklist", () => {
     // NEO-237: the ATM result reads per side, not as a yes/no questionnaire.
     const result = tmj.find(".checklist-result--tmj");
     expect(result.exists()).toBe(true);
-    expect(result.text()).toContain("Right 1 · Left 0");
+    const heads = result.findAll("thead th").map((th) => th.text());
+    expect(heads.slice(1)).toEqual(["Right 1", "Left 0"]);
+    expect(result.find("td[data-finding='pain_palpation'][data-side='right'] .tmj-mini__mark--on").exists()).toBe(true);
     expect(result.text()).toContain("38 mm");
     expect(tmj.text()).not.toContain("of 14 questions");
     // NEO-240: the ATM tab title is text only; the result body keeps its mini skull.
@@ -225,9 +228,9 @@ describe("PatientChecklistPanel — the Estudios checklist", () => {
     expect(wrapper.find("[data-section='medicalHistory']").classes()).toContain("studies__hc-tab--done");
     const history = await openTab(wrapper, "medicalHistory");
     expect(history.text()).toContain("Filled in by the patient");
-    // Result: yes/no counts + the positive answers as chips.
-    expect(history.find(".checklist-result__count--yes").text()).toBe("1Yes");
-    expect(history.findAll(".checklist-result__chip--yes").map((c) => c.text())).toEqual(["Diabetes"]);
+    // Result: the yes count over all questions + every question as a row, the positive one marked.
+    expect(history.find(".checklist-result__total").text()).toBe("1 / 14");
+    expect(history.findAll("[data-state='yes']").map((r) => r.find(".checklist-result__label").text())).toEqual(["Diabetes"]);
     expect(button(history, "Fill in")).toBeUndefined();
     expect(history.find('[aria-label="More actions for Medical history"]').exists()).toBe(true);
 
@@ -342,14 +345,49 @@ describe("PatientChecklistPanel — the Estudios checklist", () => {
     const tab = { location: { href: "" }, close: vi.fn(), opener: {} };
     const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:pdf-1");
-    const wrapper = await mountPanel();
+    const wrapper = await mountPanel({}, "admin");
 
     await button(hcTile(wrapper), "Print clinical history")!.trigger("click");
     await flushPromises();
+    // NEO-260 D7: every role picks what to print first; only a doctor signs.
+    const dialog = wrapper.findComponent(HistoriaPrintDialog);
+    expect(dialog.props()).toMatchObject({ modelValue: true, canSign: false });
+    dialog.vm.$emit("print", { consent: false, signature: null });
+    await flushPromises();
 
-    expect(apiFetch).toHaveBeenCalledWith("/api/v1/patient/patient-1/checklist/historiaEndo/print", expect.objectContaining({ method: "POST" }));
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/api/v1/patient/patient-1/checklist/historiaEndo/print",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ include: { consent: false } }) })
+    );
     expect(tab.location.href).toBe("blob:pdf-1");
     expect(tab.opener).toBeNull();
+    open.mockRestore();
+    createObjectURL.mockRestore();
+  });
+
+  // NEO-255 D1: a doctor signs the Historia clínica before it prints, or prints it unsigned.
+  it("a doctor signs the Historia clínica in a dialog first; the signature goes with that print", async () => {
+    const tab = { location: { href: "" }, close: vi.fn(), opener: {} };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:pdf-1");
+    const printCalls = () => apiFetch.mock.calls.filter(([path]) => String(path).endsWith("/historiaEndo/print"));
+    const wrapper = await mountPanel();
+    const dialog = wrapper.findComponent(HistoriaPrintDialog);
+
+    await button(hcTile(wrapper), "Print clinical history")!.trigger("click");
+    await flushPromises();
+    expect(dialog.props()).toMatchObject({ modelValue: true, canSign: true });
+    expect(printCalls()).toHaveLength(0);
+
+    dialog.vm.$emit("print", { consent: true, signature: "data:image/png;base64,AAAA" });
+    await flushPromises();
+    expect(dialog.props("modelValue")).toBe(false);
+    expect(JSON.parse(String(printCalls()[0][1].body))).toEqual({ doctorSignature: "data:image/png;base64,AAAA", include: { consent: true } });
+
+    await button(hcTile(wrapper), "Print clinical history")!.trigger("click");
+    dialog.vm.$emit("print", { consent: false, signature: null }); // "Print unsigned"
+    await flushPromises();
+    expect(JSON.parse(String(printCalls()[1][1].body))).toEqual({ include: { consent: false } });
     open.mockRestore();
     createObjectURL.mockRestore();
   });

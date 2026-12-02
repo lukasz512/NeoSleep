@@ -233,9 +233,14 @@ async function loadOrMake(resourceId: string, locale: string): Promise<Poster | 
       "application/json"
     );
   } catch (err) {
-    console.warn(`[posters] storage upload failed for video '${resourceId}':`, err);
+    console.warn("[posters] storage upload failed for video '%s':", logSafe(resourceId), err instanceof Error ? logSafe(err.message) : "unknown error");
   }
   return poster;
+}
+
+/** Strips line breaks so a user-supplied value cannot forge extra log lines. */
+function logSafe(value: string): string {
+  return value.replace(/[\r\n]+/g, " ");
 }
 
 function remember(resourceId: string, key: string, poster: Poster): void {
@@ -256,7 +261,7 @@ export function getPoster(resourceId: string, locale: string): Promise<Poster | 
   const p = loadOrMake(resourceId, locale)
     .catch((err) => {
       failedAt.set(resourceId, Date.now());
-      console.warn(`[posters] no poster for video '${resourceId}':`, err instanceof Error ? err.message : err);
+      console.warn("[posters] no poster for video '%s':", logSafe(resourceId), err instanceof Error ? logSafe(err.message) : "unknown error");
       return null;
     })
     .finally(() => inFlight.delete(flightKey));

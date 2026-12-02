@@ -11,10 +11,22 @@ import en from "@i18n/en.json";
 const apiFetch = vi.fn();
 // The top bar loads the tenant's branding (public /config/app) on its own —
 // answered here so the per-test mocks stay the questionnaire's calls only.
+// The consent pad's "sign on your phone" QR (CORE-172) starts and polls on its
+// own too — recorded in handoffFetch, kept out of the questionnaire's calls.
+const handoffFetch = vi.fn((url: string) =>
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    json: async () => (url.endsWith("/pickup") ? { status: "pending" } : { handoffToken: "h", pickupToken: "p" }),
+  })
+);
 vi.mock("../composables/useApi", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  apiFetch: (...args: unknown[]) =>
-    args[0] === "/api/v1/config/app" ? Promise.resolve({ ok: false, status: 404, json: async () => ({}) }) : apiFetch(...args),
+  apiFetch: (...args: unknown[]) => {
+    if (args[0] === "/api/v1/config/app") return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
+    if (typeof args[0] === "string" && /sign-handoff|signature-handoff/.test(args[0])) return handoffFetch(args[0]);
+    return apiFetch(...args);
+  },
 }));
 
 import PatientQuestionnaireView from "./PatientQuestionnaireView.vue";
@@ -226,6 +238,9 @@ describe("PatientQuestionnaireView (public QR self-fill)", () => {
     expect(alerts(wrapper)).toEqual(["Tick the box above to confirm you have read the document."]);
     expect(apiFetch).toHaveBeenCalledTimes(1);
 
+    // The accept box lists the documents it accepts as plain text, unquoted and not bold, like the privacy box above (CORE-156).
+    expect(wrapper.find("[data-testid='consent-accept']").text()).toBe("I have read Informed consent and accept its content.");
+    expect(wrapper.find("[data-testid='consent-accept'] label strong").exists()).toBe(false);
     await wrapper.find("[data-testid='consent-accept'] input").setValue(true);
     apiFetch.mockResolvedValueOnce(jsonResponse(true, 201, { step: "informedConsent", completed: false }));
     await wrapper.find("form").trigger("submit");
@@ -310,6 +325,14 @@ describe("PatientQuestionnaireView (public QR self-fill)", () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
+  });
+
+  it("the accept wording turns plural when one signature covers several documents (CORE-156)", () => {
+    const { t } = createI18n({ legacy: false, locale: "en", messages: { en } }).global;
+    const documents = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(["Informed consent", "Privacy notice"]);
+    expect(t("app.questionnaire.consentStep.accept", { documents }, 2)).toBe(
+      "I have read Informed consent and Privacy notice and accept their content.",
+    );
   });
 
   it("a link whose steps are all done already shows the thank-you screen", async () => {

@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
-import { toArray, trimOrNull, trimOrEmpty } from "./helpers.js";
+import { toArray, trimOrNull, trimOrEmpty, normalizeEmail } from "./helpers.js";
 import { AppError, DatabaseError, ValidationError } from "../errors.js";
 import { assertEmailNotTaken } from "./identityEmail.js";
+import { likeTerm, unaccentLike } from "./search.js";
 
 export interface Practitioner {
   id: string;
@@ -192,9 +193,11 @@ export async function getPractitionerPaginated(
 
   if (filters.search?.trim()) {
     conditions.push(
-      `(LOWER(i.first_name) LIKE $${paramIndex} OR LOWER(i.last_name) LIKE $${paramIndex} OR LOWER(COALESCE(i.email,'')) LIKE $${paramIndex} OR LOWER(COALESCE(p.primary_specialty,'')) LIKE $${paramIndex} OR LOWER(COALESCE(o.name,'')) LIKE $${paramIndex} OR LOWER(COALESCE(i.region,'')) LIKE $${paramIndex})`
+      `(${["i.first_name", "i.last_name", "i.first_name || ' ' || i.last_name", "COALESCE(i.email,'')", "COALESCE(p.primary_specialty,'')", "COALESCE(o.name,'')", "COALESCE(i.region,'')"]
+        .map((e) => unaccentLike(e, paramIndex))
+        .join(" OR ")})`
     );
-    params.push(`%${filters.search.trim().toLowerCase()}%`);
+    params.push(likeTerm(filters.search));
     paramIndex++;
   }
   const specialtyArr = toArray(filters.specialty);
@@ -349,7 +352,7 @@ export async function insertPractitioner(client: PoolClient, input: InsertPracti
         trimOrNull(input.salutation),
         firstName,
         lastName,
-        trimOrNull(input.email),
+        normalizeEmail(input.email),
         trimOrNull(input.phone),
         // identities.language is NOT NULL — listing the column explicitly (for
         // social_links/region right after it) means the table's own DEFAULT
@@ -410,7 +413,7 @@ export async function updatePractitioner(client: PoolClient, id: string, input: 
     const firstName = input.first_name !== undefined ? trimOrEmpty(input.first_name) : existing.first_name;
     const lastName = input.last_name !== undefined ? trimOrEmpty(input.last_name) : existing.last_name;
     const salutation = input.salutation !== undefined ? trimOrNull(input.salutation) : existing.salutation;
-    const email = input.email !== undefined ? trimOrNull(input.email) : existing.email;
+    const email = input.email !== undefined ? normalizeEmail(input.email) : existing.email;
     const phone = input.phone !== undefined ? trimOrNull(input.phone) : existing.phone;
     const language = input.language !== undefined ? trimOrNull(input.language) : existing.language;
     const primarySpecialty = input.primary_specialty !== undefined ? trimOrNull(input.primary_specialty) : existing.primary_specialty;

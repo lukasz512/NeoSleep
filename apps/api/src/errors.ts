@@ -80,9 +80,45 @@ export class AuthError extends AppError {
   }
 }
 
+/**
+ * Why a 403 was given (CORE-224) — the PWA picks its message from this, so a
+ * booking rule is never reported as a region problem. A throw without one
+ * stays a plain FORBIDDEN and the client shows its neutral message.
+ */
+export type ForbiddenReason =
+  | "OUTSIDE_TERRITORY"
+  | "NOT_BOOKER"
+  | "CLINICAL_FIELDS"
+  | "CANNOT_CLOSE"
+  | "OTHER_DOCTOR"
+  | "NOT_OWN_PATIENT"
+  | "ROLE_NOT_ALLOWED";
+
 export class ForbiddenError extends AppError {
-  constructor(message = "Forbidden") {
+  constructor(message = "Forbidden", public readonly reason?: ForbiddenReason) {
     super(message, "FORBIDDEN", 403);
+  }
+}
+
+/**
+ * 429 TOO_MANY_REQUESTS (NEO-273): a throttle refused the action. `retryAfter`
+ * is the seconds until it is allowed again; the error handler sends it as a
+ * body field so the client can show a countdown.
+ */
+export class TooManyRequestsError extends AppError {
+  constructor(message: string, public readonly retryAfter: number) {
+    super(message, "TOO_MANY_REQUESTS", 429);
+  }
+}
+
+/**
+ * 403 DOCTOR_NOT_LINKED (CORE-173): a doctor login whose identity has no
+ * practitioner record — they can't see a single patient. The client shows its
+ * own message ("an admin has been told"), and the admins get a report.
+ */
+export class DoctorNotLinkedError extends AppError {
+  constructor() {
+    super("This doctor account is not linked to a practitioner record", "DOCTOR_NOT_LINKED", 403);
   }
 }
 

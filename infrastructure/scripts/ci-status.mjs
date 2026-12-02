@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ci-status — the CI verdict for one branch HEAD, shared by every CI fix loop
 // (NEO-182): the session's Stop hook (quality-gate.sh), the GitHub handoff
-// (ci-failure-handoff.mjs) and the nightly linear-worker. Rules come from
+// (ci-failure-handoff.mjs) and the nightly board worker. Rules come from
 // .claude/ci-autofix.json. Needs the `gh` CLI (authenticated, or GH_TOKEN).
 //
 //   node infrastructure/scripts/ci-status.mjs [--branch <b>] [--sha <sha>] [--repo owner/name]
@@ -10,7 +10,7 @@
 //        or { state: "rate_limited", until } while GitHub refuses (CORE-128)
 //   Answers are cached for all worktrees in .claude/local/gh-cache.json (gh-cache.mjs).
 //   To wait for a run, use ci-wait.mjs (one call a minute), never `gh run watch`.
-//   … --comment   → prints the markdown comment (PR + Linear use the same text)
+//   … --comment   → prints the markdown comment (PR + board ticket use the same text)
 //
 // English only (CLAUDE.md). No dependencies beyond Node.
 

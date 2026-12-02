@@ -12,6 +12,8 @@
     <AppOfflineBar />
     <!-- NEO-87: "Add NeoSleep to this device" — opens once after login, and from the avatar menu. -->
     <AppInstallCard />
+    <!-- Loaded on first open: keeps the dialog (and its form fields) out of the shell bundle. -->
+    <ReportProblemDialog v-if="reportDialogMounted" />
 
     <AppShell
       :rail-collapsed="sidebarCollapsed"
@@ -36,14 +38,14 @@
             :folded="logoFolded"
             :mark-size="AVATAR_SIZE"
           />
-          <!-- NEO-102: which environment this is, only on non-prod builds. The
-               version itself lives at the foot of the account menu. -->
+          <!-- NEO-102: which environment this is, only on non-prod builds.
+               CORE-178: with the version too ("DEV 1.1.0.142"). -->
           <span
-            v-if="appVersion.channel"
+            v-if="appVersion.badge"
             ref="envBadge"
             class="layout-env-badge"
             data-testid="env-badge"
-          >{{ appVersion.channel }}</span>
+          >{{ appVersion.badge }}</span>
         </div>
       </template>
 
@@ -81,6 +83,7 @@
                both breakpoints — directly left of the account button. Its
                own polling lifecycle is owned by this layout (useNotificationCenter
                below), not by this component, which only renders the UI. -->
+          <GlobalSearch />
           <AppNotificationCenter />
           <!-- NEO-122 / NEO-154 / NEO-161: the avatar button turns into the
                menu — the avatar stays put and grows, the glass card springs
@@ -111,9 +114,12 @@
             :can-change-password="user.canChangePassword"
             :version="appVersion.version"
             :channel="appVersion.channel"
+            :has-reports="hasReports"
             @set-theme="setThemePreference"
             @change-locale="(lang) => setLocale(lang as 'en' | 'pl' | 'mx')"
             @change-password="router.push({ name: 'change-password', query: { from: CHANGE_PASSWORD_FROM_MENU } })"
+            @report-problem="openReportProblem({ where: String(route.name ?? '') })"
+            @my-reports="router.push({ name: 'my-reports' })"
             @logout="onLogout"
             @close="menuOpen = false"
           />
@@ -229,7 +235,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, type ComponentPublicInstance } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { navTitleKey, navIconName, navParentName } from "../router/routes";
 import { pageTransitionsSupported } from "../router/pageTransitions";
@@ -260,11 +266,25 @@ import {
 import AppButton from "../components/AppButton.vue";
 import AppIcon, { type AppIconName } from "../components/AppIcon.vue";
 import AppNotificationCenter from "../components/AppNotificationCenter.vue";
+import GlobalSearch from "../components/GlobalSearch.vue";
+import { loadHasReports, openReportProblem, useReportProblem } from "../composables/useReportProblem";
+
 import { useNotificationCenter } from "../composables/useNotificationCenter";
 import { useLabOrderStatusSync } from "../composables/useLabOrderStatusSync";
 import { onAppReady, markAppReady } from "../composables/useAppReady";
 import { usePartnerResources } from "../composables/usePartnerResources";
 import { SIDEBAR_COLLAPSE_ENABLED } from "../config/layout";
+
+const ReportProblemDialog = defineAsyncComponent(() => import("../components/ReportProblemDialog.vue"));
+const { state: reportProblemState, hasReports } = useReportProblem();
+// Stays mounted after the first open so closing keeps its animation.
+const reportDialogMounted = ref(reportProblemState.open);
+watch(
+  () => reportProblemState.open,
+  (open) => {
+    if (open) reportDialogMounted.value = true;
+  },
+);
 
 const route = useRoute();
 const router = useRouter();
@@ -316,6 +336,8 @@ useLabOrderStatusSync();
 // (rate-limited) feedback if it's still down.
 const { load: loadPartnerResources } = usePartnerResources();
 onAppReady(() => void loadPartnerResources(locale.value));
+// "My reports" in the account menu shows only once the user has sent one (CORE-158).
+onAppReady(() => void loadHasReports());
 onMounted(markAppReady);
 
 const menuOpen = ref(false);
@@ -800,7 +822,7 @@ const moduleIcon = computed(() => {
   gap: 10px;
 }
 
-/* NEO-102: non-prod builds only ("DEV" / "LOCAL"), so a tester always knows
+/* NEO-102: non-prod builds only ("DEV 1.1.0.142"), so a tester always knows
    which environment they are in without opening anything. */
 .layout-env-badge {
   flex-shrink: 0;

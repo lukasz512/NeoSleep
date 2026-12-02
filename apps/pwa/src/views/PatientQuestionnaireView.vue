@@ -127,7 +127,7 @@
             <Transition name="view-fade-lift">
               <div v-if="docRead" class="patient-questionnaire__sign">
                 <p class="patient-questionnaire__sign-label">{{ t("app.questionnaire.consentStep.signLabel") }}</p>
-                <ConsentSignatureField ref="signaturePadRef" @change="signed = !$event" />
+                <ConsentSignatureField ref="signaturePadRef" :phone-start="phoneStart" @change="signed = !$event" />
                 <!-- Who signs and when — shown before the tap, the same data the PDF will carry. -->
                 <p class="patient-questionnaire__signer" data-testid="consent-signer">
                   <strong>{{ t("app.questionnaire.consentStep.signer", { name: signerName, date: formatStamp(signingAt) }) }}</strong>
@@ -146,7 +146,8 @@
                   <template #label>{{ t("app.questionnaire.consentStep.privacyAccept") }}</template>
                 </VCheckbox>
                 <VCheckbox v-model="accepted" hide-details class="patient-questionnaire__consent" data-testid="consent-accept">
-                  <template #label>{{ t("app.questionnaire.consentStep.accept") }}</template>
+                  <!-- CORE-156: names every document this signature covers, plain text like the privacy box, joined the locale's way ("A y B"). -->
+                  <template #label>{{ t("app.questionnaire.consentStep.accept", { documents: signedDocumentList }, signedDocuments.length) }}</template>
                 </VCheckbox>
                 <!-- The patient's own request for a copy (legal, 2026-09-28): unticked by default, offered only for an address that is theirs alone. -->
                 <VCheckbox
@@ -287,6 +288,7 @@ import AppIcon from "../components/AppIcon.vue";
 import AppLoadingState from "../components/AppLoadingState.vue";
 import AppSegmentProgress, { type SegmentState } from "../components/AppSegmentProgress.vue";
 import ConsentSignatureField from "../components/questionnaire/ConsentSignatureField.vue";
+import { patientHandoffStart } from "../composables/signatureHandoffStart";
 import ConsentDocumentReader from "../components/questionnaire/ConsentDocumentReader.vue";
 import PatientTopBar from "../components/questionnaire/PatientTopBar.vue";
 import QuestionnaireCards from "../components/questionnaire/QuestionnaireCards.vue";
@@ -363,6 +365,8 @@ const { t, locale } = useI18n();
 // Computed + watched: a second link opened in the same tab changes only the
 // fragment, which doesn't reload the page.
 const token = computed(() => route.hash.replace(/^#/, ""));
+/** CORE-172: a QR next to the consent pad when this page is open on a computer — sign on a phone instead. */
+const phoneStart = computed(() => patientHandoffStart(token.value));
 
 /** invalid = the link is dead (410); unreachable = anything else (offline, 429, cold start) — retryable, never told "invalid". */
 const phase = ref<"loading" | "invalid" | "unreachable" | "steps" | "submitted">("loading");
@@ -449,6 +453,12 @@ function downloadCopy(copy: SignedCopy) {
 function stepTitle(s: PublicStep): string {
   return checklistItemTitle(t, s.key, s.label);
 }
+
+/** The documents the current signature accepts: one per consent step today, a list so one signature can cover several. */
+const signedDocuments = computed(() => (step.value?.type === "consent" ? [stepTitle(step.value)] : []));
+const signedDocumentList = computed(() =>
+  new Intl.ListFormat(DATE_LOCALES[locale.value as string] ?? "es-MX", { type: "conjunction" }).format(signedDocuments.value),
+);
 
 const cardTitle = computed(() => {
   if (phase.value === "invalid") return t("app.questionnaire.invalid.title");
