@@ -6,7 +6,7 @@ import JulioView from "./JulioView.vue";
 
 /**
  * NEO-267 — private proposal page at /julio.
- *   - renders from one content source in ES, with an EN toggle,
+ *   - renders from one content source and follows the site header's language,
  *   - never mentions the product it must not mention,
  *   - claims no certification it does not hold,
  *   - keeps working when WebGL is unavailable (jsdom has none).
@@ -14,24 +14,111 @@ import JulioView from "./JulioView.vue";
 
 vi.mock("@unhead/vue", () => ({ useHead: () => undefined }));
 
+const siteLocale = vi.hoisted(() => ({ value: "mx" as string }));
+vi.mock("../composables/useWebsiteLocale", async () => {
+  const { ref: r } = await import("vue");
+  const locale = r(siteLocale.value);
+  return { useWebsiteLocale: () => ({ locale, setLocale: (l: string) => (locale.value = l) }) };
+});
+
 function mountView() {
   return mount(JulioView, { attachTo: document.body });
 }
 
 describe("JulioView", () => {
-  it("renders the Spanish proposal by default", () => {
+  it("renders the Spanish proposal for the MX site locale", () => {
     const wrapper = mountView();
     expect(wrapper.find("h1").text()).toBe(julioContent.es.h1);
-    expect(wrapper.findAll(".julio-card").length).toBeGreaterThan(5);
   });
 
-  it("switches to English from the same content source", async () => {
+  it("has no page-level language buttons; the site header owns the language", async () => {
     const wrapper = mountView();
-    const buttons = wrapper.findAll(".julio-lang__btn");
-    expect(buttons).toHaveLength(2);
-    await buttons[1]!.trigger("click");
+    expect(wrapper.find(".julio-lang").exists()).toBe(false);
+    const { useWebsiteLocale } = await import("../composables/useWebsiteLocale");
+    useWebsiteLocale().setLocale("en");
+    await wrapper.vm.$nextTick();
     expect(wrapper.find("h1").text()).toBe(julioContent.en.h1);
-    expect(buttons[1]!.attributes("aria-pressed")).toBe("true");
+    useWebsiteLocale().setLocale("mx");
+  });
+
+  it("@NEO-263 AC2 shows only the dated roadmap tile", () => {
+    const wrapper = mountView();
+    const tiles = wrapper.findAll(".julio-phase");
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]!.classes()).not.toContain("julio-phase--later");
+    expect(wrapper.find(".julio-phases").text()).toContain("2027");
+    expect(julioContent.es.roadmap.phases).toHaveLength(1);
+    expect(julioContent.en.roadmap.phases).toHaveLength(1);
+  });
+
+  it("@NEO-263 AC1 hides the work board module in both languages", () => {
+    for (const lang of ["es", "en"] as const) {
+      const names = julioContent[lang].modules.list.map((m) => m.name).join("|");
+      expect(names).not.toMatch(/Tablero|Work board/);
+    }
+  });
+
+  it("@NEO-263 AC3 marks resources/stock and the doctor portal live", () => {
+    for (const lang of ["es", "en"] as const) {
+      const list = julioContent[lang].modules.list;
+      const stock = list.find((m) => /stock/i.test(m.name));
+      const portal = list.find((m) => /Portal del m|Doctor portal/.test(m.name));
+      expect(stock?.status).toBe("live");
+      expect(portal?.status).toBe("live");
+    }
+  });
+
+  it("@NEO-263 AC4 shows a real calendar screenshot", () => {
+    const wrapper = mountView();
+    const cal = julioContent.es.modules.list.find((m) => /^Citas/.test(m.name));
+    expect(cal?.image).toBe("m-calendar");
+    expect(wrapper.find("img[src='/images/julio/m-calendar.jpg']").exists()).toBe(true);
+  });
+
+  it("@NEO-263 AC5 renders every module slide wide", () => {
+    const wrapper = mountView();
+    const slides = wrapper.findAll(".julio-slide");
+    expect(slides.length).toBeGreaterThan(0);
+    for (const s of slides) expect(s.classes()).toContain("julio-slide--wide");
+  });
+
+  it("@NEO-263 AC6 gives every security control an image in a graphic grid", () => {
+    const wrapper = mountView();
+    const es = julioContent.es.security.items;
+    expect(julioContent.en.security.items).toHaveLength(es.length);
+    for (const it of es) expect(it.image).toBeTruthy();
+    expect(wrapper.findAll(".julio-security .julio-security__img")).toHaveLength(es.length);
+  });
+
+  it("shows every module in one slider and filters them by status", async () => {
+    const wrapper = mountView();
+    const all = julioContent.es.modules.list;
+    expect(wrapper.find(".julio-showcase").exists()).toBe(false);
+    expect(wrapper.findAll(".julio-slide")).toHaveLength(all.length);
+    const withBullets = all.filter((m) => m.bullets?.length).length;
+    expect(wrapper.findAll(".julio-slide .julio-list")).toHaveLength(withBullets);
+    const withImage = all.filter((m) => m.image).length;
+    expect(wrapper.findAll(".julio-slide__img")).toHaveLength(withImage);
+    const tabs = wrapper.findAll(".julio-tab");
+    expect(tabs).toHaveLength(4);
+    await tabs[1]!.trigger("click");
+    const live = all.filter((m) => m.status === "live").length;
+    expect(wrapper.findAll(".julio-slide")).toHaveLength(live);
+    expect(tabs[1]!.attributes("aria-selected")).toBe("true");
+  });
+
+  it("drops the illustrative caption under the order demo", () => {
+    const wrapper = mountView();
+    expect(wrapper.find(".julio-caption").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("Ejemplo ilustrativo");
+  });
+
+  it("spells the brand NeoSleep and dates the build December 2026", () => {
+    const blob = JSON.stringify(julioContent);
+    expect(blob).not.toContain("neoSLEEP");
+    expect(blob).not.toMatch(/Noviembre 2026|November 2026/);
+    expect(blob).toContain("Diciembre 2026");
+    expect(blob).toContain("December 2026");
   });
 
   it("falls back to the static image when WebGL is unavailable", () => {
