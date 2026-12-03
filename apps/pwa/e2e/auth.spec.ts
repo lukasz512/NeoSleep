@@ -24,7 +24,7 @@ async function login(page: Page): Promise<void> {
 test.describe("login form", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not browser-engine-dependent");
 
-  test("happy path reaches the rep home (leads)", async ({ page }) => {
+  test("@CORE-201 AC3 happy path reaches the rep home (leads)", async ({ page }) => {
     await login(page);
     await expect(page).toHaveURL(/\/leads/);
   });
