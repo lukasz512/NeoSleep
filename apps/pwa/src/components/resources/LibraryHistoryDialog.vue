@@ -8,23 +8,52 @@
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
     @close="emit('update:modelValue', false)"
   >
-        <p v-if="failed" class="library-history__empty" data-testid="library-history-failed">{{ t("user.resources.documents.history.failed") }}</p>
-        <p v-else-if="loaded && versions.length === 0" class="library-history__empty">{{ t("user.resources.documents.history.empty") }}</p>
-        <ul v-else class="library-history__list">
-          <li v-for="v in versions" :key="v.versionId" class="library-history__row" data-testid="library-history-row" :data-current="v.isCurrent">
-            <span class="library-history__main">
-              <span class="library-history__name">{{ t("user.resources.documents.history.version", { n: v.versionNo }) }}</span>
-              <span class="library-history__detail">{{ detail(v) }}</span>
-            </span>
-            <span v-if="v.isCurrent" class="library-history__current" data-testid="library-history-current">{{
-              t("user.resources.documents.history.current")
-            }}</span>
-            <AppButton v-else variant="text" size="small" data-testid="library-history-restore" :loading="busy === v.versionId" @click="restoreVersion(v)">
-              {{ t("user.resources.documents.history.restore") }}
-            </AppButton>
-          </li>
-        </ul>
-      </AppFormDialog>
+    <p
+      v-if="failed"
+      class="library-history__empty"
+      data-testid="library-history-failed"
+    >
+      {{ t("user.resources.documents.history.failed") }}
+    </p>
+    <p
+      v-else-if="loaded && versions.length === 0"
+      class="library-history__empty"
+    >
+      {{ t("user.resources.documents.history.empty") }}
+    </p>
+    <ul v-else class="library-history__list">
+      <li
+        v-for="v in versions"
+        :key="v.versionId"
+        class="library-history__row"
+        data-testid="library-history-row"
+        :data-current="v.isCurrent"
+      >
+        <span class="library-history__main">
+          <span class="library-history__name">{{
+            t("user.resources.documents.history.version", { n: v.versionNo })
+          }}</span>
+          <span class="library-history__detail">{{ detail(v) }}</span>
+        </span>
+        <span
+          v-if="v.isCurrent"
+          class="library-history__current"
+          data-testid="library-history-current"
+          >{{ t("user.resources.documents.history.current") }}</span
+        >
+        <AppButton
+          v-else
+          variant="text"
+          size="small"
+          data-testid="library-history-restore"
+          :loading="busy === v.versionId"
+          @click="restoreVersion(v)"
+        >
+          {{ t("user.resources.documents.history.restore") }}
+        </AppButton>
+      </li>
+    </ul>
+  </AppFormDialog>
 </template>
 
 <script setup lang="ts">
@@ -53,13 +82,24 @@ const loaded = ref(false);
 const failed = ref(false);
 const busy = ref<string | null>(null);
 
-const DATE_LOCALES: Record<string, string> = { en: "en", pl: "pl", mx: "es-MX" };
+const DATE_LOCALES: Record<string, string> = {
+  en: "en",
+  pl: "pl",
+  mx: "es-MX",
+};
 
 function detail(v: LibraryVersion): string {
   const date = v.uploadedAt
-    ? new Date(v.uploadedAt).toLocaleDateString(DATE_LOCALES[locale.value] ?? locale.value, { day: "numeric", month: "short", year: "numeric" })
+    ? new Date(v.uploadedAt).toLocaleDateString(
+        DATE_LOCALES[locale.value] ?? locale.value,
+        { day: "numeric", month: "short", year: "numeric" },
+      )
     : "";
-  return t("user.resources.documents.history.detail", { slides: v.slides, date, who: v.uploadedBy ?? "" });
+  return t("user.resources.documents.history.detail", {
+    slides: v.slides,
+    date,
+    who: v.uploadedBy ?? "",
+  });
 }
 
 async function refresh(): Promise<void> {

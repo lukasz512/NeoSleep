@@ -1,7 +1,11 @@
 <template>
   <div
     class="video-card"
-    :class="{ 'video-card--pressing': pressing, 'video-card--row': layout === 'row', 'video-card--done': status === 'completed' }"
+    :class="{
+      'video-card--pressing': pressing,
+      'video-card--row': layout === 'row',
+      'video-card--done': status === 'completed',
+    }"
     :data-status="status"
     role="button"
     tabindex="0"
@@ -23,10 +27,24 @@
         @load="posterState = 'ready'"
         @error="posterState = 'error'"
       />
-      <span class="video-card__status" :class="`video-card__status--${status}`" data-testid="video-status">{{ statusLabel }}</span>
-      <span v-if="video.durationSec" class="video-card__duration">{{ formatDuration(video.durationSec) }}</span>
-      <span class="video-card__drop" aria-hidden="true"><AppIcon name="play" /></span>
-      <span v-if="status !== 'not_started'" class="video-card__progress" aria-hidden="true"><i :style="{ width: `${percent}%` }" /></span>
+      <span
+        class="video-card__status"
+        :class="`video-card__status--${status}`"
+        data-testid="video-status"
+        >{{ statusLabel }}</span
+      >
+      <span v-if="video.durationSec" class="video-card__duration">{{
+        formatDuration(video.durationSec)
+      }}</span>
+      <span class="video-card__drop" aria-hidden="true"
+        ><AppIcon name="play"
+      /></span>
+      <span
+        v-if="status !== 'not_started'"
+        class="video-card__progress"
+        aria-hidden="true"
+        ><i :style="{ width: `${percent}%` }"
+      /></span>
     </div>
     <span class="video-card__body">
       <span class="video-card__title-row">
@@ -53,21 +71,35 @@
               data-testid="video-mark-not_started"
               :title="t('user.resources.menu.markUnwatched')"
               @click="markStatus(video.id, 'not_started')"
-            />
+            >
+              <template #prepend><AppIcon name="eye" /></template>
+            </VListItem>
             <VListItem
               v-else
               data-testid="video-mark-completed"
               :title="t('user.resources.menu.markWatched')"
               @click="markStatus(video.id, 'completed')"
-            />
+            >
+              <template #prepend><AppIcon name="check-circle" /></template>
+            </VListItem>
           </VList>
         </VMenu>
       </span>
-      <span v-if="statusLine" class="video-card__status-line" :class="`video-card__status-line--${status}`">{{ statusLine }}</span>
+      <span
+        v-if="statusLine"
+        class="video-card__status-line"
+        :class="`video-card__status-line--${status}`"
+        >{{ statusLine }}</span
+      >
       <span class="video-card__meta">
         <span class="video-card__author">{{ video.description }}</span>
         <span class="video-card__langs">
-          <span v-for="lang in video.languages" :key="lang.code" class="video-card__lang" :title="languageName(lang.code, locale)">
+          <span
+            v-for="lang in video.languages"
+            :key="lang.code"
+            class="video-card__lang"
+            :title="languageName(lang.code, locale)"
+          >
             <PartnerLanguageFlag :code="lang.code" />
             {{ lang.code.toUpperCase() }}
           </span>
@@ -84,7 +116,10 @@ import AppIcon from "../AppIcon.vue";
 import PartnerLanguageFlag from "./PartnerLanguageFlag.vue";
 import { formatDuration, languageName } from "./videoFormat";
 import type { PartnerResourceItem } from "../../composables/usePartnerResources";
-import { useResourceProgress, statusOf } from "../../composables/useResourceProgress";
+import {
+  useResourceProgress,
+  statusOf,
+} from "../../composables/useResourceProgress";
 import "./resourceCards.css";
 
 /**
@@ -96,14 +131,19 @@ import "./resourceCards.css";
  * "drop" the phone avatar and page transitions use. `layout="row"` lays the
  * same card flat for the Resources list view (desktop/tablet toggle, NEO-151).
  */
-const props = withDefaults(defineProps<{ video: PartnerResourceItem; layout?: "card" | "row" }>(), { layout: "card" });
+const props = withDefaults(
+  defineProps<{ video: PartnerResourceItem; layout?: "card" | "row" }>(),
+  { layout: "card" },
+);
 const emit = defineEmits<{ open: [] }>();
 const { t, locale } = useI18n();
 
-const posterState = ref<"loading" | "ready" | "error">(props.video.posterUrl ? "loading" : "error");
+const posterState = ref<"loading" | "ready" | "error">(
+  props.video.posterUrl ? "loading" : "error",
+);
 watch(
   () => props.video.posterUrl,
-  (url) => (posterState.value = url ? "loading" : "error")
+  (url) => (posterState.value = url ? "loading" : "error"),
 );
 
 /**
@@ -117,12 +157,20 @@ const row = computed(() => progress[props.video.id]);
 const status = computed(() => statusOf(progress, props.video.id));
 const percent = computed(() => row.value?.percent ?? 0);
 const statusLabel = computed(() =>
-  status.value === "in_progress" ? t("user.resources.status.in_progress", { percent: percent.value }) : t(`user.resources.status.${status.value}`)
+  status.value === "in_progress"
+    ? t("user.resources.status.in_progress", { percent: percent.value })
+    : t(`user.resources.status.${status.value}`),
 );
 const statusLine = computed(() => {
-  if (status.value === "in_progress" && row.value) return t("user.resources.status.continueFrom", { time: formatDuration(row.value.positionSec) });
+  if (status.value === "in_progress" && row.value)
+    return t("user.resources.status.continueFrom", {
+      time: formatDuration(row.value.positionSec),
+    });
   if (status.value === "completed" && row.value?.completedAt) {
-    const date = new Date(row.value.completedAt).toLocaleDateString(locale.value, { day: "numeric", month: "short" });
+    const date = new Date(row.value.completedAt).toLocaleDateString(
+      locale.value,
+      { day: "numeric", month: "short" },
+    );
     return t("user.resources.status.watchedOn", { date });
   }
   return "";

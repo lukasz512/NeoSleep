@@ -33,7 +33,7 @@
           <VListItem :title="t('user.territories.actions.edit')" @click="onEdit(item as TerritoryListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('edit')" :class="entityActionMenuIconClass('edit')" /></template>
           </VListItem>
-          <VListItem :title="t('user.territories.actions.delete')" @click="onDeleteClick(item as TerritoryListItem)">
+          <VListItem :title="t('user.territories.actions.delete')" base-color="error" @click="onDeleteClick(item as TerritoryListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('delete')" :class="entityActionMenuIconClass('delete')" /></template>
           </VListItem>
         </AppListItemMenu>
