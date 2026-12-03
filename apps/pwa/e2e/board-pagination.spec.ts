@@ -20,16 +20,12 @@ test("@CORE-195 AC9 closed columns are folded with their count, load only when o
   // A label of its own keeps the count exact however many tickets other specs left on the board.
   const label = `pg${Date.now().toString(36)}`;
   for (let n = 0; n < 30; n += 1) {
+    // Created closed in one call: the global limiter (1000 per 15 min per IP) is shared with the whole e2e run.
     const created = await page.request.post("/api/v1/platform/work/items", {
-      data: { team: "CORE", title: `E2E closed ${n}`, status: "backlog", labels: [label] },
+      data: { team: "CORE", title: `E2E closed ${n}`, status: "canceled", labels: [label] },
       headers,
     });
     expect(created.status(), await created.text()).toBe(201);
-    const {
-      item: { key },
-    } = (await created.json()) as { item: { key: string } };
-    const closed = await page.request.patch(`/api/v1/platform/work/items/${key}`, { data: { status: "canceled" }, headers });
-    expect(closed.ok(), await closed.text()).toBeTruthy();
   }
 
   await page.goto(`/platform/board?labels=${label}`);
