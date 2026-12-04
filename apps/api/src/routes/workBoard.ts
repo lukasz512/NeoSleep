@@ -229,6 +229,19 @@ function requireBoardActor(
   });
 }
 
+/**
+ * CORE-350: the board lives on prod. The old API sets WORK_BOARD_FROZEN=1 so its copy stays
+ * readable but takes no writes. Read per request, so a redeploy is the only switch needed.
+ */
+workBoardRouter.use("/platform/work", (req, res, next) => {
+  const readOnly = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  if (process.env.WORK_BOARD_FROZEN === "1" && !readOnly) {
+    res.status(503).json({ error: "The work board is frozen on this server; it moved to prod." });
+    return;
+  }
+  next();
+});
+
 workBoardRouter.use("/platform/work", requireBoardActor);
 
 function actorOf(res: Response): WorkActor {
