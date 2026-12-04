@@ -2,7 +2,7 @@
   <div class="view-resources d-flex flex-column">
     <!-- Own documents show even when the lab is down; otherwise they are the first group under the meter. -->
     <div v-if="loadError" class="view-resources__topics">
-      <ResourceDocumentGroup :items="FEATURED_RESOURCES" :opened="documentCounts.completed" :total="documentCounts.all" :layout="layout" />
+      <ResourceDocumentGroup :items="libraryItems" :opened="documentCounts.completed" :total="documentCounts.all" :layout="layout" />
     </div>
 
     <div v-if="loadError" class="view-resources__state">
@@ -190,6 +190,38 @@
         </div>
       </Teleport>
     </template>
+    <!-- Add a file (NEO-261): admin/manager only, top-right of the header like the + on Patients. -->
+    <Teleport v-if="canManage" :to="pageHeader.to" defer :disabled="pageHeader.disabled.value">
+      <VTooltip location="bottom">
+        <template #activator="{ props: tooltipProps }">
+          <AppButton v-bind="tooltipProps" icon variant="flat" size="large" :aria-label="t('user.resources.documents.add.tooltip')" data-testid="library-add" @click="openCreate">
+            <AppIcon name="plus" />
+          </AppButton>
+        </template>
+        <span>{{ t("user.resources.documents.add.tooltip") }}</span>
+      </VTooltip>
+    </Teleport>
+    <AppFormDialog v-if="canManage" v-model="createOpen" :title="t('user.resources.documents.add.title')" :max-width="480">
+      <input ref="createInput" type="file" accept="application/pdf" hidden data-testid="library-add-input" @change="onCreatePick" />
+      <AppButton variant="outlined" block data-testid="library-add-pick" @click="createInput?.click()">
+        {{ createFile ? createFile.name : t("user.resources.documents.add.pick") }}
+      </AppButton>
+      <VTextField
+        v-model="createTitle"
+        class="mt-4"
+        :label="t('user.resources.documents.rename.label')"
+        :maxlength="120"
+        density="comfortable"
+        data-testid="library-add-title"
+        @keydown.enter.prevent="submitCreate"
+      />
+      <template #actions>
+        <AppButton variant="text" @click="createOpen = false">{{ t("user.resources.documents.rename.cancel") }}</AppButton>
+        <AppButton :disabled="!createFile || !createTitle.trim()" :loading="creating" data-testid="library-add-save" @click="submitCreate">
+          {{ t("user.resources.documents.add.save") }}
+        </AppButton>
+      </template>
+    </AppFormDialog>
   </div>
 </template>
 
@@ -204,7 +236,15 @@ import ResourceVideoTile from "../components/resources/ResourceVideoTile.vue";
 import ResourceVideoSheet from "../components/resources/ResourceVideoSheet.vue";
 import ResourceDocumentGroup from "../components/resources/ResourceDocumentGroup.vue";
 import "../components/resources/resourceCards.css";
-import { FEATURED_RESOURCES } from "../config/featuredResources";
+import AppButton from "../components/AppButton.vue";
+import AppFormDialog from "../components/AppFormDialog.vue";
+import { reportCaught } from "@api";
+import { useAuthStore } from "../stores/auth";
+import { useNotifications } from "../composables/useNotifications";
+import { readPdfPreview } from "../utils/pdfCover";
+import { useLibrary } from "../composables/useLibrary";
+
+const { items: libraryItems, load: loadLibrary, create: createLibraryItem } = useLibrary();
 import { useFeaturedProgress } from "../composables/useFeaturedProgress";
 import { usePartnerResources, type PartnerResourceFileType, type PartnerResourceItem } from "../composables/usePartnerResources";
 import { useResourceProgress, countByStatus, filterByStatus, type StatusFilter, type ResourceProgressStatus } from "../composables/useResourceProgress";
@@ -244,15 +284,16 @@ const statusFilter = usePersistedState<StatusFilter>("view:resources:statusFilte
  */
 const { opened, load: loadOpened } = useFeaturedProgress();
 onMounted(() => void loadOpened());
+onMounted(() => void loadLibrary());
 const documentStatus = (id: string): ResourceProgressStatus => (id in opened ? "completed" : "not_started");
-const documentProgress = computed(() => Object.fromEntries(FEATURED_RESOURCES.map((d) => [d.id, documentStatus(d.id)])));
+const documentProgress = computed(() => Object.fromEntries(libraryItems.value.map((d) => [d.id, documentStatus(d.id)])));
 const documentCounts = computed(() => {
-  const counts: Record<StatusFilter, number> = { all: FEATURED_RESOURCES.length, not_started: 0, in_progress: 0, completed: 0 };
-  for (const d of FEATURED_RESOURCES) counts[documentStatus(d.id)] += 1;
+  const counts: Record<StatusFilter, number> = { all: libraryItems.value.length, not_started: 0, in_progress: 0, completed: 0 };
+  for (const d of libraryItems.value) counts[documentStatus(d.id)] += 1;
   return counts;
 });
 const documentItems = computed(() =>
-  statusFilter.value === "all" ? FEATURED_RESOURCES : FEATURED_RESOURCES.filter((d) => documentProgress.value[d.id] === statusFilter.value)
+  statusFilter.value === "all" ? libraryItems.value : libraryItems.value.filter((d) => documentProgress.value[d.id] === statusFilter.value)
 );
 
 const videoCounts = computed(() => countByStatus(videos.value, progress));
@@ -294,6 +335,43 @@ const LAYOUTS: { value: ResourcesLayout; icon: AppIconName; label: string }[] = 
   { value: "list", icon: "view-list", label: "user.resources.layout.list" },
 ];
 const pageHeader = usePageHeaderTeleport();
+const auth = useAuthStore();
+const { show } = useNotifications();
+const canManage = computed(() => auth.user?.role === "admin" || auth.user?.role === "manager");
+const createOpen = ref(false);
+const createInput = ref<HTMLInputElement | null>(null);
+const createFile = ref<File | null>(null);
+const createTitle = ref("");
+const creating = ref(false);
+function openCreate(): void {
+  createFile.value = null;
+  createTitle.value = "";
+  createOpen.value = true;
+}
+function onCreatePick(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0] ?? null;
+  input.value = "";
+  createFile.value = file;
+  if (file && !createTitle.value.trim()) createTitle.value = file.name.replace(/\.pdf$/i, "");
+}
+async function submitCreate(): Promise<void> {
+  const file = createFile.value;
+  const title = createTitle.value.trim();
+  if (!file || !title || creating.value) return;
+  creating.value = true;
+  try {
+    const preview = await readPdfPreview(file);
+    await createLibraryItem({ pdf: file, cover: preview.cover, slides: preview.slides, title });
+    createOpen.value = false;
+    show(t("user.resources.documents.add.done"), "success");
+  } catch (err) {
+    reportCaught(err, { where: "ResourcesView.create" });
+    show(t("user.resources.documents.add.failed"), "error");
+  } finally {
+    creating.value = false;
+  }
+}
 const wide = useMediaQuery(`(min-width: ${MOBILE_BREAKPOINT}px)`);
 const savedLayout = ref<ResourcesLayout>(getUserSettings().resourcesLayout ?? "cards");
 const layout = computed<ResourcesLayout>(() => (wide.value ? savedLayout.value : "cards"));
@@ -307,7 +385,7 @@ const openVideo = ref<PartnerResourceItem | null>(null);
 
 /** Page subtitle (NEO-151): "12 webinars · 2 documentos" under the Resources title; "" keeps its placeholder while loading. */
 const videosSubtitle = computed(
-  () => `${t("user.resources.count.webinars", videos.value.length)} · ${t("user.resources.count.documents", FEATURED_RESOURCES.length)}`
+  () => `${t("user.resources.count.webinars", videos.value.length)} · ${t("user.resources.count.documents", libraryItems.value.length)}`
 );
 const headerRow = usePageHeaderRow();
 let ownSubtitle: string | null = null;

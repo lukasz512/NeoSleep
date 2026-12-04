@@ -108,8 +108,11 @@
             :items="durationItems"
             variant="outlined"
             density="comfortable"
+            hide-details="auto"
             class="mb-3"
+            data-testid="appointment-duration"
           />
+          <EmailLanguageSelect v-model="emailLanguage" field-like class="mb-3" />
 
           <VTextarea
             v-if="!isFieldForce"
@@ -166,12 +169,15 @@ import AppAvatar from "./AppAvatar.vue";
 import AppIcon from "./AppIcon.vue";
 import AppFormDialog from "./AppFormDialog.vue";
 import AppDateField from "./AppDateField.vue";
+import EmailLanguageSelect from "./questionnaire/EmailLanguageSelect.vue";
 import { AppInlineAlert, FormErrorSummary } from "@ui";
 
 interface NamedRef {
   id: string;
   name: string;
   practitioner_id?: string | null;
+  /** The patient's own mail language (identities.language), when the list carries it. */
+  language?: string | null;
 }
 
 const props = defineProps<{
@@ -203,6 +209,8 @@ const practitionerId = ref<string | null>(null);
 const startWall = ref("");
 const duration = ref<number>(DEFAULT_APPOINTMENT_DURATION);
 const notes = ref("");
+/** CORE-313: language of the patient mail this save sends; preselected from the patient, never stored. */
+const emailLanguage = ref("en");
 const submitting = ref(false);
 const problem = ref<string | null>(null);
 
@@ -329,6 +337,10 @@ const errorFields = computed<FormErrorField[]>(() => {
 const errorList = errorListFor(() => errorFields.value);
 
 watch(patientId, () => clearServerError("patient"));
+watch(patientId, (id) => {
+  const known = fixedPatient.value?.id === id ? fixedPatient.value : patientOptions.value.find((p) => p.id === id);
+  if (known?.language) emailLanguage.value = known.language;
+});
 watch(practitionerId, () => clearServerError("practitioner"));
 watch(startWall, () => clearServerError("start"));
 watch(duration, () => clearServerError("duration"));
@@ -371,6 +383,7 @@ function reset() {
   clinicZone.value = null;
   const a = props.appointment;
   patientId.value = a?.patient_id ?? fixedPatient.value?.id ?? null;
+  emailLanguage.value = fixedPatient.value?.language ?? "en";
   practitionerId.value = a?.practitioner_id ?? fixedPractitioner.value?.id ?? fixedPatient.value?.practitioner_id ?? null;
   initialStart = a?.start_at ?? (props.startLocal ? null : props.startAt) ?? null;
   openedAt = null;
@@ -503,6 +516,7 @@ async function onSubmit() {
       ? await update(props.appointment.id, {
           start_local: startLocal,
           duration_minutes: duration.value,
+          language: emailLanguage.value,
           ...(isFieldForce.value ? {} : { notes: notes.value.trim() || null }),
         })
       : await create({
@@ -510,6 +524,7 @@ async function onSubmit() {
           practitioner_id: isDoctor.value ? undefined : practitionerId.value ?? undefined,
           start_local: startLocal,
           duration_minutes: duration.value,
+          language: emailLanguage.value,
           ...(isFieldForce.value || !notes.value.trim() ? {} : { notes: notes.value.trim() }),
           ...(needsGrant.value && grantAccess.value ? { grant_access: true } : {}),
         });

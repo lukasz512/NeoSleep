@@ -4,6 +4,7 @@ import { withTenant, insertStaffUser, insertPatient, insertPractitioner, getGlob
 import { ensureDocumentContent } from "../testing/documentContentFixture.js";
 import type { TenantContext } from "../context/TenantContext.js";
 import { ForbiddenError, ValidationError } from "../errors.js";
+import { emailLocale } from "../mailer.js";
 import { RecordClinicalQuestionnaireCommand } from "./clinicalRecords.js";
 import { PatientHasNoEmailError } from "./questionnaireRequest.js";
 import { SendHistoriaClinicaEmailCommand, DownloadPublicDocumentCommand, DocumentLinkInvalidError } from "./historiaClinicaEmail.js";
@@ -101,6 +102,23 @@ beforeEach(() => {
   deleteMock.mockClear();
 });
 
+describe("SendHistoriaClinicaEmailCommand language (CORE-268)", () => {
+  it("uses the sender's language override, and rejects an unsupported one before anything is stored", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      const { ctx, patientId } = await doctorWithPatient(client);
+      await completeHistoria(ctx, patientId);
+
+      await expect(SendHistoriaClinicaEmailCommand(ctx, patientId, ORIGIN, { doctorSignature: SIGNATURE, language: "de" })).rejects.toThrow(ValidationError);
+      expect(sendMock).not.toHaveBeenCalled();
+      expect(uploadMock).not.toHaveBeenCalled();
+
+      await SendHistoriaClinicaEmailCommand(ctx, patientId, ORIGIN, { doctorSignature: SIGNATURE, language: "en" });
+      const recipient = sendMock.mock.calls[0]![2] as { language: string; region: string | null };
+      expect(emailLocale(recipient)).toBe("en"); // the patient is MX; the explicit en must not be re-mapped
+    });
+  });
+});
+
 describe("SendHistoriaClinicaEmailCommand", () => {
   it("emails the patient's own address a 7-day link to the signed PDF, logs the send and audits it without the address", async () => {
     await withTenant(TENANT_SLUG, async (client) => {
@@ -131,7 +149,7 @@ describe("SendHistoriaClinicaEmailCommand", () => {
       expect(download.bytes).toBe(bytes);
       expect(download.filename).toMatch(/^historiaEndo-\d{4}-\d{2}-\d{2}\.pdf$/);
 
-      const { rows: sends } = await client.query("SELECT kind, sent_to_masked, sent_by FROM patient_email_send WHERE patient_id = $1", [patientId]);
+      const { rows: sends } = await client.query("SELECT kind, sent_to_masked, sent_by FROM email_send WHERE recipient_id = $1", [patientId]);
       expect(sends).toEqual([{ kind: "document_link", sent_to_masked: sent_to, sent_by: ctx.user.id }]);
 
       const { rows: audit } = await client.query<{ action: string; entity_after: Record<string, unknown>; metadata: Record<string, unknown> | null }>(

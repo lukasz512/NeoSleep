@@ -10,10 +10,10 @@
 # feature-shaped changes need a saved /enrich-user-story output. Partner-API integrations
 # (OrthoApnea etc.) are explicitly NOT gated here yet.
 #
-# 2026-09-20: added a visual-artifact check (Łukasz was getting Linear tickets with nothing
+# 2026-09-20: added a visual-artifact check (Łukasz was getting tickets with nothing
 # but text — "AI slop" — and wanted a forced visual summary he can actually look at). Same
 # self-reported pattern as the docs/stories check below: this script can't call the Artifact
-# tool or the Linear MCP itself (it's a shell script, not Claude), so it can only verify that
+# tool or the board itself (it's a shell script, not Claude), so it can only verify that
 # a marker file was written recording that an artifact was published and attached. See the
 # ARTIFACT MARKER block for what Claude is expected to do when this fires.
 #
@@ -37,6 +37,8 @@ cd "$REPO_ROOT" || exit 0
 # ticket_of <branch> → NEO-n / CORE-n / … (team keys in .claude/ticket-teams, CORE-23)
 # shellcheck source=lib/ticket.sh
 source "$REPO_ROOT/.claude/hooks/lib/ticket.sh"
+# shellcheck source=lib/board-verdict.sh
+source "$REPO_ROOT/.claude/hooks/lib/board-verdict.sh"
 
 # --- Manual human-only override -------------------------------------------------------
 # Claude cannot create or edit this file (it must ask the user to run this outside the
@@ -93,6 +95,12 @@ branch_artifact_check() {
   [ -z "$BRANCH_CHANGED" ] && return 0
   local ticket marker visual
   ticket="$(ticket_of "$BRANCH" || true)"
+  # CORE-182: acceptance criteria without a tagged test. A warning here (mid-work turns
+  # must not loop); pre-push and CI block on the same check.
+  local gaps
+  if [ -n "$ticket" ] && ! gaps="$(node "$REPO_ROOT/infrastructure/scripts/story-coverage.mjs" --ticket "$ticket" --changed-from origin/dev 2>&1)"; then
+    WARNS+=("$(printf '%s\n' "$gaps" | sed -n '2,4p' | tr '\n' ' ')")
+  fi
   if [ "$PUSHED" -eq 0 ]; then
     [ -n "$ticket" ] || WARNS+=("Branch '${BRANCH}' has no ticket ID in its name — rename it before pushing (NEO-84).")
     [ -n "$ticket" ] && [ ! -f ".claude/local/artifacts/${ticket}.json" ] \
@@ -102,8 +110,8 @@ branch_artifact_check() {
   if [ -n "$ticket" ] && [ "$(change_shape "$BRANCH_CHANGED")" = light ] \
     && jq -e '.light == true' ".claude/local/artifacts/${ticket}.json" >/dev/null 2>&1; then
     marker=".claude/local/artifacts/${ticket}.json"
-    # CORE-187: the board replaced Linear; markers written before the switch keep their linear* fields.
-    jq -e '(.boardCommented == true or .linearCommented == true) and ((.prUrl // "") | test("^https://github.com/"))' "$marker" >/dev/null 2>&1 \
+    # CORE-187: the board is the ticket system.
+    jq -e '.boardCommented == true and ((.prUrl // "") | test("^https://github.com/"))' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker (light): the board comment is missing — one command posts it and moves the ticket: node .claude/skills/ship-artifact/build.mjs light --title … --summary … --before … --after … (or --new …) --post.")
     dev_mergeable_check
     ci_green_check "$marker"
@@ -144,15 +152,15 @@ branch_artifact_check() {
   fi
   # 2026-09-25 (Łukasz, NEO-47/48): the Artifact is the one deliverable, and it has to be
   # ON the ticket, not only in chat — "zawsze ma byc po sesji w tasku albo tutaj". A ticket
-  # branch needs it linked and commented on the work board (CORE-187; Linear before that,
-  # so older markers keep their linear* fields). The ship-artifact skill does both and
+  # branch needs it linked and commented on the work board (CORE-187). The
+  # ship-artifact skill does both and
   # records them via `build.mjs finalize`.
   if [ -n "$ticket" ] && [ "$marker" = ".claude/local/artifacts/${ticket}.json" ]; then
-    jq -e '(.boardLinked == true and .boardCommented == true) or (.linearAttached == true and .linearCommented == true)' "$marker" >/dev/null 2>&1 \
+    jq -e '.boardLinked == true and .boardCommented == true' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker: the Artifact isn't linked to and commented on ${ticket} on the board yet. Run pnpm board link ${ticket} --kind artifact --url <artifact> and pnpm board comment ${ticket} …, then record both — see .claude/skills/ship-artifact/SKILL.md Steps 4-5.")
     # NEO-84: the 3 fixed links (Artifact, ticket, VS Code session) on the Artifact and the
     # ticket, and the change listed in the shared artifact index.
-    jq -e '(.url // "") != "" and ((.boardUrl // .linearUrl // "") != "") and ((.vscodeUrl // "") | startswith("vscode://"))' "$marker" >/dev/null 2>&1 \
+    jq -e '(.url // "") != "" and ((.boardUrl // "") != "") and ((.vscodeUrl // "") | startswith("vscode://"))' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker is missing one of the 3 links (url = Artifact, boardUrl, vscodeUrl). Re-run .claude/skills/ship-artifact/build.mjs render + finalize from this Claude session.")
     jq -e '.indexed == true' "$marker" >/dev/null 2>&1 \
       || FAILS+=("${ticket} isn't in the artifact index yet: node .claude/skills/ship-artifact/build.mjs index, store the row it prints via ArtifactData (no page republish), then build.mjs index --published <url> — ship-artifact Step 5b.")
@@ -164,7 +172,7 @@ branch_artifact_check() {
 # 2026-09-28 (Łukasz, NEO-182): a pushed branch isn't done until GitHub's CI is green on
 # its HEAD — NEO-132 went out with green local tests and red e2e on GitHub, and nobody
 # was told. Rules (attempt limit, allowed fix scope) live in .claude/ci-autofix.json and
-# are shared with the GitHub handoff and the nightly linear-worker; the verdict comes from
+# are shared with the GitHub handoff and the nightly board worker; the verdict comes from
 # infrastructure/scripts/ci-status.mjs. Pending blocks (wait — the PR link is handed over
 # only once green); red blocks with the failing tests (fix + push, max maxFixAttempts);
 # red after the limit blocks until the escalation to Łukasz is recorded as
@@ -251,7 +259,9 @@ dev_mergeable_check() {
 # 2026-09-25 (Łukasz, NEO-57): "after merge, test it on pwa-dev too". Once everything this
 # branch shipped is in origin/dev (the PR was merged), the turn can't end until the deployed
 # pwa-dev has been checked and the result recorded in the branch's Artifact marker as
-#   "devVerified": { "sha": "<HEAD sha>", "ok": true, "at": "<ISO time>", "summary": "..." }
+#   "devVerified": { "sha": "<HEAD sha>", "ok": true, "webkit": true, "at": "<ISO time>", "summary": "..." }
+# webkit: smoke-dev-ui.mjs ran its WebKit iPhone pass too (CORE-201: a
+# Chromium-only check let an iPhone-only hang through).
 # Checking means: the "Deploy NeoSleepCare App" run on dev for a commit containing HEAD
 # finished green (gh run list --workflow deploy-pwa.yml --branch dev)
 # (deploys are path-filtered: a change that doesn't touch the app starts no app deploy, so
@@ -274,8 +284,26 @@ dev_deploy_check() {
   GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o ConnectTimeout=10 -o BatchMode=yes" git fetch --quiet origin dev 2>/dev/null || return 0
   head="$(git rev-parse HEAD 2>/dev/null)" || return 0
   git merge-base --is-ancestor "$head" origin/dev 2>/dev/null || return 0
-  if ! jq -e --arg sha "$head" '.devVerified.sha == $sha and .devVerified.ok == true' "$marker" >/dev/null 2>&1; then
-    FAILS+=("'${BRANCH}' is merged into dev (HEAD ${head:0:7} is in origin/dev) but not verified on pwa-dev yet. Wait for the dev 'Deploy NeoSleepCare App' run containing it to finish green (gh run list --workflow deploy-pwa.yml --branch dev; deploys are path-filtered, so for a change outside the app check deploy-api.yml or deploy-web.yml instead), run node infrastructure/scripts/smoke-dev-bundle.mjs --markers <this change's markers> (store them as 'smokeMarkers' in $marker), then node infrastructure/scripts/smoke-dev-ui.mjs --check '<route>=<selector>' ... (logged-in click-through with the QA account in .claude/local/qa-dev.json; skip only if that file doesn't exist and say so), then record devVerified {sha, ok, at, summary} in $marker and tell Łukasz the result.")
+  if ! jq -e --arg sha "$head" '.devVerified.sha == $sha and .devVerified.ok == true and .devVerified.webkit == true' "$marker" >/dev/null 2>&1; then
+    # CORE-327: board-verify.yml reads CI + the post-deploy smoke test on dev and marks the card.
+    # That result replaces the hand-written marker; the marker above stays accepted as a fallback.
+    local verdict=unknown
+    [ -n "$ticket" ] && verdict="$(node infrastructure/scripts/board.mjs get "$ticket" 2>/dev/null | board_verdict)"
+    case "$verdict" in
+      pass) return 0 ;;
+      fail*)
+        local _ fix url
+        read -r _ fix url <<<"$verdict"
+        FAILS+=("The board marked ${ticket} as failed on dev (run: ${url}; fix ticket: ${fix}). Fix it through the fix ticket and tell Łukasz. If the run was a false alarm, he voids it with the 'Work board verify' workflow (void_run_url).")
+        return 0 ;;
+      pending)
+        WARNS+=("${ticket} is merged; the board verifies it automatically from GitHub CI and the dev smoke test. Nothing to do by hand: it returns to Needs Review marked pass or fail.")
+        return 0 ;;
+      *)
+        WARNS+=("${ticket:-this branch} is merged but the board could not be read (offline or no .claude/local/board.json). Check the card's verify state on the board before telling Łukasz it is verified.")
+        return 0 ;;
+    esac
+    FAILS+=("'${BRANCH}' is merged into dev (HEAD ${head:0:7} is in origin/dev) but not verified on pwa-dev yet. Wait for the dev 'Deploy NeoSleepCare App' run containing it to finish green (gh run list --workflow deploy-pwa.yml --branch dev; deploys are path-filtered, so for a change outside the app check deploy-api.yml or deploy-web.yml instead), run node infrastructure/scripts/smoke-dev-bundle.mjs --markers <this change's markers> (store them as 'smokeMarkers' in $marker), then node infrastructure/scripts/smoke-dev-ui.mjs --check '<route>=<selector>' ... (logged-in click-through with the QA account in .claude/local/qa-dev.json; skip only if that file doesn't exist and say so), (it runs Chromium desktop/phone and WebKit iPhone; all three must pass), then record devVerified {sha, ok, webkit: true, at, summary} in $marker and tell Łukasz the result.")
   fi
 }
 

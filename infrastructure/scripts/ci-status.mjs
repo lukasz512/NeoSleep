@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ci-status — the CI verdict for one branch HEAD, shared by every CI fix loop
 // (NEO-182): the session's Stop hook (quality-gate.sh), the GitHub handoff
-// (ci-failure-handoff.mjs) and the nightly linear-worker. Rules come from
+// (ci-failure-handoff.mjs) and the nightly board worker. Rules come from
 // .claude/ci-autofix.json. Needs the `gh` CLI (authenticated, or GH_TOKEN).
 //
 //   node infrastructure/scripts/ci-status.mjs [--branch <b>] [--sha <sha>] [--repo owner/name]

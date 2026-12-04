@@ -28,6 +28,8 @@ export function validateQuestions(questions) {
     need(!ids.has(q.id), `duplicate question id ${q.id}`);
     ids.add(q.id);
     need(typeof q.text === "string" && q.text.length > 0 && q.text.length <= 240, `${q.id}: text required, ≤ 240 chars`);
+    need(typeof q.before === "string" && q.before.length > 0 && q.before.length <= 300, `${q.id}: before required (what is true today), ≤ 300 chars`);
+    need(typeof q.after === "string" && q.after.length > 0 && q.after.length <= 300, `${q.id}: after required (what changes if answered), ≤ 300 chars`);
     need(!q.short || q.short.length <= 50, `${q.id}: short ≤ 50 chars`);
     need(!q.context || q.context.length <= 240, `${q.id}: context ≤ 240 chars`);
     const opts = Array.isArray(q.options) ? q.options : [];
@@ -38,6 +40,7 @@ export function validateQuestions(questions) {
     need(opts.map((o) => o.kind).join() === KINDS.join(), `${q.id}: option kinds must be yes, no, more — in that order`);
     for (const o of opts) {
       need(typeof o.label === "string" && o.label.length > 0 && o.label.length <= 60, `${q.id}/${o.kind}: label required, ≤ 60 chars`);
+      need(!o.after || (typeof o.after === "string" && o.after.length <= 160), `${q.id}/${o.kind}: after ≤ 160 chars`);
       need(!o.detail || o.detail.length <= 200, `${q.id}/${o.kind}: detail ≤ 200 chars`);
     }
     const more = opts[2];
@@ -66,7 +69,7 @@ export function answerSheet(data, state) {
 
 const DEFAULT_UI = {
   send: "Send to Claude", copy: "Copy answers", notesTitle: "Notes", notesPlaceholder: "Anything else Claude should know…",
-  yes: "Yes", no: "No", more: "More",
+  yes: "Yes", no: "No", more: "More", before: "Now", after: "After",
   questionNote: "Add a comment", recommended: "recommended", answered: "answered", sending: "Sending…",
   sent: "Sent. Claude continues in the VS Code thread and replies in the comments.",
   copied: "Copied. Paste into the Claude chat.", copyFailed: "Copy was refused. Select the text below and copy it by hand.",
@@ -82,6 +85,11 @@ const CSS = `
 .dw-id{font:500 12px var(--mono);color:var(--accent);background:var(--accent-soft);padding:1px 7px;border-radius:6px}
 .dw-text{font-weight:500;text-wrap:pretty}
 .dw-ctx{grid-column:2;font-size:13.5px;color:var(--muted)}
+.dw-ba{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+@media (max-width:620px){.dw-ba{grid-template-columns:1fr}}
+.dw-ba>div{border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.dw-ba b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.dw-oafter{font-size:13px;line-height:1.4}
 .dw-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media (max-width:620px){.dw-opts{grid-template-columns:1fr}}
 .dw-btn{display:grid;gap:4px;align-content:start;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
@@ -141,6 +149,7 @@ export function widget(data) {
             el("span", { class: "dw-kind", text: o.kind === "more" && o.expert ? KIND.more + " · " + o.expert : KIND[o.kind] }),
             o.recommended ? el("span", { class: "dw-rec", text: UI.recommended }) : null),
           el("span", { class: "dw-label", text: o.label }),
+          o.after ? el("span", { class: "dw-oafter", text: "→ " + o.after }) : null,
           o.detail ? el("span", { class: "dw-detail", text: o.detail }) : null);
         b.addEventListener("click", () => {
           if (state.answers[q.id] === o.kind) delete state.answers[q.id]; else state.answers[q.id] = o.kind;
@@ -156,6 +165,7 @@ export function widget(data) {
     root.append(el("div", { class: "dw-q", "data-q": q.id },
       el("div", { class: "dw-head" }, el("span", { class: "dw-id", text: q.id }), el("span", { class: "dw-text", text: q.text }),
         q.context ? el("span", { class: "dw-ctx", text: q.context }) : null),
+      el("div", { class: "dw-ba" }, el("div", {}, el("b", { text: UI.before }), q.before), el("div", {}, el("b", { text: UI.after }), q.after)),
       opts, det));
   }
   if (D.finalNotes !== false) {

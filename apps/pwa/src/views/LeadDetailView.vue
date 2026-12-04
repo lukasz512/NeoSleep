@@ -305,7 +305,7 @@
 
     <AppConfirmDialog
       v-model="showResendOfferConfirm"
-      :text="t('user.leads.detail.sendOfferResendConfirmText', { date: offerSentAtLabel })"
+      :text="sendOfferText"
       :secondary-label="t('app.common.cancel')"
       :secondary-color="null"
       :primary-label="t('user.leads.detail.sendOffer')"
@@ -315,7 +315,9 @@
       max-width="360"
       @secondary="showResendOfferConfirm = false"
       @primary="runSendOffer"
-    />
+    >
+      <EmailLanguageSelect v-model="offerLanguage" class="mt-4" />
+    </AppConfirmDialog>
   </div>
 </template>
 
@@ -353,6 +355,8 @@ import { isLeadSource } from "../utils/leadSource";
 import { leadFormFields } from "../config/forms/leadForm";
 import { hcpFormFields, hcpFormDerive } from "../config/forms/hcpForm";
 import { partnerInviteFormFields } from "../config/forms/partnerInviteForm";
+import { languageForCountry } from "../config/forms/localeFields";
+import EmailLanguageSelect from "../components/questionnaire/EmailLanguageSelect.vue";
 import { patientFormFields, patientFormDerive } from "../config/forms/patientForm";
 import { createPractitionerFromLead } from "../utils/leadConversion";
 import {
@@ -429,6 +433,7 @@ const inviteInitialData = computed(() =>
         last_name: lead.value.last_name,
         email: lead.value.email ?? "",
         region: lead.value.region,
+        language: languageForCountry(lead.value.region),
         national_ids: leadNationalIds(lead.value),
       }
     : undefined,
@@ -650,12 +655,22 @@ const offerSentAtLabel = computed(() => {
     : "";
 });
 
+// CORE-313: the sender sees and can change the language of the offer mail; it starts at the lead's country default.
+const offerLanguage = ref("en");
+const sendOfferText = computed(() =>
+  lead.value?.metadata?.offerSentAt
+    ? t("user.leads.detail.sendOfferResendConfirmText", { date: offerSentAtLabel.value })
+    : t("user.leads.detail.sendOfferConfirmText", { email: lead.value?.email ?? "" }),
+);
+
 const { loading: sendOfferLoading, run: runSendOffer } = useAsyncAction(
   async () => {
     const id = lead.value?.id;
     if (!id) return;
     const res = await apiFetch(`/api/v1/lead/${id}/send-offer`, {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language: offerLanguage.value }),
     });
     if (res.ok) {
       lead.value = (await res.json()) as Lead;
@@ -666,11 +681,8 @@ const { loading: sendOfferLoading, run: runSendOffer } = useAsyncAction(
 );
 
 function onSendOffer() {
-  if (lead.value?.metadata?.offerSentAt) {
-    showResendOfferConfirm.value = true;
-  } else {
-    void runSendOffer();
-  }
+  offerLanguage.value = languageForCountry(lead.value?.region);
+  showResendOfferConfirm.value = true;
 }
 
 const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {

@@ -17,11 +17,8 @@ source "$DIR/lib/change-shape.sh"
 BASE="$(git merge-base HEAD origin/dev 2>/dev/null || true)"
 CHANGED=""
 [ -n "$BASE" ] && CHANGED="$(git diff --name-only "$BASE" HEAD 2>/dev/null)"
-if [ "$(change_shape "$CHANGED")" = full ]; then
-  HANDOVER="full Artifact via /ship-artifact (UI/feature change: before/after, Change Index row)"
-else
-  HANDOVER="light handover in one command: node .claude/skills/ship-artifact/build.mjs light --title … --summary … --before … --after … (or --new … for a new element) --post — it posts the board comment (summary, before/after, PR link) and moves the ticket to Needs Review (a non-UI change gets no Artifact page)"
-fi
+# CORE-278: every change gets the full Artifact; before/after is mandatory (screenshots, a labeled mockup, or the beforeAfter table).
+HANDOVER="full Artifact via /ship-artifact with a before/after view (screenshots for UI, a beforeAfter table or labeled mockup otherwise), Change Index row"
 # CORE-247: one background wait per push instead of a gate block per poll.
 # shellcheck source=lib/ci-wait-lock.sh
 source "$DIR/lib/ci-wait-lock.sh"

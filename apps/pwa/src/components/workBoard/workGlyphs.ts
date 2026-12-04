@@ -23,6 +23,7 @@ export const WORK_STATUS_GLYPHS: Readonly<Record<WorkStatus, WorkStatusGlyphSpec
   approved: { shape: "pie", tone: "approved", fill: 3 / 6 },
   building: { shape: "pie", tone: "building", fill: 4 / 6 },
   needs_review: { shape: "pie", tone: "review", fill: 5 / 6 },
+  verifying: { shape: "pie", tone: "review", fill: 5.5 / 6 },
   done: { shape: "check", tone: "done" },
   canceled: { shape: "cross", tone: "neutral" },
 };
@@ -40,8 +41,21 @@ export const WORK_GLYPH_COLORS: Readonly<Record<WorkGlyphTone, string>> = {
 
 export const WORK_URGENT_COLOR = WORK_GLYPH_COLORS.intake;
 
-export function workStatusColor(status: WorkStatus): string {
-  return WORK_GLYPH_COLORS[WORK_STATUS_GLYPHS[status].tone];
+function isKnownStatus(status: string): status is WorkStatus {
+  return Object.prototype.hasOwnProperty.call(WORK_STATUS_GLYPHS, status);
+}
+
+/**
+ * The glyph for a status, falling back to the backlog ring for a value the board does not know
+ * (CORE-287): history events keep from/to status as free text, so a legacy value can arrive at
+ * runtime and must not take the whole board down.
+ */
+export function workStatusGlyph(status: string): WorkStatusGlyphSpec {
+  return isKnownStatus(status) ? WORK_STATUS_GLYPHS[status] : WORK_STATUS_GLYPHS.backlog;
+}
+
+export function workStatusColor(status: string): string {
+  return WORK_GLYPH_COLORS[workStatusGlyph(status).tone];
 }
 
 export type WorkStatusGroup = "intake" | "spec" | "delivery" | "closed";
@@ -50,7 +64,7 @@ export type WorkStatusGroup = "intake" | "spec" | "delivery" | "closed";
 export const WORK_STATUS_GROUPS: readonly { id: WorkStatusGroup; statuses: readonly WorkStatus[] }[] = [
   { id: "intake", statuses: ["triage", "backlog"] },
   { id: "spec", statuses: ["to_spec", "spec_ready"] },
-  { id: "delivery", statuses: ["approved", "building", "needs_review"] },
+  { id: "delivery", statuses: ["approved", "building", "needs_review", "verifying"] },
   { id: "closed", statuses: ["done", "canceled"] },
 ];
 
