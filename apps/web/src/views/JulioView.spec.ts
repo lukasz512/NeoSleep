@@ -93,7 +93,7 @@ describe("JulioView", () => {
     expect(wrapper.findAll(".julio-track__next li")).toHaveLength(c.next.length);
   });
 
-  it("@NEO-263 AC12 shows the next steps as a numbered stepper", () => {
+  it("@NEO-263 AC12 @NEO-263 AC18 shows the next steps as graphic numbered cards", () => {
     const wrapper = mountView();
     expect(wrapper.findAll(".julio-stepper__step")).toHaveLength(julioContent.es.next.items.length);
     expect(wrapper.findAll(".julio-stepper__img")).toHaveLength(julioContent.es.next.items.length);

@@ -25,6 +25,7 @@
 - [ ] AC10: Billing is a connected numbered flow.
 - [ ] AC11: Compliance is a now / next track.
 - [ ] AC12: Next steps are a numbered stepper.
+- [ ] AC18: Next steps are four cards, each with an animated illustration, a title and an explanation, in both languages.
 - [ ] AC13: No repository file path is shown anywhere on the page.
 - [ ] AC14: Stock and the doctor portal come first; every module has an image; live modules precede build and planned ones.
 - [ ] AC15: Certificates and ISO 27001/27701 are planned only; ISO is a 2027 goal with no certification claim.

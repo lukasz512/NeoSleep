@@ -74,8 +74,9 @@ for (const l of LANGS) {
 
     const loaded = (sel: string) => async ({ page }: { page: import("@playwright/test").Page }) => {
       await page.goto(JULIO);
+      await expect(page.locator(".julio-slide").first()).toBeVisible();
       const imgs = page.locator(sel);
-      expect(await imgs.count()).toBeGreaterThan(0);
+      await expect(imgs.first()).toBeAttached();
       await imgs.last().scrollIntoViewIfNeeded();
       for (const img of await imgs.all()) {
         await img.scrollIntoViewIfNeeded();
@@ -86,6 +87,8 @@ for (const l of LANGS) {
     test(`@NEO-263 AC7 ${l.locale}: notifications module shows an overview image`, loaded('img.julio-slide__img[src$="/m-notifications.jpg"]'));
     test(`@NEO-263 AC8 ${l.locale}: patient app shows a blueprint`, loaded('img.julio-slide__img[src$="/bp-app.svg"]'));
     test(`@NEO-263 AC9 ${l.locale}: tenancy items are split rows with loaded graphics`, loaded(".julio-split__img"));
+
+    test(`@NEO-263 AC18 ${l.locale}: next steps are graphic cards with loaded images`, loaded(".julio-stepper__img"));
 
     test(`@NEO-263 AC10 ${l.locale}: billing is a connected numbered flow`, async ({ page }) => {
       await page.goto(JULIO);
