@@ -41,14 +41,128 @@ describe("JulioView", () => {
     useWebsiteLocale().setLocale("mx");
   });
 
-  it("@NEO-263 AC2 shows only the dated roadmap tile", () => {
+  it("@NEO-263 AC2 keeps all three roadmap tiles and hides only the undated label", () => {
     const wrapper = mountView();
-    const tiles = wrapper.findAll(".julio-phase");
-    expect(tiles).toHaveLength(1);
-    expect(tiles[0]!.classes()).not.toContain("julio-phase--later");
-    expect(wrapper.find(".julio-phases").text()).toContain("2027");
-    expect(julioContent.es.roadmap.phases).toHaveLength(1);
-    expect(julioContent.en.roadmap.phases).toHaveLength(1);
+    expect(wrapper.findAll(".julio-phase")).toHaveLength(3);
+    expect(wrapper.findAll(".julio-phase__chip")).toHaveLength(1);
+    expect(wrapper.find(".julio-phase__chip").text()).toContain("2027");
+    expect(wrapper.find(".julio-phases").text()).not.toMatch(/Sin fecha|No date/);
+    expect(julioContent.es.roadmap.phases).toHaveLength(3);
+    expect(julioContent.en.roadmap.phases).toHaveLength(3);
+  });
+
+  it("@NEO-263 AC7 gives the notifications module an overview image", () => {
+    const wrapper = mountView();
+    for (const lang of ["es", "en"] as const) {
+      const m = julioContent[lang].modules.list.find((x) => /Notificaciones|Notifications/.test(x.name));
+      expect(m?.image).toBe("m-notifications");
+    }
+    expect(wrapper.find("img[src='/images/julio/m-notifications.jpg']").exists()).toBe(true);
+  });
+
+  it("@NEO-263 AC8 shows a blueprint and screens for the patient app", () => {
+    const wrapper = mountView();
+    for (const lang of ["es", "en"] as const) {
+      const m = julioContent[lang].modules.list.find((x) => /App del paciente|Patient app/.test(x.name));
+      expect(m?.image).toBe("bp-app.svg");
+      expect(m?.bullets?.length).toBeGreaterThanOrEqual(3);
+    }
+    expect(wrapper.find("img[src='/images/julio/bp-app.svg']").exists()).toBe(true);
+  });
+
+  it("@NEO-263 AC9 gives every tenancy item a graphic in split rows", () => {
+    const wrapper = mountView();
+    const es = julioContent.es.tenancy.items;
+    expect(julioContent.en.tenancy.items).toHaveLength(es.length);
+    for (const it of es) expect(it.image).toBeTruthy();
+    expect(wrapper.findAll(".julio-split__img")).toHaveLength(es.length);
+    expect(wrapper.findAll(".julio-split--flip").length).toBeGreaterThan(0);
+  });
+
+  it("@NEO-263 AC10 shows billing as a connected numbered flow", () => {
+    const wrapper = mountView();
+    const steps = wrapper.findAll(".julio-flow__step");
+    expect(steps).toHaveLength(julioContent.es.billing.items.length);
+    expect(wrapper.find(".julio-flow__num").text()).toBe("1");
+  });
+
+  it("@NEO-263 AC11 shows compliance as a now / next track", () => {
+    const wrapper = mountView();
+    const c = julioContent.es.compliance;
+    expect(wrapper.findAll(".julio-track__now li")).toHaveLength(c.now.length);
+    expect(wrapper.findAll(".julio-track__next li")).toHaveLength(c.next.length);
+  });
+
+  it("@NEO-263 AC12 shows the next steps as a numbered stepper", () => {
+    const wrapper = mountView();
+    expect(wrapper.findAll(".julio-stepper__step")).toHaveLength(julioContent.es.next.items.length);
+  });
+
+
+  it("@NEO-263 AC13 hides every repository file path from the page", () => {
+    const wrapper = mountView();
+    expect(wrapper.find(".julio-evidence").exists()).toBe(false);
+    expect(wrapper.text()).not.toMatch(/apps\/|docs\/ADR|\.github\//);
+    expect(wrapper.find(".julio-dpa").exists()).toBe(true);
+    for (const lang of ["es", "en"] as const) {
+      expect(julioContent[lang].security.lead).not.toMatch(/fichero|repositorio|repository|file/i);
+    }
+  });
+
+  it("@NEO-263 AC14 lists stock and the doctor portal first, every module with an image", () => {
+    for (const lang of ["es", "en"] as const) {
+      const list = julioContent[lang].modules.list;
+      expect(list[0]?.name).toMatch(/stock/i);
+      expect(list[1]?.name).toMatch(/Portal del m|Doctor portal/);
+      for (const m of list) expect(m.image, m.name).toBeTruthy();
+      const statuses = list.map((m) => m.status);
+      expect(statuses.indexOf("build")).toBeGreaterThan(statuses.lastIndexOf("live"));
+    }
+  });
+
+  it("@NEO-263 AC15 plans certificates and ISO only as a 2027 goal", () => {
+    for (const lang of ["es", "en"] as const) {
+      const list = julioContent[lang].modules.list;
+      const cert = list.find((m) => /Certificad|Certificate/i.test(m.name));
+      const iso = list.find((m) => /ISO/.test(m.name));
+      expect(cert?.status).toBe("plan");
+      expect(iso?.status).toBe("plan");
+      expect(iso?.text).toContain("2027");
+    }
+  });
+
+  it("@NEO-263 AC16 animates every module, security and tenancy graphic", () => {
+    const files = import.meta.glob<string>("../../public/images/julio/*.svg", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+    const read = (k: string): string => files[`../../public/images/julio/${k}`] ?? "";
+    const keys = new Set<string>();
+    for (const lang of ["es", "en"] as const) {
+      const c = julioContent[lang];
+      for (const m of c.modules.list) if (m.image?.endsWith(".svg")) keys.add(m.image);
+      for (const i of [...c.security.items, ...c.tenancy.items]) {
+        expect(i.image?.endsWith(".svg"), i.name).toBe(true);
+        keys.add(i.image as string);
+      }
+    }
+    expect(keys.size).toBeGreaterThan(10);
+    for (const k of keys) expect(read(k), k).toContain("<animate");
+    expect(read("sec-backup.svg")).toContain("09:00 UTC");
+  });
+
+  it("@NEO-263 AC17 reveals sections on scroll and shows them at once when motion is reduced", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} }));
+    let wrapper: ReturnType<typeof mountView>;
+    try {
+      wrapper = mountView();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const reveals = wrapper.findAll(".julio-reveal");
+    expect(reveals.length).toBeGreaterThan(5);
+    for (const r of reveals) expect(r.classes()).toContain("is-visible");
   });
 
   it("@NEO-263 AC1 hides the work board module in both languages", () => {

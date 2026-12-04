@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d3b6e"/><stop offset="1" stop-color="#4f7fd1"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="560" cy="60" r="120" fill="#fff" opacity=".07"/>
+<rect x="60" y="60" width="360" height="240" rx="18" fill="#fff" opacity=".95"/><rect x="60" y="60" width="360" height="36" rx="18" fill="#1d3b6e" opacity=".25"/>
+<g fill="#1d3b6e" opacity=".4"><rect x="84" y="122" width="200" height="14" rx="7"/><rect x="84" y="156" width="260" height="14" rx="7"/><rect x="84" y="190" width="160" height="14" rx="7"/><rect x="84" y="224" width="230" height="14" rx="7"/></g>
+<rect x="84" y="122" width="60" height="14" rx="7" fill="#4f7fd1"><animate attributeName="width" values="20;200;20" dur="5s" repeatCount="indefinite"/></rect>
+<circle cx="520" cy="150" r="44" fill="#fff" opacity=".95"/><circle cx="520" cy="138" r="15" fill="#1d3b6e"/><path d="M492 174a28 28 0 0 1 56 0z" fill="#1d3b6e"/>
+<circle cx="520" cy="150" r="58" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 8"><animateTransform attributeName="transform" type="rotate" from="0 520 150" to="360 520 150" dur="10s" repeatCount="indefinite"/></circle>
+</svg>

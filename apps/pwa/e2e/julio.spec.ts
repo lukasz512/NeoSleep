@@ -23,10 +23,12 @@ for (const l of LANGS) {
       await expect(page.locator(".julio-slide__title").filter({ hasText: l.workBoard })).toHaveCount(0);
     });
 
-    test(`@NEO-263 AC2 ${l.locale}: the roadmap shows only the dated tile`, async ({ page }) => {
+    test(`@NEO-263 AC2 ${l.locale}: the roadmap keeps three tiles and hides only the undated label`, async ({ page }) => {
       await page.goto(JULIO);
-      await expect(page.locator(".julio-phase")).toHaveCount(1);
+      await expect(page.locator(".julio-phase")).toHaveCount(3);
+      await expect(page.locator(".julio-phase__chip")).toHaveCount(1);
       await expect(page.locator(".julio-phase__chip")).toContainText("2027");
+      await expect(page.locator(".julio-phases")).not.toContainText(/Sin fecha|No date/);
     });
 
     test(`@NEO-263 AC3 ${l.locale}: resources/stock and the doctor portal are live`, async ({ page }) => {
@@ -68,6 +70,39 @@ for (const l of LANGS) {
       for (const img of await imgs.all()) {
         await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
       }
+    });
+
+    const loaded = (sel: string) => async ({ page }: { page: import("@playwright/test").Page }) => {
+      await page.goto(JULIO);
+      const imgs = page.locator(sel);
+      expect(await imgs.count()).toBeGreaterThan(0);
+      await imgs.last().scrollIntoViewIfNeeded();
+      for (const img of await imgs.all()) {
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+      }
+    };
+
+    test(`@NEO-263 AC7 ${l.locale}: notifications module shows an overview image`, loaded('img.julio-slide__img[src$="/m-notifications.jpg"]'));
+    test(`@NEO-263 AC8 ${l.locale}: patient app shows a blueprint`, loaded('img.julio-slide__img[src$="/bp-app.svg"]'));
+    test(`@NEO-263 AC9 ${l.locale}: tenancy items are split rows with loaded graphics`, loaded(".julio-split__img"));
+
+    test(`@NEO-263 AC10 ${l.locale}: billing is a connected numbered flow`, async ({ page }) => {
+      await page.goto(JULIO);
+      const steps = page.locator(".julio-flow__step");
+      expect(await steps.count()).toBeGreaterThanOrEqual(3);
+      await expect(page.locator(".julio-flow__num").first()).toHaveText("1");
+    });
+
+    test(`@NEO-263 AC11 ${l.locale}: compliance is a now / next track`, async ({ page }) => {
+      await page.goto(JULIO);
+      await expect(page.locator(".julio-track__now li").first()).toBeVisible();
+      await expect(page.locator(".julio-track__next li").first()).toBeVisible();
+    });
+
+    test(`@NEO-263 AC12 ${l.locale}: next steps are a numbered stepper`, async ({ page }) => {
+      await page.goto(JULIO);
+      expect(await page.locator(".julio-stepper__step").count()).toBeGreaterThanOrEqual(3);
     });
   });
 }

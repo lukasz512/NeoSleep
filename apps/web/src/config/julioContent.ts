@@ -101,6 +101,26 @@ export const julioContent: Record<JulioLang, JulioContent> = {
             "Acceso seguro con enlace personal"
           ],
           "later": false
+        },
+        {
+          "when": "",
+          "title": "El lado del médico",
+          "items": [
+            "Panel del médico con el estado de sus pacientes y pedidos",
+            "Seguimiento de estudios y planes de tratamiento",
+            "Se define con vuestro equipo, paso a paso"
+          ],
+          "later": true
+        },
+        {
+          "when": "",
+          "title": "Recursos de OrthoApnea en el CRM",
+          "items": [
+            "Stock, solicitudes y recursos propios",
+            "Informes y KPI de operación",
+            "Usuarios y roles de vuestro equipo"
+          ],
+          "later": true
         }
       ]
     },
@@ -114,6 +134,22 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         "plan": "Planificado"
       },
       "list": [
+        {
+          "status": "live",
+          "name": "Recursos y stock de OrthoApnea",
+          "text": "Inventario y solicitudes propias.",
+          "image": "m-stock.svg",
+          "bullets": ["Inventario de muestras","Solicitudes propias","Movimientos de stock"],
+          "evidence": "apps/api/migrations/001_tenant_schema.sql"
+        },
+        {
+          "status": "live",
+          "name": "Portal del médico",
+          "text": "Vista del médico sobre sus pacientes, estudios y pedidos.",
+          "image": "m-portal.svg",
+          "bullets": ["Sus pacientes y pedidos","Estudios y planes","Acceso con rol de médico"],
+          "evidence": "apps/api/src/routes/doctorPanel.ts"
+        },
         {
           "status": "live",
           "name": "Pacientes y ficha clínica",
@@ -166,7 +202,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "live",
           "name": "Notificaciones y avisos push",
           "text": "Preferencias por usuario y entrega en la app.",
-          "image": null,
+          "image": "m-notifications",
           "bullets": ["Preferencias por usuario","Avisos en la app","Notificaciones push"],
           "evidence": "apps/api/src/routes/notification.ts"
         },
@@ -182,70 +218,74 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "build",
           "name": "App del paciente",
           "text": "Estado del pedido para el paciente. Fase 1.",
+          "image": "bp-app.svg",
+          "bullets": ["Estado del pedido en el móvil","Acceso seguro con enlace personal","Citas y documentos del paciente"],
           "evidence": "NEO-267"
         },
         {
           "status": "plan",
           "name": "Cola de escritura sin conexión",
           "text": "Trabajo offline para datos no clínicos. Hoy solo hay caché de lectura; requiere ADR propio.",
+          "image": "m-offline.svg",
+          "bullets": ["Solo datos no clínicos","Hoy: caché de lectura","Requiere decisión de arquitectura propia"],
           "evidence": "docs/ADR-013-offline-read-cache.md"
         },
         {
-          "status": "live",
-          "name": "Recursos y stock de OrthoApnea",
-          "text": "Inventario y solicitudes propias.",
-          "image": null,
-          "bullets": ["Inventario de muestras","Solicitudes propias","Movimientos de stock"],
-          "evidence": "apps/api/migrations/001_tenant_schema.sql"
+          "status": "plan",
+          "name": "Certificados para pacientes y médicos",
+          "text": "Certificados descargables de tratamiento y de cumplimiento. Aún sin diseño cerrado.",
+          "image": "m-certificates.svg",
+          "bullets": ["Certificado de tratamiento","Descarga desde la ficha","Se define con OrthoApnea"],
+          "evidence": "docs/CERTIFICATIONS.md"
         },
         {
-          "status": "live",
-          "name": "Portal del médico",
-          "text": "Vista del médico sobre sus pacientes, estudios y pedidos.",
-          "image": null,
-          "bullets": ["Sus pacientes y pedidos","Estudios y planes","Acceso con rol de médico"],
-          "evidence": "apps/api/src/routes/doctorPanel.ts"
+          "status": "plan",
+          "name": "ISO 27001 e ISO 27701",
+          "text": "Objetivo para 2027. Hoy no existe ninguna certificación.",
+          "image": "m-iso.svg",
+          "bullets": ["Meta 2027, sin fecha de auditoría","Hoy: controles documentados","Sin certificación vigente"],
+          "evidence": "docs/CERTIFICATIONS.md"
         }
       ]
     
     },
     "security": {
       "title": "Seguridad: controles que existen hoy",
-      "lead": "Cada control cita el fichero del repositorio donde se puede comprobar.",
+      "lead": "Cada control puede comprobarse en una revisión técnica con vuestro equipo.",
       "items": [
         {
           "name": "Sesiones de vida corta",
-          "image": "sec-sessions",
+          "image": "sec-sessions.svg",
           "text": "Token de acceso de 15 minutos, token de renovación rotatorio con detección de reutilización, sin cookies.",
           "evidence": "docs/ADR-020-auth-token-rotation-no-cookies.md"
         },
         {
           "name": "Acceso con Google o contraseña",
-          "image": "sec-access",
+          "image": "sec-access.svg",
           "text": "Roles por región: administrador, responsable, KAM, MSL, representante y médico.",
           "evidence": "apps/api/src/auth.ts"
         },
         {
           "name": "Registro de auditoría inmutable",
-          "image": "sec-audit",
+          "image": "sec-audit.svg",
           "text": "Quién hizo qué y cuándo, incluidas las acciones sobre pedidos del socio.",
           "evidence": "docs/ADR-010"
         },
         {
           "name": "Copia de seguridad nocturna cifrada",
-          "image": "sec-backup",
+          "image": "sec-backup.svg",
           "text": "Con comprobación de restauración.",
           "evidence": ".github/workflows/nightly-backup.yml"
         },
         {
           "name": "Análisis de seguridad automático",
-          "image": "sec-scan",
+          "image": "sec-scan.svg",
           "text": "Detección de secretos (gitleaks) y análisis de código (CodeQL) en cada cambio.",
           "evidence": ".github/workflows/security.yml"
         },
         {
           "name": "Vigilancia continua",
-          "image": "sec-watch",
+          "image": "sec-watch.svg",
           "text": "Prueba tras cada despliegue, conciliación diaria de pedidos y sincronización de estado.",
           "evidence": ".github/workflows/post-deploy-smoke.yml"
         }
@@ -257,21 +297,25 @@ export const julioContent: Record<JulioLang, JulioContent> = {
       "items": [
         {
           "name": "Un esquema por cliente",
+          "image": "ten-schema.svg",
           "text": "Los datos de OrthoApnea no comparten tablas con los de ningún otro cliente. El país es un atributo del usuario, no un cliente aparte.",
           "evidence": "apps/api/migrations/001_tenant_schema.sql"
         },
         {
           "name": "Datos clínicos solo con conexión",
+          "image": "ten-offline.svg",
           "text": "Los datos del paciente no se guardan en el dispositivo (RGPD, art. 9). Se borra la caché al cerrar sesión.",
           "evidence": "docs/ADR-013-offline-read-cache.md"
         },
         {
           "name": "Diseño alineado con RGPD, LFPDPPP y EFPIA",
+          "image": "ten-compliance.svg",
           "text": "Modelo de datos con forma FHIR, consentimientos y divulgaciones propias.",
           "evidence": "docs/CERTIFICATIONS.md"
         },
         {
           "name": "Cadena de proveedores bajo control",
+          "image": "ten-suppliers.svg",
           "text": "Un adaptador por socio, con un único pedido por plan y reconciliación.",
           "evidence": "docs/ADR-017 · ADR-028"
         }
@@ -368,6 +412,26 @@ export const julioContent: Record<JulioLang, JulioContent> = {
             "Secure access with a personal link"
           ],
           "later": false
+        },
+        {
+          "when": "",
+          "title": "The doctor side",
+          "items": [
+            "Doctor panel with the status of their patients and orders",
+            "Follow-up of studies and treatment plans",
+            "Defined with your team, step by step"
+          ],
+          "later": true
+        },
+        {
+          "when": "",
+          "title": "OrthoApnea resources in the CRM",
+          "items": [
+            "Stock, requests and own resources",
+            "Operations reports and KPIs",
+            "Users and roles for your team"
+          ],
+          "later": true
         }
       ]
     },
@@ -381,6 +445,22 @@ export const julioContent: Record<JulioLang, JulioContent> = {
         "plan": "Planned"
       },
       "list": [
+        {
+          "status": "live",
+          "name": "OrthoApnea resources and stock",
+          "text": "Own inventory and requests.",
+          "image": "m-stock.svg",
+          "bullets": ["Sample inventory","Own requests","Stock movements"],
+          "evidence": "apps/api/migrations/001_tenant_schema.sql"
+        },
+        {
+          "status": "live",
+          "name": "Doctor portal",
+          "text": "The doctor's view of their patients, studies and orders.",
+          "image": "m-portal.svg",
+          "bullets": ["Their patients and orders","Studies and plans","Doctor-role access"],
+          "evidence": "apps/api/src/routes/doctorPanel.ts"
+        },
         {
           "status": "live",
           "name": "Patients and clinical record",
@@ -433,7 +513,7 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "live",
           "name": "Notifications and push alerts",
           "text": "Per-user preferences and in-app delivery.",
-          "image": null,
+          "image": "m-notifications",
           "bullets": ["Per-user preferences","In-app alerts","Push notifications"],
           "evidence": "apps/api/src/routes/notification.ts"
         },
@@ -449,70 +529,74 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "status": "build",
           "name": "Patient app",
           "text": "Order status for the patient. Phase 1.",
+          "image": "bp-app.svg",
+          "bullets": ["Order status on the phone","Secure access with a personal link","Appointments and documents"],
           "evidence": "NEO-267"
         },
         {
           "status": "plan",
           "name": "Offline write queue",
           "text": "Offline work for non-clinical data. Only a read cache exists today; needs its own ADR.",
+          "image": "m-offline.svg",
+          "bullets": ["Non-clinical data only","Read cache exists today","Needs its own ADR first"],
           "evidence": "docs/ADR-013-offline-read-cache.md"
         },
         {
-          "status": "live",
-          "name": "OrthoApnea resources and stock",
-          "text": "Own inventory and requests.",
-          "image": null,
-          "bullets": ["Sample inventory","Own requests","Stock movements"],
-          "evidence": "apps/api/migrations/001_tenant_schema.sql"
+          "status": "plan",
+          "name": "Certificates for patients and doctors",
+          "text": "Signed certificates issued from the record. Not built yet.",
+          "image": "m-certificates.svg",
+          "bullets": ["Issued from the clinical record","For patients and for doctors","Not built yet"],
+          "evidence": "docs/CERTIFICATIONS.md"
         },
         {
-          "status": "live",
-          "name": "Doctor portal",
-          "text": "The doctor's view of their patients, studies and orders.",
-          "image": null,
-          "bullets": ["Their patients and orders","Studies and plans","Doctor-role access"],
-          "evidence": "apps/api/src/routes/doctorPanel.ts"
+          "status": "plan",
+          "name": "ISO 27001 and ISO 27701",
+          "text": "A goal for 2027. No certification exists today.",
+          "image": "m-iso.svg",
+          "bullets": ["Goal for 2027","No certification today","Controls reviewed with your team"],
+          "evidence": "docs/CERTIFICATIONS.md"
         }
       ]
     
     },
     "security": {
       "title": "Security: controls that exist today",
-      "lead": "Each control names the repository file where it can be checked.",
+      "lead": "Each control can be checked in a technical review with your team.",
       "items": [
         {
           "name": "Short-lived sessions",
-          "image": "sec-sessions",
+          "image": "sec-sessions.svg",
           "text": "15-minute access token, rotating refresh token with reuse detection, no cookies.",
           "evidence": "docs/ADR-020-auth-token-rotation-no-cookies.md"
         },
         {
           "name": "Google or password sign-in",
-          "image": "sec-access",
+          "image": "sec-access.svg",
           "text": "Region-scoped roles: admin, manager, KAM, MSL, rep and doctor.",
           "evidence": "apps/api/src/auth.ts"
         },
         {
           "name": "Immutable audit log",
-          "image": "sec-audit",
+          "image": "sec-audit.svg",
           "text": "Who did what and when, including actions on partner orders.",
           "evidence": "docs/ADR-010"
         },
         {
           "name": "Encrypted nightly backup",
-          "image": "sec-backup",
+          "image": "sec-backup.svg",
           "text": "With a restore check.",
           "evidence": ".github/workflows/nightly-backup.yml"
         },
         {
           "name": "Automated security scanning",
-          "image": "sec-scan",
+          "image": "sec-scan.svg",
           "text": "Secret detection (gitleaks) and code analysis (CodeQL) on every change.",
           "evidence": ".github/workflows/security.yml"
         },
         {
           "name": "Continuous monitoring",
-          "image": "sec-watch",
+          "image": "sec-watch.svg",
           "text": "Smoke test after every deploy, daily order reconciliation and status sync.",
           "evidence": ".github/workflows/post-deploy-smoke.yml"
         }
@@ -524,21 +608,25 @@ export const julioContent: Record<JulioLang, JulioContent> = {
       "items": [
         {
           "name": "One schema per client",
+          "image": "ten-schema.svg",
           "text": "OrthoApnea data shares no tables with any other client. Country is a user attribute, not a separate client.",
           "evidence": "apps/api/migrations/001_tenant_schema.sql"
         },
         {
           "name": "Clinical data only online",
+          "image": "ten-offline.svg",
           "text": "Patient data is not stored on the device (GDPR Art. 9). The cache is cleared on sign-out.",
           "evidence": "docs/ADR-013-offline-read-cache.md"
         },
         {
           "name": "Design aligned with GDPR, LFPDPPP and EFPIA",
+          "image": "ten-compliance.svg",
           "text": "FHIR-shaped data model, consents and own disclosure records.",
           "evidence": "docs/CERTIFICATIONS.md"
         },
         {
           "name": "Supplier chain under control",
+          "image": "ten-suppliers.svg",
           "text": "One adapter per partner, a single order per plan, and reconciliation.",
           "evidence": "docs/ADR-017 · ADR-028"
         }
