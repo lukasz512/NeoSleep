@@ -92,7 +92,9 @@ for (const l of LANGS) {
 
     test(`@NEO-263 AC10 ${l.locale}: billing is a connected numbered flow`, async ({ page }) => {
       await page.goto(JULIO);
+      await expect(page.locator(".julio-slide").first()).toBeVisible();
       const steps = page.locator(".julio-flow__step");
+      await expect(steps.first()).toBeAttached();
       expect(await steps.count()).toBeGreaterThanOrEqual(3);
       await expect(page.locator(".julio-flow__num").first()).toHaveText("1");
     });
@@ -105,6 +107,8 @@ for (const l of LANGS) {
 
     test(`@NEO-263 AC12 ${l.locale}: next steps are a numbered stepper`, async ({ page }) => {
       await page.goto(JULIO);
+      await expect(page.locator(".julio-slide").first()).toBeVisible();
+      await expect(page.locator(".julio-stepper__step").first()).toBeAttached();
       expect(await page.locator(".julio-stepper__step").count()).toBeGreaterThanOrEqual(3);
     });
   });
