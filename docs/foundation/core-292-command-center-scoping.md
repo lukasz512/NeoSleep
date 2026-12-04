@@ -26,7 +26,7 @@
 4. **Voice**: push-to-talk, streaming transcription endpoint, live text, PL and es-MX.
 5. **Other roles**: after the legal review.
 
-### Acceptance Criteria
+### Criteria per stage (ACs move into each build ticket's story)
 - [ ] AC1 Idle trigger shows only the icon; no text and no shortcut in the DOM until the palette is open.
 - [ ] AC2 The AI animation runs 2 s once per login session, after the shell entrance, and not at all under reduced motion.
 - [ ] AC3 After 30 s of app-wide idle one breath plays; never more than one per 5 minutes.
