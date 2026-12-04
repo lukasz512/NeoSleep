@@ -1,0 +1,48 @@
+## Refined User Story: Patient mobile app (PWA)
+
+**Classification**: feature (new identity type gets a login, new app surface, new health-data exposure).
+**Raw input**: Patient app. Login with 2FA and Google. For now the patient sees own consents, documents, studies (badania). What else? Needed for the demo, mobile PWA, later wrapped for Google Play / App Store. Modern, fast, collects patient data well, no bottlenecks.
+
+### As a patient, I want to sign in securely and see my own treatment record, and give my clinic data, so that I stay informed and my care team has what it needs.
+
+### Stakeholder Notes
+- User (patient): today reaches the clinic only through tokenized public links (`/q`, `/a`, `/d`, `/sign`); no account, no history, no way back to a signed consent.
+- Client (clinic / tenant): a patient app is a retention and adherence lever (device use, follow-up visits) and cuts front-desk calls ("where is my report?").
+- Patient: direct. Shows sleep-study results and therapy data; wrong scoping = health-data leak. Self-reported data (questionnaires, symptoms) feeds clinical decisions.
+- NeoCRM/Platform: first consumer-grade login on the platform; auth, 2FA and the store wrapper are reusable by every tenant. Build once, brand per tenant via `app_config`.
+- Compliance: health data, GDPR Art. 9 / LFPDPPP (MX). Needs legal review for: 2FA recovery, consent withdrawal from the app, data export/erase requests, store privacy labels.
+
+### Medical-Industry Trend Check
+n/a for this pass — patient-journey benchmarks to be gathered when scope is decided.
+
+### What the patient could see (proposal, to be decided)
+Core (asked for): consents, documents, studies.
+Candidates: next appointment + reschedule/cancel; care team (doctor, clinic, contact); treatment plan and device (CPAP/oral appliance) status; order/delivery tracking; questionnaires to fill (ESS, STOP-Bang, follow-ups); symptom/sleep diary; device data (compliance hours, AHI) if integrable; education content (Resources library); messages with the clinic; notifications/reminders; profile and data rights (export, withdraw consent, delete).
+
+### Decisions (round 1, answered 2026-12-03, all recommended variants)
+- D1 Account: clinic invitation is the default; a patient without a link registers with a visit/QR code from the clinic.
+- D2 2FA: passkey (biometrics) as the second factor, email one-time code as fallback and recovery.
+- D3 Demo screens: consents, documents, studies + next appointment, treatment plan, questionnaires. Messages and device data after the demo.
+- D4 Data capture: questionnaires assigned by the clinic + short contextual questions after a visit. No sleep diary.
+- D5 Patient rights: a "Request..." button creates a ticket for the clinic (withdraw consent, export, delete account), handled manually within an SLA.
+
+### Acceptance criteria live in the build tickets
+This ticket is the scoping record (decisions D1-D5). Each build ticket owns its criteria, with a test tagged `@<TICKET> ACn` and a real-backend e2e (CORE-182).
+
+| Build ticket | Slice | Criteria |
+|---|---|---|
+| NEO-286 | Sign-in: invite, visit code, passkey, email code | invited sign-in with session persistence; visit-code registration refuses wrong, expired, reused codes; second factor with email-code recovery |
+| NEO-287 | Own records: consents, documents, studies | patient sees only own records, cross-patient 403/404, patient token blocked from staff routes; PDF download; staff-added item appears after reload |
+| NEO-288 | Next appointment and treatment plan | matches the clinic calendar and patient card |
+| NEO-289 | Questionnaires and data-rights requests | answers show on the clinician card; Request button creates a clinic ticket |
+| NEO-290 | Installable PWA shell | installs on iOS and Android; read-only offline cache |
+
+### Open Questions (round 2)
+- Visit code: validity period and single use (D1).
+- SLA for rights requests (D5), needs `/perspective legal`.
+- Store wrapper choice (Capacitor vs TWA) and passkey support inside it, after the demo.
+
+### Hand-off
+→ `/arch assess patient-auth` (identity, 2FA, session scope, patient↔practitioner)
+→ `/perspective legal` (health data in a store app, consent withdrawal)
+→ `/ux` (mobile-first shell, native-feel navigation)
