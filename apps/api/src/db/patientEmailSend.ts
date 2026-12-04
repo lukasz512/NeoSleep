@@ -27,6 +27,7 @@ export async function insertPatientEmailSend(
     kind: PatientEmailKind;
     questionnaireRequestId?: string | null;
     appointmentId?: string | null;
+    documentLinkId?: string | null;
     sentToMasked: string;
     providerMessageId: string | null;
   }

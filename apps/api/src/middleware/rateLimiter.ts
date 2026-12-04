@@ -153,7 +153,9 @@ export const publicAppointmentWriteLimiter = rateLimit({
 
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 1000,
+  // API_RATE_LIMIT_MAX is set only by the Playwright API webServer: a flake hunt repeats each spec 20x
+  // from one IP and the pages poll, which passes 1000 calls in minutes. Unset everywhere else.
+  limit: Number(process.env.API_RATE_LIMIT_MAX) || 1000,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many requests, please try again later" },

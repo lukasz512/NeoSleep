@@ -19,6 +19,9 @@ import { claimWebhookEvent, finishWebhookEvent } from "../db/webhookEvent.js";
 const STATUS_BY_EVENT: Partial<Record<WebhookEventPayload["type"], EmailSendStatus>> = {
   "email.delivered": "delivered",
   "email.delivery_delayed": "delayed",
+  // NEO-280: opens are best effort (a blocked pixel never arrives); the click is also captured first-party at the public route.
+  "email.opened": "opened",
+  "email.clicked": "clicked",
   "email.bounced": "bounced",
   "email.failed": "failed",
   "email.suppressed": "suppressed",

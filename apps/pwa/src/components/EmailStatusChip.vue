@@ -1,13 +1,14 @@
 <template>
   <span class="email-status" :class="`email-status--${tone}`" :title="detail ?? undefined" data-testid="email-status-chip">
     {{ t(`app.clinical.email.status.${status}`) }}
+    <span v-if="clickText" class="email-status__click" data-testid="email-click-device">· {{ clickText }}</span>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import type { EmailSendStatus } from "../composables/usePatientChecklist";
+import type { EmailClickInfo, EmailSendStatus } from "../composables/usePatientChecklist";
 
 /**
  * Delivery status of one sent email (NEO-190, NEO-273). One component and one
@@ -18,11 +19,19 @@ const props = defineProps<{
   status: EmailSendStatus;
   /** Provider detail (bounce reason, ...); shown as a tooltip. */
   detail?: string | null;
+  /** NEO-280: latest click, shown as device, browser and OS. */
+  click?: EmailClickInfo | null;
 }>();
 const { t } = useI18n();
 
+const clickText = computed(() => {
+  const c = props.click;
+  if (!c) return "";
+  return [t(`app.clinical.email.click.device.${c.device_type}`), c.browser, c.os].filter(Boolean).join(" · ");
+});
+
 const tone = computed<"ok" | "warn" | "bad" | "neutral">(() => {
-  if (props.status === "delivered") return "ok";
+  if (props.status === "delivered" || props.status === "opened" || props.status === "clicked") return "ok";
   if (props.status === "delayed") return "warn";
   if (props.status === "sent") return "neutral";
   return "bad";

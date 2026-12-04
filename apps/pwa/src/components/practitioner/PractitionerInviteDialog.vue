@@ -27,7 +27,7 @@
               {{ formatDateTime(send.created_at) }}<template v-if="send.sent_by_name"> · {{ t("user.hcp.invite.sentBy", { name: send.sent_by_name }) }}</template>
             </span>
             <span v-if="send.status_detail" class="invite__row-detail">{{ send.status_detail }}</span>
-            <EmailStatusChip class="invite__status" :status="send.status" :detail="send.status_detail" />
+            <EmailStatusChip class="invite__status" :status="send.status" :detail="send.status_detail" :click="send.last_click ?? null" />
           </li>
         </ul>
       </section>
@@ -64,7 +64,7 @@ import AppButton from "../AppButton.vue";
 import EmailStatusChip from "../EmailStatusChip.vue";
 import EmailLanguageSelect from "../questionnaire/EmailLanguageSelect.vue";
 import { apiFetch } from "../../composables/useApi";
-import type { EmailSendStatus } from "../../composables/usePatientChecklist";
+import type { EmailClickInfo, EmailSendStatus } from "../../composables/usePatientChecklist";
 
 /**
  * Doctor invite (NEO-273): the log of every invite / thank-you mail sent to
@@ -80,6 +80,7 @@ interface InviteSend {
   status_detail: string | null;
   created_at: string;
   sent_by_name: string | null;
+  last_click?: EmailClickInfo | null;
 }
 
 const props = defineProps<{

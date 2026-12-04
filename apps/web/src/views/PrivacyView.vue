@@ -32,7 +32,7 @@ useSeoMeta({ titleKey: 'website.seo.privacy.title', descriptionKey: 'website.seo
 // different legal identity/authority per jurisdiction, not just a
 // translation, so the interpolated params must follow the site's locale,
 // not one shared config. en falls back to a generic EU-leaning default.
-const SECTIONS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9'] as const;
+const SECTIONS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's10', 's9'] as const;
 
 const entityConfig = computed(() => legalConfig[locale.value as 'en' | 'pl' | 'mx'] ?? legalConfig.en);
 

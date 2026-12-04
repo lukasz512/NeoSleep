@@ -53,12 +53,20 @@ export default defineConfig({
       // with it, each E2E run fired ~10 real logins with fake credentials at
       // the partner. Set here (not just omitted from .env) because a real
       // env var wins over tsx --env-file, and the CI job env is inherited.
-      env: { LOGIN_RATE_LIMIT_MAX: "1000", ORTHOAPNEA_EMAIL: "", ORTHOAPNEA_PASSWORD: "" },
+      env: { LOGIN_RATE_LIMIT_MAX: "1000", API_RATE_LIMIT_MAX: "100000", ORTHOAPNEA_EMAIL: "", ORTHOAPNEA_PASSWORD: "" },
     },
     {
       command: "pnpm dev",
       url: "http://localhost:5173",
       reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    // The public web app (private /julio page, NEO-263).
+    {
+      command: "pnpm --filter web exec vite --port 5174",
+      url: "http://localhost:5174",
+      reuseExistingServer: !process.env.CI,
+      cwd: "../..",
       timeout: 60_000,
     },
   ],

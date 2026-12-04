@@ -57,3 +57,6 @@ secrets/
 .claude/projects/
 .claude/settings.local.json
 .claude/local/
+
+# NEO-261 local library store (dev/CI)
+.library-data/
