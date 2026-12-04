@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./AppIcon.vue";
 import GlobalSearchPalette from "./GlobalSearchPalette.vue";
 import { useSearchShortcut } from "../composables/useSearchShortcut";
+import { useSearchHint } from "../composables/useSearchHint";
+import { canUseAi } from "../composables/canUseAi";
+import { useAuthStore } from "../stores/auth";
 
 const { t } = useI18n();
 const open = ref(false);
 const trigger = ref<HTMLButtonElement | null>(null);
 
-const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform ?? "");
+const auth = useAuthStore();
+
+// CORE-351: the 2 s intro and the idle breath tell the user there is AI under the magnifier.
+const { state: hint } = useSearchHint({
+  userId: () => auth.user?.id,
+  reducedMotion: () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
+  paused: () => open.value || !canUseAi(auth.user?.role),
+});
+const hintClass = computed(() => (hint.value === "idle" ? null : `gs-trigger--${hint.value}`));
 
 function setOpen(value: boolean): void {
   open.value = value;
@@ -27,15 +38,15 @@ useSearchShortcut({
     ref="trigger"
     type="button"
     class="gs-trigger"
+    :class="hintClass"
     data-testid="gs-trigger"
     aria-haspopup="dialog"
     :aria-expanded="open ? 'true' : 'false'"
     :aria-label="t('search.trigger')"
     @click="setOpen(true)"
   >
-    <AppIcon name="search" aria-hidden="true" />
-    <span class="gs-trigger-text">{{ t("search.trigger") }}</span>
-    <kbd class="gs-trigger-chip" aria-hidden="true">{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
+    <AppIcon name="search" class="gs-trigger-icon" aria-hidden="true" />
+    <AppIcon name="nav-ai" class="gs-trigger-spark" aria-hidden="true" />
   </button>
   <GlobalSearchPalette :open="open" @update:open="setOpen" />
 </template>
@@ -60,32 +71,56 @@ useSearchShortcut({
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
-.gs-trigger-text,
-.gs-trigger-chip {
-  display: none;
+.gs-trigger {
+  position: relative;
 }
-@media (min-width: 768px) {
-  .gs-trigger {
-    width: 240px;
-    height: 36px;
-    padding: 0 12px;
-    justify-content: flex-start;
-    border: 1px solid rgb(var(--v-theme-on-surface) / 0.16);
-    background: rgb(var(--v-theme-on-surface) / 0.04);
-  }
-  .gs-trigger-text {
-    display: inline;
-    flex: 1;
-    text-align: left;
-    opacity: 0.6;
-  }
-  .gs-trigger-chip {
-    display: inline;
-    padding: 0 4px;
-    border-radius: 4px;
-    background: rgb(var(--v-theme-on-surface) / 0.08);
-    font: inherit;
-    font-size: 12px;
+.gs-trigger-spark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  color: rgb(var(--v-theme-primary));
+  opacity: 0;
+  transform: scale(0.4) rotate(-30deg);
+  pointer-events: none;
+}
+.gs-trigger::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 12px;
+  background: conic-gradient(from 0deg, rgb(var(--v-theme-primary) / 0.55), rgb(var(--v-theme-secondary, var(--v-theme-primary)) / 0.15), rgb(var(--v-theme-primary) / 0.55));
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+}
+.gs-trigger--intro::before {
+  animation: gs-ring 2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.gs-trigger--intro .gs-trigger-spark {
+  animation: gs-spark 2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.gs-trigger--breath .gs-trigger-spark {
+  animation: gs-spark 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes gs-ring {
+  0% { opacity: 0; transform: rotate(0deg) scale(0.85); }
+  25% { opacity: 1; }
+  80% { opacity: 0.8; }
+  100% { opacity: 0; transform: rotate(180deg) scale(1.05); }
+}
+@keyframes gs-spark {
+  0% { opacity: 0; transform: scale(0.4) rotate(-30deg); }
+  30% { opacity: 1; transform: scale(1) rotate(0deg); }
+  75% { opacity: 1; transform: scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: scale(0.8) rotate(10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-trigger::before,
+  .gs-trigger-spark {
+    animation: none !important;
   }
 }
 </style>

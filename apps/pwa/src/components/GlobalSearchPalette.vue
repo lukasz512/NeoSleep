@@ -29,6 +29,7 @@ const COUNTER_FROM = 400;
 const role = computed(() => rolePreviewStore.previewRole ?? authStore.user?.role);
 const aiAllowed = computed(() => canUseAi(role.value));
 
+const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform ?? "");
 const aiMode = ref(false);
 const active = ref(-1);
 const isPhone = ref(false);
@@ -259,6 +260,7 @@ function onDragEnd(e: PointerEvent): void {
                 :placeholder="t('search.placeholder')"
                 @keydown="onInputKeydown"
               />
+              <kbd class="gs-shortcut" data-testid="gs-shortcut" aria-hidden="true">{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
               <button type="button" class="gs-close" :aria-label="t('search.close')" @click="close">
                 <AppIcon name="close" aria-hidden="true" />
               </button>
@@ -381,6 +383,14 @@ function onDragEnd(e: PointerEvent): void {
   align-items: center;
   gap: 8px;
   min-height: 44px;
+}
+.gs-shortcut {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgb(var(--v-theme-on-surface) / 0.08);
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.7;
 }
 .gs-field-icon {
   flex: none;
