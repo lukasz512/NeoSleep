@@ -37,6 +37,7 @@ Everything below points at the OLD board today and must repoint:
 - [ ] AC5: a write to the old board is refused after the freeze; reads still work.
 - [ ] AC6: the five GH workflows and the hooks read the prod board (no consumer still points at `neosleep-api-dev`).
 - [ ] AC7: a rollback dump exists and restoring it into a scratch DB reproduces the old counts.
+- [ ] AC8: an error raised by the dev API opens its ticket on the prod board (dev forwards it with the agent token) and writes nothing to the dev board tables.
 
 ### Decisions (round core350-r1, answered)
 - D1: freeze the old board tables read-only, delete them after 30 days in a separate follow-up ticket.

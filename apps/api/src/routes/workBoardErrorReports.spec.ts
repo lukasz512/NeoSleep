@@ -35,7 +35,7 @@ describe("remote error reports", () => {
     else process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = prevHash;
   });
 
-  it("@CORE-350 AC2 the agent token opens a ticket on this board for a reported error", async () => {
+  it("@CORE-350 AC8 the agent token opens a ticket on this board for a reported error", async () => {
     const hash = `hash-route-${RUN}`;
     const res = await request(app).post(URL_PATH).set("X-Agent-Token", TOKEN).send({ row: row("route"), hash });
     expect(res.status).toBe(202);
@@ -43,14 +43,14 @@ describe("remote error reports", () => {
     expect(item).toBeTruthy();
   });
 
-  it("@CORE-350 AC2 refuses a request without the agent token and a malformed body", async () => {
+  it("@CORE-350 AC8 refuses a request without the agent token and a malformed body", async () => {
     const anon = await request(app).post(URL_PATH).send({ row: row("anon"), hash: "x" });
     expect([401, 403]).toContain(anon.status);
     const bad = await request(app).post(URL_PATH).set("X-Agent-Token", TOKEN).send({ row: { level: "error" } });
     expect(bad.status).toBe(400);
   });
 
-  it("@CORE-350 AC2 the forwarder posts the row and hash with the agent token", async () => {
+  it("@CORE-350 AC8 the forwarder posts the row and hash with the agent token", async () => {
     const seen: { url?: string; token?: string | string[]; body?: string } = {};
     const server: Server = createServer((req, res) => {
       let body = "";
@@ -79,7 +79,7 @@ describe("remote error reports", () => {
     }
   });
 
-  it("@CORE-350 AC2 the forwarder throws when the board answers with an error", async () => {
+  it("@CORE-350 AC8 the forwarder throws when the board answers with an error", async () => {
     const server = createServer((_req, res) => {
       res.statusCode = 500;
       res.end();
@@ -95,7 +95,7 @@ describe("remote error reports", () => {
     }
   });
 
-  it("@CORE-350 AC2 queueErrorTicket does not write locally when a remote board is configured", async () => {
+  it("@CORE-350 AC8 queueErrorTicket does not write locally when a remote board is configured", async () => {
     const hash = `hash-queue-${RUN}`;
     const prevUrl = process.env.BOARD_REMOTE_URL;
     const prevTok = process.env.BOARD_REMOTE_AGENT_TOKEN;
