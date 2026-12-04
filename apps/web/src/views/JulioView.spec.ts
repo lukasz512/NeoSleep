@@ -96,6 +96,13 @@ describe("JulioView", () => {
   it("@NEO-263 AC12 shows the next steps as a numbered stepper", () => {
     const wrapper = mountView();
     expect(wrapper.findAll(".julio-stepper__step")).toHaveLength(julioContent.es.next.items.length);
+    expect(wrapper.findAll(".julio-stepper__img")).toHaveLength(julioContent.es.next.items.length);
+    for (const lang of ["es", "en"] as const) {
+      for (const i of julioContent[lang].next.items) {
+        expect(i.text.length, i.name).toBeGreaterThan(40);
+        expect(i.image?.endsWith(".svg"), i.name).toBe(true);
+      }
+    }
   });
 
 
@@ -142,7 +149,7 @@ describe("JulioView", () => {
     for (const lang of ["es", "en"] as const) {
       const c = julioContent[lang];
       for (const m of c.modules.list) if (m.image?.endsWith(".svg")) keys.add(m.image);
-      for (const i of [...c.security.items, ...c.tenancy.items]) {
+      for (const i of [...c.security.items, ...c.tenancy.items, ...c.next.items]) {
         expect(i.image?.endsWith(".svg"), i.name).toBe(true);
         keys.add(i.image as string);
       }

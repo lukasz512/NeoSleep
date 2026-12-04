@@ -149,10 +149,13 @@
     <section v-reveal class="home-section julio-reveal">
       <div class="page-container">
         <h2 class="home-heading">{{ c.next.title }}</h2>
+        <p class="julio-lead">{{ c.next.lead }}</p>
         <ol class="julio-stepper">
-          <li v-for="(i, idx) in c.next.items" :key="i" class="julio-stepper__step">
+          <li v-for="(i, idx) in c.next.items" :key="i.name" class="julio-stepper__step">
+            <img class="julio-stepper__img" :src="imgSrc(i.image)" alt="" loading="lazy" />
             <span class="julio-stepper__dot" aria-hidden="true">{{ idx + 1 }}</span>
-            <span>{{ i }}</span>
+            <h3>{{ i.name }}</h3>
+            <p>{{ i.text }}</p>
           </li>
         </ol>
         <p class="julio-foot">{{ c.foot }}</p>
@@ -639,9 +642,14 @@ useHead({
   font-size: 2rem;
   color: var(--website-primary);
 }
+.julio-lead {
+  max-width: 60ch;
+  margin: 0.75rem 0 0;
+  color: var(--website-text-muted, inherit);
+}
 .julio-stepper {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 1.5rem;
   margin: 2rem 0 0;
   padding: 0;
@@ -653,18 +661,35 @@ useHead({
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
+  padding: 1rem 1rem 1.5rem;
+  background: var(--website-surface, #fff);
+  border: 1px solid var(--website-border);
+  border-radius: var(--website-card-radius);
+  box-shadow: var(--website-shadow-sm);
 }
 .julio-stepper__step:not(:last-child)::after {
   content: "";
   position: absolute;
-  top: 20px;
-  left: 48px;
-  right: -1.5rem;
-  border-top: 2px solid var(--website-border);
+  top: 50%;
+  left: 100%;
+  width: 1.5rem;
+  border-top: 2px dashed var(--website-primary);
+}
+.julio-stepper__img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--website-card-radius);
+}
+.julio-stepper__step h3,
+.julio-stepper__step p {
+  margin: 0;
 }
 .julio-stepper__dot {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
   display: grid;
   place-items: center;
   width: 40px;

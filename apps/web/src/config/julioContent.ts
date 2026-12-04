@@ -52,7 +52,7 @@ export interface JulioContent {
     dpa: string;
   };
   billing: { title: string; lead: string; items: JulioItem[] };
-  next: { title: string; items: string[] };
+  next: { title: string; lead: string; items: JulioItem[] };
   foot: string;
 }
 
@@ -359,11 +359,12 @@ export const julioContent: Record<JulioLang, JulioContent> = {
     },
     "next": {
       "title": "Siguientes pasos",
+      "lead": "Cuatro pasos para pasar de este borrador a un acuerdo firmado, en el orden en que los daríamos.",
       "items": [
-        "Revisar este borrador con vosotros",
-        "Acordar el alcance exacto de la Fase 1",
-        "Confirmar región de datos y esquema del DPA",
-        "Acordar qué módulos y fechas siguen a la Fase 1"
+        { "name": "Revisar este borrador", "text": "Lo repasamos juntos y recogemos vuestros comentarios sobre alcance, módulos y lenguaje.", "image": "next-review.svg" },
+        { "name": "Acordar el alcance de la Fase 1", "text": "Fijamos qué entra en la primera entrega y qué queda para después, con criterios de aceptación claros.", "image": "next-scope.svg" },
+        { "name": "Confirmar región de datos y DPA", "text": "Elegimos dónde viven los datos y cerramos el esquema del acuerdo de tratamiento de datos.", "image": "next-dpa.svg" },
+        { "name": "Acordar módulos y fechas", "text": "Decidimos qué módulos siguen a la Fase 1 y en qué orden, con fechas objetivo compartidas.", "image": "next-roadmap.svg" }
       ]
     },
     "foot": "NeoSleep. Documento orientativo, sin valor contractual. Fechas y alcance sujetos a acuerdo."
@@ -670,11 +671,12 @@ export const julioContent: Record<JulioLang, JulioContent> = {
     },
     "next": {
       "title": "Next steps",
+      "lead": "Four steps from this draft to a signed agreement, in the order we would take them.",
       "items": [
-        "Review this draft together",
-        "Agree the exact scope of Phase 1",
-        "Confirm data region and DPA outline",
-        "Agree which modules and dates follow Phase 1"
+        { "name": "Review this draft", "text": "We go through it together and collect your comments on scope, modules and wording.", "image": "next-review.svg" },
+        { "name": "Agree the scope of Phase 1", "text": "We fix what goes into the first delivery and what waits, with clear acceptance criteria.", "image": "next-scope.svg" },
+        { "name": "Confirm data region and DPA", "text": "We choose where the data lives and close the outline of the data processing agreement.", "image": "next-dpa.svg" },
+        { "name": "Agree modules and dates", "text": "We decide which modules follow Phase 1 and in what order, with shared target dates.", "image": "next-roadmap.svg" }
       ]
     },
     "foot": "NeoSleep. Indicative document, not contractual. Dates and scope subject to agreement."
