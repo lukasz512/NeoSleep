@@ -31,7 +31,7 @@ for (const l of LANGS) {
       await expect(page.locator(".julio-phases")).not.toContainText(/Sin fecha|No date/);
     });
 
-    test(`@NEO-263 AC3 ${l.locale}: resources/stock and the doctor portal are live`, async ({ page }) => {
+    test(`@NEO-263 AC3 ${l.locale}: training and resources and the doctor portal are live`, async ({ page }) => {
       await page.goto(JULIO);
       await expect(page.locator(".julio-slide").first()).toBeVisible();
       const slides = page.locator(".julio-slide");

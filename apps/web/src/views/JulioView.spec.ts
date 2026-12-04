@@ -116,10 +116,11 @@ describe("JulioView", () => {
     }
   });
 
-  it("@NEO-263 AC14 lists stock and the doctor portal first, every module with an image", () => {
+  it("@NEO-263 AC14 lists training and resources first, then the doctor portal, every module with an image", () => {
     for (const lang of ["es", "en"] as const) {
       const list = julioContent[lang].modules.list;
-      expect(list[0]?.name).toMatch(/stock/i);
+      expect(list[0]?.name).toMatch(/Formación y recursos|Training and resources/);
+      expect(list.some((m) => /stock/i.test(m.name))).toBe(false);
       expect(list[1]?.name).toMatch(/Portal del m|Doctor portal/);
       for (const m of list) expect(m.image, m.name).toBeTruthy();
       const statuses = list.map((m) => m.status);
@@ -179,10 +180,10 @@ describe("JulioView", () => {
     }
   });
 
-  it("@NEO-263 AC3 marks resources/stock and the doctor portal live", () => {
+  it("@NEO-263 AC3 marks training and resources and the doctor portal live", () => {
     for (const lang of ["es", "en"] as const) {
       const list = julioContent[lang].modules.list;
-      const stock = list.find((m) => /stock/i.test(m.name));
+      const stock = list.find((m) => /Formación y recursos|Training and resources/.test(m.name));
       const portal = list.find((m) => /Portal del m|Doctor portal/.test(m.name));
       expect(stock?.status).toBe("live");
       expect(portal?.status).toBe("live");

@@ -465,22 +465,25 @@ useHead({
   flex-direction: column;
   gap: 0.6rem;
   min-width: 0;
-  padding: 1.25rem;
+  padding: 0 0 1.25rem;
   overflow: hidden;
   background: var(--website-bg);
   border: 1px solid var(--website-border);
   border-radius: calc(var(--website-card-radius) * 1.25);
   box-shadow: var(--website-shadow-sm);
 }
+.julio-security__card h3,
 .julio-security__card p {
   margin: 0;
+  padding: 0 1.25rem;
 }
 .julio-security__img {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
+  margin-bottom: 0.4rem;
   object-fit: cover;
-  border-radius: var(--website-card-radius);
+  border-radius: 0;
 }
 .julio-slide .julio-list {
   margin: 0;

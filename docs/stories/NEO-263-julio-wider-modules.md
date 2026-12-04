@@ -15,7 +15,7 @@
 ### Acceptance Criteria
 - [ ] AC1: The work board module is absent in ES and EN.
 - [ ] AC2: The roadmap keeps all three tiles; only the "Sin fecha / No date" label is hidden, the dated tile shows Q1 2027.
-- [ ] AC3: Resources and stock, and the doctor portal, are live in ES and EN.
+- [ ] AC3: Training and resources, and the doctor portal, are live in ES and EN.
 - [ ] AC4: Appointments and calendar shows a real filled-calendar screenshot.
 - [ ] AC5: Module slides are wide (near full page), with the image beside the text.
 - [ ] AC6: Every security control has an image and the section renders as a graphic grid.
@@ -27,7 +27,7 @@
 - [ ] AC12: Next steps are a numbered stepper.
 - [ ] AC18: Next steps are four cards, each with an animated illustration, a title and an explanation, in both languages.
 - [ ] AC13: No repository file path is shown anywhere on the page.
-- [ ] AC14: Stock and the doctor portal come first; every module has an image; live modules precede build and planned ones.
+- [ ] AC14: Training and resources comes first (no separate stock module), the doctor portal second; every module has an image; live modules precede build and planned ones.
 - [ ] AC15: Certificates and ISO 27001/27701 are planned only; ISO is a 2027 goal with no certification claim.
 - [ ] AC16: Module, security and tenancy graphics are animated.
 - [ ] AC17: Sections fade in on scroll and are visible at once when motion is reduced.

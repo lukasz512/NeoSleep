@@ -136,11 +136,11 @@ export const julioContent: Record<JulioLang, JulioContent> = {
       "list": [
         {
           "status": "live",
-          "name": "Recursos y stock de OrthoApnea",
-          "text": "Inventario y solicitudes propias.",
-          "image": "m-stock.svg",
-          "bullets": ["Inventario de muestras","Solicitudes propias","Movimientos de stock"],
-          "evidence": "apps/api/migrations/001_tenant_schema.sql"
+          "name": "Formación y recursos",
+          "text": "Biblioteca de documentos y guías para el equipo.",
+          "image": "m-resources",
+          "bullets": ["Documentos en PDF","Guías para el equipo","Siempre a mano en la app"],
+          "evidence": "apps/api/src/routes/resourceDocuments.ts"
         },
         {
           "status": "live",
@@ -205,14 +205,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "image": "m-notifications",
           "bullets": ["Preferencias por usuario","Avisos en la app","Notificaciones push"],
           "evidence": "apps/api/src/routes/notification.ts"
-        },
-        {
-          "status": "live",
-          "name": "Formación y recursos",
-          "text": "Biblioteca de documentos y guías para el equipo.",
-          "image": "m-resources",
-          "bullets": ["Documentos en PDF","Guías para el equipo","Siempre a mano en la app"],
-          "evidence": "apps/api/src/routes/resourceDocuments.ts"
         },
         {
           "status": "build",
@@ -448,11 +440,11 @@ export const julioContent: Record<JulioLang, JulioContent> = {
       "list": [
         {
           "status": "live",
-          "name": "OrthoApnea resources and stock",
-          "text": "Own inventory and requests.",
-          "image": "m-stock.svg",
-          "bullets": ["Sample inventory","Own requests","Stock movements"],
-          "evidence": "apps/api/migrations/001_tenant_schema.sql"
+          "name": "Training and resources",
+          "text": "A library of documents and guides for the team.",
+          "image": "m-resources",
+          "bullets": ["PDF documents","Team guides","Always at hand in the app"],
+          "evidence": "apps/api/src/routes/resourceDocuments.ts"
         },
         {
           "status": "live",
@@ -517,14 +509,6 @@ export const julioContent: Record<JulioLang, JulioContent> = {
           "image": "m-notifications",
           "bullets": ["Per-user preferences","In-app alerts","Push notifications"],
           "evidence": "apps/api/src/routes/notification.ts"
-        },
-        {
-          "status": "live",
-          "name": "Training and resources",
-          "text": "A library of documents and guides for the team.",
-          "image": "m-resources",
-          "bullets": ["PDF documents","Team guides","Always at hand in the app"],
-          "evidence": "apps/api/src/routes/resourceDocuments.ts"
         },
         {
           "status": "build",
