@@ -29,6 +29,17 @@ test.describe("login form", () => {
     await expect(page).toHaveURL(/\/leads/);
   });
 
+  test("@CORE-349 AC3 signing in right away reaches the rep home without a stuck-entrance report", async ({ page }) => {
+    const diagnostics: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/diagnostics")) diagnostics.push(req.postData() ?? "");
+    });
+    await login(page);
+    await expect(page).toHaveURL(/\/leads/);
+    await page.waitForTimeout(7000);
+    expect(diagnostics.filter((body) => body.includes("AuthView.enterFailsafe"))).toEqual([]);
+  });
+
   test("wrong password shows an error and stays on /login", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill(EMAIL);

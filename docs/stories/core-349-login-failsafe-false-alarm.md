@@ -11,3 +11,4 @@
 ### Acceptance Criteria
 - [ ] A sign-in that starts the exit before 6 s does not report a stuck entrance and does not replay the card.
 - [ ] The failsafe still shows the card, and reports it, when the entrance really stalls (CORE-201 AC2).
+- [ ] A rep who signs in right away reaches the app against the real API, and no stuck-entrance report is sent.
