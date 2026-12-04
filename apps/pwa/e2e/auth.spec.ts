@@ -67,6 +67,11 @@ test.describe("session persistence across a real reload", () => {
 
 test.describe("back/forward navigation (bfcache)", () => {
   test("browser-back after navigating away keeps the session functional", async ({ page }) => {
+    // Login + two full page loads + a history step against the unbundled Vite dev
+    // server: on Linux WebKit (ubuntu-latest image) that sometimes doesn't fit in
+    // 30 s (6 of 20 repeats in the CORE-349 flake hunt, always a plain timeout, no
+    // assertion failure). Same cure as the logout test below: test.slow().
+    test.slow();
     await login(page);
     await page.goto("/login"); // any other in-app navigation would do
     await page.goBack();
