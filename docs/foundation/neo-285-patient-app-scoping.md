@@ -26,17 +26,16 @@ Candidates: next appointment + reschedule/cancel; care team (doctor, clinic, con
 - D4 Data capture: questionnaires assigned by the clinic + short contextual questions after a visit. No sleep diary.
 - D5 Patient rights: a "Request..." button creates a ticket for the clinic (withdraw consent, export, delete account), handled manually within an SLA.
 
-### Acceptance Criteria (each becomes a tagged test, `@NEO-285 ACn`)
-- [ ] AC1 A patient invited by the clinic opens the link, signs in with Google or registers a passkey, and lands on home; after reload the session persists.
-- [ ] AC2 A patient without a link registers with a visit code; a wrong, expired or reused code is refused and links nothing.
-- [ ] AC3 Sign-in requires a second factor (passkey, else email code); a patient who lost the passkey recovers through the email code.
-- [ ] AC4 A patient sees only their own consents, documents and studies; another patient's id returns 403/404 (real DB), and the patient token cannot call staff routes.
-- [ ] AC5 A patient opens a signed consent or document and downloads it as PDF.
-- [ ] AC6 A staff member adds a study or document; the patient sees it after reload with no manual step.
-- [ ] AC7 A patient sees the next appointment and the treatment plan, matching what the clinic sees on the calendar and patient card.
-- [ ] AC8 A patient fills an assigned or post-visit questionnaire; the answers show on the clinician's patient card.
-- [ ] AC9 A patient taps "Request..." (withdraw consent, export, delete) and the clinic sees a ticket.
-- [ ] AC10 The app installs to the home screen on iOS and Android; offline it opens a read-only cached view.
+### Acceptance criteria live in the build tickets
+This ticket is the scoping record (decisions D1-D5). Each build ticket owns its criteria, with a test tagged `@<TICKET> ACn` and a real-backend e2e (CORE-182).
+
+| Build ticket | Slice | Criteria |
+|---|---|---|
+| NEO-286 | Sign-in: invite, visit code, passkey, email code | invited sign-in with session persistence; visit-code registration refuses wrong, expired, reused codes; second factor with email-code recovery |
+| NEO-287 | Own records: consents, documents, studies | patient sees only own records, cross-patient 403/404, patient token blocked from staff routes; PDF download; staff-added item appears after reload |
+| NEO-288 | Next appointment and treatment plan | matches the clinic calendar and patient card |
+| NEO-289 | Questionnaires and data-rights requests | answers show on the clinician card; Request button creates a clinic ticket |
+| NEO-290 | Installable PWA shell | installs on iOS and Android; read-only offline cache |
 
 ### Open Questions (round 2)
 - Visit code: validity period and single use (D1).
