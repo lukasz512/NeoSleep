@@ -52,6 +52,14 @@ while IFS= read -r ext; do
   fi
 done < <(awk '$4 == "EXTENSION" && $5 == "-" { print $6 }' "$TOC" | sort -u)
 
+# The `extensions` schema is skipped on restore, so the immutable wrapper that
+# tenant indexes use (migration 071, CORE-292) is missing and CREATE INDEX fails
+# (CORE-355). Recreate it exactly as 071 defines it, before the data goes in.
+if psql "$RESTORE_URL" -Atc "SELECT 1 FROM pg_extension WHERE extname = 'unaccent'" | grep -q 1; then
+  psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE OR REPLACE FUNCTION extensions.f_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT AS \$\$ SELECT extensions.unaccent('extensions.unaccent'::regdictionary, \$1) \$\$"
+  echo "Function: extensions.f_unaccent"
+fi
+
 SCHEMA_ARGS=()
 for s in "${SCHEMAS[@]}"; do
   [ "$s" = public ] || psql "$RESTORE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE SCHEMA IF NOT EXISTS \"$s\""
