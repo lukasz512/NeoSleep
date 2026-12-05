@@ -190,6 +190,37 @@ describe("installGlobalErrorHandlers", () => {
       metadata: { where: "vue:render function", x_component: "FindSpecialistView" },
     });
   });
+
+  describe("unhandledrejection", () => {
+    // The window listeners install once per page, so the handler is captured once for both tests.
+    let captured: ((event: { reason: unknown }) => void) | undefined;
+    function rejectionHandler(): (event: { reason: unknown }) => void {
+      if (captured) return captured;
+      vi.stubGlobal("window", {
+        addEventListener: (type: string, fn: (event: { reason: unknown }) => void) => {
+          if (type === "unhandledrejection") captured = fn;
+        },
+      });
+      installGlobalErrorHandlers({ config: {} });
+      if (!captured) throw new Error("unhandledrejection listener was not installed");
+      return captured;
+    }
+
+    // @CORE-252 AC1
+    it("does not report a stale lazy chunk after a deploy (the PWA reloads into the new version)", () => {
+      const onRejection = rejectionHandler();
+      onRejection({ reason: new TypeError("Failed to fetch dynamically imported module: https://pwa.example/assets/LoginView-Cn49Zklx.js") });
+      onRejection({ reason: new TypeError("error loading dynamically imported module: https://pwa.example/assets/X.js") });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    // @CORE-252 AC2
+    it("still reports any other unhandled rejection", () => {
+      const onRejection = rejectionHandler();
+      onRejection({ reason: new Error("something else broke") });
+      expect(sentPayload()).toMatchObject({ message: "[unhandledrejection] Error: something else broke" });
+    });
+  });
 });
 
 describe("getRecentErrors", () => {

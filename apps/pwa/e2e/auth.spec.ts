@@ -29,6 +29,17 @@ test.describe("login form", () => {
     await expect(page).toHaveURL(/\/leads/);
   });
 
+  test("@CORE-349 AC3 signing in right away reaches the rep home without a stuck-entrance report", async ({ page }) => {
+    const diagnostics: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/diagnostics")) diagnostics.push(req.postData() ?? "");
+    });
+    await login(page);
+    await expect(page).toHaveURL(/\/leads/);
+    await page.waitForTimeout(7000);
+    expect(diagnostics.filter((body) => body.includes("AuthView.enterFailsafe"))).toEqual([]);
+  });
+
   test("wrong password shows an error and stays on /login", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email", { exact: true }).fill(EMAIL);
@@ -45,6 +56,9 @@ test.describe("login form", () => {
 // teardown, bfcache, multi-context storage) — run on all three.
 test.describe("session persistence across a real reload", () => {
   test("access token is memory-only and lost on reload, but the session silently recovers via the refresh token", async ({ page }) => {
+    // Same WebKit/ubuntu-latest load timeout as the bfcache test below: login + a
+    // real reload on the unbundled Vite dev server (3 of 20 repeats in the flake hunt).
+    test.slow();
     await login(page);
     await page.reload();
     // A broken silent-refresh would bounce back to /login instead — the URL
@@ -56,6 +70,11 @@ test.describe("session persistence across a real reload", () => {
 
 test.describe("back/forward navigation (bfcache)", () => {
   test("browser-back after navigating away keeps the session functional", async ({ page }) => {
+    // Login + two full page loads + a history step against the unbundled Vite dev
+    // server: on Linux WebKit (ubuntu-latest image) that sometimes doesn't fit in
+    // 30 s (6 of 20 repeats in the CORE-349 flake hunt, always a plain timeout, no
+    // assertion failure). Same cure as the logout test below: test.slow().
+    test.slow();
     await login(page);
     await page.goto("/login"); // any other in-app navigation would do
     await page.goBack();

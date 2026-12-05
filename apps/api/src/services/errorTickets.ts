@@ -226,7 +226,35 @@ export async function syncErrorTicket(
 
 /** Fire-and-forget wrapper for request paths: a board problem must never break error reporting. */
 export function queueErrorTicket(row: DiagnosticInsert, result: DiagnosticWriteResult): void {
-  syncErrorTicket(row, result).catch((err) => console.error("syncErrorTicket failed:", err));
+  const remote = remoteBoard();
+  const task = remote ? forwardErrorTicket(remote, row, result) : syncErrorTicket(row, result);
+  task.catch((err) => console.error("syncErrorTicket failed:", err));
+}
+
+/**
+ * CORE-350 D2: the board lives on prod. A server that is not the board's home (dev) sets
+ * BOARD_REMOTE_URL (the prod API origin) and BOARD_REMOTE_AGENT_TOKEN, and its error tickets are
+ * posted there instead of written to its own, frozen, board tables.
+ */
+function remoteBoard(): { url: string; token: string } | null {
+  const url = process.env.BOARD_REMOTE_URL?.replace(/\/$/, "");
+  const token = process.env.BOARD_REMOTE_AGENT_TOKEN;
+  return url && token ? { url, token } : null;
+}
+
+export async function forwardErrorTicket(
+  remote: { url: string; token: string },
+  row: DiagnosticInsert,
+  result: DiagnosticWriteResult
+): Promise<void> {
+  if (!result.id || !result.hash) return;
+  const res = await fetch(`${remote.url}/api/v1/platform/work/error-reports`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Agent-Token": remote.token },
+    body: JSON.stringify({ row, hash: result.hash }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`board error-report failed: ${res.status}`);
 }
 
 /** Priority from distinct affected users: ≥10 → 1, ≥3 → 2, otherwise 3. Dev-only tickets stay 4. */

@@ -13,6 +13,8 @@ import {
 } from "node:crypto";
 import multer from "multer";
 import { asyncHandler } from "../middleware/errorHandler.js";
+import type { DiagnosticInsert } from "../db/diagnostic.js";
+import { syncErrorTicket } from "../services/errorTickets.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import {
   WORK_ATTACHMENT_MAX_BYTES,
@@ -39,6 +41,9 @@ import {
   listWorkPeople,
   listSessionTokens,
   listWorkItems,
+  archiveClosedWorkItems,
+  decodeWorkCursor,
+  WORK_CLOSED_STATUSES,
   listWorkLabels,
   listWorkTeams,
   parseWorkItemKey,
@@ -228,6 +233,19 @@ function requireBoardActor(
       .catch(next);
   });
 }
+
+/**
+ * CORE-350: the board lives on prod. The old API sets WORK_BOARD_FROZEN=1 so its copy stays
+ * readable but takes no writes. Read per request, so a redeploy is the only switch needed.
+ */
+workBoardRouter.use("/platform/work", (req, res, next) => {
+  const readOnly = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  if (process.env.WORK_BOARD_FROZEN === "1" && !readOnly) {
+    res.status(503).json({ error: "The work board is frozen on this server; it moved to prod." });
+    return;
+  }
+  next();
+});
 
 workBoardRouter.use("/platform/work", requireBoardActor);
 
@@ -485,23 +503,76 @@ workBoardRouter.get(
   }),
 );
 
+function queryText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 // GET /api/v1/platform/work/items?team=CORE&status=to_spec,approved
+//   &closed=1 (include done/canceled when no status is given) &label=a,b &assignee=Name &q=text
+//   &limit=25 (per status) &cursor=<next_cursor> (one status only) — CORE-195
+// → { items, next_cursor, counts }
 workBoardRouter.get(
   "/platform/work/items",
   asyncHandler(async (req, res) => {
-    const team =
-      typeof req.query.team === "string" && req.query.team
-        ? req.query.team.toUpperCase()
-        : null;
-    let statuses: WorkStatus[] | null =
-      typeof req.query.status === "string" && req.query.status
-        ? req.query.status.split(",").map(statusValue)
-        : null;
-    if (actorOf(res).kind !== "human")
+    const team = queryText(req.query.team)?.toUpperCase() ?? null;
+    const explicit = queryText(req.query.status);
+    let statuses: WorkStatus[] | null = explicit
+      ? explicit.split(",").map(statusValue)
+      : null;
+    // The heading counts cover Done and Canceled even while their tickets are left out.
+    let countStatuses: WorkStatus[] = statuses ?? [...WORK_STATUSES];
+    if (!statuses && req.query.closed !== "1")
+      statuses = WORK_STATUSES.filter((s) => !WORK_CLOSED_STATUSES.includes(s));
+    if (actorOf(res).kind !== "human") {
       statuses = (statuses ?? [...WORK_STATUSES]).filter((s) => s !== "triage");
-    res.json({
-      items: (await listWorkItems({ team, statuses })).map(presentWorkItem),
+      countStatuses = countStatuses.filter((s) => s !== "triage");
+    }
+
+    let limit: number | null = null;
+    if (req.query.limit !== undefined) {
+      limit = Number(req.query.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200)
+        throw new ValidationError("limit must be 1-200", "limit");
+    }
+    const cursor = queryText(req.query.cursor);
+    if (cursor) {
+      if (limit === null)
+        throw new ValidationError("cursor needs limit", "cursor");
+      if (statuses?.length !== 1)
+        throw new ValidationError("cursor needs exactly one status", "cursor");
+      if (!decodeWorkCursor(cursor))
+        throw new ValidationError("invalid cursor", "cursor");
+    }
+    const page = await listWorkItems({
+      team,
+      statuses,
+      countStatuses,
+      labels: (queryText(req.query.label) ?? "")
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean),
+      assignee: queryText(req.query.assignee),
+      q: queryText(req.query.q),
+      limit,
+      cursor,
     });
+    res.json({
+      items: page.items.map(presentWorkItem),
+      next_cursor: page.next_cursor,
+      counts: page.counts,
+    });
+  }),
+);
+
+// POST /api/v1/platform/work/archive { days } — hide done/canceled tickets closed over `days` ago (CORE-195)
+workBoardRouter.post(
+  "/platform/work/archive",
+  asyncHandler(async (req, res) => {
+    requireHuman(res);
+    const days = field(req.body, "days");
+    if (typeof days !== "number" || !Number.isInteger(days) || days < 1)
+      throw new ValidationError("days must be a positive whole number", "days");
+    res.json({ archived: await archiveClosedWorkItems(days) });
   }),
 );
 
@@ -1266,5 +1337,22 @@ workBoardRouter.delete(
       throw new NotFoundError("Session token", id);
     }
     res.status(204).end();
+  }),
+);
+
+// POST /api/v1/platform/work/error-reports (CORE-350 D2)
+// A server that is not the board's home (dev) forwards its error tickets here. Agent token only.
+workBoardRouter.post(
+  "/platform/work/error-reports",
+  asyncHandler(async (req, res) => {
+    if (actorOf(res).kind !== "agent") throw new ForbiddenError("Only the agent token can report errors");
+    const body = (req.body ?? {}) as { row?: Partial<DiagnosticInsert>; hash?: unknown };
+    const row = body.row;
+    if (!row || typeof row.message !== "string" || typeof row.level !== "string") {
+      throw new ValidationError("row.message and row.level are required");
+    }
+    if (typeof body.hash !== "string" || body.hash.length === 0) throw new ValidationError("hash is required");
+    await syncErrorTicket(row as DiagnosticInsert, { id: "remote", isNew: false, hash: body.hash });
+    res.status(202).json({ ok: true });
   }),
 );
