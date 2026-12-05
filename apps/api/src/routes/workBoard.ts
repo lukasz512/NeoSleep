@@ -41,6 +41,9 @@ import {
   listWorkPeople,
   listSessionTokens,
   listWorkItems,
+  archiveClosedWorkItems,
+  decodeWorkCursor,
+  WORK_CLOSED_STATUSES,
   listWorkLabels,
   listWorkTeams,
   parseWorkItemKey,
@@ -502,23 +505,76 @@ workBoardRouter.get(
   }),
 );
 
+function queryText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 // GET /api/v1/platform/work/items?team=CORE&status=to_spec,approved
+//   &closed=1 (include done/canceled when no status is given) &label=a,b &assignee=Name &q=text
+//   &limit=25 (per status) &cursor=<next_cursor> (one status only) — CORE-195
+// → { items, next_cursor, counts }
 workBoardRouter.get(
   "/platform/work/items",
   asyncHandler(async (req, res) => {
-    const team =
-      typeof req.query.team === "string" && req.query.team
-        ? req.query.team.toUpperCase()
-        : null;
-    let statuses: WorkStatus[] | null =
-      typeof req.query.status === "string" && req.query.status
-        ? req.query.status.split(",").map(statusValue)
-        : null;
-    if (actorOf(res).kind !== "human")
+    const team = queryText(req.query.team)?.toUpperCase() ?? null;
+    const explicit = queryText(req.query.status);
+    let statuses: WorkStatus[] | null = explicit
+      ? explicit.split(",").map(statusValue)
+      : null;
+    // The heading counts cover Done and Canceled even while their tickets are left out.
+    let countStatuses: WorkStatus[] = statuses ?? [...WORK_STATUSES];
+    if (!statuses && req.query.closed !== "1")
+      statuses = WORK_STATUSES.filter((s) => !WORK_CLOSED_STATUSES.includes(s));
+    if (actorOf(res).kind !== "human") {
       statuses = (statuses ?? [...WORK_STATUSES]).filter((s) => s !== "triage");
-    res.json({
-      items: (await listWorkItems({ team, statuses })).map(presentWorkItem),
+      countStatuses = countStatuses.filter((s) => s !== "triage");
+    }
+
+    let limit: number | null = null;
+    if (req.query.limit !== undefined) {
+      limit = Number(req.query.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200)
+        throw new ValidationError("limit must be 1-200", "limit");
+    }
+    const cursor = queryText(req.query.cursor);
+    if (cursor) {
+      if (limit === null)
+        throw new ValidationError("cursor needs limit", "cursor");
+      if (statuses?.length !== 1)
+        throw new ValidationError("cursor needs exactly one status", "cursor");
+      if (!decodeWorkCursor(cursor))
+        throw new ValidationError("invalid cursor", "cursor");
+    }
+    const page = await listWorkItems({
+      team,
+      statuses,
+      countStatuses,
+      labels: (queryText(req.query.label) ?? "")
+        .split(",")
+        .map((l) => l.trim())
+        .filter(Boolean),
+      assignee: queryText(req.query.assignee),
+      q: queryText(req.query.q),
+      limit,
+      cursor,
     });
+    res.json({
+      items: page.items.map(presentWorkItem),
+      next_cursor: page.next_cursor,
+      counts: page.counts,
+    });
+  }),
+);
+
+// POST /api/v1/platform/work/archive { days } — hide done/canceled tickets closed over `days` ago (CORE-195)
+workBoardRouter.post(
+  "/platform/work/archive",
+  asyncHandler(async (req, res) => {
+    requireHuman(res);
+    const days = field(req.body, "days");
+    if (typeof days !== "number" || !Number.isInteger(days) || days < 1)
+      throw new ValidationError("days must be a positive whole number", "days");
+    res.json({ archived: await archiveClosedWorkItems(days) });
   }),
 );
 

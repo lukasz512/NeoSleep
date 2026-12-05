@@ -14,16 +14,15 @@
       {{ t("workBoard.outOfStep", { count: outOfStepCount }) }}
     </AppButton>
     <AppButton
-      v-if="canceledCount || showCanceled"
-      :variant="showCanceled ? 'tonal' : 'text'"
-      :color="showCanceled ? 'primary' : undefined"
-      :prepend-icon="showCanceled ? 'mdi-check' : 'mdi-cancel'"
-      :aria-pressed="showCanceled"
+      :variant="showClosed ? 'tonal' : 'text'"
+      :color="showClosed ? 'primary' : undefined"
+      :prepend-icon="showClosed ? 'mdi-check' : 'mdi-archive-outline'"
+      :aria-pressed="showClosed"
       class="work-view__item"
-      data-testid="work-board-canceled"
-      @click="showCanceled = !showCanceled"
+      data-testid="work-board-closed"
+      @click="showClosed = !showClosed"
     >
-      {{ t("workBoard.showCanceled", { count: canceledCount }) }}
+      {{ t("workBoard.showClosed") }}
     </AppButton>
     <AppButton
       :variant="dense ? 'tonal' : 'text'"
@@ -86,13 +85,12 @@ import type { WorkBoardSort } from "../../types/workBoard";
 
 /**
  * What the board's View menu holds (CORE-219 r2), and the phone's sheet under its filters: only
- * out-of-step tickets, the Canceled column, compact cards, priority order or label lanes, the
+ * out-of-step tickets, the closed columns (Done, Canceled), compact cards, priority order or label lanes, the
  * label catalog and the session tokens. `touch` is the sheet's version: finger-sized rows and no
  * keyboard hint.
  */
 defineProps<{
   outOfStepCount: number;
-  canceledCount: number;
   /** Tokens that still work; null until known. */
   tokenCount: number | null;
   tokensText: string;
@@ -101,7 +99,7 @@ defineProps<{
 }>();
 const emit = defineEmits<{ "edit-labels": []; tokens: [] }>();
 const outOfStepOnly = defineModel<boolean>("outOfStepOnly", { required: true });
-const showCanceled = defineModel<boolean>("showCanceled", { required: true });
+const showClosed = defineModel<boolean>("showClosed", { required: true });
 const dense = defineModel<boolean>("dense", { required: true });
 const sort = defineModel<WorkBoardSort>("sort", { required: true });
 const { t } = useI18n();

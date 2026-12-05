@@ -33,6 +33,25 @@ function componentName(instance: unknown): string {
  */
 const IGNORED_WINDOW_ERRORS = [/ResizeObserver loop/];
 
+/**
+ * A lazy chunk that vanished after a deploy (CORE-252). apps/pwa's chunk
+ * recovery already reloads into the new version with a toast, so reporting it
+ * as an error only files a ticket per deploy. Same wording as
+ * apps/pwa/src/router/chunkRecovery.ts (Chrome, Safari, Firefox, Vite CSS).
+ */
+const STALE_CHUNK_PATTERNS = [
+  /Failed to fetch dynamically imported module/i,
+  /Importing a module script failed/i,
+  /is not a valid JavaScript MIME type/i,
+  /error loading dynamically imported module/i,
+  /Unable to preload CSS/i,
+];
+
+function isStaleChunkRejection(reason: unknown): boolean {
+  const message = reason instanceof Error ? reason.message : typeof reason === "string" ? reason : "";
+  return STALE_CHUNK_PATTERNS.some((re) => re.test(message));
+}
+
 let windowHandlersInstalled = false;
 
 export function installGlobalErrorHandlers(app: ErrorHandlerHost): void {
@@ -54,6 +73,7 @@ export function installGlobalErrorHandlers(app: ErrorHandlerHost): void {
   });
 
   window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => {
+    if (isStaleChunkRejection(event.reason)) return;
     reportCaught(event.reason, { where: "unhandledrejection" });
   });
 }

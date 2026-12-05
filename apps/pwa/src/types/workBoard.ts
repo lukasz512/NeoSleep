@@ -177,3 +177,10 @@ export interface WorkSessionToken {
   last_used_at: string | null;
   revoked_at: string | null;
 }
+
+/** One answer of the board list (CORE-195): items, the cursor of the next page and per-status totals. */
+export interface WorkItemPage {
+  items: WorkItem[];
+  next_cursor: string | null;
+  counts: Partial<Record<WorkStatus, number>>;
+}

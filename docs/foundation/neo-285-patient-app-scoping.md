@@ -37,12 +37,29 @@ This ticket is the scoping record (decisions D1-D5). Each build ticket owns its 
 | NEO-289 | Questionnaires and data-rights requests | answers show on the clinician card; Request button creates a clinic ticket |
 | NEO-290 | Installable PWA shell | installs on iOS and Android; read-only offline cache |
 
-### Open Questions (round 2)
-- Visit code: validity period and single use (D1).
-- SLA for rights requests (D5), needs `/perspective legal`.
-- Store wrapper choice (Capacitor vs TWA) and passkey support inside it, after the demo.
+### Decisions (round 2, answered 2026-12-05)
+- R1 Visit code: valid 7 days, single use, 5 tries, then a 15-minute lock (D06).
+- R2 Rights-request SLA: target 15 calendar days, hard cap 30, patient sees the status (D09).
+- R3 Store wrapper (Capacitor vs TWA): decided after the demo. Passkey is not a prerequisite, email OTP works everywhere.
+- R4 One ADR "patient auth" (aud claim, token_version, patient_invite, OTP) before NEO-286 starts (D01).
+- DPA (data processing agreement, GDPR art. 28) is signed per clinic before real patient data flows: D07.
+- Consent withdrawal for every user type lives in the tenant `consent` table (append-only, `withdrawn_at`): D08.
+
+### Round 2 ticket map
+Full drafts with ACs: [neo-285-round2-ticket-drafts.md](neo-285-round2-ticket-drafts.md). Not yet on the board (frozen by CORE-350).
+
+| Draft | Team | Topic |
+|---|---|---|
+| D01 | CORE | ADR patient auth |
+| D02-D05 | NEO | aud=patient, patientScope, patient_invite, passkey + email OTP |
+| D06 | NEO | visit-code rules and rate limits |
+| D07 | CORE | DPA template and gate |
+| D08 | CORE | consent withdrawal, all user types |
+| D09-D12 | NEO | rights SLA, account deletion, 2FA recovery, privacy notice and store labels |
+| D13-D17 | NEO | UX: shell, sign-in, Request sheet, five states and offline, accessibility review |
+
+### Open Questions
+- Store wrapper choice (Capacitor vs TWA), after the demo.
 
 ### Hand-off
-→ `/arch assess patient-auth` (identity, 2FA, session scope, patient↔practitioner)
-→ `/perspective legal` (health data in a store app, consent withdrawal)
-→ `/ux` (mobile-first shell, native-feel navigation)
+Done: /arch, /perspective legal and /ux assessments. Next: create D01-D17 on the board after the CORE-350 cutover, run D01 (ADR) before NEO-286.

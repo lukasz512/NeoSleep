@@ -489,12 +489,18 @@ function wait(ms: number): Promise<void> {
 // would otherwise never reach the error log.
 const ENTER_FAILSAFE_MS = 6000;
 let enterStage = "mounted";
+// CORE-349: the exit sequence hides the badge again, so "badge hidden" alone can't
+// tell a stuck entrance from a sign-in that already started leaving.
+let enterFinished = false;
+let exitStarted = false;
 const enterFailsafe = setTimeout(() => {
-  if (badgeVisible.value) return;
+  if (enterFinished) return;
   reportCaught(new Error(`Login card entrance stuck at "${enterStage}"`), {
     where: "AuthView.enterFailsafe",
     extra: { stage: enterStage },
   });
+  // A sign-in already leaving must not have its card replayed.
+  if (exitStarted) return;
   void authCardRef.value?.playEnter();
   void authChromeRef.value?.playEnter();
   badgeVisible.value = true;
@@ -507,6 +513,7 @@ onMounted(async () => {
     // autoPlay=false means nothing else ever makes the card/logo visible.
     await authCardRef.value?.playEnter();
     await authChromeRef.value?.playEnter();
+    enterFinished = true;
     badgeVisible.value = true;
     return;
   }
@@ -518,10 +525,12 @@ onMounted(async () => {
   await authChromeRef.value?.playEnter();
   enterStage = "badge";
   await wait(BADGE_ENTER_DELAY);
-  badgeVisible.value = true;
+  enterFinished = true;
+  if (!exitStarted) badgeVisible.value = true;
 });
 
 async function playExitSequence(): Promise<void> {
+  exitStarted = true;
   if (prefersReducedMotion) {
     await backdrop?.playExit();
     return;

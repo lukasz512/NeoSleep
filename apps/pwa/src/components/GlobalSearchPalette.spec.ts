@@ -198,4 +198,43 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     await w.setProps({ open: true });
     expect((w.get('[data-testid="gs-input"]').element as HTMLInputElement).value).toBe("");
   });
+
+  describe("phone sheet", () => {
+    const original = window.innerWidth;
+    beforeEach(() => {
+      window.innerWidth = 375;
+    });
+    afterEach(() => {
+      window.innerWidth = original;
+    });
+
+    it("@CORE-351 AC4 the sheet follows the finger on the grabber and closes past the threshold", async () => {
+      const w = mountPalette();
+      const grab = w.get(".gs-grabber");
+      const panel = w.get(".gs-panel");
+      await grab.trigger("pointerdown", { clientY: 100, pointerId: 1 });
+      await grab.trigger("pointermove", { clientY: 140, pointerId: 1 });
+      expect((panel.element as HTMLElement).style.transform).toBe("translateY(40px)");
+      await grab.trigger("pointerup", { clientY: 220, pointerId: 1 });
+      expect(w.emitted("update:open")?.at(-1)).toEqual([false]);
+    });
+
+    it("@CORE-351 AC4 a short drag snaps the sheet back and keeps it open", async () => {
+      const w = mountPalette();
+      const grab = w.get(".gs-grabber");
+      await grab.trigger("pointerdown", { clientY: 100, pointerId: 1 });
+      await grab.trigger("pointermove", { clientY: 130, pointerId: 1 });
+      await grab.trigger("pointerup", { clientY: 130, pointerId: 1 });
+      expect((w.get(".gs-panel").element as HTMLElement).style.transform).toBe("");
+      expect(w.emitted("update:open")).toBeUndefined();
+    });
+
+    it("@CORE-351 AC4 the sheet never moves up past its resting place", async () => {
+      const w = mountPalette();
+      const grab = w.get(".gs-grabber");
+      await grab.trigger("pointerdown", { clientY: 100, pointerId: 1 });
+      await grab.trigger("pointermove", { clientY: 60, pointerId: 1 });
+      expect((w.get(".gs-panel").element as HTMLElement).style.transform).toBe("translateY(0px)");
+    });
+  });
 });
