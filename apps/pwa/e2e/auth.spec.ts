@@ -56,6 +56,9 @@ test.describe("login form", () => {
 // teardown, bfcache, multi-context storage) — run on all three.
 test.describe("session persistence across a real reload", () => {
   test("access token is memory-only and lost on reload, but the session silently recovers via the refresh token", async ({ page }) => {
+    // Same WebKit/ubuntu-latest load timeout as the bfcache test below: login + a
+    // real reload on the unbundled Vite dev server (3 of 20 repeats in the flake hunt).
+    test.slow();
     await login(page);
     await page.reload();
     // A broken silent-refresh would bounce back to /login instead — the URL
