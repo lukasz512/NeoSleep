@@ -144,7 +144,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
   });
 
   it.each(["admin", "rep"] as const)(
-    "offers Ask AI to the %s role (not admin-only)",
+    "@NEO-291 AC2 offers Ask AI to the %s role (not admin-only)",
     async (role) => {
       const w = mountPalette(role);
       await typeTerm(w, "ana");
@@ -181,7 +181,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect((w.get('[data-testid="gs-ai-question"]').element as HTMLTextAreaElement).value).toBe("how to invite");
   });
 
-  it("opens AI mode on Cmd+Enter for a rep too", async () => {
+  it("@NEO-291 AC2 opens AI mode on Cmd+Enter for a rep too", async () => {
     vi.mocked(askNeoSleepAi).mockResolvedValue({ ok: true, answer: "ok" });
     const w = mountPalette("rep");
     await typeTerm(w, "how to invite");

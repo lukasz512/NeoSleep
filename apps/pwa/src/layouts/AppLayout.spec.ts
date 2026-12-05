@@ -108,7 +108,7 @@ describe("AppLayout", () => {
     // /presentations is meta.hidden (see routes.ts) — excluded from appNavRoutes entirely,
     // superseded by /resources. /dashboard is admin-only (2026-09-26) — every other
     // role's first entry (and home, see homePathForRole) is its first remaining module.
-    it("rep sees every core module (leads, hcp, hco, patients, calendar, resources) but not users, sleep-studies, treatment-plans, or territories", () => {
+    it("@NEO-291 AC1 rep sees every core module (leads, hcp, hco, patients, calendar, resources) but not users, sleep-studies, treatment-plans, or territories", () => {
       const expectedPaths = ["/leads", "/hcp", "/hco", "/patients", "/calendar", "/resources"];
       expect(navRoutesForRole("rep").map((r) => r.path)).toEqual(expectedPaths);
     });
