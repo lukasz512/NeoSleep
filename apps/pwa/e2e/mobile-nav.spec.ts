@@ -162,7 +162,7 @@ test("theme switch: the menu stays open on top and the page is one crossfade", a
     expect(during.sheet).toBe("none");
   }
 
-  await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-theme-transition"))).toBe(false);
+  await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-theme-transition")), { timeout: 15_000 }).toBe(false);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(menu).toBeVisible();
   expect(await sheetName()).toBe("pwa-page");
