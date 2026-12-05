@@ -101,7 +101,7 @@ describe("AuthView — shared auth backdrop", () => {
 
   // CORE-201: on Chrome iOS the intro never settled and the screen stayed on
   // the orbs alone, with no way to sign in. The card must show regardless.
-  it("@CORE-201 AC2 shows the card anyway, and reports it, when the backdrop intro never finishes", async () => {
+  it("@CORE-201 AC2 @CORE-349 AC2 shows the card anyway, and reports it, when the backdrop intro never finishes", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const { backdrop } = createFakeBackdrop();
@@ -113,6 +113,50 @@ describe("AuthView — shared auth backdrop", () => {
       await vi.advanceTimersByTimeAsync(6000);
       expect(wrapper.find(".animated-card--visible").exists()).toBe(true);
       expect(reportCaught).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ where: "AuthView.enterFailsafe" }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // CORE-349: a sign-in that starts the exit animation before the 6 s mark
+  // (autofill, a fast typist) set badgeVisible to false, so the failsafe read the
+  // entrance as unfinished, reported a false "stuck", and replayed the card.
+  it("@CORE-349 AC1 does not report a stuck entrance or replay the card when sign-in starts the exit early", async () => {
+    const realSetTimeout = globalThis.setTimeout;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      vi.mocked(reportCaught).mockClear();
+      const { backdrop } = createFakeBackdrop();
+      backdrop.playExit.mockReturnValue(new Promise<void>(() => {}));
+      // A plain object, not a Response: reading a real body is real I/O that fake timers can't flush.
+      const apiFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ user: { id: "1" }, forcePasswordChange: false }),
+      });
+      const { wrapper } = await mountWithBackdrop(apiFetch, backdrop);
+      const badgeShown = () => wrapper.find(".auth-view__pwa-badge-wrap--visible").exists();
+      // The intro and the sign-in round trip settle on real I/O, not fake time: wait for each
+      // without moving the fake clock, so the exit starts well before the 6 s failsafe.
+      for (let i = 0; i < 150 && !badgeShown(); i++) {
+        await vi.advanceTimersByTimeAsync(20);
+        await new Promise<void>((r) => realSetTimeout(r, 20));
+      }
+      expect(badgeShown()).toBe(true);
+
+      await wrapper.find('input[type="email"]').setValue("rep@neosleepcare.com");
+      await wrapper.find('input[type="password"]').setValue("correcthorse");
+      await wrapper.find("form").trigger("submit");
+      for (let i = 0; i < 150 && badgeShown(); i++) {
+        await new Promise<void>((r) => realSetTimeout(r, 20));
+      }
+      expect(badgeShown()).toBe(false);
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(apiFetch).toHaveBeenCalledTimes(1);
+      expect(reportCaught).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ where: "AuthView.enterFailsafe" }),
       );
