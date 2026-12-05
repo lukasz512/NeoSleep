@@ -43,6 +43,20 @@ describe("remote error reports", () => {
     expect(item).toBeTruthy();
   });
 
+  it("@CORE-350 AC8 a second hash in the list opens the route too, the first keeps working", async () => {
+    const second = `agent-second-${RUN}`;
+    const first = process.env.WORK_BOARD_AGENT_TOKEN_SHA256;
+    process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = `${first},${createHash("sha256").update(second).digest("hex")}`;
+    try {
+      for (const [token, tag] of [[second, "second"], [TOKEN, "first"]] as const) {
+        const res = await request(app).post(URL_PATH).set("X-Agent-Token", token).send({ row: row(tag), hash: `hash-list-${tag}-${RUN}` });
+        expect(res.status).toBe(202);
+      }
+    } finally {
+      process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = first;
+    }
+  });
+
   it("@CORE-350 AC8 refuses a request without the agent token and a malformed body", async () => {
     const anon = await request(app).post(URL_PATH).send({ row: row("anon"), hash: "x" });
     expect([401, 403]).toContain(anon.status);
