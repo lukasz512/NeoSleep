@@ -294,22 +294,142 @@ export async function workTeamExists(key: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+export const WORK_CLOSED_STATUSES: readonly WorkStatus[] = ["done", "canceled"];
+
 export interface WorkItemFilter {
   team?: string | null;
   statuses?: readonly WorkStatus[] | null;
+  /** Statuses `counts` covers when wider than `statuses` (Done's heading count without its tickets, CORE-195). */
+  countStatuses?: readonly WorkStatus[] | null;
+  /** Every label must be on the ticket (any case). */
+  labels?: readonly string[];
+  assignee?: string | null;
+  /** Substring of the key or the title (any case). */
+  q?: string | null;
+  /** Max tickets per status. Switches the order to newest-change-first so a cursor can follow it. */
+  limit?: number | null;
+  /** Opaque cursor from a previous page; needs `limit` and exactly one status. */
+  cursor?: string | null;
+}
+
+export interface WorkItemPage {
+  items: WorkItemRow[];
+  next_cursor: string | null;
+  counts: Partial<Record<WorkStatus, number>>;
+}
+
+interface Cursor {
+  at: string;
+  id: string;
+}
+
+export function encodeWorkCursor(c: Cursor): string {
+  return Buffer.from(JSON.stringify(c)).toString("base64url");
+}
+
+/** null when the cursor is not one this server issued. */
+export function decodeWorkCursor(raw: string): Cursor | null {
+  try {
+    const c = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<Cursor>;
+    if (
+      typeof c.at === "string" &&
+      typeof c.id === "string" &&
+      !Number.isNaN(Date.parse(c.at)) &&
+      /^[0-9a-f-]{36}$/i.test(c.id)
+    ) {
+      return { at: c.at, id: c.id };
+    }
+  } catch {
+    /* fall through */
+  }
+  return null;
 }
 
 export async function listWorkItems(
   filter: WorkItemFilter = {},
-): Promise<WorkItemRow[]> {
-  const { rows } = await getDb().query<WorkItemRow>(
-    `SELECT ${ITEM_COLUMNS} FROM platform.work_item
-      WHERE ($1::text IS NULL OR team_key = $1)
-        AND ($2::text[] IS NULL OR status = ANY($2))
-      ORDER BY priority = 0, priority, status_changed_at DESC`,
-    [filter.team ?? null, filter.statuses ?? null],
+): Promise<WorkItemPage> {
+  const labels = (filter.labels ?? []).map((l) => l.toLowerCase());
+  const q = filter.q ? filter.q.replace(/[\\%_]/g, "\\$&") : null;
+  const base = [
+    filter.team ?? null,
+    filter.statuses ?? null,
+    labels.length ? labels : null,
+    filter.assignee ?? null,
+    q,
+  ];
+  // Every wanted label must appear among the ticket's labels (case-insensitive).
+  const where = `archived_at IS NULL
+    AND ($1::text IS NULL OR team_key = $1)
+    AND ($2::text[] IS NULL OR status = ANY($2))
+    AND ($3::text[] IS NULL OR $3::text[] <@ (SELECT coalesce(array_agg(lower(x)), '{}') FROM unnest(labels) AS x))
+    AND ($4::text IS NULL OR lower(assignee) = lower($4))
+    AND ($5::text IS NULL OR (team_key || '-' || number) ILIKE '%' || $5 || '%' ESCAPE '\\'
+                          OR title ILIKE '%' || $5 || '%' ESCAPE '\\')`;
+
+  const counts: Partial<Record<WorkStatus, number>> = {};
+  const countRows = await getDb().query<{ status: WorkStatus; n: string }>(
+    `SELECT status, count(*) AS n FROM platform.work_item WHERE ${where} GROUP BY status`,
+    [base[0], filter.countStatuses ?? filter.statuses ?? null, ...base.slice(2)],
   );
-  return rows;
+  for (const r of countRows.rows) counts[r.status] = Number(r.n);
+
+  const limit = filter.limit ?? null;
+  if (limit === null) {
+    const { rows } = await getDb().query<WorkItemRow>(
+      `SELECT ${ITEM_COLUMNS} FROM platform.work_item WHERE ${where}
+        ORDER BY priority = 0, priority, status_changed_at DESC, id DESC`,
+      base,
+    );
+    return { items: rows, next_cursor: null, counts };
+  }
+
+  const cursor = filter.cursor ? decodeWorkCursor(filter.cursor) : null;
+  const { rows } = await getDb().query<WorkItemRow & { cursor_at: string }>(
+    `SELECT * FROM (
+       SELECT ${ITEM_COLUMNS},
+              to_char(status_changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
+              row_number() OVER (PARTITION BY status ORDER BY status_changed_at DESC, id DESC) AS rn
+         FROM platform.work_item
+        WHERE ${where}
+          AND ($6::timestamptz IS NULL OR (status_changed_at, id) < ($6::timestamptz, $7::uuid))
+     ) t WHERE rn <= $8 + 1
+     ORDER BY status_changed_at DESC, id DESC`,
+    [...base, cursor?.at ?? null, cursor?.id ?? null, limit],
+  );
+
+  // One extra row per status tells whether another page exists; only the single-status
+  // request hands out a cursor, since a cursor follows one status's order.
+  const taken = new Map<string, number>();
+  const items: WorkItemRow[] = [];
+  let more: (WorkItemRow & { cursor_at: string }) | null = null;
+  let last: (WorkItemRow & { cursor_at: string }) | null = null;
+  for (const r of rows) {
+    const n = (taken.get(r.status) ?? 0) + 1;
+    taken.set(r.status, n);
+    if (n > limit) {
+      more = r;
+      continue;
+    }
+    const { cursor_at: _at, ...item } = r;
+    void _at;
+    items.push(item as WorkItemRow);
+    last = r;
+  }
+  const single = filter.statuses?.length === 1;
+  const next_cursor =
+    single && more && last ? encodeWorkCursor({ at: last.cursor_at, id: last.id }) : null;
+  return { items, next_cursor, counts };
+}
+
+/** Archives done/canceled tickets whose last status change is over `days` old; returns how many. */
+export async function archiveClosedWorkItems(days: number): Promise<number> {
+  const { rowCount } = await getDb().query(
+    `UPDATE platform.work_item SET archived_at = now()
+      WHERE archived_at IS NULL AND status = ANY($1)
+        AND status_changed_at < now() - make_interval(days => $2)`,
+    [WORK_CLOSED_STATUSES, days],
+  );
+  return rowCount ?? 0;
 }
 
 export async function getWorkItem(

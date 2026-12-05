@@ -4,7 +4,7 @@
   <div v-if="layout === 'tabs'" class="work-columns__tabbed">
     <div class="work-columns__tabs" role="tablist" :aria-label="t('workBoard.tabs.label')" data-testid="work-board-tabs">
       <button
-        v-for="status in filledColumns"
+        v-for="status in tabColumns"
         :key="status"
         type="button"
         role="tab"
@@ -14,7 +14,7 @@
         :data-testid="`work-tab-${status}`"
         @click="selectTab(status)"
       >
-        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ grouped[status].length }}</span>
+        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ total(status) }}</span>
       </button>
     </div>
     <div class="work-columns__group work-columns__panel" role="tabpanel" data-testid="work-board-list" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
@@ -23,6 +23,8 @@
           :status="activeTab"
           :items="grouped[activeTab]"
           :draggable="false"
+          :remaining="remainingOf(activeTab)"
+          @more="(status) => emit('more', status)"
           @open="(key) => emit('open', key)"
           @move="(key, step) => emit('move', key, step)"
           @label="(name) => emit('label', name)"
@@ -35,12 +37,14 @@
   <div v-else-if="layout === 'list'" class="work-columns__list" data-testid="work-board-list">
     <section v-for="status in filledColumns" :key="status" class="work-columns__group">
       <h2 class="work-columns__heading">
-        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ grouped[status].length }}</span>
+        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ total(status) }}</span>
       </h2>
       <WorkColumnCards
         :status="status"
         :items="grouped[status]"
         :draggable="false"
+        :remaining="remainingOf(status)"
+        @more="(s) => emit('more', s)"
         @open="(key) => emit('open', key)"
         @move="(key, step) => emit('move', key, step)"
         @label="(name) => emit('label', name)"
@@ -55,19 +59,30 @@
       v-for="status in columns"
       :key="status"
       class="work-columns__column"
-      :class="{ 'work-columns__column--over': dropTarget === status, 'work-columns__column--empty': !lane && !grouped[status].length }"
+      :class="{
+        'work-columns__column--over': dropTarget === status,
+        'work-columns__column--empty': !lane && !grouped[status].length && !folded(status),
+        'work-columns__column--folded': !lane && folded(status),
+      }"
       :data-testid="`work-column-${status}`"
+      :role="!lane && folded(status) ? 'button' : undefined"
+      :tabindex="!lane && folded(status) ? 0 : undefined"
+      :aria-label="!lane && folded(status) ? t('workBoard.expandColumn', { status: t(`workBoard.status.${status}`) }) : undefined"
+      @click="!lane && folded(status) && emit('expand', status)"
+      @keydown.enter.self="!lane && folded(status) && emit('expand', status)"
       @dragover.prevent="dropTarget = status"
       @dragleave="dropTarget = dropTarget === status ? null : dropTarget"
       @drop.prevent="onDrop($event, status)"
     >
       <h2 class="work-columns__heading">
-        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ grouped[status].length }}</span>
+        <WorkStatusGlyph :status="status" />{{ t(`workBoard.status.${status}`) }} <span class="work-columns__count">{{ total(status) }}</span>
       </h2>
       <div class="work-columns__cards">
         <WorkColumnCards
           :status="status"
           :items="grouped[status]"
+          :remaining="remainingOf(status)"
+          @more="(s) => emit('more', s)"
           @open="(key) => emit('open', key)"
           @move="(key, step) => emit('move', key, step)"
           @label="(name) => emit('label', name)"
@@ -89,32 +104,65 @@ import type { WorkItem, WorkStatus } from "../../types/workBoard";
  * The status columns for one set of items (CORE-219): the whole board in Priority order, or one
  * label's lane (`lane`) in Label order. A lane leaves the sideways scroll to the board, keeps
  * its columns short and never folds an empty one, so the lanes' columns line up. `canceled` adds
- * the Canceled column (CORE-221). A drop only ever asks for a status change. On a phone the
+ * the Canceled column (CORE-221), `closed` the Done column (hidden by default, CORE-195). The
+ * server pages the closed columns: `totals` is the true count per status (shown in the heading
+ * outside a lane) and `remaining` how many are not loaded yet, which turns into "Show more".
+ * A drop only ever asks for a status change. On a phone the
  * board is `tabs` (one status at a time) and a lane is a `list` grouped by status. The cards
  * of one status are WorkColumnCards.
  */
-const props = defineProps<{ items: readonly WorkItem[]; layout: "columns" | "list" | "tabs"; lane?: boolean; canceled?: boolean }>();
+const props = defineProps<{
+  items: readonly WorkItem[];
+  layout: "columns" | "list" | "tabs";
+  lane?: boolean;
+  expanded?: readonly WorkStatus[];
+  canceled?: boolean;
+  totals?: Partial<Record<WorkStatus, number>>;
+  remaining?: Partial<Record<WorkStatus, number>>;
+}>();
 const emit = defineEmits<{
   open: [key: string];
   move: [key: string, step: -1 | 1];
   drop: [key: string, status: WorkStatus];
   label: [name: string];
+  more: [status: WorkStatus];
+  expand: [status: WorkStatus];
 }>();
 const { t } = useI18n();
 
+const CLOSED_STATUSES: readonly WorkStatus[] = ["done", "canceled"];
 const grouped = computed(() => groupByStatus(props.items));
-const columns = computed<readonly WorkStatus[]>(() => (props.canceled ? [...WORK_BOARD_COLUMNS, "canceled"] : WORK_BOARD_COLUMNS));
+/** Done and Canceled stay folded until opened; a lane has no folded strips, it leaves them out. */
+function folded(status: WorkStatus): boolean {
+  return CLOSED_STATUSES.includes(status) && !props.expanded?.includes(status);
+}
+const columns = computed<readonly WorkStatus[]>(() => {
+  const base = props.canceled ? [...WORK_BOARD_COLUMNS, "canceled" as const] : WORK_BOARD_COLUMNS;
+  return props.lane ? base.filter((status) => !folded(status)) : base;
+});
+/** The count in a heading: the server's total for a closed status, else what is on screen. */
+function total(status: WorkStatus): number {
+  return (!props.lane && props.totals?.[status]) || grouped.value[status].length;
+}
+function remainingOf(status: WorkStatus): number {
+  return props.lane ? 0 : (props.remaining?.[status] ?? 0);
+}
 const filledColumns = computed(() => columns.value.filter((status) => grouped.value[status].length));
+/** Phone tabs: filled statuses, plus a folded closed status that has tickets on the server. */
+const tabColumns = computed(() =>
+  columns.value.filter((status) => grouped.value[status].length || (!props.lane && folded(status) && total(status) > 0)),
+);
 const dropTarget = ref<WorkStatus | null>(null);
 
 /** The tab the phone shows; one a filter has emptied gives way to the first that still has tickets. */
 const chosenTab = ref<WorkStatus | null>(null);
 const activeTab = computed(() =>
-  chosenTab.value && filledColumns.value.includes(chosenTab.value) ? chosenTab.value : (filledColumns.value[0] ?? null),
+  chosenTab.value && tabColumns.value.includes(chosenTab.value) ? chosenTab.value : (tabColumns.value[0] ?? null),
 );
 /** How far the page was scrolled in each tab, so coming back lands where it was left. */
 const scrolls = new Map<WorkStatus, number>();
 function selectTab(status: WorkStatus): void {
+  if (folded(status)) emit("expand", status);
   if (status === activeTab.value) return;
   if (activeTab.value) scrolls.set(activeTab.value, window.scrollY);
   chosenTab.value = status;
@@ -136,7 +184,7 @@ function onTouchEnd(event: TouchEvent): void {
   const dx = point.clientX - from.x;
   const dy = point.clientY - from.y;
   if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 2 * Math.abs(dy)) return;
-  const next = filledColumns.value[filledColumns.value.indexOf(activeTab.value) + (dx < 0 ? 1 : -1)];
+  const next = tabColumns.value[tabColumns.value.indexOf(activeTab.value) + (dx < 0 ? 1 : -1)];
   if (next) selectTab(next);
 }
 
@@ -197,6 +245,24 @@ function onDrop(event: DragEvent, status: WorkStatus): void {
 
 .work-columns__column--empty .work-columns__count {
   display: none;
+}
+
+/* Done / Canceled before they are opened (CORE-195): the same strip, with its server count, click to load. */
+.work-columns__column--folded {
+  flex: 0 0 40px;
+  align-items: center;
+  padding: 8px 4px;
+  cursor: pointer;
+}
+
+.work-columns__column--folded .work-columns__heading {
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.work-columns__column--folded:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
 }
 
 .work-columns__cards {
