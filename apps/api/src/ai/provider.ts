@@ -66,7 +66,11 @@ export async function askModel(question: string, knowledge: string): Promise<AiA
   } catch {
     throw new AiUnavailableError("AI provider unreachable");
   }
-  if (!response.ok) throw new AiUnavailableError(`AI provider returned ${response.status}`);
+  if (!response.ok) {
+    // Keep the provider's reason (never the key) so a misconfiguration is visible in the audit row.
+    const detail = (await response.text().catch(() => "")).slice(0, 200);
+    throw new AiUnavailableError(`AI provider returned ${response.status}${detail ? `: ${detail}` : ""}`);
+  }
 
   const data = (await response.json()) as AnthropicResponse;
   const answer = (data.content ?? [])
