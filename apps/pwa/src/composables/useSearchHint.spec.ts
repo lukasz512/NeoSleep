@@ -47,7 +47,7 @@ describe("useSearchHint", () => {
     expect(hint.state.value).toBe("idle");
     vi.advanceTimersByTime(1);
     expect(hint.state.value).toBe("intro");
-    expect(INTRO_DURATION_MS).toBe(2000);
+    expect(INTRO_DURATION_MS).toBe(3200);
     vi.advanceTimersByTime(INTRO_DURATION_MS);
     expect(hint.state.value).toBe("idle");
   });

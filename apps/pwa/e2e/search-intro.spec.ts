@@ -28,8 +28,8 @@ test("@CORE-351 AC1 the idle trigger is the icon only and the shortcut shows ins
 test("@CORE-351 AC2 the AI hint plays once for an admin after the shell entrance, not on a reload", async ({ page }) => {
   await login(page, E2E_ADMIN_EMAIL);
   const trigger = page.getByTestId("gs-trigger");
-  await expect(trigger).toHaveClass(/gs-trigger--intro/, { timeout: 5000 });
-  await expect(trigger).not.toHaveClass(/gs-trigger--intro/, { timeout: 5000 });
+  await expect(trigger).toHaveClass(/gs-trigger--intro/, { timeout: 6000 });
+  await expect(trigger).not.toHaveClass(/gs-trigger--intro/, { timeout: 6000 });
   await page.reload();
   await page.waitForTimeout(2500);
   await expect(page.getByTestId("gs-trigger")).not.toHaveClass(/gs-trigger--intro/);

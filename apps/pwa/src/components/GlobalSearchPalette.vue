@@ -138,6 +138,7 @@ watch(
       active.value = -1;
     }
   },
+  { immediate: true },
 );
 
 function close(): void {
@@ -216,13 +217,27 @@ function onDialogKeydown(e: KeyboardEvent): void {
   }
 }
 
-let dragStart: number | null = null;
+/** CORE-351 AC4: the phone sheet follows the finger on the grabber and closes past a threshold. */
+const DRAG_CLOSE_PX = 96;
+const dragY = ref<number | null>(null);
+let dragOrigin: number | null = null;
+const panelStyle = computed(() => (dragY.value === null ? undefined : { transform: `translateY(${dragY.value}px)`, transition: "none" }));
+
 function onDragStart(e: PointerEvent): void {
-  dragStart = e.clientY;
+  dragOrigin = e.clientY;
+  dragY.value = 0;
+  (e.currentTarget as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
+}
+function onDragMove(e: PointerEvent): void {
+  if (dragOrigin === null) return;
+  dragY.value = Math.max(0, e.clientY - dragOrigin);
 }
 function onDragEnd(e: PointerEvent): void {
-  if (dragStart !== null && e.clientY - dragStart > 80) close();
-  dragStart = null;
+  if (dragOrigin === null) return;
+  const dy = e.clientY - dragOrigin;
+  dragOrigin = null;
+  dragY.value = null;
+  if (dy > DRAG_CLOSE_PX) close();
 }
 </script>
 
@@ -234,12 +249,21 @@ function onDragEnd(e: PointerEvent): void {
         <div
           ref="dialogEl"
           class="gs-panel"
+          :style="panelStyle"
           role="dialog"
           aria-modal="true"
           :aria-label="t('search.dialog')"
           @keydown="onDialogKeydown"
         >
-          <div v-if="isPhone" class="gs-grabber" aria-hidden="true" @pointerdown="onDragStart" @pointerup="onDragEnd" />
+          <div
+            v-if="isPhone"
+            class="gs-grabber"
+            aria-hidden="true"
+            @pointerdown="onDragStart"
+            @pointermove="onDragMove"
+            @pointerup="onDragEnd"
+            @pointercancel="onDragEnd"
+          />
 
           <div v-if="!aiMode" class="gs-search" data-testid="gs-search">
             <div class="gs-field">
@@ -281,7 +305,9 @@ function onDragEnd(e: PointerEvent): void {
                   @click="row.go()"
                   @mousemove="active = rows.indexOf(row)"
                 >
-                  <AppIcon :name="row.icon as never" class="gs-option-icon" aria-hidden="true" />
+                  <span class="gs-option-tile">
+                    <AppIcon :name="row.icon as never" class="gs-option-icon" aria-hidden="true" />
+                  </span>
                   <span class="gs-option-label">{{ row.label }}</span>
                   <span v-if="row.sublabel" class="gs-option-sub">{{ row.sublabel }}</span>
                 </div>
@@ -351,6 +377,7 @@ function onDragEnd(e: PointerEvent): void {
   color: rgb(var(--v-theme-on-surface));
   box-shadow: -8px 0 32px rgb(0 0 0 / 0.16);
   overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-root--phone .gs-panel {
   top: auto;
@@ -361,14 +388,81 @@ function onDragEnd(e: PointerEvent): void {
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
 }
+/* One slow, faint rainbow turn around the desktop panel once it has arrived (CORE-351). */
+@property --gs-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.gs-root:not(.gs-root--phone) .gs-panel::before,
+.gs-root:not(.gs-root--phone) .gs-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #36c9ff);
+  animation: gs-turn 2800ms 520ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+.gs-root:not(.gs-root--phone) .gs-panel::before {
+  padding: 2px;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  animation-name: gs-turn, gs-lit1;
+}
+.gs-root:not(.gs-root--phone) .gs-panel::after {
+  filter: blur(28px);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  padding: 24px;
+  animation-name: gs-turn, gs-lit2;
+}
+@keyframes gs-turn {
+  from {
+    --gs-a: 0deg;
+  }
+  to {
+    --gs-a: 360deg;
+  }
+}
+@keyframes gs-lit1 {
+  0% { opacity: 0; }
+  25% { opacity: 0.7; }
+  70% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+@keyframes gs-lit2 {
+  0% { opacity: 0; }
+  25% { opacity: 0.35; }
+  70% { opacity: 0.25; }
+  100% { opacity: 0; }
+}
 .gs-grabber {
-  align-self: center;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  margin: -8px 0 -4px;
+  touch-action: none;
+  flex: none;
+}
+.gs-grabber::before {
+  content: "";
   width: 40px;
   height: 4px;
   border-radius: 2px;
   background: rgb(var(--v-theme-on-surface) / 0.24);
-  touch-action: none;
-  flex: none;
+  transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gs-grabber:active::before {
+  width: 48px;
 }
 .gs-search,
 .gs-ai {
@@ -445,18 +539,36 @@ function onDragEnd(e: PointerEvent): void {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  padding: 8px;
-  border-radius: 8px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 16px;
   cursor: pointer;
+  animation: gs-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .gs-option--active {
-  background: rgb(var(--v-theme-primary) / 0.12);
+  background: rgb(var(--v-theme-on-surface) / 0.06);
+}
+.gs-option-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgb(var(--v-theme-primary) / 0.13);
+  color: rgb(var(--v-theme-primary));
 }
 .gs-option-icon {
   flex: none;
   width: 20px;
   height: 20px;
+}
+@keyframes gs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 .gs-option-label {
   flex: 1;
@@ -570,6 +682,11 @@ function onDragEnd(e: PointerEvent): void {
   .gs-enter-active .gs-panel,
   .gs-leave-active .gs-panel {
     transition: opacity 80ms linear;
+  }
+  .gs-panel::before,
+  .gs-panel::after,
+  .gs-option {
+    animation: none !important;
   }
   .gs-enter-from .gs-panel,
   .gs-leave-to .gs-panel,
