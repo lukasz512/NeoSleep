@@ -1,4 +1,4 @@
-import { AI_MODEL, ANTHROPIC_API_KEY } from "../env.js";
+import { AI_MODEL, ANTHROPIC_API_KEY, ANTHROPIC_WORKSPACE_ID } from "../env.js";
 
 /**
  * Provider layer for NeoSleep AI (CORE-274). The rest of the code talks to `askModel`,
@@ -49,6 +49,8 @@ export async function askModel(question: string, knowledge: string): Promise<AiA
         "content-type": "application/json",
         "x-api-key": ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
+        // Needed when the key is not scoped to a workspace; without it every call is rejected.
+        ...(ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": ANTHROPIC_WORKSPACE_ID } : {}),
       },
       body: JSON.stringify({
         model: AI_MODEL,

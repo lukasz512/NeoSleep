@@ -143,16 +143,14 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect(w.get('[data-testid="gs-status"]').text()).toBe(en["search.rate_limited"]);
   });
 
-  it("offers Ask AI only to roles that can use it", async () => {
-    const rep = mountPalette("rep");
-    await typeTerm(rep, "ana");
-    expect(rep.find('[data-testid="gs-ai-entry"]').exists()).toBe(false);
-    rep.unmount();
-
-    const admin = mountPalette("admin");
-    await typeTerm(admin, "ana");
-    expect(admin.find('[data-testid="gs-ai-entry"]').exists()).toBe(true);
-  });
+  it.each(["admin", "rep"] as const)(
+    "offers Ask AI to the %s role (not admin-only)",
+    async (role) => {
+      const w = mountPalette(role);
+      await typeTerm(w, "ana");
+      expect(w.find('[data-testid="gs-ai-entry"]').exists()).toBe(true);
+    },
+  );
 
   it("asks the AI from the entry, renders the answer as text and Esc goes back to search first", async () => {
     vi.mocked(askNeoSleepAi).mockResolvedValue({ ok: true, answer: "<b>Use the guide</b>" });
@@ -183,12 +181,13 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect((w.get('[data-testid="gs-ai-question"]').element as HTMLTextAreaElement).value).toBe("how to invite");
   });
 
-  it("does not open AI mode on Cmd+Enter for a role without access", async () => {
+  it("opens AI mode on Cmd+Enter for a rep too", async () => {
+    vi.mocked(askNeoSleepAi).mockResolvedValue({ ok: true, answer: "ok" });
     const w = mountPalette("rep");
     await typeTerm(w, "how to invite");
     await w.get('[data-testid="gs-input"]').trigger("keydown", { key: "Enter", metaKey: true });
-    expect(w.find('[data-testid="gs-ai-panel"]').exists()).toBe(false);
-    expect(askNeoSleepAi).not.toHaveBeenCalled();
+    await flushPromises();
+    expect(askNeoSleepAi).toHaveBeenCalledWith("how to invite");
   });
 
   it("clears the term when it closes so the next open starts fresh", async () => {

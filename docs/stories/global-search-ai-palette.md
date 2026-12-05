@@ -3,7 +3,7 @@
 **Classification**: feature
 **Raw input**: A global search bar at the top of the app that opens a Cmd+K palette; "Ask AI" is the entry to the AI chat, which opens in a side panel (bottom sheet on mobile). Option A of the mockup. Calm transitions, UX, architect and QA input before building.
 
-### As a staff user, I want to find a patient, doctor, clinic or page from anywhere with one shortcut, and (as admin) ask NeoSleep AI without leaving the page, so that I stop hunting through menus.
+### As a staff user, I want to find a patient, doctor, clinic or page from anywhere with one shortcut, and ask NeoSleep AI without leaving the page, so that I stop hunting through menus.
 
 ### Stakeholder Notes
 - 👤 User: reps and admins jump to a record in two keystrokes; admin asks the platform questions in context.
@@ -37,7 +37,7 @@ n/a — internal navigation change.
 - [ ] Cmd+K (macOS) and Ctrl+K toggle the palette with `preventDefault`; `/` opens it outside inputs; Esc closes (AI mode goes back to search first) and focus returns to the trigger.
 - [ ] Combobox pattern: input `role=combobox` with `aria-activedescendant`, `listbox`, `option`; dialog is modal and focus-trapped; result counts announced in a live region; axe clean.
 - [ ] A slow older response never overwrites a newer one; IME composition and double Enter are handled.
-- [ ] Admin sees "Ask NeoSleep AI"; rep and doctor do not (not in the DOM); the answer renders as text.
+- [ ] Every signed-in role sees "Ask NeoSleep AI" once a term is typed; the answer renders as text.
 - [ ] AI states: thinking, 429, 503 (no key), over 500 chars — localized in en, pl, mx.
 - [ ] Desktop: 400 px side panel overlay; phone: bottom sheet (92 dvh, safe area, drag to dismiss) sharing one component and state.
 - [ ] With reduced motion the computed transition duration is ≤ 80 ms and no transforms run.
