@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createHash } from "node:crypto";
 import { app } from "../server.js";
+import { getDb } from "../db.js";
 import { getWorkItemByExternalRef } from "../db/workBoard.js";
 import { errorTicketRef, forwardErrorTicket, queueErrorTicket } from "../services/errorTickets.js";
 
@@ -26,11 +27,15 @@ function row(tag: string) {
 }
 
 describe("remote error reports", () => {
-  beforeAll(() => {
+  beforeAll(async () => {
+    // Leftovers from earlier or aborted runs would trip the 10-per-hour flood guard.
+    await getDb().query("DELETE FROM platform.work_item WHERE external_ref LIKE 'diag:api:hash-%'");
     prevHash = process.env.WORK_BOARD_AGENT_TOKEN_SHA256;
     process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = createHash("sha256").update(TOKEN).digest("hex");
   });
-  afterAll(() => {
+  afterAll(async () => {
+    // Each run opens real tickets; leaving them behind trips the 10-per-hour flood guard on reruns.
+    await getDb().query("DELETE FROM platform.work_item WHERE external_ref LIKE 'diag:api:hash-%'");
     if (prevHash === undefined) delete process.env.WORK_BOARD_AGENT_TOKEN_SHA256;
     else process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = prevHash;
   });
