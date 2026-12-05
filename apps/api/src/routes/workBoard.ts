@@ -13,6 +13,8 @@ import {
 } from "node:crypto";
 import multer from "multer";
 import { asyncHandler } from "../middleware/errorHandler.js";
+import type { DiagnosticInsert } from "../db/diagnostic.js";
+import { syncErrorTicket } from "../services/errorTickets.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import {
   WORK_ATTACHMENT_MAX_BYTES,
@@ -228,6 +230,19 @@ function requireBoardActor(
       .catch(next);
   });
 }
+
+/**
+ * CORE-350: the board lives on prod. The old API sets WORK_BOARD_FROZEN=1 so its copy stays
+ * readable but takes no writes. Read per request, so a redeploy is the only switch needed.
+ */
+workBoardRouter.use("/platform/work", (req, res, next) => {
+  const readOnly = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  if (process.env.WORK_BOARD_FROZEN === "1" && !readOnly) {
+    res.status(503).json({ error: "The work board is frozen on this server; it moved to prod." });
+    return;
+  }
+  next();
+});
 
 workBoardRouter.use("/platform/work", requireBoardActor);
 
@@ -1266,5 +1281,22 @@ workBoardRouter.delete(
       throw new NotFoundError("Session token", id);
     }
     res.status(204).end();
+  }),
+);
+
+// POST /api/v1/platform/work/error-reports (CORE-350 D2)
+// A server that is not the board's home (dev) forwards its error tickets here. Agent token only.
+workBoardRouter.post(
+  "/platform/work/error-reports",
+  asyncHandler(async (req, res) => {
+    if (actorOf(res).kind !== "agent") throw new ForbiddenError("Only the agent token can report errors");
+    const body = (req.body ?? {}) as { row?: Partial<DiagnosticInsert>; hash?: unknown };
+    const row = body.row;
+    if (!row || typeof row.message !== "string" || typeof row.level !== "string") {
+      throw new ValidationError("row.message and row.level are required");
+    }
+    if (typeof body.hash !== "string" || body.hash.length === 0) throw new ValidationError("hash is required");
+    await syncErrorTicket(row as DiagnosticInsert, { id: "remote", isNew: false, hash: body.hash });
+    res.status(202).json({ ok: true });
   }),
 );

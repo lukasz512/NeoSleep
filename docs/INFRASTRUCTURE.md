@@ -72,6 +72,10 @@ project).
   (push to `dev`) and `neosleep-api-prod` (push to `prod`), deployed by
   `.github/workflows/deploy-api.yml`. See ADR-025 and
   `docs/RUNBOOK_API_CLOUD_RUN.md`.
+  - **The work board lives on prod (CORE-350).** `BOARD_API_URL`, `board.json` `apiUrl` and every
+    board consumer point at `neosleep-api-prod`. The old board tables behind `neosleep-api-dev` are
+    frozen read-only (`WORK_BOARD_FROZEN`), and dev forwards its error tickets to prod
+    (`BOARD_REMOTE_URL` + `BOARD_REMOTE_AGENT_TOKEN`).
   - The old **Render** service (Frankfurt) was the rollback target during NEO-45;
     prod has run on Cloud Run since 2026-10-04 and CORE-188 removed `render.yaml`
     and the `RENDER_API_URL_*` fallbacks.
