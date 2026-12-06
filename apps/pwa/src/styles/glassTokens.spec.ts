@@ -70,7 +70,7 @@ describe("glass tokens (CORE-119 liquid glass)", () => {
     expect(css).toMatch(/--mobile-bottom-nav-item-color:\s*var\(--glass-ink/);
   });
 
-  it("keeps the bottom nav surface mostly opaque so list text can't show through (CORE-358)", () => {
+  it("@CORE-358 AC1 keeps the bottom nav surface mostly opaque so list text cannot show through", () => {
     for (const body of [light, dark]) {
       const alpha = Number(token(body, "mobile-bottom-nav-surface").match(/(\d+)%/)![1]) / 100;
       expect(alpha).toBeGreaterThanOrEqual(0.9);
