@@ -175,12 +175,14 @@ function parseFile(req: Request, res: Response, next: NextFunction): void {
   });
 }
 
+/** WORK_BOARD_AGENT_TOKEN_SHA256 holds one or more comma-separated hashes, so a token can be added without rotating the others. */
 function agentTokenMatches(token: string): boolean {
-  const expected =
-    process.env.WORK_BOARD_AGENT_TOKEN_SHA256?.trim().toLowerCase();
-  if (!expected || !/^[0-9a-f]{64}$/.test(expected)) return false;
+  const hashes = (process.env.WORK_BOARD_AGENT_TOKEN_SHA256 ?? "")
+    .split(",")
+    .map((h) => h.trim().toLowerCase())
+    .filter((h) => /^[0-9a-f]{64}$/.test(h));
   const actual = createHash("sha256").update(token).digest();
-  return timingSafeEqual(actual, Buffer.from(expected, "hex"));
+  return hashes.some((h) => timingSafeEqual(actual, Buffer.from(h, "hex")));
 }
 
 function sha256Hex(value: string): string {
