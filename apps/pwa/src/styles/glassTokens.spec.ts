@@ -70,6 +70,13 @@ describe("glass tokens (CORE-119 liquid glass)", () => {
     expect(css).toMatch(/--mobile-bottom-nav-item-color:\s*var\(--glass-ink/);
   });
 
+  it("keeps the bottom nav surface mostly opaque so list text can't show through (CORE-358)", () => {
+    for (const body of [light, dark]) {
+      const alpha = Number(token(body, "mobile-bottom-nav-surface").match(/(\d+)%/)![1]) / 100;
+      expect(alpha).toBeGreaterThanOrEqual(0.9);
+    }
+  });
+
   // The bug behind the "milky" bar: a view-transition-name makes its element a
   // backdrop root, so the glass inside blurred only its own empty box.
   it("names the chrome for view transitions only while a page change runs", () => {
