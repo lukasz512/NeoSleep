@@ -3314,7 +3314,6 @@
   "ai.note": "Na podstawie przewodnika użytkownika i protokołu klinicznego. Nie widzi danych pacjentów.",
   "ai.error.rate_limited": "Za dużo pytań. Spróbuj ponownie za kilka minut.",
   "ai.error.unavailable": "NeoSleep AI jest chwilowo niedostępne.",
-  "ai.error.forbidden": "Z NeoSleep AI mogą korzystać tylko administratorzy.",
   "ai.error.failed": "Coś poszło nie tak. Spróbuj ponownie.",
   "search.trigger": "Szukaj",
   "search.dialog": "Wyszukiwarka",

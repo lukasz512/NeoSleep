@@ -142,4 +142,5 @@ export const INVITE_MAX_PER_DAY: number = Number(process.env.INVITE_MAX_PER_DAY 
  * AI_MODEL picks the model; default is the Sonnet tier, set an Opus id for hard questions.
  */
 export const ANTHROPIC_API_KEY: string | undefined = process.env.ANTHROPIC_API_KEY;
+export const ANTHROPIC_WORKSPACE_ID: string | undefined = process.env.ANTHROPIC_WORKSPACE_ID?.trim() || undefined;
 export const AI_MODEL: string = process.env.AI_MODEL?.trim() || "claude-sonnet-5-5";
