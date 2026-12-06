@@ -1,4 +1,4 @@
-import { AI_MODEL, ANTHROPIC_API_KEY } from "../env.js";
+import { AI_MODEL, ANTHROPIC_API_KEY, ANTHROPIC_WORKSPACE_ID } from "../env.js";
 
 /**
  * Provider layer for NeoSleep AI (CORE-274). The rest of the code talks to `askModel`,
@@ -49,6 +49,8 @@ export async function askModel(question: string, knowledge: string): Promise<AiA
         "content-type": "application/json",
         "x-api-key": ANTHROPIC_API_KEY,
         "anthropic-version": "2023-06-01",
+        // Needed when the key is not scoped to a workspace; without it every call is rejected.
+        ...(ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": ANTHROPIC_WORKSPACE_ID } : {}),
       },
       body: JSON.stringify({
         model: AI_MODEL,
@@ -64,7 +66,11 @@ export async function askModel(question: string, knowledge: string): Promise<AiA
   } catch {
     throw new AiUnavailableError("AI provider unreachable");
   }
-  if (!response.ok) throw new AiUnavailableError(`AI provider returned ${response.status}`);
+  if (!response.ok) {
+    // Keep the provider's reason (never the key) so a misconfiguration is visible in the audit row.
+    const detail = (await response.text().catch(() => "")).slice(0, 200);
+    throw new AiUnavailableError(`AI provider returned ${response.status}${detail ? `: ${detail}` : ""}`);
+  }
 
   const data = (await response.json()) as AnthropicResponse;
   const answer = (data.content ?? [])
