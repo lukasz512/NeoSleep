@@ -70,13 +70,11 @@ test("@NEO-261 AC1 admin replaces a PDF on its card → new slide count shows at
       r.url().includes("/api/v1/library/items/") &&
       r.request().method() === "POST",
   );
-  await tile
-    .getByTestId("document-replace-input")
-    .setInputFiles({
-      name: "new.pdf",
-      mimeType: "application/pdf",
-      buffer: pdfWithPages(3),
-    });
+  await tile.getByTestId("document-replace-input").setInputFiles({
+    name: "new.pdf",
+    mimeType: "application/pdf",
+    buffer: pdfWithPages(3),
+  });
   expect((await uploaded).status()).toBe(201);
 
   await expect(tile.getByTestId("document-slides")).toContainText("3");
@@ -94,13 +92,11 @@ test("@NEO-261 AC2 an undo toast follows a replace and Undo brings the previous 
 }) => {
   await login(page, E2E_ADMIN_EMAIL);
   const tile = await openResources(page);
-  await tile
-    .getByTestId("document-replace-input")
-    .setInputFiles({
-      name: "five.pdf",
-      mimeType: "application/pdf",
-      buffer: pdfWithPages(5),
-    });
+  await tile.getByTestId("document-replace-input").setInputFiles({
+    name: "five.pdf",
+    mimeType: "application/pdf",
+    buffer: pdfWithPages(5),
+  });
   await expect(tile.getByTestId("document-slides")).toContainText("5");
 
   await page.getByRole("button", { name: "Undo" }).click();
@@ -159,13 +155,11 @@ test("@NEO-261 AC8 admin adds a new file with the plus in the header → a card 
   await login(page, E2E_ADMIN_EMAIL);
   await openResources(page);
   await page.getByTestId("library-add").click();
-  await page
-    .getByTestId("library-add-input")
-    .setInputFiles({
-      name: "added.pdf",
-      mimeType: "application/pdf",
-      buffer: pdfWithPages(4),
-    });
+  await page.getByTestId("library-add-input").setInputFiles({
+    name: "added.pdf",
+    mimeType: "application/pdf",
+    buffer: pdfWithPages(4),
+  });
   await page.getByTestId("library-add-title").locator("input").fill(name);
   const created = page.waitForResponse(
     (r) =>
@@ -189,29 +183,57 @@ test("@NEO-261 AC8 admin adds a new file with the plus in the header → a card 
   await repContext.close();
 });
 
+/** Adds a card with a unique name so rename/delete never depend on what other runs left behind. */
+async function addOwnCard(page: Page, name: string): Promise<void> {
+  await openResources(page);
+  await page.getByTestId("library-add").click();
+  await page.getByTestId("library-add-input").setInputFiles({
+    name: "own.pdf",
+    mimeType: "application/pdf",
+    buffer: pdfWithPages(2),
+  });
+  await page.getByTestId("library-add-title").locator("input").fill(name);
+  const created = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/v1/library/items") &&
+      r.request().method() === "POST",
+  );
+  await page.getByTestId("library-add-save").click();
+  expect((await created).status()).toBe(201);
+  await expect(cardNamed(page, name)).toBeVisible();
+}
+
+function cardNamed(page: Page, name: string) {
+  return page.getByTestId("resource-document-tile").filter({ hasText: name });
+}
+
 test("@NEO-261 AC10 admin renames a card from its menu → the new name shows after a reload", async ({
   page,
 }) => {
-  const name = `Renamed ${Date.now()}`;
+  test.setTimeout(90_000);
+  const stamp = Date.now();
+  const original = `Own ${stamp}`;
+  const name = `Renamed ${stamp}`;
   await login(page, E2E_ADMIN_EMAIL);
-  const tile = await openResources(page);
-  await tile.getByTestId("document-menu").click();
+  await addOwnCard(page, original);
+  await cardNamed(page, original).getByTestId("document-menu").click();
   await page.getByTestId("document-rename").click();
   await page.getByTestId("document-rename-input").locator("input").fill(name);
   await page.getByTestId("document-rename-save").click();
-  await expect(page.getByText(name)).toBeVisible();
+  await expect(cardNamed(page, name)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(name)).toBeVisible();
+  await expect(cardNamed(page, name)).toBeVisible();
+  await expect(cardNamed(page, original)).toHaveCount(0);
 });
 
-test("@NEO-261 AC11 admin deletes the card added in AC8 after a confirm → it is gone after a reload", async ({
+test("@NEO-261 AC11 admin deletes a card after a confirm → it is gone after a reload", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
+  const name = `Doomed ${Date.now()}`;
   await login(page, E2E_ADMIN_EMAIL);
-  await openResources(page);
-  const tiles = page.getByTestId("resource-document-tile");
-  const before = await tiles.count();
-  await tiles.last().getByTestId("document-menu").click();
+  await addOwnCard(page, name);
+  await cardNamed(page, name).getByTestId("document-menu").click();
   await page.getByTestId("document-delete").click();
   const deleted = page.waitForResponse(
     (r) =>
@@ -224,9 +246,7 @@ test("@NEO-261 AC11 admin deletes the card added in AC8 after a confirm → it i
   await expect(
     page.getByTestId("resource-document-tile").first(),
   ).toBeVisible();
-  expect(await page.getByTestId("resource-document-tile").count()).toBe(
-    before - 1,
-  );
+  await expect(cardNamed(page, name)).toHaveCount(0);
 });
 
 test("@NEO-261 AC12 a rep sees no plus button and no rename or delete items", async ({
@@ -252,13 +272,11 @@ test("@NEO-261 AC14 the X on the add-file dialog closes it, asking to discard wh
   await expect(dialog).toHaveCount(0);
 
   await page.getByTestId("library-add").click();
-  await page
-    .getByTestId("library-add-input")
-    .setInputFiles({
-      name: "x.pdf",
-      mimeType: "application/pdf",
-      buffer: pdfWithPages(1),
-    });
+  await page.getByTestId("library-add-input").setInputFiles({
+    name: "x.pdf",
+    mimeType: "application/pdf",
+    buffer: pdfWithPages(1),
+  });
   await page
     .getByTestId("app-form-dialog")
     .getByRole("button", { name: "Close" })
@@ -313,7 +331,10 @@ test("@NEO-261 AC17 the add plus is the primary colour like the plus on Patients
   await login(page, E2E_ADMIN_EMAIL);
   await page.goto("/patients");
   const colorOf = (id: string) =>
-    page.getByTestId(id).first().evaluate((el) => getComputedStyle(el).color);
+    page
+      .getByTestId(id)
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
   const patientsColor = await page
     .locator(".app-entity-list__add")
     .first()
