@@ -361,28 +361,34 @@ function onDragEnd(e: PointerEvent): void {
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 0.32);
+  backdrop-filter: blur(6px);
 }
+/* Desktop: a centred palette near the top, like the approved mockup (CORE-351). */
 .gs-panel {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 400px;
-  max-width: 100vw;
+  top: 56px;
+  left: 50%;
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100dvh - 112px);
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 16px;
+  border-radius: 20px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  box-shadow: -8px 0 32px rgb(0 0 0 / 0.16);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
   overflow: hidden;
+  transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-root--phone .gs-panel {
   top: auto;
+  bottom: 0;
   left: 0;
   width: 100%;
+  max-height: none;
+  transform: none;
   height: 92dvh;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
@@ -399,6 +405,7 @@ function onDragEnd(e: PointerEvent): void {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
   background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #36c9ff);
@@ -668,9 +675,16 @@ function onDragEnd(e: PointerEvent): void {
 .gs-leave-to {
   opacity: 0;
 }
+.gs-enter-active .gs-panel,
+.gs-leave-active .gs-panel {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 .gs-enter-from .gs-panel,
 .gs-leave-to .gs-panel {
-  transform: translateX(24px);
+  opacity: 0;
+  transform: translate(-50%, -10px) scale(0.96);
 }
 .gs-root--phone.gs-enter-from .gs-panel,
 .gs-root--phone.gs-leave-to .gs-panel {
