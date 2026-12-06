@@ -71,7 +71,12 @@ test("Close sits exactly where More was, and the box grows upwards over the grid
   await toggle(page).click();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".mobile-nav-panel__sheet")).toBeVisible();
-  // let the spring settle before measuring
+  // let the spring settle before measuring: wait until the primary cells share one row (a fixed
+  // sleep raced a loaded WebKit and measured them mid-flight)
+  await expect.poll(async () => {
+    const ys = await page.locator(".mobile-nav-panel__cell--primary").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
+    return Math.max(...ys) - Math.min(...ys) < 1;
+  }, { timeout: 15_000 }).toBe(true);
   await page.waitForTimeout(600);
   const close = (await toggle(page).boundingBox())!;
   expect(Math.abs(close.x - more.x)).toBeLessThan(1);
