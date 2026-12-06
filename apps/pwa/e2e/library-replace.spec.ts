@@ -92,14 +92,24 @@ test("@NEO-261 AC2 an undo toast follows a replace and Undo brings the previous 
 }) => {
   await login(page, E2E_ADMIN_EMAIL);
   const tile = await openResources(page);
+  const uploaded = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/v1/library/items/") &&
+      r.request().method() === "POST",
+  );
   await tile.getByTestId("document-replace-input").setInputFiles({
     name: "five.pdf",
     mimeType: "application/pdf",
     buffer: pdfWithPages(5),
   });
+  expect((await uploaded).status()).toBe(201);
   await expect(tile.getByTestId("document-slides")).toContainText("5");
 
+  const restored = page.waitForResponse(
+    (r) => r.url().endsWith("/restore") && r.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Undo" }).click();
+  expect((await restored).ok()).toBe(true);
   await expect(tile.getByTestId("document-slides")).not.toContainText("5");
   await page.reload();
   await expect(
