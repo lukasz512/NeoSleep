@@ -335,6 +335,8 @@ $pwa-avatar-patient-tints: (
  */
 :root {
   --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 58%, transparent);
+  /* CORE-358: the bottom nav sits over scrolling lists, so it needs a mostly opaque surface; at 58% row text showed through the labels. */
+  --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 94%, transparent);
   --glass-solid: rgb(var(--v-theme-surface));
   --glass-blur: blur(28px) saturate(190%) brightness(1.05);
   --glass-edge: rgb(255 255 255 / 0.95);
@@ -357,6 +359,7 @@ $pwa-avatar-patient-tints: (
 }
 [data-theme="dark"] {
   --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 76%, transparent);
+  --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
   --glass-edge: rgb(255 255 255 / 0.16);
   --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(255 255 255 / 0.04);
   --glass-sheen: radial-gradient(120% 90% at 18% -20%, rgb(255 255 255 / 0.1), transparent 55%);
