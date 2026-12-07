@@ -274,6 +274,10 @@ describe("EntityHistoryPanel", () => {
   });
 
   it("@NEO-292 AC5 one thin summary line shows last visit, latest AHI with trend and the next step", async () => {
+    // Relative to the clock, so the "in 3 days" hint does not rot.
+    const nextVisit = new Date(
+      Date.now() + 3.5 * 24 * 3600 * 1000,
+    ).toISOString();
     apiFetch.mockResolvedValueOnce(
       jsonResponse(true, {
         entries: [statusChangeEntry],
@@ -282,7 +286,7 @@ describe("EntityHistoryPanel", () => {
           last_visit: "2026-08-20T09:00:00.000Z",
           latest_ahi: 8,
           previous_ahi: 24,
-          next_visit: "2026-12-10T09:00:00.000Z",
+          next_visit: nextVisit,
         },
       }),
     );
@@ -302,7 +306,9 @@ describe("EntityHistoryPanel", () => {
     expect(line.get("[data-trend]").attributes("data-trend")).toBe("down");
     // The visits are a two-stop path with a relative hint, not plain text.
     expect(line.get("[data-test='history-last-visit']").text()).toMatch(/ago/);
-    expect(line.get("[data-test='history-next-visit']").text()).toMatch(/in 3 days/);
+    expect(line.get("[data-test='history-next-visit']").text()).toMatch(
+      /in 3 days/,
+    );
   });
 
   it("@NEO-292 AC9 an appointment entry shows its key facts as chips under the headline", async () => {
