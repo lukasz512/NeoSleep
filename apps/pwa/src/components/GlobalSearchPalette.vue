@@ -422,6 +422,7 @@ function onDragEnd(e: PointerEvent): void {
                   <span
                     v-if="row.docs && !isPhone"
                     class="gs-option-docs"
+                    role="img"
                     :data-testid="`gs-docs-${row.key}`"
                     :aria-label="t('search.docs', { done: row.docs.done, total: row.docs.total })"
                   >
