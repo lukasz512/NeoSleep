@@ -437,13 +437,43 @@ function onDragEnd(e: PointerEvent): void {
   -webkit-mask-composite: xor;
   animation-name: gs-turn, gs-lit-border;
 }
+/* The glow depth is uneven like firelight: blobs of different size drift along each edge, so the
+   light is deep in some places and thin in others, and it moves while it turns. */
+@property --gs-p1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --gs-p2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 80%;
+}
 .gs-root:not(.gs-root--phone) .gs-panel::after {
   mask:
-    linear-gradient(to right, #000, transparent 48px),
-    linear-gradient(to left, #000, transparent 48px),
-    linear-gradient(to bottom, #000, transparent 48px),
-    linear-gradient(to top, #000, transparent 48px);
-  animation-name: gs-turn, gs-lit-shadow;
+    linear-gradient(to bottom, #000, transparent 10px),
+    linear-gradient(to top, #000, transparent 10px),
+    linear-gradient(to right, #000, transparent 10px),
+    linear-gradient(to left, #000, transparent 10px),
+    radial-gradient(ellipse 240px 78px at var(--gs-p1) 0, #000, transparent),
+    radial-gradient(ellipse 150px 46px at var(--gs-p2) 0, #000, transparent),
+    radial-gradient(ellipse 220px 70px at var(--gs-p2) 100%, #000, transparent),
+    radial-gradient(ellipse 130px 40px at var(--gs-p1) 100%, #000, transparent),
+    radial-gradient(ellipse 64px 150px at 0 var(--gs-p1), #000, transparent),
+    radial-gradient(ellipse 40px 90px at 0 var(--gs-p2), #000, transparent),
+    radial-gradient(ellipse 70px 170px at 100% var(--gs-p2), #000, transparent),
+    radial-gradient(ellipse 42px 100px at 100% var(--gs-p1), #000, transparent);
+  animation-name: gs-turn, gs-lit-shadow, gs-wander;
+}
+@keyframes gs-wander {
+  from {
+    --gs-p1: 6%;
+    --gs-p2: 92%;
+  }
+  to {
+    --gs-p1: 86%;
+    --gs-p2: 14%;
+  }
 }
 @keyframes gs-turn {
   from {
@@ -462,7 +492,9 @@ function onDragEnd(e: PointerEvent): void {
 @keyframes gs-lit-shadow {
   0% { opacity: 0; }
   10% { opacity: 0; }
-  35% { opacity: 0.7; }
+  30% { opacity: 0.85; }
+  42% { opacity: 0.6; }
+  55% { opacity: 0.8; }
   70% { opacity: 0.45; }
   100% { opacity: 0; }
 }
