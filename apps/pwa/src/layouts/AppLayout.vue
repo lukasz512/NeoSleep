@@ -18,7 +18,7 @@
     <AppShell
       :rail-collapsed="sidebarCollapsed"
       :rail-width="64"
-      :nav-items="visibleNavItems"
+      :nav-items="phoneNavItems"
       :menu-label="t('layout.nav.modules')"
       :more-label="t('layout.nav.more')"
       :close-label="t('layout.nav.close')"
@@ -311,7 +311,7 @@ const {
 // manifest's teal, so the top of the window reads as one surface.
 useThemeColorMeta(() => "var(--pwa-desk)");
 
-const { visibleNavItems } = useVisibleNavRoutes();
+const { phoneNavItems } = useVisibleNavRoutes();
 
 // AppLayout is mounted for the whole authenticated session, so it — not
 // AppNotificationCenter.vue, which now only renders on DashboardView — owns

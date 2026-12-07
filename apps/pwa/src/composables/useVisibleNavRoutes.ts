@@ -1,6 +1,6 @@
 import { computed, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
-import { navRoutesForRole, navTitleKey } from "../router/routes";
+import { navRoutesForRole, navTitleKey, phoneBarOrder } from "../router/routes";
 import { useAuthStore } from "../stores/auth";
 import { useRolePreviewStore } from "../stores/rolePreview";
 import { doctorPanelEnabled, loadDoctorPanelEnabled } from "./useDoctorPanelSwitch";
@@ -38,9 +38,10 @@ export function useVisibleNavRoutes() {
     ),
   );
 
-  const visibleNavItems = computed(() =>
-    visibleNavRoutes.value.map((r) => ({ path: r.path, name: r.name, label: t(navTitleKey(r.name)) })),
-  );
+  const toItem = (r: { path: string; name: string }) => ({ path: r.path, name: r.name, label: t(navTitleKey(r.name)) });
+  const visibleNavItems = computed(() => visibleNavRoutes.value.map(toItem));
+  // CORE-359: same entries in phone-bar order (first 4 show on the bar, the rest under "More").
+  const phoneNavItems = computed(() => phoneBarOrder(visibleNavRoutes.value).map(toItem));
 
-  return { visibleNavRoutes, visibleNavItems };
+  return { visibleNavRoutes, visibleNavItems, phoneNavItems };
 }

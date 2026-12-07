@@ -1,5 +1,26 @@
 import { describe, it, expect } from "vitest";
-import { homePathForRole, isRoleAllowed, navRoutesForRole, navParentName, routes, DOCTOR_FALLBACK_HOME } from "./routes";
+import { homePathForRole, isRoleAllowed, navRoutesForRole, navParentName, phoneBarOrder, routes, DOCTOR_FALLBACK_HOME } from "./routes";
+
+// CORE-359: the phone bottom bar shows the first 4 entries; order is route config (phoneBarRank meta).
+describe("phoneBarOrder", () => {
+  it("@CORE-359 AC1 rep and admin phone bar (first 4) includes Patients, Clinics goes under More", () => {
+    for (const role of ["rep", "admin"] as const) {
+      const bar = phoneBarOrder(navRoutesForRole(role))
+        .slice(0, 4)
+        .map((r) => r.name);
+      expect(bar).toContain("patients");
+      // Admin has 5 entries, so Clinics is pushed under More; rep has only 4, all on the bar.
+      if (role === "admin") expect(bar).not.toContain("hco");
+    }
+  });
+
+  it("@CORE-359 AC2 bar order follows phoneBarRank, unranked keep nav order, sidebar order unchanged", () => {
+    const items = [{ n: "a" }, { n: "b", phoneBarRank: 2 }, { n: "c", phoneBarRank: 1 }, { n: "d" }];
+    expect(phoneBarOrder(items).map((i) => i.n)).toEqual(["c", "b", "a", "d"]);
+    const names = navRoutesForRole("admin").map((r) => r.name);
+    expect(names.indexOf("hco")).toBeLessThan(names.indexOf("patients"));
+  });
+});
 
 // NEO-55: AppLayout's back arrow and "← <Module>" title come from this mapping.
 describe("navParentName", () => {
