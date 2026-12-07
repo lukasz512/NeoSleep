@@ -6,9 +6,25 @@
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * One Intl.DateTimeFormat per locale + options. Building one costs far more than
+ * calling format(), and the calendar and lists ask for the same few per appointment.
+ */
+function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let fmt = formatters.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, options);
+    formatters.set(key, fmt);
+  }
+  return fmt;
+}
+
 /** Wall-clock parts of `iso` as seen in `timeZone`. */
 function zonedParts(iso: string, timeZone: string): { y: number; m: number; d: number; h: number; min: number } {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = formatter("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -75,18 +91,18 @@ export function deviceTimeZone(): string {
 
 /** "10:00–11:00" in `timeZone`, localized. */
 export function formatTimeRange(startIso: string, endIso: string, timeZone: string, locale: string): string {
-  const fmt = new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit" });
+  const fmt = formatter(locale, { timeZone, hour: "2-digit", minute: "2-digit" });
   return `${fmt.format(new Date(startIso))}–${fmt.format(new Date(endIso))}`;
 }
 
 /** "Mon, 12 Oct" in `timeZone`, localized. */
 export function formatDayLabel(iso: string, timeZone: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { timeZone, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
+  return formatter(locale, { timeZone, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
 }
 
 /** Short zone label ("CST", "GMT+2") for the "times in clinic time" hint. */
 export function timeZoneLabel(iso: string, timeZone: string, locale: string): string {
-  const parts = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" }).formatToParts(new Date(iso));
+  const parts = formatter(locale, { timeZone, timeZoneName: "short" }).formatToParts(new Date(iso));
   return parts.find((p) => p.type === "timeZoneName")?.value ?? timeZone;
 }
 
