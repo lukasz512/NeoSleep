@@ -24,7 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { isBlankText, classifyDiagnostic, loginFailure } from "./smoke-dev-ui.lib.mjs";
+import { isBlankText, classifyDiagnostic, loginFailure, needsLogin } from "./smoke-dev-ui.lib.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const require = createRequire(path.join(ROOT, "apps/pwa/package.json"));
@@ -94,7 +94,7 @@ try {
 
     // Login endpoint is limited to 10 per 15 min per IP: sign in once per run (the first
     // context), the other runs reuse the session cookie.
-    if (!sessionState) {
+    if (needsLogin(sessionState)) {
       let loginStatus = 0;
       page.on("response", (r) => {
         if (r.request().method() === "POST" && /\/auth\/login/.test(new URL(r.url()).pathname)) loginStatus = r.status();

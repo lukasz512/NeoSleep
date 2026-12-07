@@ -26,3 +26,8 @@ export function loginFailure(status) {
   if (status === 401 || status === 403) return `login was rejected (${status}): check the QA credentials`;
   return null;
 }
+
+/** The smoke signs in only while no session exists yet; later browsers reuse the stored one. */
+export function needsLogin(sessionState) {
+  return !sessionState;
+}
