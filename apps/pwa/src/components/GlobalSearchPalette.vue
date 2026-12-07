@@ -412,6 +412,7 @@ function onDragEnd(e: PointerEvent): void {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  clip-path: inset(0 round 22px);
   pointer-events: none;
   opacity: 0;
   background: conic-gradient(
@@ -422,22 +423,25 @@ function onDragEnd(e: PointerEvent): void {
     #ff7ac8,
     #36c9ff
   );
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
   animation: 2600ms cubic-bezier(0.37, 0, 0.63, 1) 160ms both;
 }
+/* Both layers fade from the edge inward with no hard line anywhere: a wide soft wash and a
+   tighter, brighter one, so the light seems to bleed in from the screen edge like iOS. */
 .gs-root:not(.gs-root--phone) .gs-panel::before {
-  padding: 2px;
-  animation-name: gs-turn, gs-lit-ring;
+  mask:
+    linear-gradient(to right, #000, transparent 56px),
+    linear-gradient(to left, #000, transparent 56px),
+    linear-gradient(to bottom, #000, transparent 56px),
+    linear-gradient(to top, #000, transparent 56px);
+  animation-name: gs-turn, gs-lit-wide;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
-  padding: 22px;
-  filter: blur(18px);
-  clip-path: inset(0 round 22px);
-  animation-name: gs-turn, gs-lit-glow;
+  mask:
+    linear-gradient(to right, #000, transparent 14px),
+    linear-gradient(to left, #000, transparent 14px),
+    linear-gradient(to bottom, #000, transparent 14px),
+    linear-gradient(to top, #000, transparent 14px);
+  animation-name: gs-turn, gs-lit-tight;
 }
 @keyframes gs-turn {
   from {
@@ -447,16 +451,16 @@ function onDragEnd(e: PointerEvent): void {
     --gs-a: 360deg;
   }
 }
-@keyframes gs-lit-ring {
+@keyframes gs-lit-wide {
   0% { opacity: 0; }
-  20% { opacity: 0.95; }
-  65% { opacity: 0.8; }
+  25% { opacity: 0.55; }
+  65% { opacity: 0.4; }
   100% { opacity: 0; }
 }
-@keyframes gs-lit-glow {
+@keyframes gs-lit-tight {
   0% { opacity: 0; }
-  20% { opacity: 0.7; }
-  65% { opacity: 0.5; }
+  25% { opacity: 0.8; }
+  65% { opacity: 0.55; }
   100% { opacity: 0; }
 }
 .gs-grabber {
