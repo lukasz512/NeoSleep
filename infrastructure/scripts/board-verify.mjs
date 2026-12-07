@@ -180,16 +180,27 @@ async function closeVerified({ keys, items, sha, config, fetchImpl, log }) {
   const call = api(config, fetchImpl);
   const checklist = Object.fromEntries(CHECKLIST.items.map((i) => [i.id, true]));
   for (const item of items.filter((i) => keys.includes(i.key) && (i.labels ?? []).includes(READY_LABEL) && !(i.labels ?? []).includes("hold"))) {
-    await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ status: "done", evidence: { ci_sha: sha ?? item.git_sha, checklist } }) });
-    log(`${item.key}: closed by the agent`);
+    try {
+      // The server demands the ticket's own commit as ci_sha; the verified dev HEAD may be a later one.
+      await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ status: "done", evidence: { ci_sha: item.git_sha, checklist } }) });
+      log(`${item.key}: closed by the agent`);
+    } catch (err) {
+      log(`${item.key}: not closed (${err.message}); the other tickets continue`);
+    }
   }
 }
 
 /** CORE-388: a red run on a commit takes back the closes the agent made on it. */
+const REOPEN_WINDOW_MS = 2 * 3_600_000;
+/** Done tickets the agent closed lately. A ticket's own commit is never the dev HEAD under test, so recency is the match. */
+async function recentlyClosed({ config, fetchImpl, now = Date.now() }) {
+  const { items } = await api(config, fetchImpl)("/items?status=done");
+  return items.filter((i) => (i.labels ?? []).includes(READY_LABEL) && now - Date.parse(i.status_changed_at) <= REOPEN_WINDOW_MS);
+}
+
 async function reopenClosed({ sha, runUrl, config, fetchImpl, log }) {
   const call = api(config, fetchImpl);
-  const { items } = await call("/items?status=done");
-  for (const item of items.filter((i) => (i.labels ?? []).includes(READY_LABEL) && i.git_sha === sha)) {
+  for (const item of await recentlyClosed({ config, fetchImpl })) {
     await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ status: "needs_review" }) });
     await call(`/items/${item.key}/comments`, { method: "POST", body: JSON.stringify({ body: `Reopened: verification went red on ${sha.slice(0, 7)} (${runUrl}).` }) });
     log(`${item.key}: reopened, verification is red`);
@@ -199,7 +210,7 @@ async function reopenClosed({ sha, runUrl, config, fetchImpl, log }) {
 export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch, log = console.log }) {
   const items = await pendingItems({ config, fetchImpl });
   log(`${items.length} ticket(s) waiting for verification: ${items.map((i) => i.key).join(", ") || "none"}`);
-  if (items.length === 0) return { state: null, reported: [] };
+  if (items.length === 0 && (await recentlyClosed({ config, fetchImpl })).length === 0) return { state: null, reported: [] };
 
   let checks;
   try {
@@ -213,6 +224,11 @@ export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch,
   const runUrl = evidenceUrl(checks, state);
   if (state === "error" || state === "wait") return { state, reported: [] };
   if (!runUrl) return { state: "error", reported: [] };
+  if (items.length === 0) {
+    // Nothing waiting, but a red run still takes back what the agent closed lately.
+    if (state === "fail" && sha) await reopenClosed({ sha, runUrl, config, fetchImpl, log });
+    return { state: items.length === 0 && state !== "fail" ? null : state, reported: [] };
+  }
 
   const reported = [];
   for (const item of items) {

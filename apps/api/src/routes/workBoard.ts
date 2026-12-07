@@ -1088,7 +1088,11 @@ workBoardRouter.patch(
       async (current, client) => {
         if (actor.kind !== "human") hideTriageFromMachines(actor, current, key);
         // CORE-388: a session marks what only the merge and verify are still missing.
-        if (body.ready_to_close === true && !current.labels.includes(READY_LABEL)) {
+        if (
+          body.ready_to_close === true &&
+          current.status === "needs_review" &&
+          !current.labels.includes(READY_LABEL)
+        ) {
           patch.labels = [...(patch.labels ?? current.labels), READY_LABEL];
         }
         if (patch.status === undefined || patch.status === current.status)

@@ -304,6 +304,11 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       const { item } = await call(config, "GET", `/items/${ticket}`, null, fetchImpl);
       const facts = { ...gateFacts(ticket), ...itemFacts(item) };
       const result = evaluate(facts);
+      if ((item.labels ?? []).includes("ready-to-close") && item.status !== "done") {
+        // Already vouched for; once merged the diff against origin/dev is empty, so the verify closes it.
+        log(`${ticket} is ready-to-close, waiting for merge and verify`);
+        return null;
+      }
       if (!result.ok && result.missing.every((m) => m.id === "landed")) {
         // Everything but the merge is done: mark it, and the post-merge board-verify closes it.
         await call(config, "PATCH", `/items/${ticket}`, { ready_to_close: true }, fetchImpl);

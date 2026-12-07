@@ -238,7 +238,7 @@ test("@CORE-388 AC5 a green verify closes the ticket a session marked ready-to-c
 
 test("@CORE-388 AC5 red run reopens closed ticket", async () => {
   const calls = [];
-  await closeRun(calls, "fail", { verifying: [ready("CORE-1")], done: [ready("CORE-7", { verify_state: "pass" }), ready("CORE-8", { git_sha: "d".repeat(40) })] });
+  await closeRun(calls, "fail", { verifying: [ready("CORE-1")], done: [ready("CORE-7", { verify_state: "pass", status_changed_at: new Date().toISOString() }), ready("CORE-8", { status_changed_at: "2020-01-01T00:00:00Z" })] });
   const patches = calls.filter((c) => c.method === "PATCH");
   assert.equal(patches.length, 1);
   assert.match(patches[0].url, /items\/CORE-7$/);
