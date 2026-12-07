@@ -9,7 +9,10 @@
   >
     <div
       class="choice-chips-field__row"
-      :class="{ 'has-secondary-value': selectedSecondary, 'is-tiles': hasIcons }"
+      :class="{
+        'has-secondary-value': selectedSecondary,
+        'is-tiles': hasIcons,
+      }"
       role="radiogroup"
       :aria-label="label"
     >
@@ -26,12 +29,25 @@
         :class="{ 'is-selected': o.value === modelValue }"
         @click="emit('update:modelValue', o.value)"
       >
-        <AppIcon v-if="o.icon" :name="o.icon" class="choice-chips-field__icon" />
-        <span v-else-if="o.symbol" class="choice-chips-field__symbol" aria-hidden="true">{{ o.symbol }}</span>
+        <AppIcon
+          v-if="o.icon"
+          :name="o.icon"
+          class="choice-chips-field__icon"
+        />
+        <span
+          v-else-if="o.symbol"
+          class="choice-chips-field__symbol"
+          aria-hidden="true"
+          >{{ o.symbol }}</span
+        >
         <span class="choice-chips-field__text">{{ o.title }}</span>
       </button>
 
-      <VMenu v-if="secondary.length" location="bottom end">
+      <AppMenu
+        v-if="secondary.length"
+        density="compact"
+        list-class="choice-chips-field__menu"
+      >
         <!-- One element for both "more" and the picked secondary option, so the switch
              between them animates its width instead of swapping boxes. -->
         <template #activator="{ props: menuProps }">
@@ -40,30 +56,37 @@
             type="button"
             :role="selectedSecondary ? 'radio' : undefined"
             :aria-checked="selectedSecondary ? 'true' : undefined"
-            :aria-label="selectedSecondary ? undefined : t('app.formRenderer.choiceMore')"
-            :title="selectedSecondary ? undefined : t('app.formRenderer.choiceMore')"
+            :aria-label="
+              selectedSecondary ? undefined : t('app.formRenderer.choiceMore')
+            "
+            :title="
+              selectedSecondary ? undefined : t('app.formRenderer.choiceMore')
+            "
             :disabled="disabled"
             class="choice-chips-field__more"
             :class="{ 'is-selected': selectedSecondary }"
           >
             <template v-if="selectedSecondary">
-              <span class="choice-chips-field__text">{{ selectedSecondary.title }}</span>
-              <AppIcon name="chevron-down" class="choice-chips-field__chevron" />
+              <span class="choice-chips-field__text">{{
+                selectedSecondary.title
+              }}</span>
+              <AppIcon
+                name="chevron-down"
+                class="choice-chips-field__chevron"
+              />
             </template>
             <AppIcon v-else name="dots-vertical" />
           </button>
         </template>
-        <VList density="compact" class="choice-chips-field__menu">
-          <VListItem
-            v-for="o in secondary"
-            :key="String(o.value)"
-            :title="o.title"
-            :active="o.value === modelValue"
-            color="primary"
-            @click="emit('update:modelValue', o.value)"
-          />
-        </VList>
-      </VMenu>
+        <VListItem
+          v-for="o in secondary"
+          :key="String(o.value)"
+          :title="o.title"
+          :active="o.value === modelValue"
+          color="primary"
+          @click="emit('update:modelValue', o.value)"
+        />
+      </AppMenu>
     </div>
   </VInput>
 </template>
@@ -72,6 +95,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "./AppIcon.vue";
+import AppMenu from "./AppMenu.vue";
 import type { FormFieldOption } from "../types/formField";
 
 /**
@@ -102,7 +126,9 @@ const { t } = useI18n();
 
 const primary = computed(() => props.items.filter((o) => !o.secondary));
 const secondary = computed(() => props.items.filter((o) => o.secondary));
-const selectedSecondary = computed(() => secondary.value.find((o) => o.value === props.modelValue));
+const selectedSecondary = computed(() =>
+  secondary.value.find((o) => o.value === props.modelValue),
+);
 /** Options with an icon (e.g. CPAP, NEO-228) make the row taller tiles: icon above the label. */
 const hasIcons = computed(() => primary.value.some((o) => o.icon));
 </script>
@@ -135,7 +161,8 @@ const hasIcons = computed(() => primary.value.some((o) => o.icon));
  */
 .choice-chips-field__chip,
 .choice-chips-field__more {
-  --choice-motion: var(--pwa-transition-duration, 280ms) var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+  --choice-motion: var(--pwa-transition-duration, 280ms)
+    var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -179,7 +206,10 @@ const hasIcons = computed(() => primary.value.some((o) => o.icon));
   margin-left: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: max-width var(--choice-motion), margin var(--choice-motion), opacity 0.2s ease;
+  transition:
+    max-width var(--choice-motion),
+    margin var(--choice-motion),
+    opacity 0.2s ease;
 }
 
 .choice-chips-field__more .choice-chips-field__text {

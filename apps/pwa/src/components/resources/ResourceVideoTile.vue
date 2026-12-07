@@ -49,7 +49,7 @@
     <span class="video-card__body">
       <span class="video-card__title-row">
         <span class="video-card__title">{{ video.title }}</span>
-        <VMenu location="bottom end">
+        <AppMenu density="compact">
           <template #activator="{ props: menuProps }">
             <button
               v-bind="menuProps"
@@ -65,25 +65,23 @@
               <AppIcon name="dots-vertical" />
             </button>
           </template>
-          <VList density="compact" class="video-card__menu-list">
-            <VListItem
-              v-if="status === 'completed'"
-              data-testid="video-mark-not_started"
-              :title="t('user.resources.menu.markUnwatched')"
-              @click="markStatus(video.id, 'not_started')"
-            >
-              <template #prepend><AppIcon name="eye" /></template>
-            </VListItem>
-            <VListItem
-              v-else
-              data-testid="video-mark-completed"
-              :title="t('user.resources.menu.markWatched')"
-              @click="markStatus(video.id, 'completed')"
-            >
-              <template #prepend><AppIcon name="check-circle" /></template>
-            </VListItem>
-          </VList>
-        </VMenu>
+          <VListItem
+            v-if="status === 'completed'"
+            data-testid="video-mark-not_started"
+            :title="t('user.resources.menu.markUnwatched')"
+            @click="markStatus(video.id, 'not_started')"
+          >
+            <template #prepend><AppIcon name="eye" /></template>
+          </VListItem>
+          <VListItem
+            v-else
+            data-testid="video-mark-completed"
+            :title="t('user.resources.menu.markWatched')"
+            @click="markStatus(video.id, 'completed')"
+          >
+            <template #prepend><AppIcon name="check-circle" /></template>
+          </VListItem>
+        </AppMenu>
       </span>
       <span
         v-if="statusLine"
@@ -113,6 +111,7 @@
 import { ref, watch, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../AppIcon.vue";
+import AppMenu from "../AppMenu.vue";
 import PartnerLanguageFlag from "./PartnerLanguageFlag.vue";
 import { formatDuration, languageName } from "./videoFormat";
 import type { PartnerResourceItem } from "../../composables/usePartnerResources";

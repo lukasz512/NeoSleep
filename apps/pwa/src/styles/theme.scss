@@ -694,6 +694,33 @@ body {
   color: rgb(var(--v-theme-error));
 }
 
+/* Shared context-menu panel (AppMenu.vue, CORE-380). The panel must read as raised
+   above the page: a surface tone lifted toward the text color, a visible border and
+   a real shadow. The icon-to-label gap is fixed here (our SVG icons are not
+   .v-icon, so Vuetify gives them none) so no menu can ship cramped. */
+.app-menu {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.16);
+  border-radius: var(--pwa-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.app-menu > .app-menu__list {
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 90%, rgb(var(--v-theme-on-surface)));
+  padding-block: 6px;
+}
+.app-menu .v-list-item {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+.app-menu .v-list-item__prepend > svg,
+.app-menu .v-list-item__prepend > .v-icon {
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 16px;
+}
+.app-menu .v-list-item__prepend > .v-list-item__spacer {
+  width: 0;
+}
+
 /* Mobile/tablet: larger buttons for easy tap (min 44px) */
 @media (max-width: #{$pwa-breakpoint-mobile - 1}) {
   :root {
