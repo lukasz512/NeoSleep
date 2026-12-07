@@ -382,7 +382,6 @@ function onDragEnd(e: PointerEvent): void {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
-  overflow: hidden;
   transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -394,11 +393,14 @@ function onDragEnd(e: PointerEvent): void {
   max-height: none;
   transform: none;
   height: 92dvh;
+  overflow: hidden;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
 }
-/* One slow, faint rainbow turn around the desktop panel once it has arrived (CORE-351). */
+/* On arrival the whole border lights up in one soft rainbow that turns once around, with a
+   blurred glow just inside the edge, then both fade out: the iOS Apple Intelligence look
+   (CORE-390). The glow is clipped to the panel shape, so nothing is cut off mid-air. */
 @property --gs-a {
   syntax: "<angle>";
   inherits: false;
@@ -410,29 +412,68 @@ function onDragEnd(e: PointerEvent): void {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  clip-path: inset(0 round 22px);
   pointer-events: none;
   opacity: 0;
-  background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #36c9ff);
-  animation: gs-turn 2800ms 520ms cubic-bezier(0.37, 0, 0.63, 1) both;
+  background: conic-gradient(
+    from var(--gs-a),
+    #36c9ff,
+    #6a7dff,
+    #b66cff,
+    #ff7ac8,
+    #ffb46a,
+    #36c9ff
+  );
+  animation: 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
 }
+/* The panel gets one crisp 1.5px border, and a glow that starts exactly on that border and fades
+   inward, so there is no gap or second line. Both turn once while they light up and fade out. */
 .gs-root:not(.gs-root--phone) .gs-panel::before {
-  padding: 2px;
+  padding: 1.5px;
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   -webkit-mask-composite: xor;
-  animation-name: gs-turn, gs-lit1;
+  animation-name: gs-turn, gs-lit-border;
+}
+/* The glow depth is uneven like firelight: blobs of different size drift along each edge, so the
+   light is deep in some places and thin in others, and it moves while it turns. */
+@property --gs-p1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --gs-p2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 80%;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
-  filter: blur(28px);
   mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
-  padding: 24px;
-  animation-name: gs-turn, gs-lit2;
+    linear-gradient(to bottom, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    linear-gradient(to right, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    linear-gradient(to left, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    radial-gradient(ellipse 120px 14px at var(--gs-p1) 0, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 70px 10px at var(--gs-p2) 0, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 110px 13px at var(--gs-p2) 100%, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 60px 9px at var(--gs-p1) 100%, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 14px 80px at 0 var(--gs-p1), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 9px 50px at 0 var(--gs-p2), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 15px 90px at 100% var(--gs-p2), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 10px 56px at 100% var(--gs-p1), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent);
+  animation-name: gs-turn, gs-lit-shadow, gs-wander;
+}
+@keyframes gs-wander {
+  from {
+    --gs-p1: 6%;
+    --gs-p2: 92%;
+  }
+  to {
+    --gs-p1: 86%;
+    --gs-p2: 14%;
+  }
 }
 @keyframes gs-turn {
   from {
@@ -442,16 +483,20 @@ function onDragEnd(e: PointerEvent): void {
     --gs-a: 360deg;
   }
 }
-@keyframes gs-lit1 {
+@keyframes gs-lit-border {
   0% { opacity: 0; }
-  25% { opacity: 0.7; }
-  70% { opacity: 0.5; }
+  15% { opacity: 1; }
+  70% { opacity: 0.9; }
   100% { opacity: 0; }
 }
-@keyframes gs-lit2 {
+@keyframes gs-lit-shadow {
   0% { opacity: 0; }
-  25% { opacity: 0.35; }
-  70% { opacity: 0.25; }
+  10% { opacity: 0; }
+  30% { opacity: 0.6; }
+  42% { opacity: 0.4; }
+  55% { opacity: 0.55; }
+  65% { opacity: 0.35; }
+  82% { opacity: 0.12; }
   100% { opacity: 0; }
 }
 .gs-grabber {
@@ -674,23 +719,30 @@ function onDragEnd(e: PointerEvent): void {
   line-height: 1.5;
 }
 
+/* No visible change on the root itself; the duration only tells Vue how long to keep it mounted. */
 .gs-enter-active,
 .gs-leave-active {
-  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 320ms;
 }
-.gs-enter-active .gs-panel,
-.gs-leave-active .gs-panel {
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+/* The blur and the dim ease in on the same curve and clock as the panel, so the
+   backdrop and the palette arrive as one motion (CORE-371). */
+.gs-scrim {
+  transition:
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.gs-enter-from,
-.gs-leave-to {
-  opacity: 0;
+.gs-enter-from .gs-scrim,
+.gs-leave-to .gs-scrim {
+  background-color: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  -webkit-backdrop-filter: blur(0);
 }
 .gs-enter-active .gs-panel,
 .gs-leave-active .gs-panel {
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-enter-from .gs-panel,
 .gs-leave-to .gs-panel {
@@ -702,8 +754,7 @@ function onDragEnd(e: PointerEvent): void {
   transform: translateY(100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .gs-enter-active,
-  .gs-leave-active,
+  .gs-scrim,
   .gs-enter-active .gs-panel,
   .gs-leave-active .gs-panel {
     transition: opacity 80ms linear;
