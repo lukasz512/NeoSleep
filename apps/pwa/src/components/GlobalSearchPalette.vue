@@ -499,6 +499,16 @@ function onDragEnd(e: PointerEvent): void {
   82% { opacity: 0.22; }
   100% { opacity: 0; }
 }
+/* A coloured halo outside the panel edge, so the colours are visible on any backdrop. */
+.gs-root:not(.gs-root--phone) .gs-panel {
+  animation: gs-halo 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+@keyframes gs-halo {
+  0% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 0 0 rgb(106 125 255 / 0); }
+  30% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 22px 2px rgb(106 125 255 / 0.55), 0 0 56px 6px rgb(255 122 200 / 0.3); }
+  60% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 26px 2px rgb(255 180 106 / 0.4), 0 0 60px 6px rgb(182 108 255 / 0.28); }
+  100% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 0 0 rgb(106 125 255 / 0); }
+}
 .gs-grabber {
   align-self: stretch;
   display: flex;
@@ -759,7 +769,7 @@ function onDragEnd(e: PointerEvent): void {
   transition-duration: 140ms;
 }
 .gs-leave-active .gs-scrim {
-  transition-duration: 140ms;
+  transition-duration: 100ms, 60ms, 60ms;
   transition-timing-function: ease-out;
 }
 .gs-leave-active .gs-panel {
@@ -772,6 +782,7 @@ function onDragEnd(e: PointerEvent): void {
   .gs-leave-active .gs-panel {
     transition: opacity 80ms linear;
   }
+  .gs-root .gs-panel,
   .gs-panel::before,
   .gs-panel::after,
   .gs-option {

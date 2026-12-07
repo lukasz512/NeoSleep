@@ -109,6 +109,13 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect(css).toMatch(/\.gs-scrim \{[^}]*320ms/);
   });
 
+  it("@CORE-390 AC6 the colours reach outside the panel and the blur drops within 60ms on close", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    expect(css).toMatch(/@keyframes gs-halo[\s\S]*?0 0 \d+px \d+px rgb\(255 122 200/);
+    expect(css).toMatch(/\.gs-leave-active \.gs-scrim \{[^}]*transition-duration:\s*\d+ms,\s*60ms,\s*60ms/);
+    expect(css).toMatch(/prefers-reduced-motion[\s\S]*\.gs-root \.gs-panel,[\s\S]*animation:\s*none/);
+  });
+
   it("@CORE-390 AC5 the glow is deep and bright enough to see, still px-only", () => {
     const css = paletteSource.slice(paletteSource.indexOf("<style"));
     const depths = [...css.matchAll(/linear-gradient\(to (?:top|bottom|left|right),[^\n]*/g)].map((m) =>
