@@ -24,5 +24,5 @@ test("@CORE-390 AC1 the desktop panel does not clip its glow and the ring turns"
       .map((a) => (a as CSSAnimation).animationName)
       .filter(Boolean),
   );
-  expect(names).toContain("gs-turn");
+  expect(names.some((n) => n.startsWith("gs-turn"))).toBe(true); // Vue scoped CSS suffixes keyframe names
 });
