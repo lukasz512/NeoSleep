@@ -1,6 +1,11 @@
 <template>
   <!-- Inline SVG, like AppFlag: Windows has no emoji flags (NEO-102). -->
-  <svg class="partner-language-flag" viewBox="0 0 60 40" aria-hidden="true" v-html="FLAGS[code] ?? FALLBACK" />
+  <svg
+    class="partner-language-flag"
+    viewBox="0 0 60 40"
+    aria-hidden="true"
+    v-html="FLAGS[code] ?? FALLBACK"
+  />
 </template>
 
 <script setup lang="ts">

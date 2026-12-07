@@ -194,14 +194,14 @@
     <Teleport v-if="canManage" :to="pageHeader.to" defer :disabled="pageHeader.disabled.value">
       <VTooltip location="bottom">
         <template #activator="{ props: tooltipProps }">
-          <AppButton v-bind="tooltipProps" icon variant="flat" size="large" :aria-label="t('user.resources.documents.add.tooltip')" data-testid="library-add" @click="openCreate">
-            <AppIcon name="plus" />
+          <AppButton v-bind="tooltipProps" icon variant="flat" size="large" class="app-entity-list__add app-entity-list__add--no-border" :aria-label="t('user.resources.documents.add.tooltip')" data-testid="library-add" @click="openCreate">
+            <AppIcon name="plus" class="app-entity-list__icon" />
           </AppButton>
         </template>
         <span>{{ t("user.resources.documents.add.tooltip") }}</span>
       </VTooltip>
     </Teleport>
-    <AppFormDialog v-if="canManage" v-model="createOpen" :title="t('user.resources.documents.add.title')" :max-width="480">
+    <AppFormDialog v-if="canManage" v-model="createOpen" :title="t('user.resources.documents.add.title')" :max-width="480" :dirty="!!createFile || !!createTitle.trim()">
       <input ref="createInput" type="file" accept="application/pdf" hidden data-testid="library-add-input" @change="onCreatePick" />
       <AppButton variant="outlined" block data-testid="library-add-pick" @click="createInput?.click()">
         {{ createFile ? createFile.name : t("user.resources.documents.add.pick") }}
@@ -454,6 +454,8 @@ onUnmounted(() => {
   window.removeEventListener("scroll", handleWindowScroll);
 });
 </script>
+
+<style scoped src="../components/AppEntityList.css" />
 
 <style scoped>
 /* flex: 1 1 auto + min-height: 0 has no Vuetify utility equivalent — the

@@ -104,6 +104,7 @@ jobs:
       - run: pnpm --filter @neo/email build
       - run: pnpm --filter @neo/documents build
       - run: pnpm --filter @neo/device-order build
+      - run: pnpm --filter @neo/contracts build
       - run: pnpm --filter @neo/api migrate
       - run: pnpm --filter @neo/api sync-test-schema
 

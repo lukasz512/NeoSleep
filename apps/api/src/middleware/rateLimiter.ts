@@ -94,6 +94,15 @@ export const publicQuestionnaireSubmitLimiter = rateLimit({
   message: { error: "Too many requests, please try again later" },
 });
 
+/** NEO-295: redeeming a patient invite token. 43-char random tokens are unguessable; this only caps probing per IP. */
+export const publicPatientInviteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
 /**
  * Applied to GET /health/pdf — public, unauthenticated, and each call launches
  * a real Chromium render. One shared bucket for all callers (not per IP), so

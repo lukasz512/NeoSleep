@@ -15,7 +15,9 @@
       data-testid="record-toolbar-back"
     >
       <AppIcon name="chevron-left" class="record-toolbar__chevron" />
-      <span class="record-toolbar__back-label" aria-hidden="true">{{ back.label }}</span>
+      <span class="record-toolbar__back-label" aria-hidden="true">{{
+        back.label
+      }}</span>
     </RouterLink>
     <div class="record-toolbar__actions">
       <template v-if="actionList.length">
@@ -30,9 +32,16 @@
           data-testid="record-toolbar-primary"
           @click="primary.button.click()"
         >
-          <span :ref="(el) => mountIcon(el, primary!.icon)" class="record-toolbar__icon" />
+          <span
+            :ref="(el) => mountIcon(el, primary!.icon)"
+            class="record-toolbar__icon"
+          />
         </AppButton>
-        <VMenu v-if="rest.length" v-model="menuOpen" location="bottom end">
+        <AppMenu
+          v-if="rest.length"
+          v-model="menuOpen"
+          list-class="record-toolbar__menu"
+        >
           <template #activator="{ props: menuProps }">
             <AppButton
               v-bind="menuProps"
@@ -45,25 +54,34 @@
               <AppIcon name="dots-vertical" class="record-toolbar__icon" />
             </AppButton>
           </template>
-          <VList class="record-toolbar__menu" density="comfortable">
-            <VListItem
-              v-for="action in rest"
-              :key="action.key"
-              :title="action.label"
-              :disabled="action.disabled"
-              :class="{ 'record-toolbar__menu-item--error': action.tone === 'error' }"
-              data-testid="record-toolbar-menu-item"
-              @click="run(action)"
-            >
-              <template #prepend>
-                <span :ref="(el) => mountIcon(el, action.icon)" class="pwa-action-icon" :class="toneIconClass(action.tone)" />
-              </template>
-            </VListItem>
-          </VList>
-        </VMenu>
+          <VListItem
+            v-for="action in rest"
+            :key="action.key"
+            :title="action.label"
+            :disabled="action.disabled"
+            :class="{
+              'record-toolbar__menu-item--error': action.tone === 'error',
+            }"
+            data-testid="record-toolbar-menu-item"
+            @click="run(action)"
+          >
+            <template #prepend>
+              <span
+                :ref="(el) => mountIcon(el, action.icon)"
+                class="pwa-action-icon"
+                :class="toneIconClass(action.tone)"
+              />
+            </template>
+          </VListItem>
+        </AppMenu>
       </template>
       <template v-else-if="skeletons > 0">
-        <span v-for="n in Math.min(skeletons, 2)" :key="n" class="record-toolbar__skeleton" aria-hidden="true" />
+        <span
+          v-for="n in Math.min(skeletons, 2)"
+          :key="n"
+          class="record-toolbar__skeleton"
+          aria-hidden="true"
+        />
       </template>
     </div>
   </div>
@@ -77,13 +95,24 @@
  * the original, so every view's handlers, permissions and loading states
  * apply unchanged.
  */
-import { computed, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  watch,
+  type ComponentPublicInstance,
+} from "vue";
 import { useI18n } from "vue-i18n";
-import { VList, VListItem, VMenu } from "vuetify/components";
+import { VListItem } from "vuetify/components";
 import AppButton from "./AppButton.vue";
 import AppIcon from "./AppIcon.vue";
+import AppMenu from "./AppMenu.vue";
 import type { BreadcrumbItem } from "./AppBreadcrumbs.types";
-import { mirrorActions, splitActions, type MirroredAction } from "./recordBarActions";
+import {
+  mirrorActions,
+  splitActions,
+  type MirroredAction,
+} from "./recordBarActions";
 
 const props = withDefaults(
   defineProps<{
@@ -129,13 +158,16 @@ watch(() => props.actions, watchActions, { flush: "post", immediate: true });
 onBeforeUnmount(() => mutations?.disconnect());
 
 /** Puts a copy of the original button's glyph in place (same icon, no second source of truth). */
-function mountIcon(el: Element | ComponentPublicInstance | null, icon: SVGElement | null) {
+function mountIcon(
+  el: Element | ComponentPublicInstance | null,
+  icon: SVGElement | null,
+) {
   if (!(el instanceof HTMLElement)) return;
   el.replaceChildren(...(icon ? [icon.cloneNode(true)] : []));
 }
 
 function toneIconClass(tone: MirroredAction["tone"]): string {
-  return tone === "neutral" ? "" : `pwa-action-icon--${tone}`;
+  return tone === "error" ? "pwa-action-icon--error" : "";
 }
 
 function run(action: MirroredAction) {
@@ -173,7 +205,8 @@ function run(action: MirroredAction) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: calc(var(--layout-card-inset, 16px) - 12px) calc(var(--layout-card-inset, 16px) - 12px);
+  padding-inline: calc(var(--layout-card-inset, 16px) - 12px)
+    calc(var(--layout-card-inset, 16px) - 12px);
   pointer-events: none;
 }
 .record-toolbar > * {
@@ -289,12 +322,14 @@ function run(action: MirroredAction) {
   .record-toolbar__back-label {
     animation: record-toolbar-label-out linear both;
     animation-timeline: scroll(root block);
-    animation-range: var(--rh-start, 0px) calc(var(--rh-start, 0px) + var(--rh-label, 32px));
+    animation-range: var(--rh-start, 0px)
+      calc(var(--rh-start, 0px) + var(--rh-label, 32px));
   }
   .record-toolbar-bg::after {
     animation: record-toolbar-rule-in linear both;
     animation-timeline: scroll(root block);
-    animation-range: calc(var(--rh-start, 0px) + var(--rh-R, 0px) - 12px) calc(var(--rh-start, 0px) + var(--rh-R, 0px));
+    animation-range: calc(var(--rh-start, 0px) + var(--rh-R, 0px) - 12px)
+      calc(var(--rh-start, 0px) + var(--rh-R, 0px));
   }
 }
 </style>

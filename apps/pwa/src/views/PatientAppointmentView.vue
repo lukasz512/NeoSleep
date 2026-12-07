@@ -472,7 +472,7 @@ onMounted(load);
 }
 
 .patient-appointment__choice:focus-visible {
-  outline: 3px solid rgba(var(--v-theme-primary), 0.5);
+  outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
 

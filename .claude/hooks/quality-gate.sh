@@ -149,6 +149,12 @@ branch_artifact_check() {
   if [ -n "$visual" ]; then
     jq -e '.visualComparison != null and .visualComparison != ""' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker has no 'visualComparison' but this branch changes UI files ($(printf '%s' "$visual" | tr '\n' ' ')) — the Artifact must show a real before/after.")
+    # CORE-377 (Łukasz, 2026-12-07: a red Cancel shipped on a delete confirm): a UI change
+    # also needs a self-reported UX review against .claude/skills/ux/SKILL.md and the sibling
+    # screens — destructive colour only on the destructive action, button order and labels,
+    # touch targets, states, consistency with neighbours.
+    jq -e '(.uxReview // "") | length >= 20' "$marker" >/dev/null 2>&1 \
+      || FAILS+=("$marker has no 'uxReview' but this branch changes UI files ($(printf '%s' "$visual" | tr '\n' ' ')) — before ending, review the change against the /ux skill and its sibling screens (destructive red only on the destructive action, Cancel/No always neutral, button order, labels, touch targets, empty/loading/error states, same grammar as neighbouring controls), fix what fails, and record a one-sentence verdict as 'uxReview'.")
   fi
   # 2026-09-25 (Łukasz, NEO-47/48): the Artifact is the one deliverable, and it has to be
   # ON the ticket, not only in chat — "zawsze ma byc po sesji w tasku albo tutaj". A ticket

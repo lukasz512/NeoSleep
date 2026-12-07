@@ -206,18 +206,12 @@
     </template>
   </ItemDetailLayout>
 
-  <AppConfirmDialog
+  <EntityDeleteDialog
     v-model="showDeleteConfirm"
     :text="t('user.hco.detail.deleteConfirmText')"
-    :secondary-label="t('app.common.cancel')"
-    :secondary-color="null"
-    :primary-label="t('user.hco.detail.delete')"
-    primary-color="error"
-    primary-variant="text"
+    :label="t('user.hco.detail.delete')"
     :loading="deleteLoading"
-    max-width="360"
-    @secondary="showDeleteConfirm = false"
-    @primary="onDelete"
+    @confirm="onDelete"
   />
   </div>
 </template>
@@ -234,10 +228,10 @@ import { useEntityCacheStore } from "../stores/entityCache";
 import { useConfigStore } from "../stores/config";
 import { useNotifications } from "../composables/useNotifications";
 import { useEntitySubmit } from "../composables/useEntitySubmit";
-import { useAsyncAction } from "../composables/useAsyncAction";
+import { useEntityDelete } from "../composables/useEntityDelete";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
-import AppConfirmDialog from "../components/AppConfirmDialog.vue";
+import EntityDeleteDialog from "../components/EntityDeleteDialog.vue";
 import AppAvatar from "../components/AppAvatar.vue";
 import IdentityDetails from "../components/IdentityDetails.vue";
 import { useIdentity } from "../composables/useIdentity";
@@ -331,7 +325,6 @@ const loadFailed = ref(false);
 /** The error behind loadFailed (NEO-81) — lets the error state say offline vs. server problem. */
 const loadFailure = ref<unknown>(null);
 const showEditModal = ref(false);
-const showDeleteConfirm = ref(false);
 const showEventForm = ref(false);
 const eventFormInitial = ref<{ start_at: string; end_at: string; hcoIds?: string[] } | undefined>(undefined);
 
@@ -375,18 +368,12 @@ function onEdit() {
   showEditModal.value = true;
 }
 
-const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {
-  const id = hco.value?.id;
-  if (!id) return;
-  const res = await apiFetch(`/api/v1/organization/${id}`, {
-    method: "DELETE",
-  });
-  if (res.ok) {
-    showDeleteConfirm.value = false;
-    notifications.show(t("user.hco.detail.deleteSuccess"), "success", undefined, { icon: "nav-hco", context: hco.value?.name });
-    window.dispatchEvent(new Event("entity-list-refresh"));
-    router.push({ name: "hco" });
-  }
+const { showConfirm: showDeleteConfirm, loading: deleteLoading, run: onDelete } = useEntityDelete({
+  endpoint: () => (hco.value?.id ? `/api/v1/organization/${hco.value.id}` : undefined),
+  successMessage: () => t("user.hco.detail.deleteSuccess"),
+  icon: "nav-hco",
+  name: () => hco.value?.name,
+  listRoute: "hco",
 });
 
 async function onAccountSubmit(data: Record<string, unknown>, done: (ok: boolean) => void) {

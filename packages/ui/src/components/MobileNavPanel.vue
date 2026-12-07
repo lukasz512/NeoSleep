@@ -252,7 +252,7 @@ defineExpose({ expanded, setExpanded });
   --_float: var(--mobile-bottom-nav-float, 10px);
   --_height: var(--mobile-bottom-nav-height, 64px);
   --_radius-open: 28px;
-  --_glass: var(--glass-surface, rgb(255 255 255 / 0.74));
+  --_glass: var(--mobile-bottom-nav-surface, var(--glass-surface, rgb(255 255 255 / 0.9)));
   --_glass-solid: var(--glass-solid, #fff);
   --_glass-blur: var(--glass-blur, blur(18px) saturate(170%));
   --_glass-edge: var(--glass-edge, rgb(255 255 255 / 0.7));

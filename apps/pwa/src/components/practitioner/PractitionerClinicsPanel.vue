@@ -99,11 +99,12 @@
       v-model="showRemoveConfirm"
       :title="t('user.hcp.detail.clinics.removeConfirmTitle')"
       :text="t('user.hcp.detail.clinics.removeConfirmText')"
-      :secondary-label="t('app.common.remove')"
-      :primary-label="t('app.common.cancel')"
+      :secondary-label="t('app.common.cancel')"
+      :primary-label="t('app.common.remove')"
+      primary-color="error"
       :loading="removeLoading"
-      @secondary="onConfirmRemove"
-      @primary="showRemoveConfirm = false"
+      @secondary="showRemoveConfirm = false"
+      @primary="onConfirmRemove"
     />
   </div>
 </template>

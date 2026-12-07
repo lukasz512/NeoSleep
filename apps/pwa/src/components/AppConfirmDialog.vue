@@ -36,8 +36,11 @@
  * "Secondary" is the left/text-styled button, "primary" the right one.
  * Neither name is hardcoded to a meaning since callers use it both ways
  * (Cancel/Delete on a delete confirm, Discard/Save draft on the order
- * wizard). `secondaryColor: null` / `primaryColor: null` give a neutral
- * (grey) button; `primaryVariant: "text"` keeps an action a quiet text button.
+ * wizard). Both default to neutral-safe: secondary is grey, so a Cancel is
+ * never red (CORE-377); only the destructive action gets `error`, either via
+ * `primaryColor="error"` or `secondaryColor="error"` (Discard draft).
+ * `primaryColor: null` gives a grey primary; `primaryVariant: "text"` keeps
+ * an action a quiet text button.
  */
 import { originDialogTransition } from "@ui";
 import type { VBtn } from "vuetify/components";
@@ -62,7 +65,7 @@ withDefaults(
   }>(),
   {
     title: undefined,
-    secondaryColor: "error",
+    secondaryColor: null,
     primaryColor: "primary",
     primaryVariant: undefined,
     loading: false,

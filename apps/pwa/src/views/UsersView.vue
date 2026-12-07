@@ -64,9 +64,6 @@
           <VListItem :title="t('user.users.actions.edit')" @click="onEditUser(item as UserListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('edit')" :class="entityActionMenuIconClass('edit')" /></template>
           </VListItem>
-          <VListItem v-if="isAdmin" :title="t('user.users.actions.delete')" @click="onDeleteClick(item as UserListItem)">
-            <template #prepend><AppIcon :name="entityActionIcon('delete')" :class="entityActionMenuIconClass('delete')" /></template>
-          </VListItem>
         </AppListItemMenu>
       </template>
     </AppEntityList>
@@ -93,20 +90,6 @@
       avatar-entity-type="user"
       @submit="onEditSubmit"
     />
-
-    <AppConfirmDialog
-      v-model="showDeleteConfirm"
-      :text="t('user.users.actions.deleteConfirmText')"
-      :secondary-label="t('app.common.cancel')"
-      :secondary-color="null"
-      :primary-label="t('user.users.actions.delete')"
-      primary-color="error"
-      primary-variant="text"
-      :loading="deleteLoading"
-      max-width="360"
-      @secondary="showDeleteConfirm = false"
-      @primary="onDelete"
-    />
   </div>
 </template>
 
@@ -119,7 +102,6 @@ import EntityLink from "../components/EntityLink.vue";
 import { useIdentity } from "../composables/useIdentity";
 import { shortPersonName } from "../utils/shortPersonName";
 import { personAvatarProps } from "../utils/personAvatarProps";
-import AppConfirmDialog from "../components/AppConfirmDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppListItemMenu from "../components/AppListItemMenu.vue";
 import { entityActionIcon, entityActionMenuIconClass } from "../config/entityActions";
@@ -147,14 +129,11 @@ const { userDetails } = useIdentity();
 const notifications = useNotifications();
 const { submit } = useEntitySubmit();
 const authStore = useAuthStore();
-const isAdmin = computed(() => authStore.user?.role === "admin" || authStore.user?.role === "manager");
 
 const showForm = ref(false);
 const showEditModal = ref(false);
 const selectedUser = ref<UserListItem | null>(null);
 const loadingItemId = ref<string | null>(null);
-const showDeleteConfirm = ref(false);
-const deletingUserId = ref<string | null>(null);
 
 const usersFilterDefs: FilterDefinition[] = [
   { key: "role", labelKey: "user.users.filters.role", type: "select", default: "" },
@@ -281,25 +260,6 @@ async function onToggleStatusClick(user: UserListItem) {
     loadingItemId.value = null;
   }
 }
-
-function onDeleteClick(user: UserListItem) {
-  deletingUserId.value = user.id;
-  showDeleteConfirm.value = true;
-}
-
-const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {
-  const id = deletingUserId.value;
-  if (!id) return;
-  const res = await apiFetch(`/api/v1/users/${id}`, {
-    method: "DELETE",
-  });
-  if (res.ok) {
-    showDeleteConfirm.value = false;
-    deletingUserId.value = null;
-    notifications.show(t("user.users.actions.deleteSuccess"), "success", undefined, { icon: "nav-users" });
-    window.dispatchEvent(new Event("entity-list-refresh"));
-  }
-});
 
 async function onSubmit(payload: Record<string, unknown>, done: (ok: boolean) => void) {
   await submit(

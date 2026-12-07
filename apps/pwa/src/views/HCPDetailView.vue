@@ -273,18 +273,12 @@
       </template>
     </ItemDetailLayout>
 
-    <AppConfirmDialog
+    <EntityDeleteDialog
       v-model="showDeleteConfirm"
       :text="t('user.hcp.actions.deleteConfirmText')"
-      :secondary-label="t('app.common.cancel')"
-      :secondary-color="null"
-      :primary-label="t('user.hcp.actions.delete')"
-      primary-color="error"
-      primary-variant="text"
+      :label="t('user.hcp.actions.delete')"
       :loading="deleteLoading"
-      max-width="360"
-      @secondary="showDeleteConfirm = false"
-      @primary="onDelete"
+      @confirm="onDelete"
     />
   </div>
 </template>
@@ -300,11 +294,11 @@ import { apiFetch } from "../composables/useApi";
 import { useEntityCacheStore } from "../stores/entityCache";
 import { useNotifications } from "../composables/useNotifications";
 import { useEntitySubmit } from "../composables/useEntitySubmit";
-import { useAsyncAction } from "../composables/useAsyncAction";
+import { useEntityDelete } from "../composables/useEntityDelete";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
 import { languageForCountry } from "../config/forms/localeFields";
-import AppConfirmDialog from "../components/AppConfirmDialog.vue";
+import EntityDeleteDialog from "../components/EntityDeleteDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppAvatar from "../components/AppAvatar.vue";
 import IdentityDetails from "../components/IdentityDetails.vue";
@@ -450,7 +444,6 @@ const loadFailed = ref(false);
 /** The error behind loadFailed (NEO-81) — lets the error state say offline vs. server problem. */
 const loadFailure = ref<unknown>(null);
 const showEditModal = ref(false);
-const showDeleteConfirm = ref(false);
 
 /**
  * Must stay a computed (stable reference until `hcp.value` itself changes),
@@ -542,23 +535,12 @@ async function onContactSubmit(
   );
 }
 
-const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {
-  const id = hcp.value?.id;
-  if (!id) return;
-  const res = await apiFetch(`/api/v1/practitioner/${id}`, {
-    method: "DELETE",
-  });
-  if (res.ok) {
-    showDeleteConfirm.value = false;
-    notifications.show(
-      t("user.hcp.actions.deleteSuccess"),
-      "success",
-      undefined,
-      { icon: "nav-hcp", context: hcp.value?.name },
-    );
-    window.dispatchEvent(new Event("entity-list-refresh"));
-    router.push({ name: "hcp" });
-  }
+const { showConfirm: showDeleteConfirm, loading: deleteLoading, run: onDelete } = useEntityDelete({
+  endpoint: () => (hcp.value?.id ? `/api/v1/practitioner/${hcp.value.id}` : undefined),
+  successMessage: () => t("user.hcp.actions.deleteSuccess"),
+  icon: "nav-hcp",
+  name: () => hcp.value?.name,
+  listRoute: "hcp",
 });
 
 async function loadHCP() {

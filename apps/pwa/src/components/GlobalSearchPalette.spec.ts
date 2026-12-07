@@ -75,6 +75,13 @@ afterEach(() => {
 });
 
 describe("GlobalSearchPalette (CORE-292)", () => {
+  it("@CORE-371 AC1 no keyboard focus ring on open, it appears only after Tab", async () => {
+    const w = mountPalette();
+    expect(w.get(".gs-root").classes()).not.toContain("gs-root--kbd");
+    await w.get('[role="dialog"]').trigger("keydown", { key: "Tab" });
+    expect(w.get(".gs-root").classes()).toContain("gs-root--kbd");
+  });
+
   it("is a modal dialog with a combobox wired to a listbox", () => {
     const w = mountPalette();
     const dialog = w.get('[role="dialog"]');

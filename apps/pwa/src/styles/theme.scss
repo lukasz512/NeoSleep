@@ -335,6 +335,8 @@ $pwa-avatar-patient-tints: (
  */
 :root {
   --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 58%, transparent);
+  /* CORE-358: the bottom nav sits over scrolling lists, so it needs a mostly opaque surface; at 58% row text showed through the labels. */
+  --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 94%, transparent);
   --glass-solid: rgb(var(--v-theme-surface));
   --glass-blur: blur(28px) saturate(190%) brightness(1.05);
   --glass-edge: rgb(255 255 255 / 0.95);
@@ -357,6 +359,7 @@ $pwa-avatar-patient-tints: (
 }
 [data-theme="dark"] {
   --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 76%, transparent);
+  --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
   --glass-edge: rgb(255 255 255 / 0.16);
   --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(255 255 255 / 0.04);
   --glass-sheen: radial-gradient(120% 90% at 18% -20%, rgb(255 255 255 / 0.1), transparent 55%);
@@ -371,16 +374,50 @@ body {
   color: var(--pwa-text);
 }
 
-/* Keyboard/screen reader: visible focus ring. Don't rely on outline alone for mouse users. */
+/*
+ * CORE-389: one focus ring, one token. WCAG 1.4.11 / 2.4.7: the ring is
+ * primary on white (3.98:1), 2px, and never relies on color alone in forced
+ * colors (the transparent `:focus` outline is repainted by the browser).
+ * Outset by default; elements that sit flush in a clipped or tight container
+ * use the inset variant so the ring is not cut off or doubled.
+ */
+:root {
+  --focus-ring-color: var(--pwa-primary, #128F83);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-inset: -2px;
+}
 :focus {
-  outline: 2px solid transparent;
+  outline: var(--focus-ring-width) solid transparent;
 }
 :focus-visible {
-  outline: 2px solid var(--pwa-primary, #128F83);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
-[data-theme="dark"] :focus-visible {
-  outline-color: var(--pwa-primary, #17b5a5);
+/* Inset ring: flush rows, table headers, scroll containers, nav pills, cards. */
+.v-list-item:focus-visible,
+.v-data-table th:focus-visible,
+.v-data-table tr:focus-visible,
+.v-table__wrapper:focus-visible,
+.entity-link:focus-visible,
+.work-card__open:focus-visible,
+.view-documents__row:focus-visible,
+.issue-counters__tile:focus-visible,
+.issue-counters__all:focus-visible,
+.next-step__qr:focus-visible {
+  outline-offset: var(--focus-ring-inset);
+}
+/* Vuetify's own focus overlay doubles the ring on list items. */
+.v-list-item:focus-visible > .v-list-item__overlay {
+  opacity: 0;
+}
+/* Filled chips: inset ring in the text color, so it contrasts with the fill and never sits on the page. */
+.work-label:focus-visible,
+.app-chip-tabs__chip:focus-visible,
+.view-resources__chip:focus-visible,
+.view-resources__layout-option:focus-visible {
+  outline-color: currentColor;
+  outline-offset: var(--focus-ring-inset);
 }
 /*
  * …except on the native <input>/<textarea> inside a Vuetify field: the field
@@ -680,15 +717,38 @@ body {
   width: 20px;
   height: 20px;
   display: block;
-}
-.pwa-action-icon--success {
-  color: rgb(var(--v-theme-success));
-}
-.pwa-action-icon--primary {
-  color: rgb(var(--v-theme-primary));
+  /* Monochrome (CORE-387): the icon is the item's text colour, light and dark. */
+  color: inherit;
 }
 .pwa-action-icon--error {
   color: rgb(var(--v-theme-error));
+}
+
+/* Shared context-menu panel (AppMenu.vue, CORE-380). The panel must read as raised
+   above the page: a surface tone lifted toward the text color, a visible border and
+   a real shadow. The icon-to-label gap is fixed here (our SVG icons are not
+   .v-icon, so Vuetify gives them none) so no menu can ship cramped. */
+.app-menu {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.16);
+  border-radius: var(--pwa-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.app-menu > .app-menu__list {
+  background: color-mix(in srgb, rgb(var(--v-theme-surface)) 90%, rgb(var(--v-theme-on-surface)));
+  padding-block: 6px;
+}
+.app-menu .v-list-item {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+.app-menu .v-list-item__prepend > svg,
+.app-menu .v-list-item__prepend > .v-icon {
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 16px;
+}
+.app-menu .v-list-item__prepend > .v-list-item__spacer {
+  width: 0;
 }
 
 /* Mobile/tablet: larger buttons for easy tap (min 44px) */

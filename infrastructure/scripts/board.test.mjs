@@ -7,6 +7,7 @@ import {
   REVIEW_LIMIT,
   backlogPicks,
   cardUrl,
+  closedDigest,
   configFiles,
   loadConfig,
   parseArgs,
@@ -209,6 +210,32 @@ test("waiting lists the group; --remind prints the reminder or nothing", async (
   assert.deepEqual(quiet, []);
 });
 
+test("@CORE-388 AC6 the digest lists what the agent closed in the last day, with evidence and a reopen link", async () => {
+  const closed = (key, days, extra = {}) =>
+    waited(key, days, { status: "done", labels: ["ready-to-close"], git_sha: "a".repeat(40), ...extra });
+  const items = [
+    closed("CORE-1", 0.5),
+    closed("CORE-2", 3),
+    closed("CORE-3", 0.2, { labels: [] }),
+    waited("CORE-4", 0.1, { status: "needs_review", labels: ["ready-to-close"] }),
+  ];
+  assert.deepEqual(closedDigest(items, NOW).map((i) => i.key), ["CORE-1"]);
+  assert.deepEqual(closedDigest(items, NOW, 7).map((i) => i.key), ["CORE-1", "CORE-2"]);
+
+  const lines = [];
+  const fake = fakeFetch({ items });
+  await run(["digest"], { config: CONFIG, fetchImpl: fake.impl, log: (l) => lines.push(l), now: NOW });
+  assert.match(fake.calls[0].url, /\/items\?status=done$/);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^CORE-1\t/);
+  assert.match(lines[0], /aaaaaaa/);
+  assert.match(lines[0], /reopen: https:\/\/pwa\.test\/platform\/board\?item=CORE-1$/);
+
+  const none = [];
+  await run(["digest"], { config: CONFIG, fetchImpl: fakeFetch({ items: [] }).impl, log: (l) => none.push(l), now: NOW });
+  assert.deepEqual(none, ["Nothing closed by the agent in the last day."]);
+});
+
 // Monday picks and the backlog review (CORE-234). NOW is a Tuesday.
 const MONDAY = NOW - 86_400_000;
 const backlog = (key, priority, extra = {}) => ({
@@ -307,4 +334,68 @@ test("review refuses to run without a form id or without answers", async () => {
   await assert.rejects(run(["review", "CORE-1=keep"], { config: CONFIG, fetchImpl: board.impl, log: () => {} }), /--form/);
   await assert.rejects(run(["review", "--form", "r1"], { config: CONFIG, fetchImpl: board.impl, log: () => {} }), /missing the answers/);
   assert.equal(board.calls.length, 0);
+});
+
+// CORE-388 AC4: `board close` runs the Definition-of-Done gate, then closes with evidence or comments the gaps.
+const SHA40 = "a".repeat(40);
+const CLOSABLE = {
+  key: "CORE-9",
+  status: "needs_review",
+  git_sha: SHA40,
+  git_state: "dev",
+  verify_state: "pass",
+  labels: [],
+  before_after: "Before x. After y.",
+  ac_map: [{ ac: "AC1", tests: [{ name: "t", file: "t.spec.ts", status: "pass" }] }],
+  links: [
+    { kind: "artifact", url: "https://claude.ai/artifact/x" },
+    { kind: "ci", url: "https://github.com/x/y/actions/runs/1", state: "pass" },
+  ],
+};
+const LOCAL = { newTest: true, redOnBase: true, testCommitFirst: true, testsGreen: true, reviewed: true, openAlerts: 0, openDecisions: 0, changedFiles: ["a.ts", "a.spec.ts"] };
+
+function closeFetch(item) {
+  const calls = [];
+  const impl = async (url, init) => {
+    calls.push({ method: init.method, url, body: init.body ? JSON.parse(init.body) : null });
+    const answer = init.method === "PATCH" ? { item: { ...item, status: "done" } } : init.method === "GET" ? { item } : {};
+    return { ok: true, status: 200, json: async () => answer };
+  };
+  return { calls, impl };
+}
+
+test("@CORE-388 AC4 close sends Done with the CI sha and the full checklist when the gate passes", async () => {
+  const board = closeFetch(CLOSABLE);
+  await run(["close", "CORE-9"], { config: CONFIG, fetchImpl: board.impl, log: () => {}, gateFacts: () => LOCAL });
+  const patch = board.calls.find((c) => c.method === "PATCH");
+  assert.equal(patch.body.status, "done");
+  assert.equal(patch.body.evidence.ci_sha, SHA40);
+  assert.deepEqual(Object.values(patch.body.evidence.checklist), Array(7).fill(true));
+});
+
+test("@CORE-388 AC4 close comments the gap list and leaves the ticket in Needs Review when items are missing", async () => {
+  const board = closeFetch(CLOSABLE);
+  const lines = [];
+  await run(["close", "CORE-9"], { config: CONFIG, fetchImpl: board.impl, log: (l) => lines.push(l), gateFacts: () => ({ ...LOCAL, reviewed: false, testsGreen: false }) });
+  assert.equal(board.calls.some((c) => c.method === "PATCH"), false);
+  const comment = board.calls.find((c) => c.method === "POST");
+  assert.match(comment.body.body, /reviewed/);
+  assert.match(comment.body.body, /tests_green/);
+  assert.match(lines.join("\n"), /not closed/);
+});
+
+test("@CORE-388 AC5 close marks ready-to-close when only the merge and verify are missing", async () => {
+  const board = closeFetch({ ...CLOSABLE, git_state: "pr", verify_state: null });
+  const lines = [];
+  await run(["close", "CORE-9"], { config: CONFIG, fetchImpl: board.impl, log: (l) => lines.push(l), gateFacts: () => LOCAL });
+  const patch = board.calls.find((c) => c.method === "PATCH");
+  assert.deepEqual(patch.body, { ready_to_close: true });
+  assert.match(lines.join("\n"), /ready-to-close/);
+});
+
+test("@CORE-388 AC4 close refuses a ticket with a hold label", async () => {
+  const board = closeFetch({ ...CLOSABLE, labels: ["hold"] });
+  await run(["close", "CORE-9"], { config: CONFIG, fetchImpl: board.impl, log: () => {}, gateFacts: () => LOCAL });
+  assert.equal(board.calls.some((c) => c.method === "PATCH"), false);
+  assert.match(board.calls.find((c) => c.method === "POST").body.body, /no_hold/);
 });

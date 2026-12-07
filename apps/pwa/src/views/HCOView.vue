@@ -70,26 +70,9 @@
           <VListItem v-if="canEditOrganizations" :title="t('user.hco.detail.edit')" @click="onEditAccount(item as HCOListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('edit')" :class="entityActionMenuIconClass('edit')" /></template>
           </VListItem>
-          <VListItem v-if="isAdmin" :title="t('user.hco.detail.delete')" @click="onDeleteClick(item as HCOListItem)">
-            <template #prepend><AppIcon :name="entityActionIcon('delete')" :class="entityActionMenuIconClass('delete')" /></template>
-          </VListItem>
         </AppListItemMenu>
       </template>
     </AppEntityList>
-
-    <AppConfirmDialog
-      v-model="showDeleteConfirm"
-      :text="t('user.hco.detail.deleteConfirmText')"
-      :secondary-label="t('app.common.cancel')"
-      :secondary-color="null"
-      :primary-label="t('user.hco.detail.delete')"
-      primary-color="error"
-      primary-variant="text"
-      :loading="deleteLoading"
-      max-width="360"
-      @secondary="showDeleteConfirm = false"
-      @primary="onDelete"
-    />
   </div>
 </template>
 
@@ -101,7 +84,6 @@ import AppEntityList from "../components/AppEntityList.vue";
 import AppAvatar from "../components/AppAvatar.vue";
 import EntityLink from "../components/EntityLink.vue";
 import { useIdentity } from "../composables/useIdentity";
-import AppConfirmDialog from "../components/AppConfirmDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppListItemMenu from "../components/AppListItemMenu.vue";
 import { entityActionIcon, entityActionMenuIconClass } from "../config/entityActions";
@@ -141,13 +123,11 @@ const { orgDetails } = useIdentity();
 const configStore = useConfigStore();
 const notifications = useNotifications();
 const { submit } = useEntitySubmit();
-const { canEditOrganizations, isAdmin } = usePermissions();
+const { canEditOrganizations } = usePermissions();
 const showAddModal = ref(false);
 const showEditModal = ref(false);
-const showDeleteConfirm = ref(false);
 const showEventForm = ref(false);
 const selectedHco = ref<HCOListItem | null>(null);
-const deletingHcoId = ref<string | null>(null);
 const eventFormInitial = ref<{ start_at: string; end_at: string; hcoIds?: string[] } | undefined>(undefined);
 
 const hcoFilterDefs: FilterDefinition[] = [
@@ -236,25 +216,6 @@ function onEditAccount(hco: HCOListItem) {
   selectedHco.value = hco;
   showEditModal.value = true;
 }
-
-function onDeleteClick(hco: HCOListItem) {
-  deletingHcoId.value = hco.id;
-  showDeleteConfirm.value = true;
-}
-
-const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {
-  const id = deletingHcoId.value;
-  if (!id) return;
-  const res = await apiFetch(`/api/v1/organization/${id}`, {
-    method: "DELETE",
-  });
-  if (res.ok) {
-    showDeleteConfirm.value = false;
-    deletingHcoId.value = null;
-    notifications.show(t("user.hco.detail.deleteSuccess"), "success", undefined, { icon: "nav-hco" });
-    window.dispatchEvent(new Event("entity-list-refresh"));
-  }
-});
 
 async function onEditSubmit(data: Record<string, unknown>, done: (ok: boolean) => void) {
   const id = selectedHco.value?.id;

@@ -3,15 +3,15 @@ import { mount } from "@vue/test-utils";
 import AuthOrbs from "./AuthOrbs.vue";
 
 describe("AuthOrbs", () => {
-  // Vue unwraps a top-level ref passed as an argument in the template, so the
-  // moon's function ref used to receive null and threw "e is null" on every
-  // render (production error on /patients, 2026-10-20).
-  it("mounts and unmounts without a render error from the orbit function ref", () => {
+  it("@CORE-376 AC1 renders the three overlapping orbs and mounts and unmounts without a render error", () => {
     const errors: unknown[] = [];
     const wrapper = mount(AuthOrbs, {
       global: { config: { errorHandler: (err: unknown) => void errors.push(err) } },
     });
-    expect(wrapper.find(".auth-orbs__anchor--small .auth-orbs__orbit").exists()).toBe(true);
+    expect(wrapper.findAll(".auth-orbs__anchor")).toHaveLength(3);
+    expect(wrapper.find(".auth-orbs__anchor--big").exists()).toBe(true);
+    expect(wrapper.find(".auth-orbs__anchor--medium").exists()).toBe(true);
+    expect(wrapper.find(".auth-orbs__anchor--small").exists()).toBe(true);
     wrapper.unmount();
     expect(errors).toEqual([]);
   });

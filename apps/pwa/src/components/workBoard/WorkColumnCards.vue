@@ -4,15 +4,17 @@
     <h3 class="work-cards__group" data-testid="work-review-waiting">
       {{ t("workBoard.review.waiting") }} <span class="work-cards__count">{{ review.waiting.length }}</span>
     </h3>
-    <WorkItemCard
-      v-for="item in review.waiting"
-      :key="item.id"
-      :item="item"
-      :draggable="draggable"
-      @open="(key) => emit('open', key)"
-      @move="(key, step) => emit('move', key, step)"
-      @label="(name) => emit('label', name)"
-    />
+    <TransitionGroup name="work-card" :css="!reduced">
+      <WorkItemCard
+        v-for="item in review.waiting"
+        :key="item.id"
+        :item="item"
+        :draggable="draggable"
+        @open="(key) => emit('open', key)"
+        @move="(key, step) => emit('move', key, step)"
+        @label="(name) => emit('label', name)"
+      />
+    </TransitionGroup>
     <template v-if="review.merged.length">
       <button
         type="button"
@@ -25,29 +27,33 @@
         {{ t("workBoard.review.merged") }} <span class="work-cards__count">{{ review.merged.length }}</span>
       </button>
       <template v-if="mergedOpen">
-        <WorkItemCard
-          v-for="item in review.merged"
-          :key="item.id"
-          :item="item"
-          :draggable="draggable"
-          @open="(key) => emit('open', key)"
-          @move="(key, step) => emit('move', key, step)"
-          @label="(name) => emit('label', name)"
-        />
+        <TransitionGroup name="work-card" :css="!reduced">
+          <WorkItemCard
+            v-for="item in review.merged"
+            :key="item.id"
+            :item="item"
+            :draggable="draggable"
+            @open="(key) => emit('open', key)"
+            @move="(key, step) => emit('move', key, step)"
+            @label="(name) => emit('label', name)"
+          />
+        </TransitionGroup>
       </template>
     </template>
   </template>
   <!-- Backlog: what was set aside as "later" is folded below the rest (CORE-234). -->
   <template v-else-if="status === 'backlog'">
-    <WorkItemCard
-      v-for="item in backlog.current"
-      :key="item.id"
-      :item="item"
-      :draggable="draggable"
-      @open="(key) => emit('open', key)"
-      @move="(key, step) => emit('move', key, step)"
-      @label="(name) => emit('label', name)"
-    />
+    <TransitionGroup name="work-card" :css="!reduced">
+      <WorkItemCard
+        v-for="item in backlog.current"
+        :key="item.id"
+        :item="item"
+        :draggable="draggable"
+        @open="(key) => emit('open', key)"
+        @move="(key, step) => emit('move', key, step)"
+        @label="(name) => emit('label', name)"
+      />
+    </TransitionGroup>
     <template v-if="backlog.later.length">
       <button
         type="button"
@@ -60,28 +66,32 @@
         {{ t("workBoard.backlog.later") }} <span class="work-cards__count">{{ backlog.later.length }}</span>
       </button>
       <template v-if="laterOpen">
-        <WorkItemCard
-          v-for="item in backlog.later"
-          :key="item.id"
-          :item="item"
-          :draggable="draggable"
-          @open="(key) => emit('open', key)"
-          @move="(key, step) => emit('move', key, step)"
-          @label="(name) => emit('label', name)"
-        />
+        <TransitionGroup name="work-card" :css="!reduced">
+          <WorkItemCard
+            v-for="item in backlog.later"
+            :key="item.id"
+            :item="item"
+            :draggable="draggable"
+            @open="(key) => emit('open', key)"
+            @move="(key, step) => emit('move', key, step)"
+            @label="(name) => emit('label', name)"
+          />
+        </TransitionGroup>
       </template>
     </template>
   </template>
   <template v-else>
-    <WorkItemCard
-      v-for="item in items"
-      :key="item.id"
-      :item="item"
-      :draggable="draggable"
-      @open="(key) => emit('open', key)"
-      @move="(key, step) => emit('move', key, step)"
-      @label="(name) => emit('label', name)"
-    />
+    <TransitionGroup name="work-card" :css="!reduced">
+      <WorkItemCard
+        v-for="item in items"
+        :key="item.id"
+        :item="item"
+        :draggable="draggable"
+        @open="(key) => emit('open', key)"
+        @move="(key, step) => emit('move', key, step)"
+        @label="(name) => emit('label', name)"
+      />
+    </TransitionGroup>
     <button v-if="remaining > 0" type="button" class="work-cards__more" data-testid="work-board-more" @click="emit('more', status)">
       {{ t("workBoard.showMore", { count: remaining }) }}
     </button>
@@ -89,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref, TransitionGroup } from "vue";
 import { useI18n } from "vue-i18n";
 import WorkItemCard from "./WorkItemCard.vue";
 import { backlogGroups, reviewGroups } from "../../composables/useWorkBoard";
@@ -109,6 +119,15 @@ const props = withDefaults(defineProps<{ status: WorkStatus; items: readonly Wor
 const emit = defineEmits<{ open: [key: string]; move: [key: string, step: -1 | 1]; label: [name: string]; more: [status: WorkStatus] }>();
 const { t } = useI18n();
 
+/** CORE-405: with prefers-reduced-motion a move or refresh just swaps the cards, no transition. */
+const query = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
+const reduced = ref(query?.matches ?? false);
+const onMotionChange = (event: MediaQueryListEvent) => {
+  reduced.value = event.matches;
+};
+query?.addEventListener?.("change", onMotionChange);
+onBeforeUnmount(() => query?.removeEventListener?.("change", onMotionChange));
+
 const review = computed(() => reviewGroups(props.items));
 const mergedOpen = ref(false);
 
@@ -117,6 +136,34 @@ const laterOpen = ref(false);
 </script>
 
 <style scoped>
+.work-card-enter-active,
+.work-card-move {
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms ease;
+}
+
+.work-card-leave-active {
+  transition: opacity 120ms ease;
+}
+
+.work-card-enter-from {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+}
+
+.work-card-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-card-enter-active,
+  .work-card-leave-active,
+  .work-card-move {
+    transition: none;
+  }
+}
+
 .work-cards__group {
   display: flex;
   align-items: center;
