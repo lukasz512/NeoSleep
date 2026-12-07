@@ -101,8 +101,9 @@ for (const [name, size] of [["laptop", LAPTOP], ["phone", PHONE]] as const) {
     expect(date && time && Math.abs(date.y - time.y) < 2 && date.x < time.x, "side by side").toBeTruthy();
     await start.getByTestId("date-field-open-times").click();
     await expect(page.getByTestId("date-field-times")).toBeVisible();
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    expect(await paintsOnTop(page, "date-field-times")).toBe(true);
+    // WebKit can report no running animation before the list has slid in (flake hunt, CORE-382),
+    // so poll like the calendar test: a list stuck behind the dialog still fails after the timeout.
+    await expect.poll(() => paintsOnTop(page, "date-field-times")).toBe(true);
     await page.getByTestId("date-field-times").locator('[data-time="09:30"]').click();
     await expect(start.getByTestId("date-field-time").locator("input")).toHaveValue("09:30");
   });
