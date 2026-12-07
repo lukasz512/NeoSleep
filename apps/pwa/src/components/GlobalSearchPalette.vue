@@ -382,7 +382,6 @@ function onDragEnd(e: PointerEvent): void {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
-  overflow: hidden;
   transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -394,11 +393,13 @@ function onDragEnd(e: PointerEvent): void {
   max-height: none;
   transform: none;
   height: 92dvh;
+  overflow: hidden;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
 }
-/* One slow, faint rainbow turn around the desktop panel once it has arrived (CORE-351). */
+/* On arrival a bright comet draws the border from 12 o'clock once around; a soft glow
+   trails it, spills outside the panel, and both fade out (CORE-371). */
 @property --gs-a {
   syntax: "<angle>";
   inherits: false;
@@ -408,50 +409,56 @@ function onDragEnd(e: PointerEvent): void {
 .gs-root:not(.gs-root--phone) .gs-panel::after {
   content: "";
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #36c9ff);
-  animation: gs-turn 2800ms 520ms cubic-bezier(0.37, 0, 0.63, 1) both;
+  background: conic-gradient(
+    from 0deg,
+    transparent calc(var(--gs-a) - 200deg),
+    #36c9ff calc(var(--gs-a) - 110deg),
+    #6a7dff calc(var(--gs-a) - 50deg),
+    #b66cff var(--gs-a),
+    transparent calc(var(--gs-a) + 0.5deg)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  animation: 1500ms cubic-bezier(0.45, 0.05, 0.3, 1) 180ms both;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::before {
+  inset: 0;
+  border-radius: inherit;
   padding: 2px;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
-  animation-name: gs-turn, gs-lit1;
+  animation-name: gs-turn, gs-lit-ring;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
-  filter: blur(28px);
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
-  padding: 24px;
-  animation-name: gs-turn, gs-lit2;
+  inset: -24px;
+  border-radius: 46px;
+  padding: 26px;
+  filter: blur(20px);
+  animation-name: gs-turn, gs-lit-glow;
+  animation-delay: 300ms;
+  animation-duration: 1700ms;
 }
 @keyframes gs-turn {
   from {
     --gs-a: 0deg;
   }
   to {
-    --gs-a: 360deg;
+    --gs-a: 560deg;
   }
 }
-@keyframes gs-lit1 {
+@keyframes gs-lit-ring {
   0% { opacity: 0; }
-  25% { opacity: 0.7; }
-  70% { opacity: 0.5; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
   100% { opacity: 0; }
 }
-@keyframes gs-lit2 {
+@keyframes gs-lit-glow {
   0% { opacity: 0; }
-  25% { opacity: 0.35; }
-  70% { opacity: 0.25; }
+  15% { opacity: 0.75; }
+  75% { opacity: 0.6; }
   100% { opacity: 0; }
 }
 .gs-grabber {
@@ -674,23 +681,30 @@ function onDragEnd(e: PointerEvent): void {
   line-height: 1.5;
 }
 
+/* No visible change on the root itself; the duration only tells Vue how long to keep it mounted. */
 .gs-enter-active,
 .gs-leave-active {
-  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 320ms;
 }
-.gs-enter-active .gs-panel,
-.gs-leave-active .gs-panel {
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+/* The blur and the dim ease in on the same curve and clock as the panel, so the
+   backdrop and the palette arrive as one motion (CORE-371). */
+.gs-scrim {
+  transition:
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.gs-enter-from,
-.gs-leave-to {
-  opacity: 0;
+.gs-enter-from .gs-scrim,
+.gs-leave-to .gs-scrim {
+  background-color: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  -webkit-backdrop-filter: blur(0);
 }
 .gs-enter-active .gs-panel,
 .gs-leave-active .gs-panel {
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-enter-from .gs-panel,
 .gs-leave-to .gs-panel {
@@ -702,8 +716,7 @@ function onDragEnd(e: PointerEvent): void {
   transform: translateY(100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .gs-enter-active,
-  .gs-leave-active,
+  .gs-scrim,
   .gs-enter-active .gs-panel,
   .gs-leave-active .gs-panel {
     transition: opacity 80ms linear;

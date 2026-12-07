@@ -29,6 +29,7 @@ import { askNeoSleepAi } from "../composables/useAiChat";
 import { SEARCH_DEBOUNCE_MS } from "../composables/useGlobalSearch";
 import { useAuthStore } from "../stores/auth";
 import GlobalSearchPalette from "./GlobalSearchPalette.vue";
+import paletteSource from "./GlobalSearchPalette.vue?raw";
 
 const groups = {
   patients: [{ id: "p1", label: "Ana Lopez", sublabel: "MX", region: "MX" }],
@@ -80,6 +81,16 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect(w.get(".gs-root").classes()).not.toContain("gs-root--kbd");
     await w.get('[role="dialog"]').trigger("keydown", { key: "Tab" });
     expect(w.get(".gs-root").classes()).toContain("gs-root--kbd");
+  });
+
+  // jsdom cannot paint, so the glow contract is asserted on the stylesheet; the real frames are in the Artifact.
+  it("@CORE-371 AC2 the desktop panel does not clip its glow and the blur arrives with the panel", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    const panelRule = css.match(/\n\.gs-panel \{[^}]*\}/)?.[0] ?? "";
+    expect(panelRule).not.toMatch(/overflow:\s*hidden/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel \{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/@property --gs-a/);
+    expect(css).toMatch(/\.gs-scrim \{[^}]*transition:[^;]*backdrop-filter/);
   });
 
   it("is a modal dialog with a combobox wired to a listbox", () => {
