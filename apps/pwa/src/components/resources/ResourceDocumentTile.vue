@@ -71,7 +71,7 @@
     <span class="video-card__body">
       <span class="video-card__title-row">
         <span class="video-card__title">{{ title }}</span>
-        <VMenu location="bottom end">
+        <AppMenu density="compact">
           <template #activator="{ props: menuProps }">
             <button
               v-bind="menuProps"
@@ -87,56 +87,54 @@
               <AppIcon name="dots-vertical" />
             </button>
           </template>
-          <VList density="compact" class="video-card__menu-list">
+          <VListItem
+            v-if="isOpened"
+            data-testid="document-mark-not-opened"
+            :title="t('user.resources.documents.menu.markNotOpened')"
+            @click="markNotOpened(item.id)"
+          >
+            <template #prepend><AppIcon name="eye" /></template>
+          </VListItem>
+          <VListItem
+            v-else
+            data-testid="document-mark-opened"
+            :title="t('user.resources.documents.menu.markOpened')"
+            @click="markOpened(item.id)"
+          >
+            <template #prepend><AppIcon name="check-circle" /></template>
+          </VListItem>
+          <template v-if="canManage">
             <VListItem
-              v-if="isOpened"
-              data-testid="document-mark-not-opened"
-              :title="t('user.resources.documents.menu.markNotOpened')"
-              @click="markNotOpened(item.id)"
+              data-testid="document-replace"
+              :title="t('user.resources.documents.menu.replace')"
+              @click="fileInput?.click()"
             >
-              <template #prepend><AppIcon name="eye" /></template>
+              <template #prepend><AppIcon name="upload" /></template>
             </VListItem>
             <VListItem
-              v-else
-              data-testid="document-mark-opened"
-              :title="t('user.resources.documents.menu.markOpened')"
-              @click="markOpened(item.id)"
+              data-testid="document-history"
+              :title="t('user.resources.documents.menu.history')"
+              @click="historyOpen = true"
             >
-              <template #prepend><AppIcon name="check-circle" /></template>
+              <template #prepend><AppIcon name="clock" /></template>
             </VListItem>
-            <template v-if="canManage">
-              <VListItem
-                data-testid="document-replace"
-                :title="t('user.resources.documents.menu.replace')"
-                @click="fileInput?.click()"
-              >
-                <template #prepend><AppIcon name="upload" /></template>
-              </VListItem>
-              <VListItem
-                data-testid="document-history"
-                :title="t('user.resources.documents.menu.history')"
-                @click="historyOpen = true"
-              >
-                <template #prepend><AppIcon name="clock" /></template>
-              </VListItem>
-              <VListItem
-                data-testid="document-rename"
-                :title="t('user.resources.documents.menu.rename')"
-                @click="startRename"
-              >
-                <template #prepend><AppIcon name="pencil" /></template>
-              </VListItem>
-              <VListItem
-                data-testid="document-delete"
-                :title="t('user.resources.documents.menu.delete')"
-                base-color="error"
-                @click="deleteOpen = true"
-              >
-                <template #prepend><AppIcon name="trash" /></template>
-              </VListItem>
-            </template>
-          </VList>
-        </VMenu>
+            <VListItem
+              data-testid="document-rename"
+              :title="t('user.resources.documents.menu.rename')"
+              @click="startRename"
+            >
+              <template #prepend><AppIcon name="pencil" /></template>
+            </VListItem>
+            <VListItem
+              data-testid="document-delete"
+              :title="t('user.resources.documents.menu.delete')"
+              base-color="error"
+              @click="deleteOpen = true"
+            >
+              <template #prepend><AppIcon name="trash" /></template>
+            </VListItem>
+          </template>
+        </AppMenu>
       </span>
       <span
         v-if="openedLine"
@@ -221,6 +219,7 @@ import AppButton from "../AppButton.vue";
 import AppConfirmDialog from "../AppConfirmDialog.vue";
 import AppFormDialog from "../AppFormDialog.vue";
 import AppIcon from "../AppIcon.vue";
+import AppMenu from "../AppMenu.vue";
 import LibraryHistoryDialog from "./LibraryHistoryDialog.vue";
 import { useAuthStore } from "../../stores/auth";
 import { useLibrary } from "../../composables/useLibrary";
