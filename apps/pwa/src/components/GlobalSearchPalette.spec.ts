@@ -29,6 +29,7 @@ import { askNeoSleepAi } from "../composables/useAiChat";
 import { SEARCH_DEBOUNCE_MS } from "../composables/useGlobalSearch";
 import { useAuthStore } from "../stores/auth";
 import GlobalSearchPalette from "./GlobalSearchPalette.vue";
+import paletteSource from "./GlobalSearchPalette.vue?raw";
 
 const groups = {
   patients: [{ id: "p1", label: "Ana Lopez", sublabel: "MX", region: "MX" }],
@@ -80,6 +81,23 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect(w.get(".gs-root").classes()).not.toContain("gs-root--kbd");
     await w.get('[role="dialog"]').trigger("keydown", { key: "Tab" });
     expect(w.get(".gs-root").classes()).toContain("gs-root--kbd");
+  });
+
+  // jsdom cannot paint, so the glow contract is asserted on the stylesheet; the real frames are in the Artifact.
+  it("@CORE-390 AC2 the overlay blur transitions with the panel and the phone sheet still clips", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    const panelRule = css.match(/\n\.gs-panel \{[^}]*\}/)?.[0] ?? "";
+    expect(panelRule).not.toMatch(/overflow:\s*hidden/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel \{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/@property --gs-a/);
+    expect(css).toMatch(/\.gs-scrim \{[^}]*transition:[^;]*backdrop-filter/);
+  });
+
+  it("@CORE-390 AC3 the glow mask never mixes % and px stops, so it cannot haze the whole panel", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    const edgeMasks = css.match(/linear-gradient\(to (?:top|bottom|left|right),[^)]*\)[^)]*\)[^)]*\)[^)]*\)/g) ?? [];
+    expect(edgeMasks.length).toBeGreaterThanOrEqual(4);
+    for (const m of edgeMasks) expect(m).not.toMatch(/%/);
   });
 
   it("is a modal dialog with a combobox wired to a listbox", () => {
