@@ -11,7 +11,13 @@
   >
     <div v-if="shown" class="video-sheet" data-testid="resource-video-sheet">
       <div class="video-sheet__stage" :data-state="state">
-        <img v-if="shown.posterUrl" class="video-sheet__backdrop" :src="shown.posterUrl" alt="" aria-hidden="true" />
+        <img
+          v-if="shown.posterUrl"
+          class="video-sheet__backdrop"
+          :src="shown.posterUrl"
+          alt=""
+          aria-hidden="true"
+        />
         <video
           :key="src"
           ref="player"
@@ -33,28 +39,69 @@
         />
 
         <!-- D1 (NEO-209): a half-watched video opens paused and asks, instead of jumping on its own. -->
-        <div v-if="resumeFrom !== null && state !== 'loading' && state !== 'error'" class="video-sheet__resume" data-testid="resume-prompt">
-          <AppButton variant="flat" color="primary" @click="startAt(resumeFrom)">
-            {{ t("user.resources.resume.continue", { time: formatDuration(resumeFrom) }) }}
+        <div
+          v-if="resumeFrom !== null && state !== 'loading' && state !== 'error'"
+          class="video-sheet__resume"
+          data-testid="resume-prompt"
+        >
+          <AppButton
+            variant="flat"
+            color="primary"
+            @click="startAt(resumeFrom)"
+          >
+            {{
+              t("user.resources.resume.continue", {
+                time: formatDuration(resumeFrom),
+              })
+            }}
           </AppButton>
-          <AppButton variant="tonal" class="video-sheet__resume-restart" @click="startAt(0)">
+          <AppButton
+            variant="tonal"
+            class="video-sheet__resume-restart"
+            @click="startAt(0)"
+          >
             {{ t("user.resources.resume.restart") }}
           </AppButton>
         </div>
 
         <Transition name="video-sheet-fade">
-          <div v-if="state === 'loading'" class="video-sheet__overlay" data-testid="resource-video-loading" aria-live="polite">
-            <div class="video-sheet__bars" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-            <VProgressLinear indeterminate color="primary" rounded class="video-sheet__progress" />
+          <div
+            v-if="state === 'loading'"
+            class="video-sheet__overlay"
+            data-testid="resource-video-loading"
+            aria-live="polite"
+          >
+            <div class="video-sheet__bars" aria-hidden="true">
+              <i /><i /><i /><i /><i />
+            </div>
+            <VProgressLinear
+              indeterminate
+              color="primary"
+              rounded
+              class="video-sheet__progress"
+            />
             <strong>{{ t("user.resources.video.preparing") }}</strong>
-            <small>{{ slow ? t("user.resources.video.slow") : t("user.resources.video.largeFile") }}</small>
-            <small class="video-sheet__elapsed">{{ t("user.resources.video.elapsed", { s: elapsed }) }}</small>
+            <small>{{
+              slow
+                ? t("user.resources.video.slow")
+                : t("user.resources.video.largeFile")
+            }}</small>
+            <small class="video-sheet__elapsed">{{
+              t("user.resources.video.elapsed", { s: elapsed })
+            }}</small>
           </div>
-          <div v-else-if="state === 'error'" class="video-sheet__overlay" data-testid="resource-video-error" role="alert">
+          <div
+            v-else-if="state === 'error'"
+            class="video-sheet__overlay"
+            data-testid="resource-video-error"
+            role="alert"
+          >
             <AppIcon name="alert-circle" class="video-sheet__error-icon" />
             <strong>{{ t("user.resources.video.error") }}</strong>
             <small>{{ t("user.resources.video.errorHint") }}</small>
-            <AppButton variant="flat" color="primary" @click="retry">{{ t("user.resources.video.retry") }}</AppButton>
+            <AppButton variant="flat" color="primary" @click="retry">{{
+              t("user.resources.video.retry")
+            }}</AppButton>
           </div>
         </Transition>
 
@@ -75,10 +122,22 @@
         <div class="video-sheet__text">
           <h2 class="video-sheet__title">{{ shown.title }}</h2>
           <span class="video-sheet__meta">
-            {{ [shown.description, shown.durationSec ? formatDuration(shown.durationSec) : ""].filter(Boolean).join(" · ") }}
+            {{
+              [
+                shown.description,
+                shown.durationSec ? formatDuration(shown.durationSec) : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            }}
           </span>
         </div>
-        <div v-if="shown.languages.length > 1" class="video-sheet__langs" role="group" :aria-label="t('user.resources.video.language')">
+        <div
+          v-if="shown.languages.length > 1"
+          class="video-sheet__langs"
+          role="group"
+          :aria-label="t('user.resources.video.language')"
+        >
           <button
             v-for="lang in shown.languages"
             :key="lang.code"
@@ -92,7 +151,11 @@
             {{ lang.code.toUpperCase() }}
           </button>
         </div>
-        <span v-else-if="shown.languages[0]" class="video-sheet__lang video-sheet__lang--static" :title="languageName(shown.languages[0].code, locale)">
+        <span
+          v-else-if="shown.languages[0]"
+          class="video-sheet__lang video-sheet__lang--static"
+          :title="languageName(shown.languages[0].code, locale)"
+        >
           <PartnerLanguageFlag :code="shown.languages[0].code" />
           {{ shown.languages[0].code.toUpperCase() }}
         </span>
@@ -113,7 +176,10 @@ import AppIcon from "../AppIcon.vue";
 import PartnerLanguageFlag from "./PartnerLanguageFlag.vue";
 import { formatDuration, languageName } from "./videoFormat";
 import type { PartnerResourceItem } from "../../composables/usePartnerResources";
-import { useResourceProgress, resumeAt } from "../../composables/useResourceProgress";
+import {
+  useResourceProgress,
+  resumeAt,
+} from "../../composables/useResourceProgress";
 
 /**
  * The one place a webinar plays (NEO-151, option 2). Webinars are hundreds of
@@ -164,7 +230,8 @@ function onStart(): void {
 function onReady(): void {
   stopTimer();
   // Hide the overlay as soon as a frame can show — if autoplay was blocked, the player's own controls take over.
-  if (state.value === "loading" || state.value === "buffering") state.value = "playing";
+  if (state.value === "loading" || state.value === "buffering")
+    state.value = "playing";
 }
 
 function switchTo(url: string): void {
@@ -200,7 +267,12 @@ function save(ended: boolean, video = props.video): void {
   if (!video || !duration || resumeFrom.value !== null) return;
   if (player.value) lastPositionSec = player.value.currentTime;
   lastSavedAt = Date.now();
-  void reportPosition(video.id, Math.round(lastPositionSec), Math.round(duration), ended);
+  void reportPosition(
+    video.id,
+    Math.round(lastPositionSec),
+    Math.round(duration),
+    ended,
+  );
 }
 
 function onTimeUpdate(): void {
@@ -230,12 +302,17 @@ watch(
     }
     shown.value = video;
     state.value = "loading";
-    src.value = video ? (video.languages.find((l) => l.mediaUrl === video.mediaUrl)?.mediaUrl ?? video.mediaUrl) : "";
-    resumeFrom.value = video ? resumeAt(progress[video.id], video.durationSec ?? null) : null;
+    src.value = video
+      ? (video.languages.find((l) => l.mediaUrl === video.mediaUrl)?.mediaUrl ??
+        video.mediaUrl)
+      : "";
+    resumeFrom.value = video
+      ? resumeAt(progress[video.id], video.durationSec ?? null)
+      : null;
     lastSavedAt = Date.now();
     lastPositionSec = 0;
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 function onAfterLeave(): void {
@@ -339,10 +416,18 @@ onBeforeUnmount(() => {
   background: rgb(var(--v-theme-primary));
   animation: video-sheet-bar 1s ease-in-out infinite;
 }
-.video-sheet__bars i:nth-child(2) { animation-delay: 0.15s; }
-.video-sheet__bars i:nth-child(3) { animation-delay: 0.3s; }
-.video-sheet__bars i:nth-child(4) { animation-delay: 0.45s; }
-.video-sheet__bars i:nth-child(5) { animation-delay: 0.6s; }
+.video-sheet__bars i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.video-sheet__bars i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.video-sheet__bars i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+.video-sheet__bars i:nth-child(5) {
+  animation-delay: 0.6s;
+}
 @keyframes video-sheet-bar {
   0%,
   100% {

@@ -64,7 +64,7 @@
           <VListItem :title="t('user.users.actions.edit')" @click="onEditUser(item as UserListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('edit')" :class="entityActionMenuIconClass('edit')" /></template>
           </VListItem>
-          <VListItem v-if="isAdmin" :title="t('user.users.actions.delete')" @click="onDeleteClick(item as UserListItem)">
+          <VListItem v-if="isAdmin" :title="t('user.users.actions.delete')" base-color="error" @click="onDeleteClick(item as UserListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('delete')" :class="entityActionMenuIconClass('delete')" /></template>
           </VListItem>
         </AppListItemMenu>

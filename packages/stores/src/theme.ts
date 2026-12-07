@@ -129,6 +129,7 @@ export const useThemeStore = defineStore("theme", () => {
   // `mode`, which flips inside the same transition callback.
   const hasDocument = typeof document !== "undefined";
   let isFirstApply = true;
+  const TRANSITION_FLAG_MAX_MS = 2000;
   let transitionToken = 0;
 
   function apply(m: ThemeMode): void {
@@ -162,9 +163,13 @@ export const useThemeStore = defineStore("theme", () => {
       apply(m);
       await nextTick(); // let Vue re-render before the "new" snapshot
     });
-    void transition.finished.finally(() => {
+    const clear = () => {
       if (token === transitionToken) root.removeAttribute("data-theme-transition");
-    });
+    };
+    void transition.finished.finally(clear);
+    // Safety net: a loaded WebKit can leave `finished` pending long after the
+    // 420ms crossfade; the flag must never outlive the transition for good.
+    setTimeout(clear, TRANSITION_FLAG_MAX_MS);
   }, {
     immediate: true,
     flush: "sync", // start at once — no flash, no waiting on the next tick

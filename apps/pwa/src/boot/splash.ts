@@ -93,14 +93,16 @@ const css = `
   border: 1px solid rgb(255 255 255 / 0.7);
   border-radius: 50%;
 }
-/* Asymmetric composition (NEO-103) — same geometry as AuthOrbs.vue, keep the two in sync.
-   No small orb: its spot on the big orb's ring is computed in JS, so AuthOrbs
-   pops it in after the takeover. */
-.boot-splash__orb--big { --bs-size: 80vmax; left: 80%; top: 90%; --bs-drift-y: 22px; }
+/* Composition (CORE-376) — same geometry as AuthOrbs.vue, keep the two in sync.
+   No small orb: AuthOrbs pops it in after the takeover. */
+.boot-splash__orb--big { --bs-size: 78vmax; left: 76%; top: 96%; --bs-drift-y: 22px; }
 .boot-splash__orb--medium {
-  --bs-size: 33.6vmax; left: 20%; top: 18%; --bs-drift-y: 16px;
+  --bs-size: 34vmax; left: 46%; top: 50%; --bs-drift-y: 16px;
   background: color-mix(in srgb, var(--bs-primary) 55%, white 45%);
   animation-duration: 610ms, 1.3s; animation-delay: 89ms, -0.45s;
+}
+@media (orientation: portrait) {
+  .boot-splash__orb--medium { --bs-size: 44vmax; left: 34%; top: 60%; }
 }
 @keyframes boot-splash-pop {
   from { transform: scale(0); }

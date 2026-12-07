@@ -4,7 +4,7 @@ import { onMounted, onUnmounted, ref, type Ref } from "vue";
 export type SearchHintState = "idle" | "intro" | "breath";
 
 /** The shell entrance (AppShell ENTER_TOTAL_DURATION = 1150 ms + two paint frames) must be over first. */
-export const HINT_START_DELAY_MS = 1300;
+export const HINT_START_DELAY_MS = 2000;
 export const INTRO_DURATION_MS = 3200;
 export const BREATH_DURATION_MS = 3200;
 export const IDLE_BEFORE_BREATH_MS = 30_000;

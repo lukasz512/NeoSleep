@@ -29,6 +29,10 @@
 - [ ] AC11: Admin or manager deletes a card from its menu after a confirm → it disappears for everyone, also after a reload; the files stay in storage and the action is audited.
 - [ ] AC12: A rep, kam, msl or doctor sees no plus and no manage items, and the API answers 403 to create, rename and delete.
 - [ ] AC13: An empty or over-long name, or a non-PDF, is refused with a clear message and nothing is created.
+- [ ] AC14: The X on the add-file dialog closes it, with or without a file picked (after a discard confirm when something is picked).
+- [ ] AC15: Clicking the dark overlay with a file or name filled in does not close the add-file dialog and keeps what was picked.
+- [ ] AC16: Every item in the card's 3-dots menu has an icon and Delete is shown in red.
+- [ ] AC17: The add plus in the Resources header is the same primary green as the plus on Patients, not black.
 
 ### Open Questions
 - none (the four decisions are in memory project_file_library_module.md)

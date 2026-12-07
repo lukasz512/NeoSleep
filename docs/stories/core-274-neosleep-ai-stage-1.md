@@ -6,7 +6,7 @@
 ### As an admin (CEO), I want to ask the platform questions in plain language and get short, accurate answers so that I can educate doctors, reps, users and patients without digging through docs.
 
 ### Stakeholder Notes
-- User: Admin only in stage 1. Today answers come from asking Łukasz or reading the user guide.
+- User: every signed-in role, from the global search only.
 - Client: Fewer support questions; reusable per tenant later.
 - Patient: No downstream effect in stage 1 (no patient data reaches the model; knowledge is docs only).
 - NeoCRM/Platform: Provider-independent AI layer (provider, knowledge, tools) reused by doctor/patient/voice channels.
@@ -16,7 +16,7 @@
 - n/a — internal tooling.
 
 ### Acceptance Criteria
-- [ ] POST /api/v1/ai/chat returns 403 for any non-admin role and 401 without a token (real DB test).
+- [ ] POST /api/v1/ai/chat answers any signed-in role and returns 401 without a token (real DB test). Opened to all roles on 2026-12-05; it lives only in the global search, not the sidebar.
 - [ ] ANTHROPIC_API_KEY is read only in apps/api; never in a frontend bundle.
 - [ ] Every call writes an audit_log row (user, question length, model, token counts, outcome); the question text is not stored.
 - [ ] Per-user rate limit and a max question length (rejected with 400/429).

@@ -86,11 +86,10 @@ describe("POST /api/v1/ai/chat", () => {
     await request(app).post("/api/v1/ai/chat").send({ question: "hi" }).expect(401);
   });
 
-  it.each([["doctor"], ["rep"]] as const)("rejects the %s role (403) and never calls the provider", async (role) => {
-    const fetchMock = stubAnthropic("should not be used");
+  it.each([["doctor"], ["rep"]] as const)("@NEO-291 AC3 answers the %s role (every signed-in role may ask)", async (role) => {
+    stubAnthropic("ok");
     const who = role === "doctor" ? doctor : rep;
-    await request(app).post("/api/v1/ai/chat").set("Authorization", who.auth).send({ question: "hi" }).expect(403);
-    expect(fetchMock).not.toHaveBeenCalled();
+    await request(app).post("/api/v1/ai/chat").set("Authorization", who.auth).send({ question: "hi" }).expect(200);
   });
 
   it("rejects an empty or over-long question (400)", async () => {

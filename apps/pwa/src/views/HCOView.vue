@@ -70,7 +70,7 @@
           <VListItem v-if="canEditOrganizations" :title="t('user.hco.detail.edit')" @click="onEditAccount(item as HCOListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('edit')" :class="entityActionMenuIconClass('edit')" /></template>
           </VListItem>
-          <VListItem v-if="isAdmin" :title="t('user.hco.detail.delete')" @click="onDeleteClick(item as HCOListItem)">
+          <VListItem v-if="isAdmin" :title="t('user.hco.detail.delete')" base-color="error" @click="onDeleteClick(item as HCOListItem)">
             <template #prepend><AppIcon :name="entityActionIcon('delete')" :class="entityActionMenuIconClass('delete')" /></template>
           </VListItem>
         </AppListItemMenu>

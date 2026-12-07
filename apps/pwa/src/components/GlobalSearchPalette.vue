@@ -33,6 +33,8 @@ const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(naviga
 const aiMode = ref(false);
 const active = ref(-1);
 const isPhone = ref(false);
+// Keyboard focus ring only once someone tabs (WCAG 2.4.7): opening the palette focuses the input without a ring.
+const keyboardNav = ref(false);
 const inputEl = ref<HTMLInputElement | null>(null);
 const aiEl = ref<HTMLTextAreaElement | null>(null);
 const dialogEl = ref<HTMLElement | null>(null);
@@ -128,6 +130,7 @@ watch(
   () => props.open,
   async (open) => {
     if (open) {
+      keyboardNav.value = false;
       isPhone.value = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
       await nextTick();
       inputEl.value?.focus();
@@ -202,6 +205,7 @@ function onDialogKeydown(e: KeyboardEvent): void {
     return;
   }
   if (e.key !== "Tab" || !dialogEl.value) return;
+  keyboardNav.value = true;
   const items = Array.from(dialogEl.value.querySelectorAll<HTMLElement>("button, input, textarea, [tabindex]:not([tabindex='-1'])")).filter(
     (el) => !el.hasAttribute("disabled"),
   );
@@ -244,7 +248,7 @@ function onDragEnd(e: PointerEvent): void {
 <template>
   <Teleport to="body">
     <Transition name="gs">
-      <div v-if="open" class="gs-root" :class="{ 'gs-root--phone': isPhone }">
+      <div v-if="open" class="gs-root" :class="{ 'gs-root--phone': isPhone, 'gs-root--kbd': keyboardNav }">
         <div class="gs-scrim" data-testid="gs-scrim" @click="close" />
         <div
           ref="dialogEl"
@@ -361,28 +365,34 @@ function onDragEnd(e: PointerEvent): void {
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 0.32);
+  backdrop-filter: blur(6px);
 }
+/* Desktop: a centred palette near the top, like the approved mockup (CORE-351). */
 .gs-panel {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 400px;
-  max-width: 100vw;
+  top: 18dvh;
+  left: 50%;
+  width: min(640px, calc(100% - 32px));
+  max-height: min(480px, calc(100dvh - 18dvh - 32px));
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px;
+  padding: 12px;
+  border-radius: 22px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  box-shadow: -8px 0 32px rgb(0 0 0 / 0.16);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
   overflow: hidden;
+  transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-root--phone .gs-panel {
   top: auto;
+  bottom: 0;
   left: 0;
   width: 100%;
+  max-height: none;
+  transform: none;
   height: 92dvh;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
@@ -399,6 +409,7 @@ function onDragEnd(e: PointerEvent): void {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
   background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #36c9ff);
@@ -476,7 +487,15 @@ function onDragEnd(e: PointerEvent): void {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 52px;
+  padding: 0 8px 0 16px;
+  border-radius: 16px;
+  background: rgb(var(--v-theme-on-surface) / 0.06);
+}
+/* Ring on the rounded field, and only after the keyboard was used (not on open). */
+.gs-root--kbd .gs-field:focus-within {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
 }
 .gs-shortcut {
   padding: 0 4px;
@@ -501,7 +520,7 @@ function onDragEnd(e: PointerEvent): void {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 16px;
+  font-size: 18px;
 }
 .gs-close {
   display: inline-flex;
@@ -516,8 +535,7 @@ function onDragEnd(e: PointerEvent): void {
   cursor: pointer;
 }
 .gs-close:focus-visible,
-.gs-send:focus-visible,
-.gs-input:focus-visible {
+.gs-send:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
@@ -668,9 +686,16 @@ function onDragEnd(e: PointerEvent): void {
 .gs-leave-to {
   opacity: 0;
 }
+.gs-enter-active .gs-panel,
+.gs-leave-active .gs-panel {
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 .gs-enter-from .gs-panel,
 .gs-leave-to .gs-panel {
-  transform: translateX(24px);
+  opacity: 0;
+  transform: translate(-50%, -10px) scale(0.96);
 }
 .gs-root--phone.gs-enter-from .gs-panel,
 .gs-root--phone.gs-leave-to .gs-panel {

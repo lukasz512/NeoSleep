@@ -1,7 +1,6 @@
 import { Router, type Router as RouterType } from "express";
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireRole } from "../middleware/requireRole.js";
 import { aiChatLimiter } from "../middleware/rateLimiter.js";
 import { insertAuditLog, tenantSlugFromHost, withTenant } from "../db.js";
 import { ValidationError } from "../errors.js";
@@ -9,7 +8,7 @@ import { loadKnowledge } from "../ai/knowledge.js";
 import { askModel, AiUnavailableError } from "../ai/provider.js";
 
 /**
- * NeoSleep AI stage 1 (CORE-274): admin-only, knowledge-only Q&A. No tools, no DB data
+ * NeoSleep AI stage 1 (CORE-274): knowledge-only Q&A for every signed-in role. No tools, no DB data
  * reaches the model. Every call is audited; the question text is NOT stored (length only).
  */
 
@@ -20,7 +19,6 @@ export const aiRouter: RouterType = Router();
 aiRouter.post(
   "/ai/chat",
   requireAuth,
-  requireRole("admin"),
   aiChatLimiter,
   asyncHandler(async (req, res) => {
     const question = typeof req.body?.question === "string" ? req.body.question.trim() : "";

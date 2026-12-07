@@ -43,7 +43,9 @@ Console → service → **Logs**, or
   read by the shared runtime account `api-runtime@neosleep-api.iam.gserviceaccount.com`
   (`roles/secretmanager.secretAccessor`). Rotate with the `versions add` command above, then
   redeploy. Locally put it in the gitignored root `.env`. Optional `AI_MODEL` goes in
-  `<env>.env.yaml`. Missing key means the AI endpoint returns 503, nothing else breaks.
+  `<env>.env.yaml`. `ANTHROPIC_WORKSPACE_ID` (not a secret, also in `<env>.env.yaml`) is sent as
+  the `anthropic-workspace-id` header; without it a key that is not in the default workspace
+  is rejected and users see "NeoSleep AI no está disponible". Missing key means the AI endpoint returns 503, nothing else breaks.
 
 ## Scheduled jobs (GitHub Actions)
 
