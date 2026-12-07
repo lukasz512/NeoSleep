@@ -33,29 +33,31 @@ const contrast = (a: number[], b: number[]) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 const over = (top: number[], alpha: number, bottom: number[]) => top.map((c, i) => c * alpha + bottom[i] * (1 - alpha));
-const surfaceAlpha = (body: string) => Number(token(body, "glass-surface").match(/(\d+)%/)![1]) / 100;
+// CORE-412: the surface alpha is computed from --glass-t; the most transparent
+// setting (t = 1) lands on --glass-alpha-min, the floor every AA check uses.
+const floorAlpha = (body: string) => Number(token(body, "glass-alpha-min")) / 100;
 
 // Vuetify's default surfaces; the glass mixes from rgb(var(--v-theme-surface)).
 const SURFACE = { light: [255, 255, 255], dark: [33, 33, 33] };
 // Reference backdrops: the white page, a mid-grey blurred photo, a light photo.
 const BACKDROPS = { page: [255, 255, 255], photo: [128, 128, 128], lightPhoto: [220, 220, 220] };
 
-describe("glass tokens (CORE-119 liquid glass)", () => {
+describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
   const light = block(":root");
   const dark = block('[data-theme="dark"]');
 
-  it("is more transparent and blurrier than the old 82% / 20px glass", () => {
-    expect(surfaceAlpha(light)).toBeLessThan(0.82);
+  it("keeps the floor under 82% and blurs at least 24px", () => {
+    expect(floorAlpha(light)).toBeLessThan(0.82);
     expect(Number(token(light, "glass-blur").match(/blur\((\d+)px\)/)![1])).toBeGreaterThanOrEqual(24);
   });
 
-  it.each(Object.entries(BACKDROPS))("light labels stay AA over the %s", (_, backdrop) => {
-    const bg = over(SURFACE.light, surfaceAlpha(light), backdrop);
+  it.each(Object.entries(BACKDROPS))("@CORE-412 AC3 light labels stay AA at max transparency over the %s", (_, backdrop) => {
+    const bg = over(SURFACE.light, floorAlpha(light), backdrop);
     expect(contrast(hex(token(light, "glass-ink")), bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(Object.entries(BACKDROPS))("dark labels stay AA over the %s", (_, backdrop) => {
-    const bg = over(SURFACE.dark, surfaceAlpha(dark), backdrop);
+  it.each(Object.entries(BACKDROPS))("@CORE-412 AC3 dark labels stay AA at max transparency over the %s", (_, backdrop) => {
+    const bg = over(SURFACE.dark, floorAlpha(dark), backdrop);
     expect(contrast(hex(token(dark, "glass-ink")), bg)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -86,5 +88,28 @@ describe("glass tokens (CORE-119 liquid glass)", () => {
       expect(rules.length, chrome).toBeGreaterThan(0);
       for (const [, selector] of rules) expect(selector.trim(), chrome).toMatch(/html\[data-page-transition\]\s*$/);
     }
+  });
+
+  it("@CORE-412 AC2 derives the surface alpha from --glass-t and keeps it the first token", () => {
+    for (const body of [light, dark]) {
+      expect(token(body, "glass-surface")).toMatch(/var\(--glass-t\)/);
+    }
+    expect(token(light, "glass-t")).toBe("0.6");
+  });
+
+  it("@CORE-412 AC4 puts the toast on the glass material", () => {
+    expect(css.match(/--pwa-toast-bg:\s*var\(--glass-surface\)/g)).toHaveLength(2);
+    const toast = readFileSync(path.resolve(__dirname, "../components/AppNotifications.vue"), "utf-8");
+    expect(toast).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
+    expect(toast).toMatch(/var\(--glass-rim\)/);
+    expect(toast).toMatch(/var\(--glass-sheen\)/);
+  });
+
+  it("@CORE-412 AC5 puts the dialog cards on the glass material", () => {
+    const rule = css.slice(css.indexOf(":is(.pwa-form-dialog__card, .pwa-confirm-dialog__card) {"));
+    const body = rule.slice(0, rule.indexOf("}"));
+    expect(body).toMatch(/var\(--glass-surface\)/);
+    expect(body).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
+    expect(body).toMatch(/var\(--glass-rim\)/);
   });
 });

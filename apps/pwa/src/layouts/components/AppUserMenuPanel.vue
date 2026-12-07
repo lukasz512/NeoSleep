@@ -107,6 +107,29 @@
       {{ t(`layout.install.title.${device.form}`) }}
     </button>
 
+    <!-- CORE-412: how see-through the glass is. Stays open while dragging so the
+         change can be seen on the card itself. -->
+    <div
+      v-if="accountActions"
+      class="user-menu__row user-menu__row--slider"
+      data-motion="row"
+      data-testid="user-menu-transparency"
+    >
+      <AppIcon name="circle-half" class="user-menu__action-icon" />
+      <span :id="transparencyLabelId" class="user-menu__setting-name">{{ t('user.settings.transparency') }}</span>
+      <input
+        type="range"
+        class="user-menu__slider"
+        min="0"
+        max="100"
+        step="1"
+        :value="glassTransparency"
+        :aria-label="t('user.settings.transparency')"
+        :aria-valuetext="`${glassTransparency}%`"
+        @input="onTransparencyInput"
+      >
+    </div>
+
     <button
       v-if="accountActions"
       type="button"
@@ -195,10 +218,13 @@ withDefaults(defineProps<{
   accountActions?: boolean;
   /** The user has sent at least one report — "My reports" is hidden until then (CORE-158). */
   hasReports?: boolean;
-}>(), { email: undefined, region: undefined, role: null, avatarSize: 56, accountActions: true, hasReports: false });
+  /** 0 (most opaque) – 100 (most transparent) glass, CORE-412. */
+  glassTransparency?: number;
+}>(), { email: undefined, region: undefined, role: null, avatarSize: 56, accountActions: true, hasReports: false, glassTransparency: 60 });
 
 const emit = defineEmits<{
   "set-theme": [preference: ThemePreference];
+  "set-glass-transparency": [value: number];
   "change-locale": [lang: string];
   "change-password": [];
   "report-problem": [];
@@ -211,6 +237,11 @@ const { t } = useI18n();
 const { device, method: installMethod, cardOpen } = useInstallPrompt();
 const themeLabelId = useId();
 const languageLabelId = useId();
+const transparencyLabelId = useId();
+
+function onTransparencyInput(event: Event) {
+  emit("set-glass-transparency", Number((event.target as HTMLInputElement).value));
+}
 
 // Theme stays open on change so it can be seen and undone in place.
 const themeOptions = computed<{ value: ThemePreference; icon: AppIconName; label: string }[]>(() => [
@@ -394,6 +425,68 @@ function onLocaleChange(value: string) {
   margin-inline-start: auto;
   font-size: 0.75rem;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+/* CORE-412: the transparency slider row — same track as the choice groups
+   (tinted, 12px radius), the thumb is the same lifted glass tile. */
+.user-menu__row--slider {
+  cursor: default;
+}
+
+.user-menu__row--slider:hover {
+  background: none;
+}
+
+.user-menu__slider {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.user-menu__slider::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.user-menu__slider::-moz-range-track {
+  height: 12px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.user-menu__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 20px;
+  margin-top: -4px;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.55));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), var(--glass-rim, none);
+}
+
+.user-menu__slider::-moz-range-thumb {
+  width: 26px;
+  height: 18px;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.55));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), var(--glass-rim, none);
+}
+
+.user-menu__slider:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+  border-radius: 12px;
 }
 
 /* The two account actions: same shape, size and icon style — log out differs

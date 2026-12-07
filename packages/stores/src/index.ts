@@ -7,6 +7,8 @@ export type { AppConfig, ConfigOption, ConfigOptions } from "./config";
 export { useThemeStore, resolveInitialThemeMode } from "./theme";
 export type { ThemeMode, ThemePreference } from "./theme";
 
+export { useGlassStore } from "./glass";
+
 export { useGlobalLoaderStore } from "./loader";
 
 export { useMotionPreferenceStore } from "./motionPreference";
