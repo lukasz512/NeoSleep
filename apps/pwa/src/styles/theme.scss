@@ -411,6 +411,11 @@ body {
 .v-list-item:focus-visible > .v-list-item__overlay {
   opacity: 0;
 }
+/* …and so does its ::after border (a grey 4px-radius square under our rounded ring). */
+.v-list-item:focus-visible::after,
+.v-list-item--focus-visible::after {
+  opacity: 0;
+}
 /* Filled chips: inset ring in the text color, so it contrasts with the fill and never sits on the page. */
 .work-label:focus-visible,
 .app-chip-tabs__chip:focus-visible,
