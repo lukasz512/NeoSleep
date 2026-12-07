@@ -93,6 +93,13 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect(css).toMatch(/\.gs-scrim \{[^}]*transition:[^;]*backdrop-filter/);
   });
 
+  it("@CORE-390 AC3 the glow mask never mixes % and px stops, so it cannot haze the whole panel", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    const edgeMasks = css.match(/linear-gradient\(to (?:top|bottom|left|right),[^)]*\)[^)]*\)[^)]*\)[^)]*\)/g) ?? [];
+    expect(edgeMasks.length).toBeGreaterThanOrEqual(4);
+    for (const m of edgeMasks) expect(m).not.toMatch(/%/);
+  });
+
   it("is a modal dialog with a combobox wired to a listbox", () => {
     const w = mountPalette();
     const dialog = w.get('[role="dialog"]');

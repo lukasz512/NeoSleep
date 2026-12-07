@@ -451,18 +451,18 @@ function onDragEnd(e: PointerEvent): void {
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
   mask:
-    linear-gradient(to bottom, #000, rgba(0,0,0,0.45) 30%, rgba(0,0,0,0.12) 65%, transparent 7px),
-    linear-gradient(to top, #000, rgba(0,0,0,0.45) 30%, rgba(0,0,0,0.12) 65%, transparent 7px),
-    linear-gradient(to right, #000, rgba(0,0,0,0.45) 30%, rgba(0,0,0,0.12) 65%, transparent 7px),
-    linear-gradient(to left, #000, rgba(0,0,0,0.45) 30%, rgba(0,0,0,0.12) 65%, transparent 7px),
-    radial-gradient(ellipse 144px 47px at var(--gs-p1) 0, #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 90px 28px at var(--gs-p2) 0, #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 132px 42px at var(--gs-p2) 100%, #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 78px 24px at var(--gs-p1) 100%, #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 38px 90px at 0 var(--gs-p1), #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 24px 54px at 0 var(--gs-p2), #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 42px 102px at 100% var(--gs-p2), #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent),
-    radial-gradient(ellipse 25px 60px at 100% var(--gs-p1), #000, rgba(0,0,0,0.7) 20%, rgba(0,0,0,0.38) 45%, rgba(0,0,0,0.14) 72%, rgba(0,0,0,0.03) 90%, transparent);
+    linear-gradient(to bottom, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    linear-gradient(to right, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    linear-gradient(to left, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
+    radial-gradient(ellipse 120px 14px at var(--gs-p1) 0, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 70px 10px at var(--gs-p2) 0, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 110px 13px at var(--gs-p2) 100%, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 60px 9px at var(--gs-p1) 100%, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 14px 80px at 0 var(--gs-p1), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 9px 50px at 0 var(--gs-p2), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 15px 90px at 100% var(--gs-p2), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 10px 56px at 100% var(--gs-p1), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent);
   animation-name: gs-turn, gs-lit-shadow, gs-wander;
 }
 @keyframes gs-wander {
@@ -492,11 +492,11 @@ function onDragEnd(e: PointerEvent): void {
 @keyframes gs-lit-shadow {
   0% { opacity: 0; }
   10% { opacity: 0; }
-  30% { opacity: 0.85; }
-  42% { opacity: 0.6; }
-  55% { opacity: 0.8; }
-  65% { opacity: 0.5; }
-  82% { opacity: 0.18; }
+  30% { opacity: 0.6; }
+  42% { opacity: 0.4; }
+  55% { opacity: 0.55; }
+  65% { opacity: 0.35; }
+  82% { opacity: 0.12; }
   100% { opacity: 0; }
 }
 .gs-grabber {
