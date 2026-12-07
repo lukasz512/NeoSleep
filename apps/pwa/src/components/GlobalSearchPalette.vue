@@ -421,27 +421,29 @@ function onDragEnd(e: PointerEvent): void {
     #6a7dff,
     #b66cff,
     #ff7ac8,
+    #ffb46a,
     #36c9ff
   );
-  animation: 2600ms cubic-bezier(0.37, 0, 0.63, 1) 160ms both;
+  animation: 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
 }
-/* Both layers fade from the edge inward with no hard line anywhere: a wide soft wash and a
-   tighter, brighter one, so the light seems to bleed in from the screen edge like iOS. */
+/* The panel gets one crisp 1.5px border, and a glow that starts exactly on that border and fades
+   inward, so there is no gap or second line. Both turn once while they light up and fade out. */
 .gs-root:not(.gs-root--phone) .gs-panel::before {
+  padding: 1.5px;
   mask:
-    linear-gradient(to right, #000, transparent 56px),
-    linear-gradient(to left, #000, transparent 56px),
-    linear-gradient(to bottom, #000, transparent 56px),
-    linear-gradient(to top, #000, transparent 56px);
-  animation-name: gs-turn, gs-lit-wide;
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  animation-name: gs-turn, gs-lit-border;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
   mask:
-    linear-gradient(to right, #000, transparent 14px),
-    linear-gradient(to left, #000, transparent 14px),
-    linear-gradient(to bottom, #000, transparent 14px),
-    linear-gradient(to top, #000, transparent 14px);
-  animation-name: gs-turn, gs-lit-tight;
+    linear-gradient(to right, #000, transparent 48px),
+    linear-gradient(to left, #000, transparent 48px),
+    linear-gradient(to bottom, #000, transparent 48px),
+    linear-gradient(to top, #000, transparent 48px);
+  animation-name: gs-turn, gs-lit-shadow;
 }
 @keyframes gs-turn {
   from {
@@ -451,16 +453,17 @@ function onDragEnd(e: PointerEvent): void {
     --gs-a: 360deg;
   }
 }
-@keyframes gs-lit-wide {
+@keyframes gs-lit-border {
   0% { opacity: 0; }
-  25% { opacity: 0.55; }
-  65% { opacity: 0.4; }
+  15% { opacity: 1; }
+  70% { opacity: 0.9; }
   100% { opacity: 0; }
 }
-@keyframes gs-lit-tight {
+@keyframes gs-lit-shadow {
   0% { opacity: 0; }
-  25% { opacity: 0.8; }
-  65% { opacity: 0.55; }
+  10% { opacity: 0; }
+  35% { opacity: 0.7; }
+  70% { opacity: 0.45; }
   100% { opacity: 0; }
 }
 .gs-grabber {
