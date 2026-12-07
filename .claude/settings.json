@@ -21,7 +21,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-end-close.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-end-close.sh",
             "timeout": 30
           }
         ]
@@ -32,19 +32,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-start-worktree-check.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start-worktree-check.sh",
             "timeout": 10,
             "statusMessage": "Checking worktree status..."
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-start-stale-worktrees.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start-stale-worktrees.sh",
             "timeout": 15,
             "statusMessage": "Cleaning up merged worktrees in the background..."
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-start-lean.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start-lean.sh",
             "timeout": 10
           }
         ]
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/prompt-submit-rules.sh --reset",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/prompt-submit-rules.sh --reset",
             "timeout": 10
           }
         ]
@@ -65,12 +65,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/prompt-submit-rules.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/prompt-submit-rules.sh",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/context-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/context-guard.sh",
             "timeout": 10
           }
         ]
@@ -81,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/quality-gate.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/quality-gate.sh",
             "timeout": 300,
             "statusMessage": "Running quality gate (lint + typecheck of changed workspaces, handover check)..."
           }
@@ -94,13 +94,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/pre-tool-main-tree-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-tool-main-tree-guard.sh",
             "timeout": 10,
             "statusMessage": "Checking edit target is inside a worktree..."
           },
           {
             "type": "command",
-            "command": "bash .claude/hooks/pre-tool-migration-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-tool-migration-guard.sh",
             "timeout": 10
           }
         ]
@@ -110,7 +110,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/pre-tool-bash-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-tool-bash-guard.sh",
             "timeout": 10
           }
         ]
@@ -120,7 +120,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/pre-tool-artifact-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-tool-artifact-guard.sh",
             "timeout": 10,
             "statusMessage": "Checking the page comes from a skill template..."
           }
@@ -133,7 +133,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/post-push.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post-push.sh",
             "timeout": 10
           }
         ]
