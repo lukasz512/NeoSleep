@@ -20,7 +20,7 @@ test("@CORE-376 AC1 the login page shows three orbs, the big one partly off-scre
   expect(big.y + big.height).toBeGreaterThan(viewport.height);
 });
 
-test("@CORE-376 AC2 and AC3 login hands over to the shell, then the search intro plays about 2 s later", async ({ page }) => {
+test("@CORE-376 AC2 @CORE-376 AC3 login hands over to the shell, then the search intro plays about 2 s later", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(E2E_ADMIN_EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
