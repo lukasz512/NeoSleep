@@ -20,7 +20,18 @@ const PREFIX = "neo.searchRecents.";
 function read(key: string): RecentEntry[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(parsed) ? (parsed as RecentEntry[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Stored JSON is untrusted: keep only well-formed entries of a known kind.
+    return parsed.filter(
+      (e): e is RecentEntry =>
+        typeof e === "object" &&
+        e !== null &&
+        typeof e.key === "string" &&
+        typeof e.id === "string" &&
+        typeof e.label === "string" &&
+        typeof e.sublabel === "string" &&
+        (e.kind === "patient" || e.kind === "practitioner" || e.kind === "organization"),
+    );
   } catch {
     return [];
   }
@@ -73,7 +84,8 @@ export function useSearchRecents() {
 
   /** Newest first; a repeated name moves to the top instead of duplicating. */
   function add(entry: Omit<RecentEntry, "pinned">): void {
-    const sameName = (e: RecentEntry): boolean => e.label.trim().toLowerCase() === entry.label.trim().toLowerCase();
+    // Same record only: two different people with one name stay separate (the key is kind + id).
+    const sameName = (e: RecentEntry): boolean => e.key === entry.key;
     const previous = entries.value.find(sameName);
     const others = entries.value.filter((e) => !sameName(e));
     const fresh: RecentEntry = { ...entry, pinned: previous?.pinned ?? false };

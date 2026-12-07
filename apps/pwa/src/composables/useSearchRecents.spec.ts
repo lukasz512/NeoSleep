@@ -23,9 +23,21 @@ describe("useSearchRecents", () => {
     const r = useSearchRecents();
     for (const n of [1, 2, 3, 4]) r.add(entry(n));
     expect(r.recents.value.map((e) => e.id)).toEqual(["4", "3", "2"]);
-    r.add(entry(9, "patient 3"));
-    expect(r.recents.value.map((e) => e.label)).toEqual(["patient 3", "Patient 4", "Patient 2"]);
+    r.add(entry(3));
+    expect(r.recents.value.map((e) => e.id)).toEqual(["3", "4", "2"]);
     expect(r.recents.value).toHaveLength(MAX_RECENTS);
+  });
+
+  it("@NEO-309 AC3 two different people with the same name stay separate", () => {
+    const r = useSearchRecents();
+    r.add(entry(1, "Maria Lopez"));
+    r.add(entry(2, "Maria Lopez"));
+    expect(r.recents.value.map((e) => e.id)).toEqual(["2", "1"]);
+  });
+
+  it("@NEO-309 AC3 malformed stored entries are ignored", () => {
+    localStorage.setItem("neo.searchRecents.u1", JSON.stringify([{ key: 1 }, null, { ...entry(1), pinned: false }]));
+    expect(useSearchRecents().recents.value.map((e) => e.id)).toEqual(["1"]);
   });
 
   it("@NEO-309 AC3 survives a reload on this device, per user", () => {

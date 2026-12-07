@@ -191,6 +191,7 @@ function close(): void {
 function onCloseClick(): void {
   if (search.term.value !== "") {
     search.term.value = "";
+    active.value = -1;
     inputEl.value?.focus();
     return;
   }
@@ -358,7 +359,7 @@ function onDragEnd(e: PointerEvent): void {
               <template v-for="section in sections" :key="section.group">
                 <div v-if="section.title" class="gs-group" role="presentation">
                   <span>{{ section.title }}</span>
-                  <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="recents.clear()">
+                  <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="(active = -1), recents.clear()">
                     {{ t("search.recent.clear") }}
                   </button>
                 </div>
@@ -388,7 +389,7 @@ function onDragEnd(e: PointerEvent): void {
                     :data-testid="`gs-pin-${row.key}`"
                     :aria-pressed="row.recent.pinned ? 'true' : 'false'"
                     :aria-label="row.recent.pinned ? t('search.recent.unpin') : t('search.recent.pin')"
-                    @click.stop="recents.togglePin(row.key)"
+                    @click.stop="(active = -1), recents.togglePin(row.key)"
                   >
                     <AppIcon name="pin" aria-hidden="true" />
                   </button>
@@ -766,7 +767,8 @@ function onDragEnd(e: PointerEvent): void {
   opacity: 0.6;
 }
 .gs-recent-clear {
-  min-height: 32px;
+  min-height: 44px;
+  margin: -12px 0;
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
@@ -789,7 +791,7 @@ function onDragEnd(e: PointerEvent): void {
   border-radius: 8px;
   background: transparent;
   color: inherit;
-  opacity: 0.5;
+  opacity: 0.65;
   cursor: pointer;
 }
 .gs-pin--on {
