@@ -15,7 +15,8 @@ export type EmailSendKind =
   | "partner_invite"
   | "partner_thank_you"
   | "account_created"
-  | "password_reset";
+  | "password_reset"
+  | "patient_invite";
 export type EmailSendStatus =
   | "sent"
   | "delayed"
