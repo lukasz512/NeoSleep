@@ -42,3 +42,36 @@ describe("db connection URLs", () => {
     await pool.end();
   });
 });
+
+// CORE-378: pg-pool detaches its own error listener while a client is checked out. If
+// Supabase drops the connection then (between two queries of a transaction), the client
+// emitted an unhandled 'error' -> uncaughtException -> exit(1) -> 503 on prod (2026-12-07).
+describe("db pool: dropped connection on a checked-out client (CORE-378)", () => {
+  it("@CORE-378 AC1 does not raise an uncaught exception", async () => {
+    vi.resetModules();
+    const { getDb } = await import("./connection.js");
+    const pool = getDb();
+    const uncaught: Error[] = [];
+    const onUncaught = (err: Error): void => {
+      uncaught.push(err);
+    };
+    // Vitest fails the run on an unhandled error; capture it ourselves so we can assert.
+    const previous = process.listeners("uncaughtException");
+    process.removeAllListeners("uncaughtException");
+    process.on("uncaughtException", onUncaught);
+    try {
+      const victim = await pool.connect();
+      const { rows } = await victim.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      const killer = await pool.connect();
+      await killer.query("SELECT pg_terminate_backend($1)", [rows[0]?.pid]);
+      killer.release();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      victim.release(true);
+      expect(uncaught).toEqual([]);
+    } finally {
+      process.removeListener("uncaughtException", onUncaught);
+      for (const l of previous) process.on("uncaughtException", l);
+      await pool.end();
+    }
+  });
+});
