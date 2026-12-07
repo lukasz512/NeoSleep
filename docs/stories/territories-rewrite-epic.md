@@ -13,6 +13,14 @@
 - D4: a user may hold several territories of any level. The wall forces them into one country (global admin excepted). This is Claude's reading of D2+D4 and still needs Łukasz's confirmation.
 - D5: first level comes from an official list, deeper levels are fetched on demand through the same permission path as D3.
 
+### Decisions (round territories-view-r1, 2026-12-07: the Territories module)
+- V1: the view stays as a module: country tabs (only countries enabled for the tenant) over an expandable tree with child and user counts, editing in a side panel.
+- V2: admin has full access; a manager adds and edits only below their own territory. Assumed: a manager sees only their own subtree, no read-only path above it (to confirm).
+- V3: level 1 (voivodeships, states) comes from the official list, read-only.
+- V4: municipalities and cities are added by hand in the tree ("add under" on a node, parent preset). CSV import is out of scope for this phase.
+- V5: CORE-401 starts now; the view mock-up is prepared in parallel, ready before CORE-403.
+- Defaults for the view: kind and parent are constrained by level rules; the country list comes from the DB and tenant flag, not code (guard spec in CORE-402).
+
 ### Defaults (each backed by a test)
 1. One concept: the territory tree (ltree). `country_code` and `region` derive from it; free-text region and lookup `region` go away.
 2. `territory_user` (dead table) is dropped after confirming nothing reads it.
@@ -40,6 +48,7 @@ The epic ships no code itself. Each outcome becomes an acceptance criterion with
 - OUT8 No free-text `region` is written anywhere; `country_code` always equals the nearest country ancestor.
 
 ### Still open
+- V2 reading above (manager sees only their own subtree).
 - D4 reading above (one country per user).
 - Doctor serving two countries: no, until a later decision.
 - US data source and legal review before any US patient data is stored.
