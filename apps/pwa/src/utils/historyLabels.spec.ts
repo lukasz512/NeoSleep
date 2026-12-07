@@ -11,6 +11,11 @@ import {
   groupHistoryByDay,
   historyDayLabel,
   historyActorLabel,
+  historyCategory,
+  historyStage,
+  historyFieldLabel,
+  historyDateTime,
+  HISTORY_CATEGORIES,
 } from "./historyLabels";
 import en from "@i18n/en.json";
 import pl from "@i18n/pl.json";
@@ -57,8 +62,8 @@ describe("historyEntityTypeLabel", () => {
     expect(historyEntityTypeLabel(t, "SleepStudy")).toBe("Sleep Study");
   });
 
-  it("falls back to the raw entity_type when no translation exists", () => {
-    expect(historyEntityTypeLabel(t, "SomeFutureEntity")).toBe("SomeFutureEntity");
+  it("falls back to readable words when no translation exists", () => {
+    expect(historyEntityTypeLabel(t, "SomeFutureEntity")).toBe("Some future entity");
   });
 });
 
@@ -216,7 +221,7 @@ describe("historyHeadline", () => {
 
   it("falls back to action + entity label for an unknown entity type", () => {
     expect(historyHeadline(tEn, { action: "update", entity_type: "Invoice", entity_before: null, entity_after: null }))
-      .toBe("Updated Invoice");
+      .toBe("Updated: Invoice");
   });
 
   it("flags when the headline already states the only change", () => {
@@ -333,6 +338,103 @@ describe("patient answers and clinical entries (CORE-160)", () => {
     expect(keys.length).toBeGreaterThan(5);
     for (const [locale, dict] of Object.entries(messages)) {
       for (const key of keys) expect(dict[key], `missing ${locale}: ${key}`).toBeTruthy();
+    }
+  });
+});
+
+// NEO-292: modern history timeline
+describe("NEO-292 history categories and stage", () => {
+  const e = (entity_type: string, action = "create", after: Record<string, unknown> | null = {}) => ({
+    action,
+    entity_type,
+    entity_before: null,
+    entity_after: after,
+  });
+
+  it("@NEO-292 AC4 maps every entity type to one of the six filter categories", () => {
+    expect(historyCategory(e("Appointment"))).toBe("visits");
+    expect(historyCategory(e("Encounter"))).toBe("visits");
+    expect(historyCategory(e("SleepStudy"))).toBe("studies");
+    expect(historyCategory(e("FileAttachment"))).toBe("studies");
+    expect(historyCategory(e("TreatmentPlan"))).toBe("treatment");
+    expect(historyCategory(e("PartnerOrder"))).toBe("orders");
+    expect(historyCategory(e("QuestionnaireRequest"))).toBe("emails");
+    expect(historyCategory(e("Appointment", "notify"))).toBe("emails");
+    expect(historyCategory(e("Patient", "update"))).toBe("data");
+    expect(historyCategory(e("SomethingNew"))).toBe("data");
+    expect(HISTORY_CATEGORIES).toEqual(["visits", "studies", "treatment", "orders", "emails", "data"]);
+  });
+
+  it("@NEO-292 AC1 derives the furthest treatment stage reached from the entries", () => {
+    expect(historyStage([])).toBe("qualification");
+    expect(historyStage([e("Patient")])).toBe("qualification");
+    expect(historyStage([e("SleepStudy"), e("Patient")])).toBe("study");
+    expect(historyStage([e("TreatmentPlan", "create", { status: "inProgress" }), e("SleepStudy")])).toBe("therapy");
+    expect(historyStage([e("TreatmentPlan", "update", { status: "completed" }), e("SleepStudy")])).toBe("followUp");
+  });
+
+  it("@NEO-292 AC1 a cancelled treatment plan does not count as therapy", () => {
+    expect(historyStage([e("TreatmentPlan", "update", { status: "cancelled" }), e("SleepStudy")])).toBe("study");
+  });
+});
+
+describe("NEO-292 unknown field never leaks raw value", () => {
+  it("@NEO-292 AC2 unknown field name reads as a humanized label, not snake_case", () => {
+    expect(historyFieldLabel(tEn, "preferred_contact_hour")).toBe("Preferred contact hour");
+  });
+
+  it("@NEO-292 AC2 unknown entity type reads as words, not a class name", () => {
+    expect(historyEntityTypeLabel(tEn, "SomeFutureEntity")).toBe("Some future entity");
+  });
+
+  it("@NEO-292 AC2 object and UUID values never show as JSON or a raw id", () => {
+    const uuid = "3f2b8c1e-9d4a-4e7b-a1c2-0123456789ab";
+    const object = historyValueLabel(tEn, "Patient", "mystery", { a: 1, b: [2] });
+    const ref = historyValueLabel(tEn, "Patient", "mystery", uuid);
+    expect(object).toBe(tEn("app.history.value.complex"));
+    expect(object).not.toContain("{");
+    expect(ref).toBe(tEn("app.history.value.reference"));
+    expect(ref).not.toContain(uuid.slice(0, 8));
+  });
+
+  it("@NEO-292 AC2 an unknown entry reads as a sentence, never 'update SleepStudy'", () => {
+    const headline = historyHeadline(tEn, {
+      action: "update",
+      entity_type: "SleepStudyWidget",
+      entity_before: { a: 1 },
+      entity_after: { a: 2 },
+    });
+    expect(headline).toBe("Updated: Sleep study widget");
+  });
+});
+
+describe("NEO-292 dates formatted per locale", () => {
+  const iso = "2026-03-05T14:30:00Z";
+
+  it("@NEO-292 AC8 formats the same instant differently for PL, MX and EN", () => {
+    const pl = historyDateTime(iso, "pl-PL", "UTC");
+    const mx = historyDateTime(iso, "es-MX", "UTC");
+    const gb = historyDateTime(iso, "en-GB", "UTC");
+    expect(pl).toContain("mar");
+    expect(mx.toLowerCase()).toContain("mar");
+    expect(new Set([pl, mx, gb]).size).toBe(3);
+  });
+});
+
+describe("NEO-292 i18n parity for the new history keys", () => {
+  it("@NEO-292 AC4 every new key exists in en, pl and mx", () => {
+    const prefixes = [
+      "app.history.category.",
+      "app.history.stage.",
+      "app.history.milestones.",
+      "app.history.headline.generic.",
+      "app.history.value.complex",
+      "app.history.value.reference",
+    ];
+    const enKeys = Object.keys(en).filter((k) => prefixes.some((p) => k.startsWith(p)));
+    expect(enKeys.length).toBeGreaterThan(20);
+    for (const [name, dict] of Object.entries({ pl, mx })) {
+      for (const key of enKeys) expect((dict as Record<string, string>)[key], `${name} missing ${key}`).toBeTruthy();
     }
   });
 });

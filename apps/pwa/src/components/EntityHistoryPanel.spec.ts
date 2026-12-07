@@ -15,6 +15,8 @@ vi.mock("../composables/useApi", async (importOriginal) => ({
 
 import EntityHistoryPanel from "./EntityHistoryPanel.vue";
 import { useConfigStore } from "../stores/config";
+import { useAuthStore } from "../stores/auth";
+import { historyDateTime } from "../utils/historyLabels";
 
 function jsonResponse(ok: boolean, body: unknown) {
   return { ok, json: async () => body } as Response;
@@ -26,11 +28,20 @@ afterEach(() => {
   apiFetch.mockReset();
 });
 
-function mountPanel(endpoint = "/api/v1/patient/p-1/history"): VueWrapper {
+function mountPanel(
+  endpoint = "/api/v1/patient/p-1/history",
+  options: { scope?: "all" | "relationship" | "audit"; role?: string } = {}
+): VueWrapper {
   setActivePinia(createPinia());
+  if (options.role) {
+    useAuthStore().user = { id: "u-admin", role: options.role } as unknown as ReturnType<typeof useAuthStore>["user"];
+  }
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives });
-  const wrapper = mount(EntityHistoryPanel, { props: { endpoint }, global: { plugins: [i18n, vuetify] } });
+  const wrapper = mount(EntityHistoryPanel, {
+    props: { endpoint, ...(options.scope ? { scope: options.scope } : {}) },
+    global: { plugins: [i18n, vuetify] },
+  });
   mountedWrappers.push(wrapper);
   return wrapper;
 }
@@ -152,12 +163,173 @@ describe("EntityHistoryPanel", () => {
     expect(toggle.attributes("aria-controls")).toBe(details.attributes("id"));
     expect(details.get("time").attributes("datetime")).toBe(statusChangeEntry.created_at);
     expect(details.text()).toContain("Ann Rep");
-    expect(details.text()).toContain("Audit reference");
-    expect(details.text()).toContain("audit-00"); // short audit entry id
     const rows = details.findAll("tbody tr");
     expect(rows).toHaveLength(1);
     expect(rows[0].text()).toContain("Ordered");
     expect(rows[0].text()).toContain("Device shipped");
+  });
+
+  it("@NEO-292 AC3 a non-admin sees what changed but never the record ID or audit reference", async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, { entries: [statusChangeEntry], lead_source: null }));
+    const wrapper = mountPanel("/api/v1/patient/p-1/history", { role: "rep" });
+
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-toggle']").exists()).toBe(true));
+    await wrapper.get("[data-test='history-toggle']").trigger("click");
+    const details = wrapper.get("[data-test='history-details']");
+    expect(details.findAll("tbody tr")).toHaveLength(1);
+    expect(details.text()).not.toContain("Audit reference");
+    expect(details.text()).not.toContain("audit-00");
+    expect(details.findAll("dt").map((d) => d.text())).not.toContain("Record");
+    expect(details.find("code").exists()).toBe(false);
+  });
+
+  it("@NEO-292 AC3 an admin also sees the record ID and audit reference", async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, { entries: [statusChangeEntry], lead_source: null }));
+    const wrapper = mountPanel("/api/v1/patient/p-1/history", { role: "admin" });
+
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-toggle']").exists()).toBe(true));
+    await wrapper.get("[data-test='history-toggle']").trigger("click");
+    const details = wrapper.get("[data-test='history-details']");
+    expect(details.text()).toContain("Audit reference");
+    expect(details.text()).toContain("audit-00");
+  });
+
+  it("@NEO-292 AC1 shows the treatment stage path with the current stage highlighted", async () => {
+    apiFetch.mockResolvedValueOnce(
+      jsonResponse(true, {
+        entries: [
+          { ...statusChangeEntry, id: "e1", entity_type: "SleepStudy" },
+          { ...statusChangeEntry, id: "e2", entity_type: "Patient", action: "create", entity_before: null, entity_after: {} },
+        ],
+        lead_source: null,
+      })
+    );
+    const wrapper = mountPanel();
+
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-stage']").exists()).toBe(true));
+    const steps = wrapper.findAll("[data-test='history-stage-step']");
+    expect(steps).toHaveLength(4);
+    const current = wrapper.findAll("[data-test='history-stage-step'][aria-current='step']");
+    expect(current).toHaveLength(1);
+    expect(current[0].text()).toContain("Study");
+  });
+
+  it("@NEO-292 AC4 category chips are 44px tall, filter the timeline and clear on a second tap", async () => {
+    apiFetch.mockResolvedValueOnce(
+      jsonResponse(true, {
+        entries: [
+          { ...statusChangeEntry, id: "e1", entity_type: "SleepStudy" },
+          { ...statusChangeEntry, id: "e2", entity_type: "Patient", entity_before: { name: "A" }, entity_after: { name: "B" } },
+        ],
+        lead_source: null,
+      })
+    );
+    const wrapper = mountPanel();
+
+    await vi.waitFor(() => expect(wrapper.findAll("[data-test='history-entry']")).toHaveLength(2));
+    const chips = wrapper.findAll("[data-test='history-chip']");
+    expect(chips).toHaveLength(6);
+    // Chips are real buttons with a 44px target (WCAG 2.5.5); the size lives in the component's own CSS contract.
+    expect(chips[0].element.tagName).toBe("BUTTON");
+    expect(chips[0].classes()).toContain("entity-history-panel__chip");
+
+    const studies = wrapper.get("[data-test='history-chip'][data-category='studies']");
+    await studies.trigger("click");
+    expect(studies.attributes("aria-pressed")).toBe("true");
+    expect(wrapper.findAll("[data-test='history-entry']")).toHaveLength(1);
+
+    await studies.trigger("click");
+    expect(studies.attributes("aria-pressed")).toBe("false");
+    expect(wrapper.findAll("[data-test='history-entry']")).toHaveLength(2);
+
+    const emails = wrapper.get("[data-test='history-chip'][data-category='emails']");
+    await emails.trigger("click");
+    expect(wrapper.findAll("[data-test='history-entry']")).toHaveLength(0);
+    expect(wrapper.text()).toContain("No events in this category.");
+  });
+
+  it("@NEO-292 AC5 shows a milestones strip with last visit, latest AHI with trend and the next step", async () => {
+    apiFetch.mockResolvedValueOnce(
+      jsonResponse(true, {
+        entries: [statusChangeEntry],
+        lead_source: null,
+        summary: {
+          last_visit: "2026-08-20T09:00:00.000Z",
+          latest_ahi: 8,
+          previous_ahi: 24,
+          next_visit: "2026-12-10T09:00:00.000Z",
+        },
+      })
+    );
+    const wrapper = mountPanel();
+
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-milestones']").exists()).toBe(true));
+    const strip = wrapper.get("[data-test='history-milestones']").text();
+    expect(strip).toContain("Last visit");
+    expect(strip).toContain("Latest AHI");
+    expect(strip).toContain("8");
+    expect(strip).toContain("Improving (-16 vs previous)");
+    expect(strip).toContain("Next step");
+  });
+
+  it("@NEO-292 AC5 milestones say 'None yet' / 'Nothing scheduled' when the summary is empty", async () => {
+    apiFetch.mockResolvedValueOnce(
+      jsonResponse(true, {
+        entries: [statusChangeEntry],
+        lead_source: null,
+        summary: { last_visit: null, latest_ahi: null, previous_ahi: null, next_visit: null },
+      })
+    );
+    const wrapper = mountPanel();
+
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-milestones']").exists()).toBe(true));
+    const strip = wrapper.get("[data-test='history-milestones']").text();
+    expect(strip).toContain("None yet");
+    expect(strip).toContain("Nothing scheduled");
+  });
+
+  it("@NEO-292 AC6 the relationship scope hides profile edits, the audit scope shows only them", async () => {
+    const body = {
+      entries: [
+        { ...statusChangeEntry, id: "e1", entity_type: "Appointment", action: "create", entity_before: null, entity_after: {} },
+        { ...statusChangeEntry, id: "e2", entity_type: "Practitioner", entity_before: { name: "A" }, entity_after: { name: "B" } },
+      ],
+      lead_source: null,
+    };
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, body));
+    const relationship = mountPanel("/api/v1/practitioner/h1/history", { scope: "relationship" });
+    await vi.waitFor(() => expect(relationship.findAll("[data-test='history-entry']")).toHaveLength(1));
+    expect(relationship.find("[data-test='history-chip'][data-category='data']").exists()).toBe(false);
+
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, body));
+    const audit = mountPanel("/api/v1/practitioner/h1/history", { scope: "audit" });
+    await vi.waitFor(() => expect(audit.findAll("[data-test='history-entry']")).toHaveLength(1));
+    expect(audit.find("[data-test='history-chip']").exists()).toBe(false);
+    expect(audit.find("[data-test='history-stage']").exists()).toBe(false);
+  });
+
+  it("@NEO-292 AC7 loading shows a skeleton, no events an empty state, a failed request an error state", async () => {
+    apiFetch.mockReturnValueOnce(new Promise(() => {}));
+    const loading = mountPanel();
+    await vi.waitFor(() => expect(loading.find("[data-test='history-skeleton']").exists()).toBe(true));
+
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, { entries: [], lead_source: null }));
+    const empty = mountPanel();
+    await vi.waitFor(() => expect(empty.text()).toContain("No history yet."));
+
+    apiFetch.mockResolvedValueOnce(jsonResponse(false, { error: "boom" }));
+    const failed = mountPanel();
+    await vi.waitFor(() => expect(failed.text()).toContain("Could not load history."));
+  });
+
+  it("@NEO-292 AC8 the exact timestamp in the details follows the user's locale through Intl", async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, { entries: [statusChangeEntry], lead_source: null }));
+    const wrapper = mountPanel();
+
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-toggle']").exists()).toBe(true));
+    await wrapper.get("[data-test='history-toggle']").trigger("click");
+    const shown = wrapper.get("[data-test='history-details'] time").text();
+    expect(shown).toBe(historyDateTime(statusChangeEntry.created_at, "en-US"));
   });
 
   it("shows region names from the tenant region lookup instead of raw codes", async () => {

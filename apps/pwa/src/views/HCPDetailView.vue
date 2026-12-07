@@ -209,7 +209,10 @@
             <EntityDocumentsPanel :endpoint="`/api/v1/practitioner/${hcp.id}/documents`" />
           </template>
           <template #history>
-            <EntityHistoryPanel :endpoint="`/api/v1/practitioner/${hcp.id}/history`" />
+            <EntityHistoryPanel :endpoint="`/api/v1/practitioner/${hcp.id}/history`" scope="relationship" />
+          </template>
+          <template v-if="isAdmin" #audit>
+            <EntityHistoryPanel :endpoint="`/api/v1/practitioner/${hcp.id}/history`" scope="audit" />
           </template>
         </DetailViewTabs>
       </template>
@@ -311,13 +314,15 @@ const { submit } = useEntitySubmit();
 const configStore = useConfigStore();
 const { canEditPractitioners, isAdmin } = usePermissions();
 
-const hcpTabs = [
+const hcpTabs = computed(() => [
   { value: "details", labelKey: "user.hcp.detail.tabs.details" },
   { value: "notes", labelKey: "user.hcp.detail.tabs.notes" },
   { value: "relatedPatients", labelKey: "user.hcp.detail.tabs.relatedPatients" },
   { value: "documents", labelKey: "user.hcp.detail.tabs.documents" },
   { value: "history", labelKey: "user.hcp.detail.tabs.history" },
-];
+  // NEO-292: the raw audit trail is admin-only; everyone else sees the relationship history.
+  ...(isAdmin.value ? [{ value: "audit", labelKey: "app.history.audit.tab" }] : []),
+]);
 const activeTab = ref((route.query.tab as string) || "details");
 watch(activeTab, (tab) => {
   router.replace({ query: { ...route.query, tab } });

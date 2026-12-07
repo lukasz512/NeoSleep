@@ -77,7 +77,81 @@ function camelKey(value: string): string {
 // `entity_type` is the audit_log row's model name. Falls back to the raw value
 // for any type not yet covered here (fail visible, not fail silent).
 export function historyEntityTypeLabel(t: Translate, entityType: string): string {
-  return translateOr(t, `app.history.entityType.${entityType}`, entityType);
+  return translateOr(t, `app.history.entityType.${entityType}`, humanizeIdentifier(entityType));
+}
+
+/** "SomeFutureEntity" / "preferred_contact_hour" → "Some future entity" / "Preferred contact hour". */
+function humanizeIdentifier(raw: string): string {
+  const words = raw
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const HISTORY_CATEGORIES = ["visits", "studies", "treatment", "orders", "emails", "data"] as const;
+export type HistoryCategory = (typeof HISTORY_CATEGORIES)[number];
+
+const VISIT_TYPES: ReadonlySet<string> = new Set(["Appointment", "Encounter"]);
+const STUDY_TYPES: ReadonlySet<string> = new Set([
+  "SleepStudy",
+  "FileAttachment",
+  "Consent",
+  "StopBangScreening",
+  "SignedDocument",
+  "DocumentReference",
+  "MedicalHistoryQuestionnaire",
+  "OralExam",
+  "TmjExam",
+]);
+const ORDER_TYPES: ReadonlySet<string> = new Set(["PartnerOrder", "DeviceOrderReconciliation", "OrthoApneaTransactionLog"]);
+
+/** Which of the six filter chips an entry belongs to; anything unknown is "data". */
+export function historyCategory(entry: Pick<HistoryEntryLike, "action" | "entity_type">): HistoryCategory {
+  if (entry.entity_type === "QuestionnaireRequest" || entry.action === "notify") return "emails";
+  if (VISIT_TYPES.has(entry.entity_type)) return "visits";
+  if (STUDY_TYPES.has(entry.entity_type)) return "studies";
+  if (entry.entity_type === "TreatmentPlan") return "treatment";
+  if (ORDER_TYPES.has(entry.entity_type)) return "orders";
+  return "data";
+}
+
+export type HistoryStage = "qualification" | "study" | "therapy" | "followUp";
+export const HISTORY_STAGES: readonly HistoryStage[] = ["qualification", "study", "therapy", "followUp"];
+
+const THERAPY_STATUSES: ReadonlySet<string> = new Set(["inProgress", "initiated", "patientNotified", "onHold"]);
+
+/** Furthest treatment stage the entries show; a cancelled plan is ignored. */
+export function historyStage(entries: Pick<HistoryEntryLike, "entity_type" | "entity_after">[]): HistoryStage {
+  let stage: HistoryStage = "qualification";
+  const rank = (s: HistoryStage) => HISTORY_STAGES.indexOf(s);
+  const raise = (s: HistoryStage) => {
+    if (rank(s) > rank(stage)) stage = s;
+  };
+  for (const entry of entries) {
+    if (entry.entity_type === "SleepStudy") raise("study");
+    if (entry.entity_type === "TreatmentPlan") {
+      const status = entry.entity_after?.status;
+      if (status === "completed") raise("followUp");
+      else if (typeof status === "string" && THERAPY_STATUSES.has(status)) raise("therapy");
+    }
+  }
+  return stage;
+}
+
+/** Date and time in the reader's language (Intl), e.g. "5 mar 2026, 14:30". */
+export function historyDateTime(iso: string, locale: string, zone?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(zone ? { timeZone: zone } : {}),
+  }).format(new Date(iso));
 }
 
 /**
@@ -127,7 +201,7 @@ export function historyFieldChanges(entry: HistoryEntryLike): HistoryFieldChange
 }
 
 export function historyFieldLabel(t: Translate, field: string): string {
-  return translateOr(t, `app.history.field.${field}`, field);
+  return translateOr(t, `app.history.field.${field}`, humanizeIdentifier(field));
 }
 
 /** A stored audit value rendered in the reader's language, never a raw DB code. */
@@ -140,7 +214,8 @@ export function historyValueLabel(
   zone?: string,
 ): string {
   if (isEmptyValue(value)) return t("app.history.value.empty");
-  if (typeof value !== "string") return typeof value === "object" ? JSON.stringify(value) : String(value);
+  if (typeof value !== "string") return typeof value === "object" ? t("app.history.value.complex") : String(value);
+  if (UUID_PATTERN.test(value)) return t("app.history.value.reference");
 
   if (DATE_TIME_FIELDS.has(field) && lookups.dateTime && !Number.isNaN(Date.parse(value))) return lookups.dateTime(value, zone);
   if (field === "kind" && entityType === "Appointment") return translateOr(t, `app.history.emailKind.${value}`, value);
@@ -211,7 +286,13 @@ export function historyHeadline(t: Translate, entry: HistoryEntryLike, lookups: 
     const sentence = translateOr(t, key, "", { status });
     if (sentence) return sentence;
   }
-  const fallback = `${translateOr(t, `app.history.action.${entry.action}`, entry.action)} ${historyEntityTypeLabel(t, entry.entity_type)}`;
+  const entity = historyEntityTypeLabel(t, entry.entity_type);
+  const fallback = translateOr(
+    t,
+    `app.history.headline.generic.${entry.action}`,
+    `${humanizeIdentifier(entry.action)}: ${entity}`,
+    { entity },
+  );
   // An email entry names which email it was ("reminder", "booking confirmation") — CORE-133.
   const kind = entry.entity_after?.kind;
   const params = typeof kind === "string" ? { kind: historyValueLabel(t, entry.entity_type, "kind", kind, lookups) } : undefined;

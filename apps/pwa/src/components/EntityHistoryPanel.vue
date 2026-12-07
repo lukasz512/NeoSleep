@@ -31,11 +31,89 @@
       :loading="loading"
       @refresh="loadHistory"
     />
-    <AppStateView v-else-if="entries.length === 0" :title="t('app.history.empty')">
+    <AppStateView v-else-if="scopedEntries.length === 0" :title="t('app.history.empty')">
       <template #icon>
         <AppIcon name="file" />
       </template>
     </AppStateView>
+    <template v-else>
+      <ol
+        v-if="showOverview"
+        class="entity-history-panel__stages"
+        :aria-label="t('app.history.stage.label')"
+        data-test="history-stage"
+      >
+        <li
+          v-for="step in HISTORY_STAGES"
+          :key="step"
+          class="entity-history-panel__stage"
+          :class="{
+            'entity-history-panel__stage--done': stageIndex(step) < currentStageIndex,
+            'entity-history-panel__stage--current': step === currentStage,
+          }"
+          :aria-current="step === currentStage ? 'step' : undefined"
+          data-test="history-stage-step"
+        >
+          <span class="entity-history-panel__stage-dot" aria-hidden="true">{{ stageIndex(step) + 1 }}</span>
+          <span class="entity-history-panel__stage-name">{{ t(`app.history.stage.${step}`) }}</span>
+          <span v-if="step === currentStage" class="d-sr-only">{{ t("app.history.stage.current") }}</span>
+        </li>
+      </ol>
+
+      <section
+        v-if="showOverview && history?.summary"
+        class="entity-history-panel__milestones"
+        :aria-label="t('app.history.milestones.title')"
+        data-test="history-milestones"
+      >
+        <div class="entity-history-panel__milestone">
+          <span class="entity-history-panel__milestone-label">{{ t("app.history.milestones.lastVisit") }}</span>
+          <span class="entity-history-panel__milestone-value">
+            {{ history.summary.last_visit ? historyDateTime(history.summary.last_visit, dateLocale) : t("app.history.milestones.none") }}
+          </span>
+        </div>
+        <div class="entity-history-panel__milestone">
+          <span class="entity-history-panel__milestone-label">{{ t("app.history.milestones.latestAhi") }}</span>
+          <span class="entity-history-panel__milestone-value">
+            {{ history.summary.latest_ahi ?? t("app.history.milestones.none") }}
+          </span>
+          <span v-if="ahiTrend" class="entity-history-panel__milestone-trend" :data-trend="ahiTrendKind">{{ ahiTrend }}</span>
+        </div>
+        <div class="entity-history-panel__milestone">
+          <span class="entity-history-panel__milestone-label">{{ t("app.history.milestones.nextStep") }}</span>
+          <span class="entity-history-panel__milestone-value">
+            {{
+              history.summary.next_visit
+                ? t("app.history.milestones.nextVisit", { date: historyDateTime(history.summary.next_visit, dateLocale) })
+                : t("app.history.milestones.nextNone")
+            }}
+          </span>
+        </div>
+      </section>
+
+      <div
+        v-if="categoryChips.length > 0"
+        class="entity-history-panel__chips"
+        role="group"
+        :aria-label="t('app.history.category.label')"
+      >
+        <button
+          v-for="cat in categoryChips"
+          :key="cat"
+          type="button"
+          class="entity-history-panel__chip"
+          :aria-pressed="activeCategory === cat"
+          :data-category="cat"
+          data-test="history-chip"
+          @click="toggleCategory(cat)"
+        >
+          {{ t(`app.history.category.${cat}`) }}
+        </button>
+      </div>
+
+      <p v-if="visibleEntries.length === 0" class="entity-history-panel__no-matches" role="status">
+        {{ t("app.history.filter.noMatches") }}
+      </p>
     <div v-else class="entity-history-panel__timeline" data-test="history-timeline">
       <section
         v-for="group in dayGroups"
@@ -139,14 +217,14 @@
                       <dt>{{ t("app.history.details.author") }}</dt>
                       <dd>{{ historyActorLabel(t, entry) }}</dd>
                     </div>
-                    <div>
+                    <div v-if="isAdmin">
                       <dt>{{ t("app.history.details.record") }}</dt>
                       <dd>
                         {{ historyEntityTypeLabel(t, entry.entity_type) }}
                         <code v-if="entry.entity_id" :title="entry.entity_id">{{ shortId(entry.entity_id) }}</code>
                       </dd>
                     </div>
-                    <div>
+                    <div v-if="isAdmin">
                       <dt>{{ t("app.history.details.auditRef") }}</dt>
                       <dd><code :title="entry.id">{{ shortId(entry.id) }}</code></dd>
                     </div>
@@ -177,6 +255,7 @@
         </ol>
       </section>
     </div>
+    </template>
   </div>
 </template>
 
@@ -192,6 +271,7 @@ import EntityLink from "./EntityLink.vue";
 import { apiFetch } from "../composables/useApi";
 import { useAuthStore } from "../stores/auth";
 import { useConfigStore } from "../stores/config";
+import { usePermissions } from "../composables/usePermissions";
 import { userDetailLink } from "../utils/entityLinks";
 import {
   historyActionIcon,
@@ -206,6 +286,13 @@ import {
   groupHistoryByDay,
   historyDayLabel,
   historyActorLabel,
+  historyCategory,
+  historyStage,
+  historyDateTime,
+  HISTORY_CATEGORIES,
+  HISTORY_STAGES,
+  type HistoryCategory,
+  type HistoryStage,
   type HistoryFieldChange,
   type HistoryValueLookups,
 } from "../utils/historyLabels";
@@ -225,7 +312,17 @@ import { AppInlineAlert } from "@ui";
  * the API's allowlist returns. Meaning never rides on color alone — the dot
  * icon is decorative, the headline carries the action.
  */
-const props = defineProps<{ endpoint: string }>();
+const props = withDefaults(
+  defineProps<{
+    endpoint: string;
+    /**
+     * "all" = everything; "relationship" = a doctor's relationship (no data
+     * edits); "audit" = only the raw data-change trail (admin tab).
+     */
+    scope?: "all" | "relationship" | "audit";
+  }>(),
+  { scope: "all" },
+);
 
 interface HistoryEntry {
   id: string;
@@ -244,6 +341,13 @@ interface HistoryEntry {
 interface EntityHistory {
   entries: HistoryEntry[];
   lead_source: { source: string | null; converted_at: string | null } | null;
+  /** Key moments for the milestones strip (patients only). */
+  summary?: {
+    last_visit: string | null;
+    latest_ahi: number | null;
+    previous_ahi: number | null;
+    next_visit: string | null;
+  } | null;
 }
 
 const { t, locale } = useI18n();
@@ -260,9 +364,47 @@ const loadFailure = ref<unknown>(null);
 const expanded = ref(new Set<string>());
 const now = ref(new Date());
 
+const { isAdmin } = usePermissions();
+const activeCategory = ref<HistoryCategory | null>(null);
+
 const entries = computed(() => history.value?.entries ?? []);
-const dayGroups = computed(() => groupHistoryByDay(entries.value));
-const entryIndexById = computed(() => new Map(entries.value.map((e, i) => [e.id, i])));
+// Scope first (doctor relationship vs audit tab), then the reader's category chip.
+const scopedEntries = computed(() => {
+  if (props.scope === "all") return entries.value;
+  return entries.value.filter((e) => (historyCategory(e) === "data") === (props.scope === "audit"));
+});
+const visibleEntries = computed(() =>
+  activeCategory.value ? scopedEntries.value.filter((e) => historyCategory(e) === activeCategory.value) : scopedEntries.value,
+);
+const dayGroups = computed(() => groupHistoryByDay(visibleEntries.value));
+const entryIndexById = computed(() => new Map(visibleEntries.value.map((e, i) => [e.id, i])));
+const showOverview = computed(() => props.scope !== "audit");
+const categoryChips = computed<readonly HistoryCategory[]>(() => {
+  if (props.scope === "audit") return [];
+  return props.scope === "relationship" ? HISTORY_CATEGORIES.filter((c) => c !== "data") : HISTORY_CATEGORIES;
+});
+const currentStage = computed<HistoryStage>(() => historyStage(entries.value));
+const currentStageIndex = computed(() => HISTORY_STAGES.indexOf(currentStage.value));
+function stageIndex(step: HistoryStage): number {
+  return HISTORY_STAGES.indexOf(step);
+}
+function toggleCategory(cat: HistoryCategory) {
+  activeCategory.value = activeCategory.value === cat ? null : cat;
+}
+
+const ahiDelta = computed(() => {
+  const s = history.value?.summary;
+  if (!s || s.latest_ahi == null || s.previous_ahi == null) return null;
+  return Math.round((s.latest_ahi - s.previous_ahi) * 10) / 10;
+});
+const ahiTrendKind = computed(() => (ahiDelta.value == null ? null : ahiDelta.value < 0 ? "down" : ahiDelta.value > 0 ? "up" : "same"));
+const ahiTrend = computed(() => {
+  const d = ahiDelta.value;
+  if (d == null) return "";
+  if (d < 0) return t("app.history.milestones.trendDown", { delta: String(d) });
+  if (d > 0) return t("app.history.milestones.trendUp", { delta: String(d) });
+  return t("app.history.milestones.trendSame");
+});
 const dateLocale = computed(() => intlLocale(locale.value));
 
 // Tenant lookups, localized and loaded app-wide by useLayoutState — the same
@@ -292,7 +434,7 @@ function timeOfDay(iso: string): string {
 // Full date, seconds and the reader's time zone — what an auditor needs to
 // line an entry up against another system's log.
 function fullTimestamp(iso: string): string {
-  return new Intl.DateTimeFormat(dateLocale.value, { dateStyle: "full", timeStyle: "long" }).format(new Date(iso));
+  return historyDateTime(iso, dateLocale.value);
 }
 
 function shortId(id: string): string {
@@ -367,6 +509,135 @@ watch(() => props.endpoint, loadHistory);
 
 .entity-history-panel__lead-source {
   margin-bottom: var(--space-4, 16px);
+}
+
+/* ── Stage path bar ───────────────────────────────────────────────────── */
+.entity-history-panel__stages {
+  display: flex;
+  list-style: none;
+  margin: 0 0 var(--space-4, 16px);
+  padding: 0;
+  gap: var(--space-2, 8px);
+}
+
+.entity-history-panel__stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  padding-top: var(--space-2, 8px);
+  border-top: 3px solid var(--history-line);
+  font-size: 0.75rem;
+  color: var(--history-muted);
+  text-align: center;
+}
+
+.entity-history-panel__stage--done {
+  border-top-color: rgba(var(--v-theme-primary), 0.45);
+}
+
+.entity-history-panel__stage--current {
+  border-top-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+  font-weight: 600;
+}
+
+.entity-history-panel__stage-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  font-size: 0.75rem;
+}
+
+.entity-history-panel__stage--current .entity-history-panel__stage-dot {
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+
+/* ── Milestones strip ─────────────────────────────────────────────────── */
+.entity-history-panel__milestones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3, 12px);
+  margin-bottom: var(--space-4, 16px);
+}
+
+.entity-history-panel__milestone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+  padding: var(--space-3, 12px);
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.entity-history-panel__milestone-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--history-muted);
+}
+
+.entity-history-panel__milestone-value {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.entity-history-panel__milestone-trend {
+  font-size: 0.8125rem;
+  color: var(--history-muted);
+}
+
+.entity-history-panel__milestone-trend[data-trend="down"] {
+  color: rgb(var(--v-theme-success));
+}
+
+.entity-history-panel__milestone-trend[data-trend="up"] {
+  color: rgb(var(--v-theme-error));
+}
+
+/* ── Category chips (44px touch targets) ──────────────────────────────── */
+.entity-history-panel__chips {
+  display: flex;
+  gap: var(--space-2, 8px);
+  margin-bottom: var(--space-4, 16px);
+  overflow-x: auto;
+  padding-bottom: var(--space-1, 4px);
+}
+
+.entity-history-panel__chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-4, 16px);
+  border-radius: 999px;
+  border: 1px solid var(--history-line);
+  background: none;
+  font-size: 0.875rem;
+  color: rgb(var(--v-theme-on-surface));
+  cursor: pointer;
+}
+
+.entity-history-panel__chip[aria-pressed="true"] {
+  background: rgb(var(--v-theme-primary));
+  border-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+
+.entity-history-panel__chip:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+
+.entity-history-panel__no-matches {
+  margin: var(--space-4, 16px) 0;
+  color: var(--history-muted);
 }
 
 /* ── Day groups ───────────────────────────────────────────────────────── */
