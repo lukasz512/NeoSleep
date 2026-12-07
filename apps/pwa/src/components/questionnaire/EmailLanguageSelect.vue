@@ -1,7 +1,15 @@
 <template>
-  <div class="email-language-field" :class="{ 'email-language-field--field': fieldLike }">
-    <span v-if="!fieldLike" class="email-language-field__label" aria-hidden="true">{{ t("app.clinical.email.language") }}</span>
-    <VMenu location="bottom end">
+  <div
+    class="email-language-field"
+    :class="{ 'email-language-field--field': fieldLike }"
+  >
+    <span
+      v-if="!fieldLike"
+      class="email-language-field__label"
+      aria-hidden="true"
+      >{{ t("app.clinical.email.language") }}</span
+    >
+    <AppMenu density="compact" :aria-label="t('app.clinical.email.language')">
       <template #activator="{ props: menuProps }">
         <VBtn
           v-bind="menuProps"
@@ -13,26 +21,43 @@
           :title="label"
           data-testid="email-language"
         >
-          <AppIcon v-if="fieldLike" name="globe" class="email-language__globe" aria-hidden="true" />
-          <span class="email-language__flag" aria-hidden="true">{{ flagOf(modelValue) }}</span>
-          <span class="email-language__name" aria-hidden="true">{{ currentTitle }}</span>
-          <AppIcon name="chevron-down" class="email-language__chevron" aria-hidden="true" />
+          <AppIcon
+            v-if="fieldLike"
+            name="globe"
+            class="email-language__globe"
+            aria-hidden="true"
+          />
+          <span class="email-language__flag" aria-hidden="true">{{
+            flagOf(modelValue)
+          }}</span>
+          <span class="email-language__name" aria-hidden="true">{{
+            currentTitle
+          }}</span>
+          <AppIcon
+            name="chevron-down"
+            class="email-language__chevron"
+            aria-hidden="true"
+          />
         </VBtn>
       </template>
-      <VList density="compact" :aria-label="t('app.clinical.email.language')">
-        <VListItem
-          v-for="option in items"
-          :key="option.value"
-          :active="option.value === modelValue"
-          :data-testid="`email-language-${option.value}`"
-          @click="emit('update:modelValue', option.value)"
+      <VListItem
+        v-for="option in items"
+        :key="option.value"
+        :active="option.value === modelValue"
+        :data-testid="`email-language-${option.value}`"
+        @click="emit('update:modelValue', option.value)"
+      >
+        <template #prepend
+          ><span class="email-language__flag" aria-hidden="true">{{
+            flagOf(option.value)
+          }}</span></template
         >
-          <template #prepend><span class="email-language__flag" aria-hidden="true">{{ flagOf(option.value) }}</span></template>
-          <VListItemTitle>{{ option.title }}</VListItemTitle>
-          <template v-if="option.value === modelValue" #append><AppIcon name="check" aria-hidden="true" /></template>
-        </VListItem>
-      </VList>
-    </VMenu>
+        <VListItemTitle>{{ option.title }}</VListItemTitle>
+        <template v-if="option.value === modelValue" #append
+          ><AppIcon name="check" aria-hidden="true"
+        /></template>
+      </VListItem>
+    </AppMenu>
   </div>
 </template>
 
@@ -40,6 +65,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import AppIcon from "../AppIcon.vue";
+import AppMenu from "../AppMenu.vue";
 import { LANGUAGE_OPTIONS } from "../../config/forms/localeFields";
 
 /**
@@ -55,16 +81,29 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ "update:modelValue": [language: string] }>();
 const { t } = useI18n();
-const items = computed(() => LANGUAGE_OPTIONS.map((option) => ({ title: t(option.title), value: option.value })));
+const items = computed(() =>
+  LANGUAGE_OPTIONS.map((option) => ({
+    title: t(option.title),
+    value: option.value,
+  })),
+);
 
 const FLAGS: Record<string, string> = { en: "🇬🇧", pl: "🇵🇱", mx: "🇲🇽" };
 function flagOf(language: string): string {
   return FLAGS[language] ?? "🌐";
 }
-const currentTitle = computed(() => items.value.find((option) => option.value === props.modelValue)?.title ?? props.modelValue);
+const currentTitle = computed(
+  () =>
+    items.value.find((option) => option.value === props.modelValue)?.title ??
+    props.modelValue,
+);
 const label = computed(() => {
-  const current = items.value.find((option) => option.value === props.modelValue);
-  return t("app.clinical.email.languageFlagLabel", { language: current?.title ?? props.modelValue });
+  const current = items.value.find(
+    (option) => option.value === props.modelValue,
+  );
+  return t("app.clinical.email.languageFlagLabel", {
+    language: current?.title ?? props.modelValue,
+  });
 });
 </script>
 

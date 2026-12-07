@@ -2,9 +2,15 @@
   <VDialog
     :model-value="modelValue"
     :max-width="maxWidth"
-    :persistent="persistent"
+    :persistent="persistent || dirty"
     scrollable
-    :class="['pwa-form-dialog', { 'pwa-form-dialog--sheet': asSheet, 'pwa-form-dialog--fill': asSheet && fill }]"
+    :class="[
+      'pwa-form-dialog',
+      {
+        'pwa-form-dialog--sheet': asSheet,
+        'pwa-form-dialog--fill': asSheet && fill,
+      },
+    ]"
     content-class="pwa-form-dialog__content"
     :transition="asSheet ? sheetDialogTransition : originDialogTransition"
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
@@ -18,7 +24,11 @@
     >
       <!-- NEO-92 "Carpeta": the folder's spine (record identity + section
            index), a left column beside header/body/actions. Not on phones. -->
-      <aside v-if="asFolder" class="pwa-form-dialog__spine" data-testid="app-form-dialog-spine">
+      <aside
+        v-if="asFolder"
+        class="pwa-form-dialog__spine"
+        data-testid="app-form-dialog-spine"
+      >
         <slot name="spine" />
       </aside>
       <AppDialogHeader
@@ -29,7 +39,7 @@
         :avatar-first-name="avatarFirstName"
         :avatar-last-name="avatarLastName"
         :closable="closable"
-        @close="emit('close')"
+        @close="onHeaderClose"
       />
       <slot name="header-extra" />
       <VCardText
@@ -54,6 +64,18 @@
     <!-- Nested dialogs (e.g. an AppConfirmDialog for discard-changes); they
          teleport to the overlay container, this only keeps them scoped. -->
     <slot name="overlays" />
+    <AppConfirmDialog
+      v-model="discardOpen"
+      :text="t('app.common.discardChanges')"
+      :secondary-label="t('app.common.cancel')"
+      :secondary-color="null"
+      :primary-label="t('app.common.discard')"
+      primary-color="error"
+      primary-variant="text"
+      max-width="360"
+      @secondary="discardOpen = false"
+      @primary="confirmDiscard"
+    />
   </VDialog>
 </template>
 
@@ -87,10 +109,19 @@
  * M3's hairline dividers under the header and above the actions only while
  * content actually runs behind them.
  */
-import { computed, onBeforeUnmount, ref, useSlots, watch } from "vue";
+import {
+  computed,
+  getCurrentInstance,
+  onBeforeUnmount,
+  ref,
+  useSlots,
+  watch,
+} from "vue";
+import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import { VCardText } from "vuetify/components";
 import { originDialogTransition, sheetDialogTransition } from "@ui";
+import AppConfirmDialog from "./AppConfirmDialog.vue";
 import AppDialogHeader from "./AppDialogHeader.vue";
 import type { AppAvatarEntityType } from "./AppAvatar.vue";
 
@@ -105,6 +136,11 @@ const props = withDefaults(
     avatarLastName?: string;
     closable?: boolean;
     persistent?: boolean;
+    /**
+     * Unsaved input. While true, an overlay click or Esc cannot close the dialog, and
+     * the X (when the caller has no `close` handler of its own) asks to discard first.
+     */
+    dirty?: boolean;
     maxWidth?: number | string;
     /**
      * The folder layout (NEO-92) when a `spine` slot is given: a left spine
@@ -124,6 +160,7 @@ const props = withDefaults(
     avatarLastName: "",
     closable: true,
     persistent: false,
+    dirty: false,
     maxWidth: 680,
     folder: false,
     fill: false,
@@ -143,6 +180,24 @@ const emit = defineEmits<{
    */
   "after-leave": [];
 }>();
+
+const { t } = useI18n();
+const discardOpen = ref(false);
+// A caller that listens to `close` owns the X (e.g. its own discard flow). Every other caller
+// gets the default: the X closes the dialog, after a discard confirm when `dirty`. Before this,
+// a dialog without an `@close` had an X that did nothing (NEO-261).
+const callerHandlesClose = !!getCurrentInstance()?.vnode.props?.onClose;
+
+function onHeaderClose() {
+  if (callerHandlesClose) emit("close");
+  else if (props.dirty) discardOpen.value = true;
+  else emit("update:modelValue", false);
+}
+
+function confirmDiscard() {
+  discardOpen.value = false;
+  emit("update:modelValue", false);
+}
 
 // Phones (< 600px, Vuetify xs): an M3 bottom sheet sliding up from the screen
 // edge, within thumb reach, instead of a centred card (NEO-85).
@@ -216,10 +271,13 @@ function easeHeight(inner: HTMLElement) {
   cardHeight = to;
   if (!from || widthChanged || Math.abs(to - from) < 1) return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-  const motion = card.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-    duration: 240,
-    easing: "cubic-bezier(0.2, 0, 0, 1)", // M3 standard
-  });
+  const motion = card.animate(
+    [{ height: `${from}px` }, { height: `${to}px` }],
+    {
+      duration: 240,
+      easing: "cubic-bezier(0.2, 0, 0, 1)", // M3 standard
+    },
+  );
   heightMotion = motion;
   motion.onfinish = motion.oncancel = () => {
     if (heightMotion !== motion) return;

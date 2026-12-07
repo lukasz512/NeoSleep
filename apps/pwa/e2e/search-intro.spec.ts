@@ -31,13 +31,13 @@ test("@CORE-351 AC2 the AI hint plays once for an admin after the shell entrance
   await expect(trigger).toHaveClass(/gs-trigger--intro/, { timeout: 6000 });
   await expect(trigger).not.toHaveClass(/gs-trigger--intro/, { timeout: 6000 });
   await page.reload();
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3500);
   await expect(page.getByTestId("gs-trigger")).not.toHaveClass(/gs-trigger--intro/);
 });
 
 test("@CORE-351 AC2 no AI hint for a rep", async ({ page }) => {
   await login(page, E2E_EMAIL);
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3500);
   await expect(page.getByTestId("gs-trigger")).not.toHaveClass(/gs-trigger--(intro|breath)/);
 });
 
@@ -45,7 +45,7 @@ test("@CORE-351 AC2 no AI hint under reduced motion", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await login(page, E2E_ADMIN_EMAIL);
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3500);
   await expect(page.getByTestId("gs-trigger")).not.toHaveClass(/gs-trigger--intro/);
   await ctx.close();
 });

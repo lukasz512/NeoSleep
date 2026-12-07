@@ -88,6 +88,17 @@
             "statusMessage": "Checking edit target is inside a worktree..."
           }
         ]
+      },
+      {
+        "matcher": "Artifact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-artifact-guard.sh",
+            "timeout": 10,
+            "statusMessage": "Checking the page comes from a skill template..."
+          }
+        ]
       }
     ],
     "PostToolUse": [

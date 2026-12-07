@@ -355,7 +355,7 @@
                     <VListItem :title="t('app.clinical.action.open')" @click="openOtherUpload(upload)">
                       <template #prepend><AppIcon name="file" /></template>
                     </VListItem>
-                    <VListItem v-if="isAdmin" :title="t('app.common.remove')" @click="checklistApi.deleteUpload(upload.id)">
+                    <VListItem v-if="isAdmin" :title="t('app.common.remove')" base-color="error" @click="checklistApi.deleteUpload(upload.id)">
                       <template #prepend><AppIcon name="trash" /></template>
                     </VListItem>
                   </AppListItemMenu>

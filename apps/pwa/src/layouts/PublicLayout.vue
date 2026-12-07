@@ -23,7 +23,7 @@
          z-index 1). Owned here rather than by AuthView so the orbs are on
          screen from the first paint, together with the background — also
          while the router is still resolving the session (see backdropBusy). -->
-    <AuthOrbs ref="orbsRef" :busy="backdropBusy" :anchor="orbsAnchor" :instant="orbsInstant" />
+    <AuthOrbs ref="orbsRef" :busy="backdropBusy" :instant="orbsInstant" />
     <main id="main-content" class="layout-public__main" role="main">
       <RouterView v-slot="{ Component, route: viewRoute }">
         <!-- No :key="route.path" here (unlike AppLayout): /login,
@@ -113,7 +113,6 @@ async function dissolveBackground(): Promise<void> {
 
 // ── Shared auth backdrop (see AuthBackdrop in packages/ui) ──────────────────
 const orbsRef = ref<InstanceType<typeof AuthOrbs> | null>(null);
-const orbsAnchor = ref<HTMLElement | null>(null);
 
 // The initial navigation (session check in the router guard + the lazy view
 // chunk) is already in flight when this layout mounts — App.vue renders it
@@ -140,9 +139,8 @@ const backdrop: AuthBackdrop = {
     if (busy) busySources.add(source);
     else busySources.delete(source);
   },
-  registerAnchor(el) {
-    orbsAnchor.value = el;
-  },
+  // The orbs sit in a fixed composition (CORE-376), so the card's position no longer matters.
+  registerAnchor() {},
   // The card zooms out of the orbs only once the whole intro has played —
   // orbs in, background revealed, boot splash (if any) lifting off.
   whenEntered: () =>

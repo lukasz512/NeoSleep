@@ -4,27 +4,17 @@
        not the auth view, so they are on screen from the very first paint
        alongside the medical background — including while the router is still
        checking the session (see AuthBackdrop).
-       Composition (NEO-103, "Fale delta"): asymmetric, rule of thirds — the big
-       orb bleeds off the bottom-right corner, the medium one sits under the
-       logo, and the small one is the big one's "moon": it sits on the big
-       orb's orbit ring just past the card's right edge (authOrbGeometry.ts)
-       and sways along it. On a phone that ring is behind the card, so there
-       it takes layout B: low on the left under the card, overlapping the big
-       orb, with the medium one pushed further left — one diagonal of three.
+       Composition (CORE-376): one big sphere bleeding off the bottom-right
+       (about half the screen), a medium orb lowered toward the middle and a
+       small one overlapping its upper left edge. They overlap on purpose, and
+       the medium and small ones follow the pointer (magnetic).
        Layers per orb, each owning exactly one transform so none of them ever
        fight over the same property:
          anchor  → static position + pop-in / exit-expand keyframes (CSS)
-         orbit   → per-frame sway along the big orb's ring, moon only (JS)
          drift   → slow elliptical sway, x and y as two layers (CSS)
          breath  → per-frame scale + opacity from the breathing loop (JS)
          orb     → per-frame magnetic-pointer translate (useMagneticPointer) -->
-  <div
-    ref="rootEl"
-    class="auth-orbs"
-    :class="{ 'auth-orbs--phone': moon.layout === 'phone' }"
-    :style="rootStyle"
-    aria-hidden="true"
-  >
+  <div ref="rootEl" class="auth-orbs" aria-hidden="true">
     <div
       v-for="(orb, index) in ORBS"
       :key="orb.key"
@@ -34,7 +24,6 @@
         anchorPhaseClass(phases[index], orb.key),
       ]"
     >
-      <div :ref="(el) => orb.key === 'small' && setOrbit(el)" class="auth-orbs__orbit">
       <div class="auth-orbs__drift-x">
         <div class="auth-orbs__drift-y">
           <div :ref="(el) => setElement(breathRefs[index], el)" class="auth-orbs__breath">
@@ -45,21 +34,17 @@
           </div>
         </div>
       </div>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance, type Ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, type ComponentPublicInstance, type Ref } from "vue";
 import { useMagneticPointer } from "../composables/useMagneticPointer";
-import { moonOffset, placeMoon, type MoonPlacement } from "../composables/authOrbGeometry";
 
-const { busy = false, anchor = null, instant = false } = defineProps<{
+const { busy = false, instant = false } = defineProps<{
   /** Any loading in progress (session check, sign-in, reset…) — breathing speeds up while true. */
   busy?: boolean;
-  /** Element to sit behind (the auth card slot). Null keeps the orbs at their default, card-shaped spot. */
-  anchor?: HTMLElement | null;
   /**
    * Start already at rest, skipping the pop-in — for when an identical static
    * backdrop (apps/pwa's HTML boot splash) is already on screen and these
@@ -144,8 +129,8 @@ function setElement(target: Ref<HTMLElement | null>, el: Element | ComponentPubl
 // ── Pop-in / exit ───────────────────────────────────────────────────────────
 const phases = ref<OrbPhase[]>(ORBS.map(() => "hidden"));
 
-// The boot splash paints only the big and medium orbs (the moon's spot needs
-// JS), so on a takeover the moon still pops in rather than starting at rest.
+// The boot splash paints only the big and medium orbs, so on a takeover the
+// small one still pops in rather than starting at rest.
 function anchorPhaseClass(phase: OrbPhase, key: OrbKey): Record<string, boolean> {
   return {
     "auth-orbs__anchor--enter": phase === "enter",
@@ -219,16 +204,6 @@ function nextJitter(): number {
 
 const breathState = ORBS.map((orb) => ({ phase: orb.phaseOffset, jitter: nextJitter() }));
 
-// The moon sways ±MOON_SWAY radians along the ring, one swing per
-// MOON_SWAY_PERIOD, and follows the big orb's breath so it stays on the ring.
-const MOON_SWAY = (4 * Math.PI) / 180;
-const MOON_SWAY_PERIOD = 33000;
-const orbitRef = ref<HTMLElement | null>(null);
-// Not `setElement(orbitRef, el)` in the template: there Vue unwraps a top-level
-// ref to its value (null), so the setter would get null instead of the ref.
-function setOrbit(el: Element | ComponentPublicInstance | null): void {
-  setElement(orbitRef, el);
-}
 let mix = busy ? 1 : 0;
 let lastFrame = 0;
 let rafId = 0;
@@ -241,7 +216,6 @@ function tick(now: number): void {
   const amplitude = lerp(SCALE_AMPLITUDE.idle, SCALE_AMPLITUDE.busy, mix);
   const opacityLow = lerp(OPACITY_RANGE.idle[0], OPACITY_RANGE.busy[0], mix);
   const opacityHigh = lerp(OPACITY_RANGE.idle[1], OPACITY_RANGE.busy[1], mix);
-  let ringScale = 1;
 
   ORBS.forEach((orb, index) => {
     const state = breathState[index];
@@ -256,7 +230,6 @@ function tick(now: number): void {
     if (!el) return;
     const f = breathCurve(state.phase);
     el.style.transform = `scale(${(1 + amplitude * f).toFixed(4)})`;
-    if (orb.key === "big") ringScale = 1 + amplitude * f;
     el.style.opacity = lerp(opacityLow, opacityHigh, f).toFixed(3);
 
     // One wave per beat, launched at the start of each inhale, fading out as
@@ -270,13 +243,6 @@ function tick(now: number): void {
     ripple.style.opacity = (strength * RIPPLE_OPACITY * (1 - state.phase) ** 2).toFixed(3);
   });
 
-  const orbit = orbitRef.value;
-  if (orbit) {
-    const sway = MOON_SWAY * Math.sin((now / MOON_SWAY_PERIOD) * Math.PI * 2);
-    const offset = moonOffset(moon.value, sway, ringScale);
-    orbit.style.transform = `translate(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px)`;
-  }
-
   rafId = requestAnimationFrame(tick);
 }
 
@@ -286,98 +252,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => cancelAnimationFrame(rafId));
-
-// ── Alignment behind the anchor ─────────────────────────────────────────────
-// The moon (small orb) is placed next to the card's right edge, from the
-// anchor element's box measured here — but only its position/width live. Its height is
-// frozen at the first non-zero reading: the auth card animates its own height
-// on every step change (signin ↔ forgot ↔ reset), and tracking that live would
-// drag the orbs along with each transition instead of leaving them planted.
-interface FrameRect {
-  top: number;
-  centerX: number;
-  width: number;
-  height: number;
-}
-
-const frameRect = ref<FrameRect | null>(null);
-const viewport = ref({ width: 0, height: 0 });
-let frozenHeight: number | null = null;
-let anchorObserver: ResizeObserver | null = null;
-let settleTimer = 0;
-// The view enters with a short lift transition (view-fade-lift), so the very
-// first reading can be a few px off — one more once that has settled.
-const SETTLE_REMEASURE_DELAY = 450;
-
-function measure(): void {
-  const root = rootEl.value;
-  if (!root) return;
-  const rootRect = root.getBoundingClientRect();
-  viewport.value = { width: rootRect.width, height: rootRect.height };
-  const el = anchor;
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  if (!rect.height) return;
-  frozenHeight ??= rect.height;
-  frameRect.value = {
-    top: rect.top - rootRect.top,
-    centerX: rect.left - rootRect.left + rect.width / 2,
-    width: rect.width,
-    height: frozenHeight,
-  };
-}
-
-watch(
-  () => anchor,
-  (el) => {
-    anchorObserver?.disconnect();
-    anchorObserver = null;
-    window.clearTimeout(settleTimer);
-    frozenHeight = null;
-    if (!el) {
-      frameRect.value = null;
-      return;
-    }
-    anchorObserver = new ResizeObserver(measure);
-    anchorObserver.observe(el);
-    settleTimer = window.setTimeout(measure, SETTLE_REMEASURE_DELAY);
-  },
-  { flush: "post" },
-);
-
-onMounted(() => {
-  measure();
-  window.addEventListener("resize", measure);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", measure);
-  anchorObserver?.disconnect();
-  window.clearTimeout(settleTimer);
-});
-
-// Before the card is measured, the moon uses the same default card box as
-// the boot splash / the view's layout: 420px wide at most, under the logo block.
-const DEFAULT_CARD_TOP = 16 + 115;
-const DEFAULT_CARD_MAX_WIDTH = 420;
-
-const moon = computed<MoonPlacement>(() => {
-  const { width, height } = viewport.value;
-  const rect = frameRect.value;
-  const card = rect
-    ? { top: rect.top, right: rect.centerX + rect.width / 2 }
-    : {
-        top: DEFAULT_CARD_TOP + Math.min(96, Math.max(24, height * 0.1)),
-        right: width / 2 + Math.min(DEFAULT_CARD_MAX_WIDTH, width - 64) / 2,
-      };
-  return placeMoon(width, height, card);
-});
-
-const rootStyle = computed(() => {
-  return {
-    "--auth-orbs-moon-x": `${moon.value.x}px`,
-    "--auth-orbs-moon-y": `${moon.value.y}px`,
-  };
-});
 
 defineExpose({ whenEntered, playExit, replay });
 </script>
@@ -396,9 +270,9 @@ defineExpose({ whenEntered, playExit, replay });
    `transform: scale()`. Not the standalone `translate` property: the
    production CSS minifier drops `translate` when `transform` sits next to it,
    which left every orb uncentered and pushed the big one off-screen on
-   pwa-dev (NEO-103). Sizes in vmax (the big orb is 0.8 × the longer screen
-   side, the others 0.42 and 0.2 of that) keep the composition the same shape
-   on a phone and a wide monitor. */
+   pwa-dev (NEO-103). Sizes in vmax (CORE-376: 78, 34 and 17 percent of the
+   longer screen side) keep the composition the same shape on a phone and a
+   wide monitor. */
 .auth-orbs__anchor {
   position: absolute;
   width: var(--auth-orbs-size);
@@ -408,62 +282,41 @@ defineExpose({ whenEntered, playExit, replay });
 }
 
 .auth-orbs__anchor--big {
-  --auth-orbs-size: 80vmax;
-  left: 80%;
-  top: 90%;
+  --auth-orbs-size: 78vmax;
+  left: 76%;
+  top: 96%;
   --auth-orbs-drift-x: 30px;
   --auth-orbs-drift-y: 22px;
   --auth-orbs-drift-period: 40s;
 }
 
 .auth-orbs__anchor--medium {
-  --auth-orbs-size: 33.6vmax;
-  left: 20%;
-  top: 18%;
+  --auth-orbs-size: 34vmax;
+  left: 46%;
+  top: 50%;
   --auth-orbs-drift-x: 22px;
   --auth-orbs-drift-y: 16px;
   --auth-orbs-drift-period: 55s;
 }
 
-/* The big orb's moon, on its orbit ring next to the card's right edge (spot
-   computed in JS, see `moon`). Same drift as the big orb, in lockstep, so the
-   two sway as one body and the moon never slides off the ring. */
+/* Overlaps the medium orb's upper left edge. */
 .auth-orbs__anchor--small {
-  --auth-orbs-size: 16vmax;
-  left: var(--auth-orbs-moon-x, 70%);
-  top: var(--auth-orbs-moon-y, 14%);
+  --auth-orbs-size: 17vmax;
+  left: 30%;
+  top: 44%;
   --auth-orbs-drift-x: 30px;
   --auth-orbs-drift-y: 22px;
   --auth-orbs-drift-period: 40s;
-  transition:
-    left 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    top 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Phone layout B (the big orb's ring is behind the card there): the small orb
-   sits low on the left, bigger, overlapping the big orb's edge; the medium
-   one slides further left so the three read as one diagonal. The medium's
-   move is a transition, so the hand-over from the boot splash (which paints
-   the desktop spot) glides instead of jumping. */
-.auth-orbs--phone .auth-orbs__anchor--small {
-  --auth-orbs-size: 26vmax;
-}
-
-.auth-orbs--phone .auth-orbs__anchor--medium {
-  left: 6%;
-  top: 14%;
-}
-
-.auth-orbs__anchor--medium {
-  transition:
-    left 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    top 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.auth-orbs__orbit {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
+/* Portrait screens: vmax follows the height there, so the medium orb gets more
+   width and moves left to keep the overlap with the small one. */
+@media (orientation: portrait) {
+  .auth-orbs__anchor--medium {
+    --auth-orbs-size: 44vmax;
+    left: 34%;
+    top: 60%;
+  }
 }
 
 /* Slow elliptical sway: x and y are separate layers, each a sine-eased
@@ -615,20 +468,14 @@ defineExpose({ whenEntered, playExit, replay });
   background: color-mix(in srgb, rgb(var(--v-theme-primary)) 55%, white 45%);
 }
 
-/* Phone layout B puts the small orb on top of the big one: in the same teal
-   the two merged into one shape and only the thin ring showed (pwa-dev,
-   build 129). A lighter mint, a step brighter than the medium orb, keeps it
-   reading as its own circle in front of the big one. */
-.auth-orbs--phone .auth-orbs__orb--small {
+/* The small orb overlaps the medium one: in the same tone the two would merge
+   into one shape and only the thin ring would show. A lighter mint, a step
+   brighter than the medium orb, keeps it reading as its own circle. */
+.auth-orbs__orb--small {
   background: color-mix(in srgb, rgb(var(--v-theme-primary)) 20%, white 80%);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-orbs__anchor--small,
-  .auth-orbs__anchor--medium {
-    transition: none;
-  }
-
   .auth-orbs__drift-x,
   .auth-orbs__drift-y {
     animation: none;

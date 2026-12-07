@@ -536,6 +536,7 @@
         :title="t('app.orthoApneaOrder.draftPromptTitle')"
         :text="t('app.orthoApneaOrder.draftPromptText')"
         :secondary-label="t('app.orthoApneaOrder.discardDraft')"
+        secondary-color="error"
         :primary-label="t('app.orthoApneaOrder.saveDraft')"
         :loading="savingDraft"
         @secondary="discardDraft"
