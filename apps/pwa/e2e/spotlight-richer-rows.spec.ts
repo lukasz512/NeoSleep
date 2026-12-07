@@ -28,7 +28,7 @@ test("@CORE-418 AC1 a patient row shows sex and age, never the date of birth", a
   await page.getByTestId("gs-input").fill("Pablo");
   const row = page.locator('[data-testid^="gs-option-patient-"]').first();
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await expect(row).toContainText(/\bM\b.*\d{2}/);
+  await expect(row).toContainText(/M · \d{2} y/);
   await expect(row).not.toContainText("1980");
 });
 
@@ -57,16 +57,14 @@ test("@CORE-418 AC6 a record opened from the box comes back as a recent", async 
 
 test("@CORE-418 AC3 the Resources group lists library files and opens the Resources page", async ({ page }) => {
   await login(page);
-  const library = await page.request.get("/api/v1/library/items");
-  const items = ((await library.json()) as { items: Array<{ title?: string; name?: string }> }).items;
-  test.skip(items.length === 0, "the seeded library is empty");
-  const label = (items[0].title ?? items[0].name ?? "").slice(0, 4);
-  test.skip(label.length < 3, "the first library item has no usable title");
+  // "User guide" is a seeded library document; the Resources page lists it under the same title.
+  const label = "User gu";
 
   await openBox(page);
   await page.getByTestId("gs-input").fill(label);
   const row = page.locator('[data-testid^="gs-option-resource-"]').first();
   await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row).toContainText("User guide");
   await row.click();
   await expect(page).toHaveURL(/\/resources/);
 });
