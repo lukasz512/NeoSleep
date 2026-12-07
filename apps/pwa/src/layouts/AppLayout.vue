@@ -157,6 +157,7 @@
           v-show="pageHeaderVisible"
           class="layout-page-header"
           :class="{ 'layout-page-header--search': pageHeaderRow.searchTakesRow.value, 'layout-page-header--child': !!parentRoute }"
+          :style="{ '--p': headerProgress }"
         >
           <AppButton
             v-if="parentRoute"
@@ -244,6 +245,7 @@ import {
   providePageHeaderRow,
   provideRecordHeaderClaim,
   isPageHeaderVisible,
+  pageHeaderProgress,
   PAGE_HEADER_ACTIONS_ID,
 } from "../composables/usePageHeader";
 import { useGlyphInset } from "../composables/useGlyphInset";
@@ -320,6 +322,18 @@ const { visibleNavItems } = useVisibleNavRoutes();
 const { unreadCount, startPolling, stopPolling } = useNotificationCenter();
 onMounted(startPolling);
 onUnmounted(stopPolling);
+
+// CORE-413: the page header is sticky; its --p variable (0 at the top, 1 once
+// scrolled) drives the title shrink, subtitle fold and background in CSS.
+const headerProgress = ref(0);
+function updateHeaderProgress() {
+  headerProgress.value = pageHeaderProgress(window.scrollY);
+}
+onMounted(() => {
+  updateHeaderProgress();
+  window.addEventListener("scroll", updateHeaderProgress, { passive: true });
+});
+onUnmounted(() => window.removeEventListener("scroll", updateHeaderProgress));
 
 // CORE-67: device order statuses refresh from the lab every 15 min while the
 // app is open; a scheduled job covers the rest of the day (4 runs).

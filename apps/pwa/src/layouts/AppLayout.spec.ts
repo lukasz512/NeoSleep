@@ -323,6 +323,33 @@ describe("AppLayout", () => {
       expect(source).toContain("providePageHeader(");
     });
 
+    describe("CORE-413 unified sticky page header", () => {
+      it("@CORE-413 AC1 the header sticks below the fixed app bar while the page scrolls", () => {
+        const source = readLayout();
+        expect(source).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*position: sticky;[^}]*top: var\(--v-layout-top\)/);
+      });
+
+      it("@CORE-413 AC2 the subtitle folds away with the scroll variable", () => {
+        const source = readLayout();
+        expect(source).toMatch(/\.layout-page-header__subtitle[^{]*\{[^}]*max-height: calc\(/);
+        expect(source).toMatch(/\.layout-page-header__subtitle[^{]*\{[^}]*opacity: calc\(1 - var\(--p\)\)/);
+      });
+
+      it("@CORE-413 AC3 the title shrinks 28 to 20 px on desktop and 24 to 17 px on phones, driven by --p", () => {
+        const source = readLayout();
+        expect(source).toContain("pageHeaderProgress(");
+        expect(source).toContain("--p");
+        expect(source).toMatch(/font-size: calc\(28px - 8px \* var\(--p\)\)/);
+        expect(source).toMatch(/font-size: calc\(24px - 7px \* var\(--p\)\)/);
+      });
+
+      it("@CORE-413 AC5 on phones the stuck header drops the subtitle and keeps icon, title and actions; Calendar keeps its own header", () => {
+        const source = readLayout();
+        expect(source).toMatch(/\.layout-root:not\(\.layout-root--desktop\) \.layout-page-header__subtitle/);
+        expect(source).not.toMatch(/\.layout-page-header__actions[^{]*\{[^}]*opacity: calc\(1 - var\(--p\)\)/);
+      });
+    });
+
     it("the app bar has no title on either breakpoint (NEO-108: it lives in the card)", () => {
       expect(readLayout()).not.toContain("<template #app-bar-title");
     });
