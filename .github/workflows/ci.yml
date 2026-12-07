@@ -141,6 +141,10 @@ jobs:
         if: steps.scope.outputs.run_app == 'true'
         run: pnpm --filter @neo/device-order build
 
+      - name: Build @neo/contracts
+        if: steps.scope.outputs.run_app == 'true'
+        run: pnpm --filter @neo/contracts build
+
       - name: Lint (all workspaces)
         if: steps.scope.outputs.run_app == 'true'
         run: pnpm -r lint

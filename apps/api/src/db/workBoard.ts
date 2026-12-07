@@ -1,3 +1,18 @@
+import type {
+  WorkAcEntry,
+  WorkAcTest,
+  WorkAcTestStatus,
+  WorkActor,
+  WorkActorKind,
+  WorkCiState,
+  WorkGitState,
+  WorkLabelColor,
+  WorkLink,
+  WorkLinkKind,
+  WorkStatus,
+  WorkVerifyResult,
+  WorkVerifyState,
+} from "@neo/contracts";
 import type { PoolClient } from "pg";
 import { getDb } from "./connection.js";
 import {
@@ -24,8 +39,7 @@ export const WORK_STATUSES = [
   "verifying",
   "done",
   "canceled",
-] as const;
-export type WorkStatus = (typeof WORK_STATUSES)[number];
+] as const satisfies readonly WorkStatus[];
 
 export const WORK_LINK_KINDS = [
   "artifact",
@@ -33,25 +47,12 @@ export const WORK_LINK_KINDS = [
   "pr",
   "ci",
   "other",
-] as const;
-export type WorkLinkKind = (typeof WORK_LINK_KINDS)[number];
+] as const satisfies readonly WorkLinkKind[];
 
-export type WorkActorKind = "human" | "agent" | "session" | "import";
-export interface WorkActor {
-  name: string;
-  kind: WorkActorKind;
-}
-
-export const WORK_CI_STATES = ["passed", "failed"] as const;
-export type WorkCiState = (typeof WORK_CI_STATES)[number];
-
-export interface WorkLink {
-  kind: WorkLinkKind;
-  url: string;
-  title?: string;
-  /** Only on a `ci` link: how that run ended. Absent until someone reports it (CORE-219). */
-  state?: WorkCiState;
-}
+export const WORK_CI_STATES = [
+  "passed",
+  "failed",
+] as const satisfies readonly WorkCiState[];
 
 /** The label palette; the PWA maps each key to a theme colour. Same list as the CHECK in migration 068. */
 export const WORK_LABEL_COLORS = [
@@ -63,8 +64,7 @@ export const WORK_LABEL_COLORS = [
   "red",
   "pink",
   "purple",
-] as const;
-export type WorkLabelColor = (typeof WORK_LABEL_COLORS)[number];
+] as const satisfies readonly WorkLabelColor[];
 
 /** Marks a ticket a Claude Code session created (CORE-187). Never a catalog label. */
 export const WORK_SESSION_LABEL = "session";
@@ -77,34 +77,25 @@ export interface WorkLabelRow {
 }
 
 /** Where a ticket's code is, as reported from git (CORE-221). */
-export const WORK_GIT_STATES = ["none", "dev", "prod"] as const;
-export type WorkGitState = (typeof WORK_GIT_STATES)[number];
+export const WORK_GIT_STATES = [
+  "none",
+  "dev",
+  "prod",
+] as const satisfies readonly WorkGitState[];
 
 /** How the post-landing test run of a ticket stands (CORE-277). null = never verified. */
-export const WORK_VERIFY_STATES = ["pending", "pass", "fail"] as const;
-export type WorkVerifyState = (typeof WORK_VERIFY_STATES)[number];
+export const WORK_VERIFY_STATES = [
+  "pending",
+  "pass",
+  "fail",
+] as const satisfies readonly WorkVerifyState[];
 
-/** One line of the AC → test map a verification reports (CORE-277). */
-export interface WorkVerifyResult {
-  ac: string;
-  test: string;
-  status: "pass" | "fail" | "skipped";
-}
-
-export const AC_TEST_STATUSES = ["pass", "fail", "skipped", "unknown"] as const;
-export type AcTestStatus = (typeof AC_TEST_STATUSES)[number];
-
-/** One test that proves an acceptance criterion, with its last known status (CORE-329). */
-export interface WorkAcTest {
-  name: string;
-  file: string;
-  status: AcTestStatus;
-}
-
-export interface WorkAcEntry {
-  ac: string;
-  tests: WorkAcTest[];
-}
+export const AC_TEST_STATUSES = [
+  "pass",
+  "fail",
+  "skipped",
+  "unknown",
+] as const satisfies readonly WorkAcTestStatus[];
 
 /** Writes each verification row's status onto the matching test, adding the AC or test when new. */
 export function mergeVerifyIntoAcMap(
@@ -121,7 +112,9 @@ export function mergeVerifyIntoAcMap(
       entry = { ac: r.ac, tests: [] };
       out.push(entry);
     }
-    const test = entry.tests.find((t) => t.name === r.test || t.file === r.test);
+    const test = entry.tests.find(
+      (t) => t.name === r.test || t.file === r.test,
+    );
     if (test) test.status = r.status;
     else entry.tests.push({ name: r.test, file: r.test, status: r.status });
   }
@@ -312,7 +305,7 @@ export interface WorkItemFilter {
   cursor?: string | null;
 }
 
-export interface WorkItemPage {
+export interface WorkItemRowPage {
   items: WorkItemRow[];
   next_cursor: string | null;
   counts: Partial<Record<WorkStatus, number>>;
@@ -330,7 +323,9 @@ export function encodeWorkCursor(c: Cursor): string {
 /** null when the cursor is not one this server issued. */
 export function decodeWorkCursor(raw: string): Cursor | null {
   try {
-    const c = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<Cursor>;
+    const c = JSON.parse(
+      Buffer.from(raw, "base64url").toString("utf8"),
+    ) as Partial<Cursor>;
     if (
       typeof c.at === "string" &&
       typeof c.id === "string" &&
@@ -347,7 +342,7 @@ export function decodeWorkCursor(raw: string): Cursor | null {
 
 export async function listWorkItems(
   filter: WorkItemFilter = {},
-): Promise<WorkItemPage> {
+): Promise<WorkItemRowPage> {
   const labels = (filter.labels ?? []).map((l) => l.toLowerCase());
   const q = filter.q ? filter.q.replace(/[\\%_]/g, "\\$&") : null;
   const base = [
@@ -369,7 +364,11 @@ export async function listWorkItems(
   const counts: Partial<Record<WorkStatus, number>> = {};
   const countRows = await getDb().query<{ status: WorkStatus; n: string }>(
     `SELECT status, count(*) AS n FROM platform.work_item WHERE ${where} GROUP BY status`,
-    [base[0], filter.countStatuses ?? filter.statuses ?? null, ...base.slice(2)],
+    [
+      base[0],
+      filter.countStatuses ?? filter.statuses ?? null,
+      ...base.slice(2),
+    ],
   );
   for (const r of countRows.rows) counts[r.status] = Number(r.n);
 
@@ -417,7 +416,9 @@ export async function listWorkItems(
   }
   const single = filter.statuses?.length === 1;
   const next_cursor =
-    single && more && last ? encodeWorkCursor({ at: last.cursor_at, id: last.id }) : null;
+    single && more && last
+      ? encodeWorkCursor({ at: last.cursor_at, id: last.id })
+      : null;
   return { items, next_cursor, counts };
 }
 
@@ -653,7 +654,7 @@ async function insertWorkItem(
   }
 }
 
-export interface WorkItemPatch {
+export interface WorkItemRowPatch {
   title?: string;
   problem?: string | null;
   change?: string | null;
@@ -694,7 +695,7 @@ const EDITABLE_FIELDS = [
 export async function updateWorkItem(
   team: string,
   number: number,
-  patch: WorkItemPatch,
+  patch: WorkItemRowPatch,
   actor: WorkActor,
   check?: (current: WorkItemRow, client: PoolClient) => void | Promise<void>,
 ): Promise<WorkItemRow | null> {
@@ -1094,7 +1095,10 @@ export async function recordWorkVerifyResult(
 
     // Each reported check lands on its own test in the AC map (CORE-329).
     const acMapJson = JSON.stringify(
-      mergeVerifyIntoAcMap(normalizeAcMap(current.ac_map, null), outcome.results),
+      mergeVerifyIntoAcMap(
+        normalizeAcMap(current.ac_map, null),
+        outcome.results,
+      ),
     );
 
     // One red run proves little (a flaky test, a deploy still rolling out): the ticket waits in
@@ -1556,3 +1560,37 @@ export async function touchSessionToken(
   );
   return rows[0] ?? null;
 }
+
+/** Re-exported so the API's own modules keep one import for board vocabulary. */
+export type {
+  WorkAcEntry,
+  WorkAcTest,
+  WorkAcTestStatus,
+  WorkActor,
+  WorkActorKind,
+  WorkCiState,
+  WorkGitState,
+  WorkLabelColor,
+  WorkLink,
+  WorkLinkKind,
+  WorkStatus,
+  WorkVerifyResult,
+  WorkVerifyState,
+};
+/** The API's historical name for WorkAcTestStatus. */
+export type AcTestStatus = WorkAcTestStatus;
+
+/**
+ * Compile-time proof that each runtime list above covers its whole contract union: a status
+ * added to @neo/contracts but not to a list makes one of these `never` constraints fail.
+ */
+type AssertNever<T extends never> = T;
+export type WorkBoardListsCoverContracts = [
+  AssertNever<Exclude<WorkStatus, (typeof WORK_STATUSES)[number]>>,
+  AssertNever<Exclude<WorkLinkKind, (typeof WORK_LINK_KINDS)[number]>>,
+  AssertNever<Exclude<WorkCiState, (typeof WORK_CI_STATES)[number]>>,
+  AssertNever<Exclude<WorkLabelColor, (typeof WORK_LABEL_COLORS)[number]>>,
+  AssertNever<Exclude<WorkGitState, (typeof WORK_GIT_STATES)[number]>>,
+  AssertNever<Exclude<WorkVerifyState, (typeof WORK_VERIFY_STATES)[number]>>,
+  AssertNever<Exclude<WorkAcTestStatus, (typeof AC_TEST_STATUSES)[number]>>,
+];

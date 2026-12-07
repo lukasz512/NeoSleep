@@ -21,6 +21,7 @@
     "seed:guide": "tsx --env-file=../../.env scripts/seed-guide-data.ts"
   },
   "dependencies": {
+    "@neo/contracts": "workspace:*",
     "@neo/device-order": "workspace:*",
     "@neo/documents": "workspace:*",
     "@neo/email": "workspace:*",

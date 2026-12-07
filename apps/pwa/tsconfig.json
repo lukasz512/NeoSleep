@@ -17,6 +17,7 @@
       "@vuetify":   ["../../packages/vuetify/src/index.ts"],
       "@documents-browser": ["../../packages/documents/src/browser/index.ts"],
       "@device-order": ["../../packages/device-order/src/index.ts"],
+      "@contracts": ["../../packages/contracts/src/index.ts"],
       "vue":        ["node_modules/vue/dist/vue.d.ts"]
     }
   },
@@ -29,6 +30,7 @@
     "../../packages/prefs/src",
     "../../packages/documents/src/browser",
     "../../packages/device-order/src",
+    "../../packages/contracts/src",
     "../../apps/api/client/src"
   ]
 }
