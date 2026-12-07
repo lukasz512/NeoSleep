@@ -5,7 +5,7 @@ import { EMAIL_STATUS_RANK, insertEmailSend, listEmailSends, type EmailSend, typ
  * NEO-190 patient view of the shared email_send log (NEO-273): same rows,
  * recipient_type = 'patient', exposed with the patient_id the callers use.
  */
-export type PatientEmailKind = "questionnaire_link" | "signed_copy" | "appointment" | "document_link";
+export type PatientEmailKind = "questionnaire_link" | "signed_copy" | "appointment" | "document_link" | "patient_invite";
 export type PatientEmailStatus = EmailSendStatus;
 export { EMAIL_STATUS_RANK };
 
