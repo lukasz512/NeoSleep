@@ -1,0 +1,67 @@
+# Work board verify stage (CORE-277, CORE-300) — a Needs Review ticket whose code reached dev
+# moves to Verifying; this workflow reads what CI and the post-deploy smoke test said about the
+# dev commit and posts the result, which returns the ticket to Needs Review marked pass (ready
+# to close) or, after a second red run, fail (a fix ticket is created in Approved).
+#
+# It runs no test itself (CORE-300 D2): a check still running means "wait", so it runs again
+# when CI or the smoke test finishes. Also after the git-state report on dev (the report is
+# what queues tickets), on demand and daily.
+#
+# Run it by hand with `void_run_url` to take back what a broken run reported (CORE-300 D1):
+# marks are cleared and the fix tickets nobody touched are canceled.
+#
+# Secrets: BOARD_API_URL + BOARD_AGENT_TOKEN (same as board-git-state.yml).
+
+name: Work board verify
+
+on:
+  workflow_run:
+    workflows: ["Work board git state", "CI", "Post-deploy smoke test (dev)"]
+    types: [completed]
+    branches: [dev]
+  schedule:
+    - cron: "47 5 * * *"
+  workflow_dispatch:
+    inputs:
+      void_run_url:
+        description: "Void a run: the run link shown on the wrongly marked tickets"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read # board-verify.mjs reads the CI and smoke runs of the dev commit
+
+concurrency:
+  group: board-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    # A red CI run is exactly what this job has to read, so only a failed git-state report is skipped.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.name != 'Work board git state' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The default branch (dev) carries the code under test. The script has no dependencies.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+      - name: Void a run
+        if: github.event_name == 'workflow_dispatch' && inputs.void_run_url != ''
+        run: node infrastructure/scripts/board-verify.mjs --void "$VOID_RUN_URL"
+        env:
+          BOARD_API_URL: ${{ secrets.BOARD_API_URL }}
+          BOARD_AGENT_TOKEN: ${{ secrets.BOARD_AGENT_TOKEN }}
+          VOID_RUN_URL: ${{ inputs.void_run_url }}
+      - name: Check pending tickets and report
+        if: github.event_name != 'workflow_dispatch' || inputs.void_run_url == ''
+        run: node infrastructure/scripts/board-verify.mjs
+        env:
+          BOARD_API_URL: ${{ secrets.BOARD_API_URL }}
+          BOARD_AGENT_TOKEN: ${{ secrets.BOARD_AGENT_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
