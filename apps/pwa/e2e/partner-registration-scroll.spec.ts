@@ -117,8 +117,12 @@ test("the form still scrolls after the Edit details dialog was opened and closed
   // after the card showed, before that timer, and the dialog stayed open
   // (flake hunt 2026-11-26, reproduced locally by sending Escape in the same
   // task as the click; a later Escape closes it).
+  // On the newer ubuntu-latest image even a settled dialog sometimes swallowed
+  // the first Escape (flake hunt 2026-12-06), so press again, as a person would.
   await animationsSettled(page);
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".v-dialog .v-card")).toBeHidden();
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".v-dialog .v-card")).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await wheelAt(page, 640, 400);
 });
