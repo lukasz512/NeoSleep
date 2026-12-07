@@ -26,6 +26,7 @@ async function freshPatient(page: Page, token: string): Promise<string> {
       first_name: "Hana",
       last_name: "E2E History",
       gender: "female",
+      date_of_birth: "1985-04-12",
       email: `e2e-history-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@neosleepcare.com`,
       phone: "+52 55 0000 0002",
       country_code: "MX",
