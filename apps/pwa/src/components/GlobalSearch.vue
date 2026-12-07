@@ -65,15 +65,11 @@ useSearchShortcut({
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 50%;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-.gs-trigger:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
 }
 .gs-trigger {
   position: relative;

@@ -167,7 +167,7 @@ function mountIcon(
 }
 
 function toneIconClass(tone: MirroredAction["tone"]): string {
-  return tone === "neutral" ? "" : `pwa-action-icon--${tone}`;
+  return tone === "error" ? "pwa-action-icon--error" : "";
 }
 
 function run(action: MirroredAction) {

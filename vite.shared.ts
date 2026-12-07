@@ -32,6 +32,7 @@ function workspaceAliases(): Alias[] {
     { find: /^@vuetify$/,  replacement: path.resolve(rootDir, "packages/vuetify/src/index.ts") },
     { find: "@documents-browser", replacement: path.resolve(rootDir, "packages/documents/src/browser/index.ts") },
     { find: "@device-order", replacement: path.resolve(rootDir, "packages/device-order/src/index.ts") },
+    { find: "@contracts", replacement: path.resolve(rootDir, "packages/contracts/src/index.ts") },
   ];
 }
 

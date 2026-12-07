@@ -15,16 +15,18 @@
             v-if="fromSession || live"
             class="work-card__session"
             role="img"
-            :title="sessionText"
             :aria-label="sessionText"
             data-testid="work-card-session"
+            tabindex="0"
           >
             <VIcon icon="mdi-robot-outline" size="14" aria-hidden="true" />
             <span v-if="live" class="work-card__live" data-testid="work-card-live" />
+            <VTooltip :text="sessionText" activator="parent" location="top" />
           </span>
         </span>
-        <span v-if="item.priority" class="work-card__priority" :title="t(`workBoard.priority.p${item.priority}`)" data-testid="work-card-priority">
+        <span v-if="item.priority" class="work-card__priority" tabindex="0" data-testid="work-card-priority">
           <WorkPriorityMark :priority="item.priority" :label="t(`workBoard.priority.p${item.priority}`)" />
+          <VTooltip :text="t('workBoard.tip.priority', { name: t(`workBoard.priority.p${item.priority}`) })" activator="parent" location="top" />
         </span>
       </span>
       <span class="work-card__title">{{ item.title }}</span>
@@ -34,34 +36,42 @@
         :class="{ 'work-card__progress--complete': progress.done === progress.total }"
         :aria-label="t('workBoard.card.progress', progress)"
         data-testid="work-card-progress"
+        tabindex="0"
       >
         <VIcon icon="mdi-checkbox-marked-outline" size="14" aria-hidden="true" />{{ progress.done }}/{{ progress.total }}
+        <VTooltip :text="t('workBoard.card.progress', progress)" activator="parent" location="top" />
       </span>
       <span v-if="!dense && (git || held || noArtifact || verify || acProgress || missingTests.length)" class="work-card__marks">
-        <span v-if="git" class="work-card__git" :class="{ 'work-card__git--alert': alert }" data-testid="work-card-git">
+        <span v-if="git" class="work-card__git" :class="{ 'work-card__git--alert': alert }" data-testid="work-card-git" tabindex="0">
           <VIcon :icon="GIT_ICONS[git]" size="14" aria-hidden="true" />{{ t(`workBoard.git.${git}`) }}
+          <VTooltip :text="t('workBoard.tip.git', { state: t(`workBoard.git.${git}`) })" activator="parent" location="top" />
         </span>
         <span
           v-if="acProgress"
           class="work-card__git"
           :class="{ 'work-card__git--alert': acProgress.failing > 0 }"
-          data-testid="work-card-ac-map"
+          data-testid="work-card-ac-map" tabindex="0"
         >
           <VIcon icon="mdi-clipboard-check-outline" size="14" aria-hidden="true" />{{
             t("workBoard.acMap.progress", { tested: acProgress.tested, total: acProgress.total })
           }}
+          <VTooltip :text="t('workBoard.tip.acMap', { tested: acProgress.tested, total: acProgress.total })" activator="parent" location="top" />
         </span>
-        <span v-if="missingTests.length" class="work-card__git work-card__git--alert" data-testid="work-card-missing-tests">
+        <span v-if="missingTests.length" class="work-card__git work-card__git--alert" data-testid="work-card-missing-tests" tabindex="0">
           <VIcon icon="mdi-alert-outline" size="14" aria-hidden="true" />{{ t("workBoard.acMap.missingShort", { n: missingTests.length }) }}
+          <VTooltip :text="t('workBoard.tip.missingTests', { n: missingTests.length })" activator="parent" location="top" />
         </span>
-        <span v-if="verify" class="work-card__git" :class="{ 'work-card__git--alert': verify === 'fail' }" data-testid="work-card-verify">
+        <span v-if="verify" class="work-card__git" :class="{ 'work-card__git--alert': verify === 'fail' }" data-testid="work-card-verify" tabindex="0">
           <VIcon :icon="VERIFY_ICONS[verify]" size="14" aria-hidden="true" />{{ t(`workBoard.verify.${verify}`) }}
+          <VTooltip :text="t('workBoard.tip.verify', { state: t(`workBoard.verify.${verify}`) })" activator="parent" location="top" />
         </span>
-        <span v-if="held" class="work-card__git" data-testid="work-card-hold">
+        <span v-if="held" class="work-card__git" data-testid="work-card-hold" tabindex="0">
           <VIcon icon="mdi-pause-circle-outline" size="14" aria-hidden="true" />{{ t("workBoard.hold.on") }}
+          <VTooltip :text="t('workBoard.hold.hint')" activator="parent" location="top" />
         </span>
-        <span v-if="noArtifact" class="work-card__git work-card__git--alert" data-testid="work-card-no-artifact">
+        <span v-if="noArtifact" class="work-card__git work-card__git--alert" data-testid="work-card-no-artifact" tabindex="0">
           <VIcon icon="mdi-shape-outline" size="14" aria-hidden="true" />{{ t("workBoard.card.noArtifact") }}
+          <VTooltip :text="t('workBoard.tip.noArtifact')" activator="parent" location="top" />
         </span>
       </span>
     </button>
@@ -76,8 +86,9 @@
         :data-testid="`work-card-label-${label}`"
         @click="emit('label', label)"
       />
-      <span v-if="labels.length > MAX_CHIPS" class="work-card__more" :title="labels.slice(MAX_CHIPS).join(', ')" data-testid="work-card-labels-more">
+      <span v-if="labels.length > MAX_CHIPS" class="work-card__more" tabindex="0" data-testid="work-card-labels-more">
         +{{ labels.length - MAX_CHIPS }}
+        <VTooltip :text="t('workBoard.tip.labelsMore', { names: labels.slice(MAX_CHIPS).join(', ') })" activator="parent" location="top" />
       </span>
     </span>
     <span v-if="showMeta || links.length" class="work-card__foot">
@@ -86,43 +97,48 @@
           <span v-if="labels.length" class="work-card__dots" data-testid="work-card-dots">
             <WorkLabelChip v-for="label in labels" :key="label" :name="label" dot-only />
           </span>
-          <span v-if="git" class="work-card__git" :class="{ 'work-card__git--alert': alert }" data-testid="work-card-git">
+          <span v-if="git" class="work-card__git" :class="{ 'work-card__git--alert': alert }" data-testid="work-card-git" tabindex="0">
             <VIcon :icon="GIT_ICONS[git]" size="14" aria-hidden="true" />{{ t(`workBoard.git.${git}`) }}
+            <VTooltip :text="t('workBoard.tip.git', { state: t(`workBoard.git.${git}`) })" activator="parent" location="top" />
           </span>
-          <span v-if="verify" class="work-card__git" :class="{ 'work-card__git--alert': verify === 'fail' }" data-testid="work-card-verify">
+          <span v-if="verify" class="work-card__git" :class="{ 'work-card__git--alert': verify === 'fail' }" data-testid="work-card-verify" tabindex="0">
             <VIcon :icon="VERIFY_ICONS[verify]" size="14" aria-hidden="true" />{{ t(`workBoard.verify.${verify}`) }}
+            <VTooltip :text="t('workBoard.tip.verify', { state: t(`workBoard.verify.${verify}`) })" activator="parent" location="top" />
           </span>
-          <span v-if="held" class="work-card__git" data-testid="work-card-hold">
+          <span v-if="held" class="work-card__git" data-testid="work-card-hold" tabindex="0">
             <VIcon icon="mdi-pause-circle-outline" size="14" aria-hidden="true" />{{ t("workBoard.hold.on") }}
+            <VTooltip :text="t('workBoard.hold.hint')" activator="parent" location="top" />
           </span>
-          <span v-if="noArtifact" class="work-card__git work-card__git--alert" data-testid="work-card-no-artifact">
+          <span v-if="noArtifact" class="work-card__git work-card__git--alert" data-testid="work-card-no-artifact" tabindex="0">
             <VIcon icon="mdi-shape-outline" size="14" aria-hidden="true" />{{ t("workBoard.card.noArtifact") }}
+            <VTooltip :text="t('workBoard.tip.noArtifact')" activator="parent" location="top" />
           </span>
         </template>
         <span
           v-if="!dense && item.assignee"
           class="work-card__assignee"
           role="img"
-          :title="item.assignee"
           :aria-label="t('workBoard.card.assignee', { name: item.assignee })"
+          tabindex="0"
           data-testid="work-card-assignee"
-        >{{ initialsOf(item.assignee) }}</span>
+        >{{ initialsOf(item.assignee) }}<VTooltip :text="t('workBoard.card.assignee', { name: item.assignee })" activator="parent" location="top" /></span>
         <span
           v-if="!dense && item.due_date"
           class="work-card__due"
           :class="{ 'work-card__due--overdue': overdue }"
-          :title="t(overdue ? 'workBoard.card.overdue' : 'workBoard.card.due', { date: dueText })"
+          tabindex="0"
           data-testid="work-card-due"
         >
           <VIcon icon="mdi-calendar-outline" size="14" aria-hidden="true" />{{ dueText }}
+          <VTooltip :text="t(overdue ? 'workBoard.card.overdue' : 'workBoard.card.due', { date: dueText })" activator="parent" location="top" />
         </span>
         <span
           v-if="days !== null"
           class="work-card__days"
           :class="{ 'work-card__days--stale': stale }"
-          :title="t('workBoard.card.daysInColumn', { n: days })"
+          tabindex="0"
           data-testid="work-card-days"
-        >{{ t("workBoard.card.days", { n: days }) }}</span>
+        >{{ t("workBoard.card.days", { n: days }) }}<VTooltip :text="t('workBoard.card.daysInColumn', { n: days })" activator="parent" location="top" /></span>
       </span>
       <span v-if="links.length" class="work-card__links">
         <a
@@ -133,10 +149,9 @@
           rel="noopener"
           class="work-card__link"
           :class="link.kind === 'ci' && link.state ? `work-card__link--${link.state}` : undefined"
-          :title="linkText(link)"
           :aria-label="linkText(link)"
           :data-testid="`work-card-link-${link.kind}`"
-        ><VIcon :icon="linkIcon(link)" size="16" aria-hidden="true" /></a>
+        ><VIcon :icon="linkIcon(link)" size="16" aria-hidden="true" /><VTooltip :text="linkText(link)" activator="parent" location="top" /></a>
       </span>
     </span>
   </article>
