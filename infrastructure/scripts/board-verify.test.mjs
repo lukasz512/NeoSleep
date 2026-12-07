@@ -200,6 +200,52 @@ test("no pending ticket: the checks are not read at all", async () => {
   assert.equal(out.state, null);
 });
 
+// CORE-388 AC5: after a green post-merge verify the agent closes the tickets a session vouched for.
+const SHA = "c".repeat(40);
+const ready = (key, over = {}) => ({
+  key,
+  verify_state: "pending",
+  done_when: "- A",
+  labels: ["ready-to-close"],
+  git_sha: SHA,
+  ...over,
+});
+const closeFetch = (calls, { verifying = [], done = [] } = {}) => async (url, init = {}) => {
+  const method = init.method ?? "GET";
+  calls.push({ method, url, body: init.body ? JSON.parse(init.body) : null });
+  const json = url.includes("status=verifying") ? { items: verifying } : url.includes("status=done") ? { items: done } : { items: [], item: {} };
+  return { ok: true, status: 200, json: async () => json };
+};
+const closeRun = (calls, state, opts, sha = SHA) =>
+  verifyPending({
+    config,
+    sha,
+    runChecks: () => [{ name: "CI", outcome: state, url: "https://ci/1" }],
+    fetchImpl: closeFetch(calls, opts),
+    log: () => {},
+  });
+
+test("@CORE-388 AC5 a green verify closes the ticket a session marked ready-to-close, with evidence", async () => {
+  const calls = [];
+  await closeRun(calls, "pass", { verifying: [ready("CORE-1"), ready("CORE-2", { labels: [] })] });
+  const patches = calls.filter((c) => c.method === "PATCH");
+  assert.equal(patches.length, 1);
+  assert.match(patches[0].url, /items\/CORE-1$/);
+  assert.equal(patches[0].body.status, "done");
+  assert.equal(patches[0].body.evidence.ci_sha, SHA);
+  assert.equal(Object.keys(patches[0].body.evidence.checklist).length, 7);
+});
+
+test("@CORE-388 AC5 red run reopens closed ticket", async () => {
+  const calls = [];
+  await closeRun(calls, "fail", { verifying: [ready("CORE-1")], done: [ready("CORE-7", { verify_state: "pass" }), ready("CORE-8", { git_sha: "d".repeat(40) })] });
+  const patches = calls.filter((c) => c.method === "PATCH");
+  assert.equal(patches.length, 1);
+  assert.match(patches[0].url, /items\/CORE-7$/);
+  assert.equal(patches[0].body.status, "needs_review");
+  assert.ok(calls.some((c) => c.method === "POST" && /CORE-7\/comments/.test(c.url)));
+});
+
 test("voiding a run posts its url to the board", async () => {
   let seen;
   const fetchImpl = async (url, init) => {
