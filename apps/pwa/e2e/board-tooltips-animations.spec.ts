@@ -44,12 +44,19 @@ test("@CORE-405 AC1 hovering a mark on a card names it in a tooltip", async ({ p
 
   await openBoard(page, key);
   const mark = page.getByTestId(`work-card-${key}`).getByTestId("work-card-priority");
-  await mark.hover();
+  // The real board re-renders cards while it settles (polling, motion); a hover sent before that is lost with the replaced
+  // activator, so wait for the network, then move the pointer onto the mark in steps so mouseenter fires on the final node.
+  await page.waitForLoadState("networkidle");
+  await mark.scrollIntoViewIfNeeded();
+  const box = await mark.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(0, 0);
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 8 });
   // Vuetify keeps one hidden tooltip per mark in the DOM, so only the shown one counts.
   // Vuetify marks only the open overlay with .v-overlay--active.
   const shown = page.locator(".v-tooltip.v-overlay--active");
   await expect(shown).toHaveCount(1);
-  await expect(shown).not.toHaveText("");
+  await expect(shown).toContainText(/priority/i);
 });
 
 test("@CORE-405 AC2 a moved card lands in the new column and stays there after a reload", async ({ page }) => {
