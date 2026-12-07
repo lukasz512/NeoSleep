@@ -1,4 +1,4 @@
-## Refined User Story: Territories rewrite (epic CORE-400)
+## Refined User Story: Territories rewrite (epic)
 
 **Classification**: epic / architecture + security. Supersedes the partial stories `unified-territory-scope-ltree`, `territory-admin-drilldown-and-geo-model`, `region-access-one-scope-rule`, `multi-region-patient-access`, `hco-region-territory-migration`, `hcp-hco-territory-redesign`.
 
