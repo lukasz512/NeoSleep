@@ -206,9 +206,12 @@ function onTouchEnd(id: number, e: TouchEvent) {
   border-radius: 14px;
   overflow: hidden;
   position: relative;
-  background: var(--pwa-toast-bg);
+  /* CORE-412: Tahoe liquid glass; the blur is static, never animated. */
+  background: var(--glass-sheen), var(--pwa-toast-bg);
   border: 1px solid var(--pwa-toast-border);
-  box-shadow: var(--pwa-toast-shadow);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   color: var(--pwa-text);
   font-family: var(--pwa-font-sans);
   user-select: none;
@@ -246,7 +249,8 @@ function onTouchEnd(id: number, e: TouchEvent) {
   border-radius: 50%;
   background: var(--notif-status);
   color: var(--pwa-toast-badge-fg);
-  border: 2px solid var(--pwa-toast-bg);
+  /* opaque: --pwa-toast-bg is translucent glass now */
+  border: 2px solid var(--glass-solid);
   display: grid;
   place-items: center;
 }

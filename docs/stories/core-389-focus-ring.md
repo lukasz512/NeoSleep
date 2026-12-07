@@ -15,6 +15,7 @@
 ### Acceptance Criteria (testable)
 - [ ] AC1: Tabbing to a sidebar nav item shows a 2px inset ring and no Vuetify overlay doubling it.
 - [ ] AC2: The global ring is defined by `--focus-ring-*` tokens and no component focus rule paints a ring wider than 2px (static guard).
+- [ ] AC3: A focused sidebar item shows only the teal ring (Vuetify's grey `::after` border is hidden), and every top bar control (search, bell, account) has a round focus ring (static guard).
 
 ### Open Questions
 - none

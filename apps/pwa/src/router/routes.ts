@@ -52,14 +52,14 @@ export const routes: RouteRecordRaw[] = [
   // The patient's signed Historia clínica from the emailed link (NEO-258). Same /d#<token> rule as /q.
   { path: "/d", name: "patient-document", component: () => import("../views/PatientDocumentView.vue"), meta: { layout: "public", public: true } },
   { path: "/dev", name: "dev", component: () => import("../views/DevView.vue"), meta: { layout: "app", devOnly: true } },
-  { path: "/dashboard", name: "dashboard", component: () => import("../views/DashboardView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "doctor"] } }, // admin + doctor (NEO-233 Panel v2, behind its switch — see router/index.ts); everyone else lands on homePathForRole()
-  { path: "/leads", name: "leads", component: () => import("../views/LeadsView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
+  { path: "/dashboard", name: "dashboard", component: () => import("../views/DashboardView.vue"), meta: { layout: "app", phoneBarRank: 1, requiresAuth: true, roles: ["admin", "doctor"] } }, // admin + doctor (NEO-233 Panel v2, behind its switch — see router/index.ts); everyone else lands on homePathForRole()
+  { path: "/leads", name: "leads", component: () => import("../views/LeadsView.vue"), meta: { layout: "app", phoneBarRank: 2, requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/leads/:id", name: "lead-detail", component: () => import("../views/LeadDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
-  { path: "/hcp", name: "hcp", component: () => import("../views/HCPView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
+  { path: "/hcp", name: "hcp", component: () => import("../views/HCPView.vue"), meta: { layout: "app", phoneBarRank: 4, requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/hcp/:id", name: "hcp-detail", component: () => import("../views/HCPDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/hco", name: "hco", component: () => import("../views/HCOView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/hco/:id", name: "hco-detail", component: () => import("../views/HCODetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
-  { path: "/patients", name: "patients", component: () => import("../views/PatientsView.vue"), meta: { layout: "app", requiresAuth: true, roles: ALL_STAFF_ROLES } },
+  { path: "/patients", name: "patients", component: () => import("../views/PatientsView.vue"), meta: { layout: "app", phoneBarRank: 3, requiresAuth: true, roles: ALL_STAFF_ROLES } },
   { path: "/patients/:id", name: "patient-detail", component: () => import("../views/PatientDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ALL_STAFF_ROLES } },
   // Calendario (CORE-117) — right after patients so a doctor has it in the phone bottom bar. Replaces
   // the separate Planificador (encounters) and Citas (appointments) screens/calendars with one union
@@ -125,7 +125,21 @@ export const appNavRoutes = routes
     name: (r as { name: string }).name,
     roles: (r.meta as { roles?: UserRole[] } | undefined)?.roles,
     platformOnly: (r.meta as { platformOnly?: boolean } | undefined)?.platformOnly === true,
+    phoneBarRank: (r.meta as { phoneBarRank?: number } | undefined)?.phoneBarRank,
   }));
+
+/**
+ * CORE-359: order for the phone bottom bar (its first 4 entries show, the rest go under "More").
+ * Routes with a `phoneBarRank` meta come first by rank, the others keep nav order after them, so the
+ * sidebar order is untouched and the bar is decided by route config, not by a hardcoded list.
+ */
+export function phoneBarOrder<T extends { phoneBarRank?: number }>(items: T[]): T[] {
+  const rank = (i: T) => i.phoneBarRank ?? Number.POSITIVE_INFINITY;
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
+    .map((x) => x.item);
+}
 
 /** Undefined `roles` means "visible/allowed to all". admin always bypasses — sees every view. */
 export function isRoleAllowed(roles: UserRole[] | undefined, role: UserRole | undefined | null): boolean {

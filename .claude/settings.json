@@ -97,6 +97,21 @@
             "command": "bash .claude/hooks/pre-tool-main-tree-guard.sh",
             "timeout": 10,
             "statusMessage": "Checking edit target is inside a worktree..."
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-migration-guard.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-bash-guard.sh",
+            "timeout": 10
           }
         ]
       },

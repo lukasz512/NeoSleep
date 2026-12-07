@@ -3,7 +3,7 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useTheme } from "vuetify";
 import { useDebounceFn } from "@vueuse/core";
-import { useThemeStore, type ThemePreference } from "@stores";
+import { useThemeStore, useGlassStore, type ThemePreference } from "@stores";
 import { SIDEBAR_DEFAULT_COLLAPSED, SIDEBAR_COLLAPSE_ENABLED, MOBILE_BREAKPOINT } from "../config/layout";
 import { getUserSettings, setUserSettings } from "../utils/user-settings";
 import { getInitials } from "../utils/initials";
@@ -38,6 +38,12 @@ export function useLayoutState() {
 
   function setThemePreference(preference: ThemePreference) {
     themeStore.setPreference(preference);
+  }
+
+  const glassStore = useGlassStore();
+  const glassTransparency = computed(() => glassStore.transparency);
+  function setGlassTransparency(value: number) {
+    glassStore.setTransparency(value);
   }
 
   const sidebarCollapsed = ref(SIDEBAR_DEFAULT_COLLAPSED);
@@ -141,6 +147,7 @@ export function useLayoutState() {
 
   return {
     theme, themePreference, setThemePreference,
+    glassTransparency, setGlassTransparency,
     sidebarCollapsed, toggleSidebar,
     isMobile, mobileDrawerOpen,
     user,

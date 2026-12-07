@@ -26,7 +26,7 @@ import { useConfigStore } from "./stores/config";
 import { USER_ROLE_BADGE_OVERRIDES } from "./utils/userRoleBadge";
 import { useNotifications } from "./composables/useNotifications";
 import { getApiUrl } from "./config/env";
-import { resolveInitialThemeMode, useMotionPreferenceStore, APP_VERSION_KEY } from "@stores";
+import { resolveInitialThemeMode, useMotionPreferenceStore, useGlassStore, APP_VERSION_KEY } from "@stores";
 import { resolveAppVersion } from "./boot/appVersion";
 import { activateDeferredStyles } from "./boot/bootSplash";
 import { initInstallPrompt } from "./composables/useInstallPrompt";
@@ -88,6 +88,7 @@ if (import.meta.env.PROD) installServiceWorkerUpdates(router);
 app.use(i18n);
 
 useMotionPreferenceStore().startListening();
+useGlassStore();
 
 installGlobalErrorHandlers(app);
 setupOfflineCacheSession();
