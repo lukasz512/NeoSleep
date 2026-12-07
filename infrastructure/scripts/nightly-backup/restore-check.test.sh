@@ -7,6 +7,8 @@
 # Before the fix the restore failed with
 #   "data type uuid has no default operator class for access method gist".
 #
+# CORE-355: also covers an index on extensions.f_unaccent (migration 071).
+#
 # Usage: bash infrastructure/scripts/nightly-backup/restore-check.test.sh
 set -euo pipefail
 
@@ -29,6 +31,11 @@ docker exec -i "$SRC" psql -U postgres -v ON_ERROR_STOP=1 -q <<'SQL'
 CREATE SCHEMA extensions;
 CREATE EXTENSION btree_gist SCHEMA extensions;
 CREATE EXTENSION ltree SCHEMA extensions;
+CREATE EXTENSION unaccent SCHEMA extensions;
+-- Same wrapper migration 071 installs (CORE-292); the restore skips the `extensions`
+-- schema, so restore-check.sh must recreate it or the index below fails (CORE-355).
+CREATE FUNCTION extensions.f_unaccent(text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+  AS $$ SELECT extensions.unaccent('extensions.unaccent'::regdictionary, $1) $$;
 CREATE SCHEMA tenant_test;
 SET search_path = tenant_test, extensions, public;
 CREATE TABLE tenant_test.appointment (
@@ -38,6 +45,8 @@ CREATE TABLE tenant_test.appointment (
   EXCLUDE USING gist (doctor_id WITH =, slot WITH &&)
 );
 CREATE TABLE tenant_test.territory (id serial PRIMARY KEY, path extensions.ltree);
+CREATE TABLE tenant_test.patient (id serial PRIMARY KEY, full_name text);
+CREATE INDEX patient_name_unaccent_idx ON tenant_test.patient (extensions.f_unaccent(full_name));
 INSERT INTO tenant_test.appointment (doctor_id, slot)
   VALUES (gen_random_uuid(), tstzrange(now(), now() + interval '1 hour'));
 INSERT INTO tenant_test.territory (path) VALUES ('mx.cdmx');
@@ -51,4 +60,6 @@ RESTORE_URL="postgresql://postgres:t@localhost:55432/postgres" \
 
 rows="$(psql "postgresql://postgres:t@localhost:55432/postgres" -Atc 'SELECT count(*) FROM tenant_test.appointment')"
 [ "$rows" = 1 ] || { echo "FAIL: expected 1 restored appointment row, got $rows"; exit 1; }
-echo "PASS: dump with btree_gist + ltree restores"
+idx="$(psql "postgresql://postgres:t@localhost:55432/postgres" -Atc "SELECT count(*) FROM pg_indexes WHERE indexname = 'patient_name_unaccent_idx'")"
+[ "$idx" = 1 ] || { echo "FAIL: @CORE-355 index on extensions.f_unaccent was not restored"; exit 1; }
+echo "PASS: dump with btree_gist + ltree + f_unaccent index restores"
