@@ -249,6 +249,104 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     expect((w.get('[data-testid="gs-input"]').element as HTMLInputElement).value).toBe("");
   });
 
+  describe("NEO-309 search polish", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("@NEO-309 AC2 the empty palette shows the recents first, then at most 3 page shortcuts under Go to", async () => {
+      localStorage.setItem(
+        "neo.searchRecents.u1",
+        JSON.stringify([{ key: "patient-p1", kind: "patient", id: "p1", label: "Ana Lopez", sublabel: "", pinned: false }]),
+      );
+      const w = mountPalette();
+      const options = w.findAll('[role="option"]');
+      expect(options[0]?.text()).toContain("Ana Lopez");
+      expect(w.text()).toContain(en["search.recent"]);
+      expect(w.text()).toContain(en["search.goTo"]);
+      expect(options.length).toBeLessThanOrEqual(1 + 1 + 3);
+      await options[0]?.trigger("click");
+      expect(push).toHaveBeenCalledWith({ name: "patient-detail", params: { id: "p1" } });
+    });
+
+    it("@NEO-309 AC3 opening a result saves it once per name, Clear empties the list", async () => {
+      const w = mountPalette();
+      await typeTerm(w, "ana");
+      await w.get('[data-testid="gs-option-patient-p1"]').trigger("click");
+      const stored = JSON.parse(localStorage.getItem("neo.searchRecents.u1") ?? "[]") as { label: string }[];
+      expect(stored.map((e) => e.label)).toEqual(["Ana Lopez"]);
+      await w.setProps({ open: false });
+      await w.setProps({ open: true });
+      await w.get('[data-testid="gs-recent-clear"]').trigger("click");
+      expect(localStorage.getItem("neo.searchRecents.u1")).toBeNull();
+      expect(w.find('[data-testid="gs-recent-clear"]').exists()).toBe(false);
+    });
+
+    it("@NEO-309 AC4 the pin button pins a recent and unpins it again", async () => {
+      localStorage.setItem(
+        "neo.searchRecents.u1",
+        JSON.stringify([{ key: "patient-p1", kind: "patient", id: "p1", label: "Ana Lopez", sublabel: "", pinned: false }]),
+      );
+      const w = mountPalette();
+      const pin = w.get('[data-testid="gs-pin-patient-p1"]');
+      await pin.trigger("click");
+      expect(w.get('[data-testid="gs-pin-patient-p1"]').attributes("aria-pressed")).toBe("true");
+      expect(push).not.toHaveBeenCalled();
+      await w.get('[data-testid="gs-pin-patient-p1"]').trigger("click");
+      expect(w.get('[data-testid="gs-pin-patient-p1"]').attributes("aria-pressed")).toBe("false");
+    });
+
+    it("@NEO-309 AC5 loading shows no text, only the busy glow", async () => {
+      vi.mocked(apiFetch).mockReturnValue(new Promise(() => undefined));
+      const w = mountPalette();
+      await w.get('[data-testid="gs-input"]').setValue("ana");
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+      expect(w.text()).not.toContain("Searching");
+      expect(w.find('[data-testid="gs-status"]').exists()).toBe(false);
+      expect(w.get(".gs-panel").classes()).toContain("gs-panel--busy");
+    });
+
+    it("@NEO-309 AC6 rows rise one after another, 45 ms apart", () => {
+      expect(paletteSource).toContain("calc(var(--i, 0) * 45ms)");
+      expect(paletteSource).toMatch(/gs-rise 520ms/);
+      const w = mountPalette();
+      const second = w.findAll('[role="option"]')[1];
+      expect(second?.attributes("style")).toContain("--i: 1");
+    });
+
+    it("@NEO-309 AC7 the X clears the text first and closes only when the input is empty", async () => {
+      const w = mountPalette();
+      await w.get('[data-testid="gs-input"]').setValue("ana");
+      await w.get('[data-testid="gs-close"]').trigger("click");
+      expect((w.get('[data-testid="gs-input"]').element as HTMLInputElement).value).toBe("");
+      expect(w.emitted("update:open")).toBeUndefined();
+      await w.get('[data-testid="gs-close"]').trigger("click");
+      expect(w.emitted("update:open")?.at(-1)).toEqual([false]);
+    });
+
+    it("@NEO-309 AC8 nothing found shows a centred block with an Ask AI button", async () => {
+      vi.mocked(apiFetch).mockResolvedValue(reply(200, { patients: [], practitioners: [], organizations: [] }));
+      const w = mountPalette();
+      await typeTerm(w, "zzzz");
+      const empty = w.get('[data-testid="gs-empty"]');
+      expect(empty.text()).toContain("zzzz");
+      expect(paletteSource).toMatch(/\.gs-empty \{[^}]*align-items: center/);
+      await w.get('[data-testid="gs-empty-ai"]').trigger("click");
+      await flushPromises();
+      expect(askNeoSleepAi).toHaveBeenCalledWith("zzzz");
+    });
+
+    it("@NEO-309 AC9 three glow levels: start, search and the full AI glow", async () => {
+      vi.mocked(askNeoSleepAi).mockResolvedValue({ ok: true, answer: "ok" });
+      const w = mountPalette();
+      expect(w.get(".gs-panel").classes()).toContain("gs-panel--start");
+      await typeTerm(w, "ana");
+      expect(w.get(".gs-panel").classes()).toContain("gs-panel--search");
+      await w.get('[data-testid="gs-ai-entry"]').trigger("click");
+      await flushPromises();
+      expect(w.get(".gs-panel").classes()).toContain("gs-panel--ai");
+      expect(paletteSource).toMatch(/\.gs-panel--ai \{[^}]*--gs-op: 1;/);
+    });
+  });
+
   describe("phone sheet", () => {
     const original = window.innerWidth;
     beforeEach(() => {
