@@ -124,7 +124,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent } from "vue";
+import { ref, computed, defineAsyncComponent, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import AppEntityList from "../components/AppEntityList.vue";
 import AppAvatar from "../components/AppAvatar.vue";
@@ -194,6 +195,14 @@ const canAdd = computed(() => ["admin", "manager", "doctor"].includes(authStore.
 const isDoctor = computed(() => authStore.user?.role === "doctor");
 const { canEditPatients } = usePermissions();
 const showAddModal = ref(false);
+// The spotlight "New patient" action lands here with ?new=1 (CORE-418): open the form, then drop the flag.
+const route = useRoute() as ReturnType<typeof useRoute> | undefined;
+const router = useRouter() as ReturnType<typeof useRouter> | undefined;
+onMounted(() => {
+  if (route?.query.new !== "1") return;
+  if (canAdd.value) showAddModal.value = true;
+  void router?.replace({ query: { ...route.query, new: undefined } });
+});
 const showEditModal = ref(false);
 const showAppointmentDialog = ref(false);
 /** Row menu "Umów wizytę" books a patient↔doctor appointment (NEO-34) for that patient. */

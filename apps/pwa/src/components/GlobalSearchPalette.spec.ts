@@ -67,7 +67,7 @@ beforeEach(() => {
   push.mockReset();
   vi.mocked(apiFetch).mockReset();
   vi.mocked(askNeoSleepAi).mockReset();
-  vi.mocked(apiFetch).mockResolvedValue(reply(200, groups));
+  vi.mocked(apiFetch).mockImplementation(async (url) => (String(url).includes("/library/") ? reply(200, { items: [] }) : reply(200, groups)));
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -144,7 +144,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
 
   it("lists the visible pages before anything is typed", () => {
     const w = mountPalette();
-    const labels = w.findAll('[role="option"]').map((o) => o.text());
+    const labels = w.findAll('[role="option"]:not([data-testid^="gs-action-"])').map((o) => o.text());
     expect(labels).toHaveLength(2);
   });
 
@@ -188,7 +188,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
   });
 
   it("says so when the search is rate limited or fails", async () => {
-    vi.mocked(apiFetch).mockResolvedValueOnce(reply(429, {}));
+    vi.mocked(apiFetch).mockImplementation(async (url) => (String(url).includes("/library/") ? reply(200, { items: [] }) : reply(429, {})));
     const w = mountPalette();
     await typeTerm(w, "ana");
     expect(w.get('[data-testid="gs-status"]').text()).toBe(en["search.rate_limited"]);

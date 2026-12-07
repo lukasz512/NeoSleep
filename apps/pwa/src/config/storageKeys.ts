@@ -18,4 +18,7 @@ export const APP_STORAGE_KEYS = {
   questionnaireDraftPrefix: "app-q-draft:",
   /** Work board view choices of this browser: card density and collapsed label lanes (CORE-219). */
   workBoard: "app-work-board",
+  /** Prefix of the last records opened from the spotlight box, per user, on this device only (CORE-418) —
+   *  followed by the user id; holds the record id, kind and label, never the typed term. */
+  spotlightRecentsPrefix: "app-spotlight-recents:",
 } as const;

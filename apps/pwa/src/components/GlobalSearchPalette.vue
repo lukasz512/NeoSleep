@@ -6,7 +6,12 @@ import AppIcon from "./AppIcon.vue";
 import { MAX_AI_QUESTION_CHARS } from "../composables/useAiChat";
 import { useAiConversation } from "../composables/useAiConversation";
 import { canUseAi } from "../composables/canUseAi";
-import { useGlobalSearch, SEARCH_MIN_CHARS, type SearchHit } from "../composables/useGlobalSearch";
+import { useGlobalSearch, SEARCH_MIN_CHARS, type PatientHit, type PractitionerHit, type SearchHit } from "../composables/useGlobalSearch";
+import { useLibrary } from "../composables/useLibrary";
+import { readRecents, rememberRecent, type RecentKind, type RecentRecord } from "../composables/useSpotlightRecents";
+import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
+import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
+import { practitionerSpecialtyIcon } from "../utils/hcpLabels";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import { MOBILE_BREAKPOINT } from "../config/layout";
 import { useAuthStore } from "../stores/auth";
@@ -39,23 +44,112 @@ const inputEl = ref<HTMLInputElement | null>(null);
 const aiEl = ref<HTMLTextAreaElement | null>(null);
 const dialogEl = ref<HTMLElement | null>(null);
 
-type Row = { key: string; id: string; label: string; sublabel: string; group: string; icon: string; go: () => void };
+type Row = {
+  key: string;
+  id: string;
+  label: string;
+  sublabel: string;
+  group: string;
+  icon: string;
+  /** Documents done/total, shown as trailing meta on desktop only (CORE-418). */
+  docs?: { done: number; total: number } | null;
+  go: () => void;
+};
 
 const termText = computed(() => search.term.value.trim());
 const searching = computed(() => termText.value.length >= SEARCH_MIN_CHARS);
 
-function hitRows(group: "patients" | "practitioners" | "organizations", kind: string, routeName: string): Row[] {
-  const hits: SearchHit[] = search.groups.value?.[group] ?? [];
-  return hits.map((h) => ({
-    key: `${kind}-${h.id}`,
-    id: `${listboxId}-${kind}-${h.id}`,
-    label: h.label,
-    sublabel: h.sublabel,
-    group: kind,
-    icon: group === "patients" ? "nav-patients" : group === "practitioners" ? "nav-hcp" : "nav-hco",
-    go: () => void goTo({ name: routeName, params: { id: h.id } }),
-  }));
+const specialtyLabel = useSpecialtyLabel();
+const library = useLibrary();
+const recents = ref<RecentRecord[]>([]);
+
+const RECORD_ROUTES: Record<RecentKind, string> = { patient: "patient-detail", practitioner: "hcp-detail", organization: "hco-detail" };
+const RECORD_ICONS: Record<RecentKind, string> = { patient: "nav-patients", practitioner: "nav-hcp", organization: "nav-hco" };
+
+function openRecord(kind: RecentKind, id: string, label: string): void {
+  rememberRecent(authStore.user?.id, { kind, id, label });
+  void goTo({ name: RECORD_ROUTES[kind], params: { id } });
 }
+
+function patientSub(h: PatientHit): string {
+  const sex = h.gender === "female" || h.gender === "male" ? t(`app.patients.sexShort.${h.gender}`) : "";
+  const age = h.age === null || h.age === undefined ? "" : t("app.patients.ageShort", { age: h.age });
+  return [[sex, age].filter(Boolean).join(" · "), h.diagnosis ?? ""].filter(Boolean).join(" · ");
+}
+
+function hitRows(group: "patients" | "practitioners" | "organizations", kind: RecentKind): Row[] {
+  const hits: SearchHit[] = search.groups.value?.[group] ?? [];
+  return hits.map((h) => {
+    let sublabel = h.sublabel;
+    let icon = RECORD_ICONS[kind];
+    let docs: Row["docs"];
+    if (kind === "patient") {
+      const p = h as PatientHit;
+      sublabel = patientSub(p);
+      docs = p.docs;
+    } else if (kind === "practitioner") {
+      const d = h as PractitionerHit;
+      sublabel = [specialtyLabel(d.specialty), d.institution].filter(Boolean).join(" · ");
+      icon = practitionerSpecialtyIcon(d.specialty);
+    }
+    return {
+      key: `${kind}-${h.id}`,
+      id: `${listboxId}-${kind}-${h.id}`,
+      label: h.label,
+      sublabel,
+      group: kind,
+      icon,
+      docs,
+      go: () => openRecord(kind, h.id, h.label),
+    };
+  });
+}
+
+const recentRows = computed<Row[]>(() =>
+  recents.value.map((r) => ({
+    key: `recent-${r.kind}-${r.id}`,
+    id: `${listboxId}-recent-${r.kind}-${r.id}`,
+    label: r.label,
+    sublabel: "",
+    group: "recent",
+    icon: RECORD_ICONS[r.kind],
+    go: () => openRecord(r.kind, r.id, r.label),
+  })),
+);
+
+const actionRows = computed<Row[]>(() =>
+  SPOTLIGHT_ACTIONS.filter((a) => !a.roles || (role.value && a.roles.includes(role.value))).map((a) => ({
+    key: `action-${a.id}`,
+    id: `${listboxId}-action-${a.id}`,
+    label: t(a.labelKey),
+    sublabel: "",
+    group: "action",
+    icon: a.icon,
+    go: () => void goTo(a.target),
+  })),
+);
+
+/** Library titles are matched in the browser, so the typed term never leaves it for Resources (CORE-418 AC5). */
+const MAX_RESOURCE_ROWS = 3;
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+const resourceRows = computed<Row[]>(() => {
+  const needle = fold(termText.value);
+  return library.items.value
+    .map((i) => ({ id: i.id, title: i.title ?? (i.titleKey ? t(i.titleKey) : "") }))
+    .filter((i) => i.title && fold(i.title).includes(needle))
+    .slice(0, MAX_RESOURCE_ROWS)
+    .map((i) => ({
+      key: `resource-${i.id}`,
+      id: `${listboxId}-resource-${i.id}`,
+      label: i.title,
+      sublabel: "",
+      group: "resource",
+      icon: "nav-resources",
+      go: () => void goTo({ name: "resources" }),
+    }));
+});
 
 const pageRows = computed<Row[]>(() => {
   const needle = termText.value.toLowerCase();
@@ -89,9 +183,13 @@ const aiRow = computed<Row | null>(() =>
 const sections = computed(() => {
   const out: { group: string; title: string; rows: Row[] }[] = [];
   if (searching.value) {
-    out.push({ group: "patient", title: t("search.patients"), rows: hitRows("patients", "patient", "patient-detail") });
-    out.push({ group: "practitioner", title: t("search.practitioners"), rows: hitRows("practitioners", "practitioner", "hcp-detail") });
-    out.push({ group: "organization", title: t("search.organizations"), rows: hitRows("organizations", "organization", "hco-detail") });
+    out.push({ group: "patient", title: t("search.patients"), rows: hitRows("patients", "patient") });
+    out.push({ group: "practitioner", title: t("search.practitioners"), rows: hitRows("practitioners", "practitioner") });
+    out.push({ group: "organization", title: t("search.organizations"), rows: hitRows("organizations", "organization") });
+    out.push({ group: "resource", title: t("search.resources"), rows: resourceRows.value });
+  } else {
+    out.push({ group: "recent", title: t("search.recents"), rows: recentRows.value });
+    out.push({ group: "action", title: t("search.quickActions"), rows: actionRows.value });
   }
   out.push({ group: "page", title: t("search.pages"), rows: pageRows.value });
   const filtered = out.filter((s) => s.rows.length > 0);
@@ -125,12 +223,17 @@ watch(
     active.value = -1;
   },
 );
+// The library list is fetched once, the first time someone searches (CORE-418).
+watch(searching, (on) => {
+  if (on && library.items.value.length === 0) void library.load();
+});
 
 watch(
   () => props.open,
   async (open) => {
     if (open) {
       keyboardNav.value = false;
+      recents.value = readRecents(authStore.user?.id);
       isPhone.value = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
       await nextTick();
       inputEl.value?.focus();
@@ -148,7 +251,9 @@ function close(): void {
   emit("update:open", false);
 }
 
-async function goTo(target: { name: string; params: { id: string } } | { path: string }): Promise<void> {
+async function goTo(
+  target: { name: string; params: { id: string } } | { name: string; query?: Record<string, string> } | { path: string },
+): Promise<void> {
   close();
   await router.push(target);
 }
@@ -296,7 +401,7 @@ function onDragEnd(e: PointerEvent): void {
 
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')">
               <template v-for="section in sections" :key="section.group">
-                <div v-if="section.title" class="gs-group" role="presentation">{{ section.title }}</div>
+                <div v-if="section.title" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">{{ section.title }}</div>
                 <div
                   v-for="row in section.rows"
                   :id="row.id"
@@ -305,7 +410,7 @@ function onDragEnd(e: PointerEvent): void {
                   :class="{ 'gs-option--active': row.id === activeId }"
                   role="option"
                   :aria-selected="row.id === activeId ? 'true' : 'false'"
-                  :data-testid="row.group === 'ai' ? 'gs-ai-entry' : `gs-option-${row.key}`"
+                  :data-testid="row.group === 'ai' ? 'gs-ai-entry' : row.group === 'action' ? `gs-${row.key}` : `gs-option-${row.key}`"
                   @click="row.go()"
                   @mousemove="active = rows.indexOf(row)"
                 >
@@ -314,6 +419,14 @@ function onDragEnd(e: PointerEvent): void {
                   </span>
                   <span class="gs-option-label">{{ row.label }}</span>
                   <span v-if="row.sublabel" class="gs-option-sub">{{ row.sublabel }}</span>
+                  <span
+                    v-if="row.docs && !isPhone"
+                    class="gs-option-docs"
+                    :data-testid="`gs-docs-${row.key}`"
+                    :aria-label="t('search.docs', { done: row.docs.done, total: row.docs.total })"
+                  >
+                    <AppIcon name="file" class="gs-option-docs-icon" aria-hidden="true" />{{ row.docs.done }}/{{ row.docs.total }}
+                  </span>
                 </div>
               </template>
             </div>
@@ -651,9 +764,27 @@ function onDragEnd(e: PointerEvent): void {
   white-space: nowrap;
 }
 .gs-option-sub {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   opacity: 0.6;
+}
+.gs-option-docs {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.gs-option-docs-icon {
+  width: 14px;
+  height: 14px;
 }
 .gs-status {
   margin: 0;
