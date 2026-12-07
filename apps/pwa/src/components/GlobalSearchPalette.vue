@@ -451,18 +451,18 @@ function onDragEnd(e: PointerEvent): void {
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
   mask:
-    linear-gradient(to bottom, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
-    linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
-    linear-gradient(to right, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
-    linear-gradient(to left, rgba(0,0,0,0.7), rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.06) 4px, transparent 6px),
-    radial-gradient(ellipse 120px 14px at var(--gs-p1) 0, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 70px 10px at var(--gs-p2) 0, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 110px 13px at var(--gs-p2) 100%, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 60px 9px at var(--gs-p1) 100%, rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 14px 80px at 0 var(--gs-p1), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 9px 50px at 0 var(--gs-p2), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 15px 90px at 100% var(--gs-p2), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
-    radial-gradient(ellipse 10px 56px at 100% var(--gs-p1), rgba(0,0,0,0.6), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent);
+    linear-gradient(to bottom, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    linear-gradient(to right, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    linear-gradient(to left, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    radial-gradient(ellipse 150px 30px at var(--gs-p1) 0, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 90px 22px at var(--gs-p2) 0, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 140px 28px at var(--gs-p2) 100%, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 80px 20px at var(--gs-p1) 100%, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 30px 100px at 0 var(--gs-p1), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 20px 64px at 0 var(--gs-p2), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 32px 110px at 100% var(--gs-p2), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 22px 70px at 100% var(--gs-p1), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent);
   animation-name: gs-turn, gs-lit-shadow, gs-wander;
 }
 @keyframes gs-wander {
@@ -492,11 +492,11 @@ function onDragEnd(e: PointerEvent): void {
 @keyframes gs-lit-shadow {
   0% { opacity: 0; }
   10% { opacity: 0; }
-  30% { opacity: 0.6; }
-  42% { opacity: 0.4; }
-  55% { opacity: 0.55; }
-  65% { opacity: 0.35; }
-  82% { opacity: 0.12; }
+  30% { opacity: 1; }
+  42% { opacity: 0.7; }
+  55% { opacity: 0.95; }
+  65% { opacity: 0.6; }
+  82% { opacity: 0.22; }
   100% { opacity: 0; }
 }
 .gs-grabber {
@@ -752,6 +752,19 @@ function onDragEnd(e: PointerEvent): void {
 .gs-root--phone.gs-enter-from .gs-panel,
 .gs-root--phone.gs-leave-to .gs-panel {
   transform: translateY(100%);
+}
+/* Closing is quick: the app behind recovers its brightness and loses the blur at once, instead of
+   staying blurred after the panel has gone (CORE-390). Opening keeps the slower 320ms. */
+.gs-leave-active {
+  transition-duration: 140ms;
+}
+.gs-leave-active .gs-scrim {
+  transition-duration: 140ms;
+  transition-timing-function: ease-out;
+}
+.gs-leave-active .gs-panel {
+  transition-duration: 140ms, 100ms;
+  transition-timing-function: ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .gs-scrim,

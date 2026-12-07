@@ -100,6 +100,25 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     for (const m of edgeMasks) expect(m).not.toMatch(/%/);
   });
 
+  it("@CORE-390 AC4 closing is quick: the blur and the panel leave faster than they enter", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    const ms = (re: RegExp) => Number(css.match(re)?.[1] ?? Infinity);
+    expect(ms(/\.gs-leave-active \.gs-scrim \{[^}]*transition-duration:\s*(\d+)ms/)).toBeLessThanOrEqual(160);
+    expect(ms(/\.gs-leave-active \.gs-panel \{[^}]*transition-duration:\s*(\d+)ms/)).toBeLessThanOrEqual(160);
+    expect(ms(/\.gs-leave-active \{[^}]*transition-duration:\s*(\d+)ms/)).toBeLessThanOrEqual(160);
+    expect(css).toMatch(/\.gs-scrim \{[^}]*320ms/);
+  });
+
+  it("@CORE-390 AC5 the glow is deep and bright enough to see, still px-only", () => {
+    const css = paletteSource.slice(paletteSource.indexOf("<style"));
+    const depths = [...css.matchAll(/linear-gradient\(to (?:top|bottom|left|right),[^\n]*/g)].map((m) =>
+      Math.max(...[...m[0].matchAll(/(\d+)px/g)].map((p) => Number(p[1]))),
+    );
+    expect(depths.length).toBeGreaterThanOrEqual(4);
+    for (const d of depths) expect(d).toBeGreaterThanOrEqual(16);
+    expect(css).toMatch(/gs-lit-shadow[\s\S]*?opacity:\s*1\b/);
+  });
+
   it("is a modal dialog with a combobox wired to a listbox", () => {
     const w = mountPalette();
     const dialog = w.get('[role="dialog"]');
