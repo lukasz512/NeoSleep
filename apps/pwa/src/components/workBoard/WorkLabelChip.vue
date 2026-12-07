@@ -1,6 +1,7 @@
 <template>
-  <span v-if="dotOnly" class="work-label-dot" :class="`work-label--${tone}`" role="img" :title="name" :aria-label="name">
+  <span v-if="dotOnly" class="work-label-dot" :class="`work-label--${tone}`" role="img" tabindex="0" :aria-label="name">
     <span class="work-label__dot" aria-hidden="true" />
+    <VTooltip :text="name" activator="parent" location="top" />
   </span>
   <component
     :is="clickable ? 'button' : 'span'"

@@ -119,6 +119,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useWorkBoardFilters } from "../composables/useWorkBoardFilters";
+import { useNotifications } from "../composables/useNotifications";
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import AppLoadingState from "../components/AppLoadingState.vue";
@@ -168,6 +169,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 const PAGE = 25;
 const CLOSED: WorkStatus[] = ["done", "canceled"];
 const { t } = useI18n();
+const { show } = useNotifications();
 const route = useRoute();
 const { smAndDown } = useDisplay();
 
@@ -492,7 +494,8 @@ function onLabelSaved(label: WorkLabel, previousName: string): void {
   openedPhone.value = openedPhone.value.map(moved);
 }
 
-async function moveTo(key: string, status: WorkStatus): Promise<void> {
+/** `undoable` is false for the Undo itself, so taking a move back does not offer to undo the undo. */
+async function moveTo(key: string, status: WorkStatus, undoable = true): Promise<void> {
   const item = items.value.find((i) => i.key === key);
   if (!item || item.status === status) return;
   const missing = approvedBlocker(item, status);
@@ -510,6 +513,11 @@ async function moveTo(key: string, status: WorkStatus): Promise<void> {
   moving += 1;
   try {
     upsert(await patchWorkItem(key, { status }));
+    if (undoable) {
+      show(t("workBoard.moved", { key, status: t(`workBoard.status.${status}`) }), "success", undefined, {
+        action: { labelKey: "notification.action.undo", run: () => moveTo(key, before, false) },
+      });
+    }
   } catch {
     upsert({ ...item, status: before });
     shift(status, before);
