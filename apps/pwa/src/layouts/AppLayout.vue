@@ -110,12 +110,14 @@
             :avatar-size="MENU_AVATAR_SIZE"
             :region="user.region"
             :theme-preference="themePreference"
+            :glass-transparency="glassTransparency"
             :locale="(locale as string)"
             :can-change-password="user.canChangePassword"
             :version="appVersion.version"
             :channel="appVersion.channel"
             :has-reports="hasReports"
             @set-theme="setThemePreference"
+            @set-glass-transparency="setGlassTransparency"
             @change-locale="(lang) => setLocale(lang as 'en' | 'pl' | 'mx')"
             @change-password="router.push({ name: 'change-password', query: { from: CHANGE_PASSWORD_FROM_MENU } })"
             @report-problem="openReportProblem({ where: String(route.name ?? '') })"
@@ -298,6 +300,7 @@ const useViewTransitions = pageTransitionsSupported();
 
 const {
   theme, themePreference, setThemePreference,
+  glassTransparency, setGlassTransparency,
   sidebarCollapsed, toggleSidebar,
   isMobile,
   user,

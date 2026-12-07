@@ -24,6 +24,7 @@ function mountPanel(overrides: Partial<{
   channel: string | null;
   version: string;
   hasReports: boolean;
+  glassTransparency: number;
 }> = {}) {
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives });
@@ -128,6 +129,19 @@ describe("AppUserMenuPanel — NEO-102 account menu (icon rows + action pair)", 
     const on = mountPanel().findAll('[data-testid="user-menu-language"] [role="radio"]').filter((o) => o.attributes("aria-checked") === "true");
     expect(on).toHaveLength(1);
     expect(on[0].classes()).toContain("user-menu__choice--on");
+  });
+
+  it("@CORE-412 AC1 a Transparency slider sits directly above Report a problem and emits its value", async () => {
+    const wrapper = mountPanel({ glassTransparency: 60 });
+    const rows = wrapper.findAll(".user-menu__row").map((r) => r.attributes("data-testid"));
+    expect(rows.indexOf("user-menu-transparency")).toBeGreaterThan(-1);
+    expect(rows.indexOf("user-menu-transparency")).toBe(rows.indexOf("user-menu-report-problem") - 1);
+    const slider = wrapper.get('[data-testid="user-menu-transparency"] input[type="range"]');
+    expect(slider.attributes("aria-label")).toBe("Transparency");
+    expect((slider.element as HTMLInputElement).value).toBe("60");
+    await slider.setValue(85);
+    expect(wrapper.emitted("set-glass-transparency")?.[0]).toEqual([85]);
+    expect(wrapper.emitted("close")).toBeUndefined();
   });
 
   it("hides My reports until the user has sent a report (CORE-158)", () => {

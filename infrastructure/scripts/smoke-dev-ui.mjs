@@ -24,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
+import { isBlankText, classifyDiagnostic, loginFailure, needsLogin } from "./smoke-dev-ui.lib.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
 const require = createRequire(path.join(ROOT, "apps/pwa/package.json"));
@@ -60,6 +61,7 @@ fs.mkdirSync(out, { recursive: true });
 const problems = [];
 const warnings = [];
 const browsers = { chromium: await chromium.launch(), webkit: await webkit.launch() };
+let sessionState = null;
 const runs = [
   { name: "desktop", browser: "chromium", options: { viewport: { width: 1440, height: 900 } } },
   { name: "phone", browser: "chromium", options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 } },
@@ -67,7 +69,7 @@ const runs = [
 ];
 try {
   for (const viewport of runs) {
-    const context = await browsers[viewport.browser].newContext({ ...viewport.options, locale: "en-US" });
+    const context = await browsers[viewport.browser].newContext({ ...viewport.options, locale: "en-US", ...(sessionState ? { storageState: sessionState } : {}) });
     const page = await context.newPage();
     page.on("pageerror", (e) => {
       // Spec-benign, WebKit raises it for any layout that resizes in an observer callback.
@@ -76,12 +78,11 @@ try {
     });
     page.on("request", (r) => {
       if (r.method() !== "POST" || !new URL(r.url()).pathname.endsWith("/diagnostics")) return;
-      // Warnings include fetches this script itself cuts short by navigating
-      // on (WebKit: "Load failed"); only errors fail the check.
+      // Errors and a warn-level "Load failed" fail (CORE-416); other warnings only print.
       let entry = {};
       try { entry = JSON.parse(r.postData() ?? "{}"); } catch { /* not JSON — treat as an error */ }
       const line = `[${viewport.name}] app reported: ${String(entry.message ?? r.postData()).slice(0, 200)}`;
-      (entry.level === "warn" ? warnings : problems).push(line);
+      (classifyDiagnostic(entry) === "warning" ? warnings : problems).push(line);
     });
     page.on("response", (r) => {
       if (!r.url().includes("/api/") || r.status() < 500) return;
@@ -91,11 +92,27 @@ try {
       (new URL(r.url()).pathname.includes("/partners/") ? warnings : problems).push(line);
     });
 
-    await page.goto(`${base}/login`, { waitUntil: "domcontentloaded" });
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45_000 });
+    // Login endpoint is limited to 10 per 15 min per IP: sign in once per run (the first
+    // context), the other runs reuse the session cookie.
+    if (needsLogin(sessionState)) {
+      let loginStatus = 0;
+      page.on("response", (r) => {
+        if (r.request().method() === "POST" && /\/auth\/login/.test(new URL(r.url()).pathname)) loginStatus = r.status();
+      });
+      await page.goto(`${base}/login`, { waitUntil: "domcontentloaded" });
+      await page.getByLabel("Email", { exact: true }).fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      try {
+        await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45_000 });
+      } catch (e) {
+        const why = loginFailure(loginStatus);
+        problems.push(`[${viewport.name}] ${why ?? `login did not complete (${e.message.split("\n")[0]})`}`);
+        await context.close();
+        break;
+      }
+      sessionState = await context.storageState();
+    }
 
     for (const { route, selector } of checks) {
       // One retry per route: a single blank frame (e.g. the app reloading
@@ -118,6 +135,8 @@ try {
       } else {
         await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
         await page.waitForTimeout(800);
+        const bodyText = await page.locator("body").innerText().catch(() => "");
+        if (isBlankText(bodyText)) problems.push(`[${viewport.name}] ${route}: page is blank (no real text rendered)`);
         if (selector) {
           const n = await page.locator(selector).count();
           if (n === 0) problems.push(`[${viewport.name}] ${route}: expected "${selector}" but found none`);
