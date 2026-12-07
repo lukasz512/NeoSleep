@@ -666,6 +666,8 @@ export interface WorkItemPatch {
   before_after?: string | null;
   ac_map?: WorkAcEntry[] | null;
   status?: WorkStatus;
+  /** Stored on the status event (CORE-388: the evidence a session closed a ticket with). */
+  status_note?: string;
   add_links?: WorkLink[];
   remove_links?: string[];
 }
@@ -777,6 +779,7 @@ export async function updateWorkItem(
         kind: "status",
         from_status: current.status,
         to_status: status,
+        body: patch.status_note ?? null,
       });
     if (changed.length)
       await insertEvent(client, current.id, actor, {

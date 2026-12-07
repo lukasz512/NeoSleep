@@ -13,7 +13,11 @@
 //   pnpm board branch CORE-12 worktree-core-12-slug
 //   pnpm board move CORE-12 building|needs_review|approved [--before-after "- Change: was → is"] [--ac-map <json file>]
 //                     (approved: only a Backlog pick Łukasz clicked, 3 a week at most, CORE-234)
-//   pnpm board waiting [--remind]               → Needs Review tickets that wait for Łukasz, the longest wait
+//   pnpm board close CORE-12                    → runs the Definition-of-Done gate (done-gate.mjs); Done with evidence
+//                     when every item is met, otherwise comments the gap list and stays in Needs Review (CORE-388)
+//   pnpm board digest [--days 1]                → tickets the agent closed lately, with the verified sha and a
+//                     reopen link (the card); the daily digest for Łukasz (CORE-388)
+//   pnpm board waiting [--remind]           → Needs Review tickets that wait for Łukasz, the longest wait
 //                     first; --remind prints one line only when too many are old (session start, CORE-233)
 //   pnpm board picks [--remind]                 → Backlog tickets ready for Approved, the most urgent first;
 //                     --remind prints one line only on a Monday when Approved runs low (session start, CORE-234)
@@ -31,6 +35,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CHECKLIST, evaluate, gitFacts, itemFacts, markerFacts } from "./done-gate.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const CONFIG_FILE = join(ROOT, ".claude/local/board.json");
@@ -100,6 +105,14 @@ export function reviewReminder(items, now = Date.now()) {
   if (old.length <= REVIEW_LIMIT) return null;
   const list = old.map((item) => `${item.key} (${item.days} d)`).join(", ");
   return `${old.length} tickets have waited for Łukasz's review for more than ${REVIEW_DAYS} days: ${list}. Tell him in one line before creating a new ticket.`;
+}
+
+/** Tickets the agent closed (ready-to-close label, now Done) within the last `days` days, newest first (CORE-388 AC6). */
+export function closedDigest(items, now = Date.now(), days = 1) {
+  return items
+    .filter((item) => item.status === "done" && (item.labels ?? []).includes("ready-to-close"))
+    .filter((item) => now - Date.parse(item.status_changed_at) <= days * 86_400_000)
+    .sort((a, b) => Date.parse(b.status_changed_at) - Date.parse(a.status_changed_at));
 }
 
 /** The Monday reminder fires while Approved holds fewer tickets than this, and offers up to PICKS_OFFERED (CORE-234). */
@@ -220,7 +233,10 @@ function need(value, what) {
   return String(value);
 }
 
-export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log = console.log, now = Date.now() } = {}) {
+/** Facts only this checkout knows (git history, the ship marker); the board's own come from the item. */
+const localGateFacts = (ticket) => ({ ...markerFacts(ticket), ...gitFacts("dev") });
+
+export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log = console.log, now = Date.now(), gateFacts = localGateFacts } = {}) {
   const [command, ...rest] = argv;
   const { flags, positional } = parseArgs(rest);
   const key = positional[0]?.toUpperCase();
@@ -282,6 +298,46 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       log(`${item.key} → ${item.status}`);
       return item;
     }
+    case "close": {
+      // CORE-388: the agent closes its own ticket, but only when the Definition-of-Done gate passes.
+      const ticket = need(key, "the ticket key");
+      const { item } = await call(config, "GET", `/items/${ticket}`, null, fetchImpl);
+      const facts = { ...gateFacts(ticket), ...itemFacts(item) };
+      const result = evaluate(facts);
+      if ((item.labels ?? []).includes("ready-to-close") && item.status !== "done") {
+        // Already vouched for; once merged the diff against origin/dev is empty, so the verify closes it.
+        log(`${ticket} is ready-to-close, waiting for merge and verify`);
+        return null;
+      }
+      if (!result.ok && result.missing.every((m) => m.id === "landed")) {
+        // Everything but the merge is done: mark it, and the post-merge board-verify closes it.
+        await call(config, "PATCH", `/items/${ticket}`, { ready_to_close: true }, fetchImpl);
+        await call(config, "POST", `/items/${ticket}/comments`, { body: "Ready to close: only the merge to dev and its verification are missing; the post-merge verify closes it." }, fetchImpl);
+        log(`${ticket} marked ready-to-close, waiting for merge and verify`);
+        return null;
+      }
+      if (!result.ok) {
+        const gaps = result.missing.map((m) => `- ${m.id}: ${m.text}`).join("\n");
+        await call(config, "POST", `/items/${ticket}/comments`, { body: `Not closed: ${result.missing.length} Definition-of-Done item(s) missing.\n${gaps}` }, fetchImpl);
+        log(`${ticket} not closed, missing: ${result.missing.map((m) => m.id).join(", ")}`);
+        return null;
+      }
+      const checklist = Object.fromEntries(CHECKLIST.items.map((i) => [i.id, true]));
+      const { item: closed } = await call(config, "PATCH", `/items/${ticket}`, { status: "done", evidence: { ci_sha: item.git_sha, checklist } }, fetchImpl);
+      log(`${closed.key} → ${closed.status}`);
+      return closed;
+    }
+    case "digest": {
+      // CORE-388 AC6: what the agent closed lately, with the commit it was verified on and a way back.
+      const days = Number(flags.days ?? 1);
+      const { items } = await call(config, "GET", "/items?status=done", null, fetchImpl);
+      const closed = closedDigest(items, now, days);
+      if (!closed.length) log(`Nothing closed by the agent in the last ${days === 1 ? "day" : `${days} days`}.`);
+      for (const item of closed) {
+        log(`${item.key}\t${item.title}\tsha ${String(item.git_sha ?? "none").slice(0, 7)}\treopen: ${cardUrl(item.key, config)}`);
+      }
+      return closed;
+    }
     case "waiting": {
       const { items } = await call(config, "GET", "/items?status=needs_review", null, fetchImpl);
       if (flags.remind) {
@@ -326,7 +382,7 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       return url;
     }
     default:
-      throw new Error("usage: board create|get|comment|link|branch|move|waiting|picks|review|teams|url … (see the header of infrastructure/scripts/board.mjs)");
+      throw new Error("usage: board create|get|comment|link|branch|move|close|waiting|picks|review|teams|url … (see the header of infrastructure/scripts/board.mjs)");
   }
 }
 

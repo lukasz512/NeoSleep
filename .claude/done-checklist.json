@@ -1,0 +1,14 @@
+{
+  "$comment": "CORE-388 — the Definition of Done. One list for every reader: done-gate.mjs, the SessionEnd hook, the board close command. Change items here, not in the readers.",
+  "items": [
+    { "id": "story_acs", "text": "A story exists with ACs and every AC has a test titled @TICKET ACn" },
+    { "id": "new_test", "text": "The diff has a new or changed test, red before the fix (docs-only diffs are exempt)" },
+    { "id": "tests_green", "text": "Tests are green locally and CI is green on the pushed HEAD" },
+    { "id": "reviewed", "text": "/code-review was run and there are no open code-scanning alerts" },
+    { "id": "handover", "text": "The Artifact and before/after are on the card and no decision-form is unanswered" },
+    { "id": "landed", "text": "The change is merged to dev and devVerified is set for that HEAD" },
+    { "id": "no_hold", "text": "The ticket has no hold label" }
+  ],
+  "docsOnlyExempt": ["new_test"],
+  "docsOnlyPatterns": ["^docs/", "\\.md$", "^\\.claude/local/"]
+}
