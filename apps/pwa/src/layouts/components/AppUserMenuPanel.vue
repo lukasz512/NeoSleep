@@ -188,7 +188,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
-import type { ThemePreference } from "@stores";
+import { GLASS_TRANSPARENCY_DEFAULT, type ThemePreference } from "@stores";
 import { LANGUAGE_OPTIONS } from "@i18n/language-options";
 import AppIcon, { type AppIconName } from "../../components/AppIcon.vue";
 import AppFlag from "../../components/AppFlag.vue";
@@ -220,7 +220,7 @@ withDefaults(defineProps<{
   hasReports?: boolean;
   /** 0 (most opaque) – 100 (most transparent) glass, CORE-412. */
   glassTransparency?: number;
-}>(), { email: undefined, region: undefined, role: null, avatarSize: 56, accountActions: true, hasReports: false, glassTransparency: 60 });
+}>(), { email: undefined, region: undefined, role: null, avatarSize: 56, accountActions: true, hasReports: false, glassTransparency: GLASS_TRANSPARENCY_DEFAULT });
 
 const emit = defineEmits<{
   "set-theme": [preference: ThemePreference];

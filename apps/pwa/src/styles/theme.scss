@@ -1158,7 +1158,7 @@ body {
 /* CORE-412: Tahoe glass on context menus (popover lists) and plain cards, driven by
    the same --glass-* tokens as dialogs, so the Transparency slider moves them too.
    Dialog cards keep their own rule above. */
-.v-menu > .v-overlay__content > :is(.v-list, .v-card),
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content > :is(.v-list, .v-card),
 .v-card.v-card--variant-elevated:not(.pwa-form-dialog__card, .pwa-confirm-dialog__card, [class*="bg-"]) {
   background: var(--glass-sheen), var(--glass-surface) !important;
   -webkit-backdrop-filter: var(--glass-blur);
