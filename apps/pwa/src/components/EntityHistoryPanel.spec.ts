@@ -202,6 +202,7 @@ describe("EntityHistoryPanel", () => {
           { ...statusChangeEntry, id: "e2", entity_type: "Patient", action: "create", entity_before: null, entity_after: {} },
         ],
         lead_source: null,
+        summary: { last_visit: null, latest_ahi: null, previous_ahi: null, next_visit: null },
       })
     );
     const wrapper = mountPanel();

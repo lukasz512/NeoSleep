@@ -38,7 +38,7 @@
     </AppStateView>
     <template v-else>
       <ol
-        v-if="showOverview"
+        v-if="showOverview && history?.summary"
         class="entity-history-panel__stages"
         :aria-label="t('app.history.stage.label')"
         data-test="history-stage"
@@ -496,7 +496,10 @@ async function loadHistory() {
 }
 
 onMounted(loadHistory);
-watch(() => props.endpoint, loadHistory);
+watch(() => props.endpoint, () => {
+  activeCategory.value = null;
+  void loadHistory();
+});
 </script>
 
 <style scoped>

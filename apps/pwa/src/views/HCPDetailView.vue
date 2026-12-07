@@ -323,7 +323,9 @@ const hcpTabs = computed(() => [
   // NEO-292: the raw audit trail is admin-only; everyone else sees the relationship history.
   ...(isAdmin.value ? [{ value: "audit", labelKey: "app.history.audit.tab" }] : []),
 ]);
-const activeTab = ref((route.query.tab as string) || "details");
+const requestedTab = (route.query.tab as string) || "details";
+// A tab the user may not see (e.g. ?tab=audit for a non-admin) falls back to details.
+const activeTab = ref(hcpTabs.value.some((t) => t.value === requestedTab) ? requestedTab : "details");
 watch(activeTab, (tab) => {
   router.replace({ query: { ...route.query, tab } });
 });
