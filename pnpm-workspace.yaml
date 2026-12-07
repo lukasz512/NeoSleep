@@ -26,6 +26,8 @@ catalog:
   vite: ^8.3.1
   typescript: ^5.9.3
   vitest: ^5.0.2
+  # Must track vitest's version (CORE-392): coverage provider for the shared preset in vite.shared.ts.
+  "@vitest/coverage-v8": ^5.0.2
   eslint: ^10.11.0
   "eslint-plugin-vue": ^10.11.1
   sass: ^1.105.0

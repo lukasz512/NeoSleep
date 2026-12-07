@@ -1,7 +1,9 @@
 import { defineConfig } from "vitest/config";
+import { sharedCoverage } from "../../vite.shared.ts";
 
 export default defineConfig({
   test: {
+    coverage: sharedCoverage(import.meta.dirname),
     passWithNoTests: false,
     exclude: ["**/node_modules/**", "**/dist/**"],
     // Integration tests hit a real DB (CLAUDE.md: "No mock-only tests for the
