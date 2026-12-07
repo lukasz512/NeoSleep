@@ -25,6 +25,7 @@ on:
       - "packages/documents/**"
       - "packages/email/**"
       - "packages/device-order/**"
+      - "packages/contracts/**"
       - "packages/i18n/*.json"
       - "infrastructure/cloud-run/**"
       - "pnpm-lock.yaml"

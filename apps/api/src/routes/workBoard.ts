@@ -65,7 +65,7 @@ import {
   type WorkAttachmentRow,
   type WorkCiState,
   type WorkGitReport,
-  type WorkItemPatch,
+  type WorkItemRowPatch,
   type WorkItemRow,
   type WorkLabelColor,
   type WorkLink,
@@ -966,7 +966,7 @@ workBoardRouter.patch(
         );
     }
 
-    const patch: WorkItemPatch = {};
+    const patch: WorkItemRowPatch = {};
     if (hasField(body, "title")) patch.title = requiredTitle(body.title);
     if (hasField(body, "problem"))
       patch.problem = optionalBody(body.problem, "problem");

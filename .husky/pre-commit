@@ -21,6 +21,7 @@ echo "pre-commit: apps/*/src or packages/*/src changed — running lint + typech
 pnpm --filter @neo/email build >/dev/null
 pnpm --filter @neo/documents build >/dev/null
 pnpm --filter @neo/device-order build >/dev/null
+pnpm --filter @neo/contracts build >/dev/null
 
 if ! pnpm lint; then
   echo "pre-commit: lint failed — fix the errors above, or commit with --no-verify if you really must skip this." >&2
