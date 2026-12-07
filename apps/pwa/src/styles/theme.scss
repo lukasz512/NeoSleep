@@ -1155,6 +1155,18 @@ body {
   z-index: 10002 !important;
 }
 
+/* CORE-412: Tahoe glass on context menus (popover lists) and plain cards, driven by
+   the same --glass-* tokens as dialogs, so the Transparency slider moves them too.
+   Dialog cards keep their own rule above. */
+.v-menu > .v-overlay__content > :is(.v-list, .v-card),
+.v-card.v-card--variant-elevated:not(.pwa-form-dialog__card, .pwa-confirm-dialog__card, [class*="bg-"]) {
+  background: var(--glass-sheen), var(--glass-surface) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}
+
 /* Same stack problem for tooltips: a VTooltip inside a form dialog got
    ~2400 and painted behind the 10000 dialog — the info icons in the device
    order wizard showed nothing. Above menus too, so a tooltip in a menu shows. */

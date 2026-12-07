@@ -97,6 +97,12 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     expect(token(light, "glass-t")).toBe("0.6");
   });
 
+  it("@CORE-412 AC2 puts cards and context menus on the same glass tokens as dialogs", () => {
+    const rule = css.match(/\.v-menu > \.v-overlay__content > :is\(\.v-list, \.v-card\),\n\.v-card\.v-card--variant-elevated:not\([^{]*\) \{[^}]*\}/);
+    expect(rule, "card + menu glass rule").not.toBeNull();
+    for (const t of ["glass-surface", "glass-blur", "glass-sheen", "glass-rim"]) expect(rule![0]).toContain(`var(--${t})`);
+  });
+
   it("@CORE-412 AC4 puts the toast on the glass material", () => {
     expect(css.match(/--pwa-toast-bg:\s*var\(--glass-surface\)/g)).toHaveLength(2);
     const toast = readFileSync(path.resolve(__dirname, "../components/AppNotifications.vue"), "utf-8");
