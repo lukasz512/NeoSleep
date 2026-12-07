@@ -50,43 +50,36 @@ async function freshDoctor(page: Page, token: string): Promise<string> {
   return ((await created.json()) as { id: string }).id;
 }
 
-test("@NEO-292 AC1 AC2 AC4 AC5 the patient history shows the stage path, plain-language cards, milestones and working category chips, also after a reload", async ({
+test("@NEO-292 AC1 AC2 AC4 AC5 the patient history is a day-grouped list with a one-line summary, no stage bar, no chips, also after a reload", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   const patientId = await freshPatient(page, await login(page));
   await page.goto(`/patients/${patientId}?tab=history`);
 
-  // AC1: the stage path is above the timeline.
-  await expect(page.locator("[data-test=history-stage]")).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator("[data-test=history-stage-step]")).toHaveCount(4);
+  await expect(page.locator("[data-test=history-timeline]")).toBeVisible({ timeout: 45_000 });
+  // AC1: the stage bar and the category chips are gone.
+  await expect(page.locator("[data-test=history-stage]")).toHaveCount(0);
+  await expect(page.locator("[data-test=history-chip]")).toHaveCount(0);
 
-  // AC2: the creation reads as a card, never as raw JSON, a UUID or "create Patient".
-  const entry = page.locator("[data-test=history-entry]").first();
-  await expect(entry).toBeVisible();
+  // AC2: the creation reads as a plain sentence, never as raw JSON, a UUID or "create Patient".
+  await expect(page.locator("[data-test=history-entry]").first()).toBeVisible();
   const text = (await page.locator("[data-test=history-timeline]").innerText()).toLowerCase();
   expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
   expect(text).not.toContain("{");
   expect(text).not.toContain("create patient");
 
-  // AC5: the milestones strip is there (nothing booked yet, so it falls back to "none yet").
-  await expect(page.locator("[data-test=history-milestones]")).toBeVisible();
+  // AC4: entries are grouped by day.
+  await expect(page.locator("[data-test=history-timeline] section").first()).toBeVisible();
 
-  // AC4: chips are touch-sized, one tap filters, a second clears.
-  const chips = page.locator("[data-test=history-chip]");
-  await expect(chips.first()).toBeVisible();
-  const box = await chips.first().boundingBox();
-  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-  const before = await page.locator("[data-test=history-entry]").count();
-  await chips.nth(1).click();
-  const filtered = await page.locator("[data-test=history-entry]").count();
-  expect(filtered).toBeLessThanOrEqual(before);
-  await chips.nth(1).click();
-  await expect(page.locator("[data-test=history-entry]")).toHaveCount(before);
+  // AC5: one thin summary line (nothing booked yet, so it falls back to "None yet").
+  const summary = page.locator("[data-test=history-summary]");
+  await expect(summary).toHaveCount(1);
+  await expect(summary).toContainText("Last visit");
+  await expect(summary).toContainText("Next step");
 
-  // AC1 again: after a reload the path is still there.
   await page.reload();
-  await expect(page.locator("[data-test=history-stage]")).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator("[data-test=history-summary]")).toBeVisible({ timeout: 45_000 });
 });
 
 test("@NEO-292 AC3 an admin expands what exactly changed and sees the record and audit reference", async ({ page }) => {
@@ -101,13 +94,15 @@ test("@NEO-292 AC3 an admin expands what exactly changed and sees the record and
   await expect(details.locator("dt")).not.toHaveCount(0);
 });
 
-test("@NEO-292 AC6 the doctor history is the relationship, with a separate Audit tab for an admin", async ({ page }) => {
+test("@NEO-292 AC6 the doctor history is one list; an admin can reveal technical changes, and there is no Audit tab", async ({ page }) => {
   test.setTimeout(90_000);
   const doctorId = await freshDoctor(page, await login(page));
   await page.goto(`/hcp/${doctorId}?tab=history`);
   await expect(page.locator("[data-test=history-timeline]").or(page.getByText("No history yet.")).first()).toBeVisible({ timeout: 45_000 });
-  await page.goto(`/hcp/${doctorId}?tab=audit`);
-  await expect(page.getByRole("tab", { name: "Audit" })).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole("tab", { name: "Audit" })).toHaveCount(0);
+  const filter = page.locator("[data-test=history-audit-filter] input");
+  await expect(filter).toBeVisible();
+  await filter.check();
   await expect(page.locator("[data-test=history-entry]").first()).toBeVisible();
 });
 
