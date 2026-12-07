@@ -45,8 +45,10 @@ test("@CORE-405 AC1 hovering a mark on a card names it in a tooltip", async ({ p
   await openBoard(page, key);
   const mark = page.getByTestId(`work-card-${key}`).getByTestId("work-card-priority");
   await mark.hover();
-  await expect(page.getByRole("tooltip")).toBeVisible();
-  await expect(page.getByRole("tooltip")).not.toBeEmpty();
+  // Vuetify keeps one hidden tooltip per mark in the DOM, so only the shown one counts.
+  const shown = page.getByRole("tooltip").filter({ visible: true });
+  await expect(shown).toHaveCount(1);
+  await expect(shown).not.toBeEmpty();
 });
 
 test("@CORE-405 AC2 a moved card lands in the new column and stays there after a reload", async ({ page }) => {
@@ -70,7 +72,9 @@ test("@CORE-405 AC3 with reduced motion a move happens without a transition", as
   await moveRight(page, key);
   const card = page.getByTestId("work-column-to_spec").getByTestId(`work-card-${key}`);
   await expect(card).toBeVisible();
-  expect(await card.evaluate((el) => getComputedStyle(el).transitionDuration)).toMatch(/^0s(, 0s)*$/);
+  // The global reduced-motion rule shrinks durations to 1e-05s (effectively none), not a literal 0s.
+  const durations = await card.evaluate((el) => getComputedStyle(el).transitionDuration.split(",").map((d) => parseFloat(d)));
+  expect(Math.max(...durations)).toBeLessThan(0.001);
   expect(await card.evaluate((el) => el.className)).not.toMatch(/work-card-(enter|leave|move)-active/);
 });
 
@@ -82,7 +86,7 @@ test("@CORE-405 AC4 a move offers Undo that puts the card back, also after a rel
   await moveRight(page, key);
   const toast = page.getByRole("status").filter({ hasText: key });
   await expect(toast).toBeVisible();
-  await toast.getByRole("button").click();
+  await toast.getByRole("button").first().click(); // Undo comes before the Dismiss cross
   await expect(page.getByTestId("work-column-backlog").getByTestId(`work-card-${key}`)).toBeVisible();
 
   await page.reload();
