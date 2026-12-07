@@ -14,6 +14,7 @@ import {
   historyCategory,
   historyFieldLabel,
   historyDateTime,
+  historyFacts,
 } from "./historyLabels";
 import en from "@i18n/en.json";
 import pl from "@i18n/pl.json";
@@ -710,5 +711,53 @@ describe("NEO-292 i18n parity for the new history keys", () => {
           `${name} missing ${key}`,
         ).toBeTruthy();
     }
+  });
+});
+
+describe("NEO-292 historyFacts", () => {
+  const appointment = {
+    action: "create",
+    entity_type: "Appointment",
+    entity_before: null,
+    entity_after: {
+      start_at: "2026-03-10T09:30:00Z",
+      channel: "phone",
+      patient_response: "confirmed",
+    },
+  };
+
+  it("@NEO-292 AC9 an appointment shows its time, channel and the patient's answer", () => {
+    const facts = historyFacts(tEn, appointment, {}, "UTC");
+    expect(facts.map((f) => f.field)).toEqual([
+      "start_at",
+      "channel",
+      "patient_response",
+    ]);
+    expect(facts[0].label).toBe("Start");
+    expect(facts.every((f) => f.value.length > 0)).toBe(true);
+  });
+
+  it("@NEO-292 AC9 a UUID value is skipped, never shown", () => {
+    const facts = historyFacts(tEn, {
+      action: "create",
+      entity_type: "Patient",
+      entity_before: null,
+      entity_after: {
+        practitioner: "3f2b8c1e-9d4a-4e7b-a1c2-0123456789ab",
+        region: "MX",
+      },
+    });
+    expect(facts.map((f) => f.field)).toEqual(["region"]);
+  });
+
+  it("@NEO-292 AC9 an unknown entity type has no facts", () => {
+    expect(
+      historyFacts(tEn, {
+        action: "create",
+        entity_type: "Mystery",
+        entity_before: null,
+        entity_after: { a: 1 },
+      }),
+    ).toEqual([]);
   });
 });

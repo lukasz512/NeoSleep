@@ -493,3 +493,58 @@ export function historyDayLabel(
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   }).format(date);
 }
+
+export interface HistoryFact {
+  field: string;
+  label: string;
+  value: string;
+}
+
+/** Fields worth surfacing as at-a-glance facts, per entity type, in display order. */
+const FACT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  Appointment: ["start_at", "channel", "patient_response"],
+  Encounter: ["type"],
+  Patient: ["region"],
+  Consent: ["purpose"],
+  FileAttachment: ["document_type"],
+  Practitioner: ["primary_specialty", "region"],
+  Organization: ["type", "primary_specialty", "region"],
+};
+
+const MAX_FACTS = 3;
+
+/**
+ * Up to three label/value pairs read from the entry's resulting record, so an entry whose
+ * headline already covers the change still shows concrete details (kind, channel, time ...).
+ * Fields the headline states on its own, and reference-only values, are skipped.
+ */
+export function historyFacts(
+  t: Translate,
+  entry: HistoryEntryLike,
+  lookups: HistoryValueLookups = {},
+  zone?: string,
+): HistoryFact[] {
+  const fields = FACT_FIELDS[entry.entity_type];
+  const record = entry.entity_after ?? entry.entity_before;
+  if (!fields || !record) return [];
+  const covered = historyHeadlineCoversChanges(entry)
+    ? new Set(historyFieldChanges(entry).map((c) => c.field))
+    : new Set<string>();
+  const reference = t("app.history.value.reference");
+  const facts: HistoryFact[] = [];
+  for (const field of fields) {
+    if (facts.length >= MAX_FACTS) break;
+    if (covered.has(field) || isEmptyValue(record[field])) continue;
+    const value = historyValueLabel(
+      t,
+      entry.entity_type,
+      field,
+      record[field],
+      lookups,
+      zone,
+    );
+    if (value === reference) continue;
+    facts.push({ field, label: historyFieldLabel(t, field), value });
+  }
+  return facts;
+}

@@ -25,6 +25,7 @@ async function freshPatient(page: Page, token: string): Promise<string> {
     data: {
       first_name: "Hana",
       last_name: "E2E History",
+      gender: "female",
       email: `e2e-history-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@neosleepcare.com`,
       phone: "+52 55 0000 0002",
       country_code: "MX",
@@ -72,7 +73,7 @@ test("@NEO-292 AC1 AC2 AC4 AC5 the patient history is a day-grouped list with a 
   // AC4: entries are grouped by day.
   await expect(page.locator("[data-test=history-timeline] section").first()).toBeVisible();
 
-  // AC5: one thin summary line (nothing booked yet, so it falls back to "None yet").
+  // AC5: the last-to-next visit journey (nothing booked yet, so both stops fall back to "None yet").
   const summary = page.locator("[data-test=history-summary]");
   await expect(summary).toHaveCount(1);
   await expect(summary).toContainText("Last visit");

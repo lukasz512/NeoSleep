@@ -20,10 +20,11 @@
 - [ ] AC2: Each event reads as a plain sentence with an icon and category colour; no raw JSON, UUID or "update SleepStudy" text appears, even for an unknown field or value.
 - [ ] AC3: A user expands "What exactly changed" on an entry and sees the before/after in readable labels; a non-admin never sees the record ID or audit reference, an admin does.
 - [ ] AC4: Entries are grouped by day (heading, then icon, sentence and time), joined by a thin connector line.
-- [ ] AC5: One thin summary line shows the last visit, the latest AHI with its trend and the next step ("None yet" / "Nothing scheduled" when empty).
+- [ ] AC5: A last-to-next visit journey (two stops joined by a line, each with date and relative time such as "3 days ago" / "in 3 days") shows the latest AHI with its trend ("None yet" / "Nothing scheduled" when empty).
 - [ ] AC6: A doctor's History is one list; technical data changes are hidden, and only an admin can reveal them with a "Show technical changes" filter. There is no Audit tab.
 - [ ] AC7: Loading shows a skeleton, no events an empty state, a failed request an error state with retry, in every history view.
 - [ ] AC8: Dates and times follow the user's language (PL, MX, EN) through Intl.
+- [ ] AC9: Each history entry shows up to three key facts (for example when, status, what changed) as small chips under its sentence, never raw IDs or JSON.
 
 ### Open Questions
 - none

@@ -295,10 +295,53 @@ describe("EntityHistoryPanel", () => {
     expect(wrapper.findAll("[data-test='history-summary']")).toHaveLength(1);
     const text = line.text();
     expect(text).toContain("Last visit");
-    expect(text).toContain("Latest AHI 8");
+    expect(text).toContain("Latest AHI");
+    expect(wrapper.get("[data-test='history-ahi']").text()).toContain("8");
     expect(text).toContain("Improving (-16 vs previous)");
     expect(text).toContain("Next step");
     expect(line.get("[data-trend]").attributes("data-trend")).toBe("down");
+    // The visits are a two-stop path with a relative hint, not plain text.
+    expect(line.get("[data-test='history-last-visit']").text()).toMatch(/ago/);
+    expect(line.get("[data-test='history-next-visit']").text()).toMatch(/in 3 days/);
+  });
+
+  it("@NEO-292 AC9 an appointment entry shows its key facts as chips under the headline", async () => {
+    apiFetch.mockResolvedValueOnce(
+      jsonResponse(true, {
+        entries: [
+          {
+            ...statusChangeEntry,
+            id: "f1",
+            entity_type: "Appointment",
+            action: "update",
+            entity_before: {
+              status: "scheduled",
+              start_at: "2026-12-10T16:00:00.000Z",
+              timezone: "America/Mexico_City",
+              channel: "phone",
+            },
+            entity_after: {
+              status: "completed",
+              start_at: "2026-12-10T16:00:00.000Z",
+              timezone: "America/Mexico_City",
+              channel: "phone",
+            },
+          },
+        ],
+        lead_source: null,
+      }),
+    );
+    const wrapper = mountPanel();
+
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-test='history-entry']").exists()).toBe(true),
+    );
+    const chips = wrapper.findAll("[data-test='history-fact']");
+    expect(chips.length).toBeGreaterThan(0);
+    expect(chips.length).toBeLessThanOrEqual(3);
+    expect(wrapper.get("[data-test='history-fact-chips']").text()).not.toMatch(
+      /[0-9a-f]{8}-[0-9a-f]{4}-/,
+    );
   });
 
   it("@NEO-292 AC5 the summary line says 'None yet' / 'Nothing scheduled' when the summary is empty", async () => {

@@ -53,31 +53,56 @@
       </template>
     </AppStateView>
     <template v-else>
-      <p
-        v-if="summaryLine"
-        class="entity-history-panel__summary"
+      <div
+        v-if="journey"
+        class="entity-history-panel__journey"
         data-test="history-summary"
       >
-        <span
-          v-for="(part, i) in summaryLine"
-          :key="i"
-          class="entity-history-panel__summary-part"
-        >
-          <span
-            v-if="i > 0"
-            class="entity-history-panel__summary-sep"
-            aria-hidden="true"
-            >·</span
+        <div class="entity-history-panel__journey-track">
+          <div
+            v-for="stop in journey.stops"
+            :key="stop.kind"
+            class="entity-history-panel__stop"
+            :class="`entity-history-panel__stop--${stop.kind}`"
+            :data-empty="stop.empty"
+            :data-test="`history-${stop.kind}-visit`"
           >
-          {{ part.text }}
+            <span class="entity-history-panel__stop-dot" aria-hidden="true">
+              <AppIcon
+                :name="
+                  stop.kind === 'last' ? 'check-circle' : 'calendar-clock'
+                "
+                class="entity-history-panel__stop-icon"
+              />
+            </span>
+            <span class="entity-history-panel__stop-label">{{
+              stop.label
+            }}</span>
+            <span class="entity-history-panel__stop-value">{{
+              stop.value
+            }}</span>
+            <span v-if="stop.relative" class="entity-history-panel__stop-rel">{{
+              stop.relative
+            }}</span>
+          </div>
+        </div>
+        <p
+          v-if="journey.ahi != null"
+          class="entity-history-panel__ahi"
+          data-test="history-ahi"
+        >
+          <span class="entity-history-panel__ahi-label">{{
+            t("app.history.milestones.latestAhi")
+          }}</span>
+          <span class="entity-history-panel__ahi-value">{{ journey.ahi }}</span>
           <span
-            v-if="part.trend"
+            v-if="ahiTrend"
             class="entity-history-panel__summary-trend"
             :data-trend="ahiTrendKind"
-            >{{ part.trend }}</span
+            >{{ ahiTrend }}</span
           >
-        </span>
-      </p>
+        </p>
+      </div>
 
       <label
         v-if="auditFilter && isAdmin"
@@ -171,6 +196,26 @@
                     {{ timeOfDay(entry.created_at) }}
                   </time>
                 </p>
+
+                <ul
+                  v-if="entryFacts(entry).length > 0"
+                  class="entity-history-panel__fact-chips"
+                  data-test="history-fact-chips"
+                >
+                  <li
+                    v-for="fact in entryFacts(entry)"
+                    :key="fact.field"
+                    class="entity-history-panel__fact-chip"
+                    data-test="history-fact"
+                  >
+                    <span class="entity-history-panel__fact-chip-label">{{
+                      fact.label
+                    }}</span>
+                    <span class="entity-history-panel__fact-chip-value">{{
+                      fact.value
+                    }}</span>
+                  </li>
+                </ul>
 
                 <ul
                   v-if="inlineChanges(entry).length > 0"
@@ -345,6 +390,8 @@ import {
   historyEntityTypeLabel,
   historyFieldChanges,
   historyFieldLabel,
+  historyFacts,
+  type HistoryFact,
   historyValueLabel,
   historyHeadline,
   historyHeadlineCoversChanges,
@@ -461,30 +508,57 @@ const ahiTrend = computed(() => {
   if (d > 0) return t("app.history.milestones.trendUp", { delta: String(d) });
   return t("app.history.milestones.trendSame");
 });
-// One thin line: last visit · AHI · next step (patients only, when the API sends a summary).
-const summaryLine = computed<{ text: string; trend?: string }[] | null>(() => {
-  const s = history.value?.summary;
-  if (!s) return null;
-  const none = t("app.history.milestones.none");
-  return [
-    {
-      text: `${t("app.history.milestones.lastVisit")} ${s.last_visit ? historyDateTime(s.last_visit, dateLocale.value) : none}`,
-    },
-    {
-      text: `${t("app.history.milestones.latestAhi")} ${s.latest_ahi ?? none}`,
-      trend: ahiTrend.value || undefined,
-    },
-    {
-      text: `${t("app.history.milestones.nextStep")} ${
-        s.next_visit
-          ? t("app.history.milestones.nextVisit", {
-              date: historyDateTime(s.next_visit, dateLocale.value),
-            })
-          : t("app.history.milestones.nextNone")
-      }`,
-    },
-  ];
-});
+// "3 days ago" / "in 2 weeks" in the user's language, from whole-day distance.
+function relativeDay(iso: string): string {
+  const days = Math.round(
+    (new Date(iso).getTime() - now.value.getTime()) / 86_400_000,
+  );
+  const rtf = new Intl.RelativeTimeFormat(dateLocale.value, {
+    numeric: "auto",
+  });
+  return Math.abs(days) >= 14
+    ? rtf.format(Math.round(days / 7), "week")
+    : rtf.format(days, "day");
+}
+interface JourneyStop {
+  kind: "last" | "next";
+  label: string;
+  value: string;
+  relative: string;
+  empty: boolean;
+}
+// Last visit → next visit as a small two-stop path (patients only, when the API sends a summary).
+const journey = computed<{ stops: JourneyStop[]; ahi: number | null } | null>(
+  () => {
+    const s = history.value?.summary;
+    if (!s) return null;
+    return {
+      ahi: s.latest_ahi ?? null,
+      stops: [
+        {
+          kind: "last",
+          label: t("app.history.milestones.lastVisit"),
+          value: s.last_visit
+            ? historyDateTime(s.last_visit, dateLocale.value)
+            : t("app.history.milestones.none"),
+          relative: s.last_visit ? relativeDay(s.last_visit) : "",
+          empty: !s.last_visit,
+        },
+        {
+          kind: "next",
+          label: t("app.history.milestones.nextStep"),
+          value: s.next_visit
+            ? t("app.history.milestones.nextVisit", {
+                date: historyDateTime(s.next_visit, dateLocale.value),
+              })
+            : t("app.history.milestones.nextNone"),
+          relative: s.next_visit ? relativeDay(s.next_visit) : "",
+          empty: !s.next_visit,
+        },
+      ],
+    };
+  },
+);
 const dateLocale = computed(() => intlLocale(locale.value));
 
 // Tenant lookups, localized and loaded app-wide by useLayoutState — the same
@@ -548,6 +622,16 @@ function valueLabel(
     value,
     lookups,
     entryZone(entry),
+  );
+}
+
+// Key facts of the entry (when, where, how) as small labelled chips under the headline.
+function entryFacts(entry: HistoryEntry): HistoryFact[] {
+  if (entry.action === "read") return [];
+  // Never repeat a field the inline change list under the headline already states.
+  const shown = new Set(inlineChanges(entry).map((c) => c.field));
+  return historyFacts(t, entry, lookups, entryZone(entry)).filter(
+    (f) => !shown.has(f.field),
   );
 }
 
@@ -630,17 +714,107 @@ watch(
 }
 
 /* ── One-line summary ─────────────────────────────────────────────────── */
-.entity-history-panel__summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1, 4px) var(--space-2, 8px);
+.entity-history-panel__journey {
   margin: 0 0 var(--space-4, 16px);
-  font-size: 0.8125rem;
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border-radius: var(--space-3, 12px);
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.entity-history-panel__journey-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3, 12px);
+}
+
+/* The line that joins the last visit to the next one. */
+.entity-history-panel__journey-track::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  border-top: 2px dashed rgba(var(--v-theme-on-surface), 0.2);
+}
+
+.entity-history-panel__stop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+  min-width: 0;
+}
+
+.entity-history-panel__stop-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-surface));
+  border: 2px solid rgba(var(--v-theme-on-surface), 0.2);
   color: var(--history-muted);
 }
 
-.entity-history-panel__summary-sep {
-  margin-right: var(--space-2, 8px);
+.entity-history-panel__stop--last .entity-history-panel__stop-dot {
+  background: rgb(var(--v-theme-success));
+  border-color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-on-success));
+}
+
+.entity-history-panel__stop--next .entity-history-panel__stop-dot {
+  border-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+}
+
+.entity-history-panel__stop[data-empty="true"] .entity-history-panel__stop-dot {
+  background: rgb(var(--v-theme-surface));
+  border-color: rgba(var(--v-theme-on-surface), 0.2);
+  color: var(--history-muted);
+}
+
+.entity-history-panel__stop-label {
+  margin-top: var(--space-1, 4px);
+  font-size: 0.75rem;
+  color: var(--history-muted);
+}
+
+.entity-history-panel__stop-value {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.entity-history-panel__stop[data-empty="true"]
+  .entity-history-panel__stop-value {
+  font-weight: 400;
+  color: var(--history-muted);
+}
+
+.entity-history-panel__stop-rel {
+  font-size: 0.75rem;
+  color: var(--history-muted);
+}
+
+.entity-history-panel__ahi {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px) var(--space-2, 8px);
+  margin: var(--space-3, 12px) 0 0;
+  padding-top: var(--space-3, 12px);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  font-size: 0.8125rem;
+}
+
+.entity-history-panel__ahi-label {
+  color: var(--history-muted);
+}
+
+.entity-history-panel__ahi-value {
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 .entity-history-panel__summary-trend {
@@ -797,6 +971,35 @@ watch(
 
 .entity-history-panel__sep {
   margin: 0 6px;
+}
+
+/* ── Key facts of an entry ────────────────────────────────────────────── */
+.entity-history-panel__fact-chips {
+  list-style: none;
+  margin: var(--space-2, 8px) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px);
+}
+
+.entity-history-panel__fact-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1, 4px);
+  padding: var(--space-1, 4px) var(--space-2, 8px);
+  border-radius: var(--space-2, 8px);
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.entity-history-panel__fact-chip-label {
+  color: var(--history-muted);
+}
+
+.entity-history-panel__fact-chip-value {
+  font-weight: 500;
 }
 
 /* ── Inline field changes ─────────────────────────────────────────────── */

@@ -24,6 +24,7 @@ async function freshPatient(page: Page, token: string): Promise<string> {
     data: {
       first_name: "Hana",
       last_name: "E2E History",
+      gender: "female",
       email: `e2e-history-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@neosleepcare.com`,
       phone: "+52 55 0000 0002",
       country_code: "MX",
@@ -33,7 +34,6 @@ async function freshPatient(page: Page, token: string): Promise<string> {
   expect(created.status(), await created.text()).toBe(201);
   return ((await created.json()) as { id: string }).id;
 }
-
 
 test("@NEO-292 AC7 a failed history request shows the error state, not a blank panel", async ({ page }) => {
   test.setTimeout(90_000);
