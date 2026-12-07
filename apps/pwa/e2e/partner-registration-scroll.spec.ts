@@ -117,11 +117,13 @@ test("the form still scrolls after the Edit details dialog was opened and closed
   // after the card showed, before that timer, and the dialog stayed open
   // (flake hunt 2026-11-26, reproduced locally by sending Escape in the same
   // task as the click; a later Escape closes it).
-  // On the newer ubuntu-latest image even a settled dialog sometimes swallowed
-  // the first Escape (flake hunt 2026-12-06), so press again, as a person would.
   await animationsSettled(page);
+  // Still flaky on ubuntu-latest WebKit after the wait above (flake hunt
+  // 2026-12-06, CORE-351): Vuetify's top-overlay timer can outlast the
+  // animations, so the first Escape is dropped. Like a person, press Escape
+  // again until the dialog closes; the dialog must still end up closed.
   await expect(async () => {
-    await page.keyboard.press("Escape");
+    if (await page.locator(".v-dialog .v-card").isVisible()) await page.keyboard.press("Escape");
     await expect(page.locator(".v-dialog .v-card")).toBeHidden({ timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   await wheelAt(page, 640, 400);
