@@ -398,8 +398,9 @@ function onDragEnd(e: PointerEvent): void {
   border-radius: 16px 16px 0 0;
   box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
 }
-/* On arrival a bright comet draws the border from 12 o'clock once around; a soft glow
-   trails it, spills outside the panel, and both fade out (CORE-371). */
+/* On arrival the whole border lights up in one soft rainbow that turns once around, with a
+   blurred glow just inside the edge, then both fade out: the iOS Apple Intelligence look
+   (CORE-390). The glow is clipped to the panel shape, so nothing is cut off mid-air. */
 @property --gs-a {
   syntax: "<angle>";
   inherits: false;
@@ -409,56 +410,53 @@ function onDragEnd(e: PointerEvent): void {
 .gs-root:not(.gs-root--phone) .gs-panel::after {
   content: "";
   position: absolute;
+  inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   opacity: 0;
   background: conic-gradient(
-    from 0deg,
-    transparent calc(var(--gs-a) - 200deg),
-    #36c9ff calc(var(--gs-a) - 110deg),
-    #6a7dff calc(var(--gs-a) - 50deg),
-    #b66cff var(--gs-a),
-    transparent calc(var(--gs-a) + 0.5deg)
+    from var(--gs-a),
+    #36c9ff,
+    #6a7dff,
+    #b66cff,
+    #ff7ac8,
+    #36c9ff
   );
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   -webkit-mask-composite: xor;
-  animation: 1500ms cubic-bezier(0.45, 0.05, 0.3, 1) 180ms both;
+  animation: 2600ms cubic-bezier(0.37, 0, 0.63, 1) 160ms both;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::before {
-  inset: 0;
-  border-radius: inherit;
   padding: 2px;
   animation-name: gs-turn, gs-lit-ring;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
-  inset: -24px;
-  border-radius: 46px;
-  padding: 26px;
-  filter: blur(20px);
+  padding: 22px;
+  filter: blur(18px);
+  clip-path: inset(0 round 22px);
   animation-name: gs-turn, gs-lit-glow;
-  animation-delay: 300ms;
-  animation-duration: 1700ms;
 }
 @keyframes gs-turn {
   from {
     --gs-a: 0deg;
   }
   to {
-    --gs-a: 560deg;
+    --gs-a: 360deg;
   }
 }
 @keyframes gs-lit-ring {
   0% { opacity: 0; }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
+  20% { opacity: 0.95; }
+  65% { opacity: 0.8; }
   100% { opacity: 0; }
 }
 @keyframes gs-lit-glow {
   0% { opacity: 0; }
-  15% { opacity: 0.75; }
-  75% { opacity: 0.6; }
+  20% { opacity: 0.7; }
+  65% { opacity: 0.5; }
   100% { opacity: 0; }
 }
 .gs-grabber {
