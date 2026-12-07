@@ -84,7 +84,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
   });
 
   // jsdom cannot paint, so the glow contract is asserted on the stylesheet; the real frames are in the Artifact.
-  it("@CORE-371 AC2 the desktop panel does not clip its glow and the blur arrives with the panel", () => {
+  it("@CORE-390 AC2 the overlay blur transitions with the panel and the phone sheet still clips", () => {
     const css = paletteSource.slice(paletteSource.indexOf("<style"));
     const panelRule = css.match(/\n\.gs-panel \{[^}]*\}/)?.[0] ?? "";
     expect(panelRule).not.toMatch(/overflow:\s*hidden/);
