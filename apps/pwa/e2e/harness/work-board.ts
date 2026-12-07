@@ -22,6 +22,7 @@ import { i18n } from "../../src/plugins/i18n";
 import "../../src/styles/theme.scss";
 import "../../src/styles/app-responsive.scss";
 import WorkBoardView from "../../src/views/WorkBoardView.vue";
+import AppNotifications from "../../src/components/AppNotifications.vue";
 import type { WorkItem, WorkItemEvent, WorkLabel, WorkLink, WorkSessionToken, WorkStatus, WorkTeam } from "../../src/types/workBoard";
 
 const params = new URLSearchParams(location.search);
@@ -215,7 +216,7 @@ const router = createRouter({
 });
 
 const Harness = defineComponent({
-  setup: () => () => h(VApp, () => h("main", { style: "padding:24px" }, h(WorkBoardView))),
+  setup: () => () => h(VApp, () => [h("main", { style: "padding:24px" }, h(WorkBoardView)), h(AppNotifications)]),
 });
 
 // The board restores its filters from the query on setup, so the route has to be resolved first.
