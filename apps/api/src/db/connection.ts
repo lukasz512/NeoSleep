@@ -37,7 +37,7 @@ function poolMax(): number {
 }
 
 function createPool(url: string, max: number, min: number): Pool {
-  return new Pool({
+  const pool = new Pool({
     connectionString: url,
     max,
     min,
@@ -46,6 +46,17 @@ function createPool(url: string, max: number, min: number): Pool {
     statement_timeout: 30_000,
     application_name: "neocrm-api",
   });
+  // CORE-378: a pool-level 'error' handler only covers IDLE clients — pg-pool detaches its own
+  // listener while a client is checked out. A connection dropped by the Supabase pooler while a
+  // request (or the migration runner) holds a client then emitted an unhandled 'error', which
+  // reached the uncaughtException handler and killed the process (prod 503, 2026-12-07).
+  // A query in flight still rejects on its own; this only keeps the process alive.
+  pool.on("connect", (client) => {
+    client.on("error", (err: Error & { code?: string }) =>
+      console.error("[pool] checked-out client error:", err.code ?? "", err.message),
+    );
+  });
+  return pool;
 }
 
 /**
