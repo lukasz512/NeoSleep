@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { getBearerToken, verifyAuthToken, verifyMediaToken } from "../utils/jwt.js";
+import { getBearerToken, isPatientToken, verifyAuthToken, verifyMediaToken } from "../utils/jwt.js";
 
 /** Middleware that rejects unauthenticated requests with 401. Signature+expiry check only,
  *  no DB call — deliberately fast and works offline-first (see TenantContext.buildContext
@@ -13,6 +13,11 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   try {
     req.user = verifyAuthToken(token);
   } catch {
+    // A validly signed patient token (ADR-030) is authenticated but not a staff principal → 403.
+    if (isPatientToken(token)) {
+      res.status(403).json({ error: "Insufficient permissions" });
+      return;
+    }
     // Don't distinguish expired vs. tampered/invalid in the response — same 401 either way.
     res.status(401).json({ error: "Authentication required" });
     return;

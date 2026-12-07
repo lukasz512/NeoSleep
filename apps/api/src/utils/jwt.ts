@@ -82,10 +82,55 @@ export function signAuthToken(user: SignableUser): string {
 
 /** Throws (jsonwebtoken's TokenExpiredError/JsonWebTokenError) on missing/invalid/expired/tampered tokens. */
 export function verifyAuthToken(token: string): AuthTokenPayload {
-  const payload = jwt.verify(token, JWT_SECRET, { algorithms: [ALGORITHM] }) as AuthTokenPayload & { purpose?: string };
+  const payload = jwt.verify(token, JWT_SECRET, { algorithms: [ALGORITHM] }) as AuthTokenPayload & { purpose?: string; aud?: string };
   // A media token (below) is signed with the same secret but must never work as a login.
   if (payload.purpose) throw new jwt.JsonWebTokenError("not an access token");
+  // A patient token (ADR-030) shares the secret but is never a staff login.
+  if (payload.aud) throw new jwt.JsonWebTokenError("not a staff access token");
   return payload;
+}
+
+/** ADR-030 rule 1: patient tokens carry aud="patient" and the tenant schema claim. */
+export const PATIENT_AUDIENCE = "patient";
+
+export interface PatientTokenPayload {
+  /** patient.id */
+  sub: string;
+  aud: typeof PATIENT_AUDIENCE;
+  tenant: string;
+  /** Compared against patient.token_version in buildPatientContext(). */
+  tokenVersion: number;
+  iat: number;
+  exp: number;
+}
+
+export function signPatientToken(patient: { id: string; tenant: string; token_version: number }): string {
+  return jwt.sign({ tenant: patient.tenant, tokenVersion: patient.token_version }, JWT_SECRET, {
+    algorithm: ALGORITHM,
+    expiresIn: ACCESS_TOKEN_EXPIRY,
+    audience: PATIENT_AUDIENCE,
+    subject: patient.id,
+  });
+}
+
+/** Throws on invalid/expired tokens and on any token that is not a patient token. */
+export function verifyPatientToken(token: string): PatientTokenPayload {
+  const payload = jwt.verify(token, JWT_SECRET, {
+    algorithms: [ALGORITHM],
+    audience: PATIENT_AUDIENCE,
+  }) as PatientTokenPayload & { purpose?: string };
+  if (payload.purpose) throw new jwt.JsonWebTokenError("not an access token");
+  return payload;
+}
+
+/** True when the token is validly signed and carries the patient audience. */
+export function isPatientToken(token: string): boolean {
+  try {
+    verifyPatientToken(token);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
