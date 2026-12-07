@@ -46,9 +46,10 @@ test("@CORE-405 AC1 hovering a mark on a card names it in a tooltip", async ({ p
   const mark = page.getByTestId(`work-card-${key}`).getByTestId("work-card-priority");
   await mark.hover();
   // Vuetify keeps one hidden tooltip per mark in the DOM, so only the shown one counts.
-  const shown = page.getByRole("tooltip").filter({ visible: true });
+  // Vuetify marks only the open overlay with .v-overlay--active.
+  const shown = page.locator(".v-tooltip.v-overlay--active");
   await expect(shown).toHaveCount(1);
-  await expect(shown).not.toBeEmpty();
+  await expect(shown).not.toHaveText("");
 });
 
 test("@CORE-405 AC2 a moved card lands in the new column and stays there after a reload", async ({ page }) => {
