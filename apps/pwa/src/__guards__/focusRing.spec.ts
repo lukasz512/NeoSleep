@@ -40,4 +40,18 @@ describe("focus ring", () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it("@CORE-389 AC3 Vuetify's grey list-item ::after border is hidden on focus", () => {
+    const theme = readFileSync(join(root, "styles/theme.scss"), "utf8");
+    expect(theme).toMatch(
+      /\.v-list-item:focus-visible::after,\s*\.v-list-item--focus-visible::after\s*{\s*opacity: 0;/,
+    );
+  });
+
+  it("@CORE-389 AC3 the search trigger is round and uses the global ring, like the bell", () => {
+    const search = readFileSync(join(root, "components/GlobalSearch.vue"), "utf8");
+    const trigger = /\.gs-trigger\s*{[^}]*}/.exec(search)?.[0] ?? "";
+    expect(trigger).toContain("border-radius: 50%");
+    expect(search).not.toMatch(/\.gs-trigger:focus-visible/);
+  });
 });
