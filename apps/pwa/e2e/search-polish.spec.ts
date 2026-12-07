@@ -48,8 +48,13 @@ test("@NEO-309 AC9 the glow level follows the state: start, then search", async 
 
 test("@NEO-309 AC3 a picked result shows up under Recent and can be pinned", async ({ page }) => {
   await openPalette(page);
-  await page.getByTestId("gs-input").fill("a");
-  const first = page.locator('[role="option"][data-testid^="gs-option-"]').first();
+  await page.getByTestId("gs-input").fill("an");
+  // Only a patient, doctor or clinic hit is saved as a recent; page shortcuts are not.
+  const first = page
+    .locator(
+      '[role="option"][data-testid^="gs-option-patient-"], [role="option"][data-testid^="gs-option-practitioner-"], [role="option"][data-testid^="gs-option-organization-"]',
+    )
+    .first();
   await expect(first).toBeVisible();
   await first.click();
   await page.getByTestId("gs-trigger").click();
