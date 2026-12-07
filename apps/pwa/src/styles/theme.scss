@@ -683,12 +683,8 @@ body {
   width: 20px;
   height: 20px;
   display: block;
-}
-.pwa-action-icon--success {
-  color: rgb(var(--v-theme-success));
-}
-.pwa-action-icon--primary {
-  color: rgb(var(--v-theme-primary));
+  /* Monochrome (CORE-387): the icon is the item's text colour, light and dark. */
+  color: inherit;
 }
 .pwa-action-icon--error {
   color: rgb(var(--v-theme-error));
