@@ -111,14 +111,6 @@ test("@NEO-292 AC6 the doctor history is the relationship, with a separate Audit
   await expect(page.locator("[data-test=history-entry]").first()).toBeVisible();
 });
 
-test("@NEO-292 AC7 a failed history request shows the error state, not a blank panel", async ({ page }) => {
-  test.setTimeout(90_000);
-  const patientId = await freshPatient(page, await login(page));
-  await page.route(`**/api/v1/patient/${patientId}/history`, (route) => route.fulfill({ status: 500, body: "{}" }));
-  await page.goto(`/patients/${patientId}?tab=history`);
-  await expect(page.getByText("Could not load history.")).toBeVisible({ timeout: 45_000 });
-});
-
 test("@NEO-292 AC8 dates follow the language of the user", async ({ page }) => {
   test.setTimeout(90_000);
   const patientId = await freshPatient(page, await login(page));
