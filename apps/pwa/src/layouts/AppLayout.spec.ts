@@ -69,7 +69,7 @@ describe("AppLayout", () => {
 
     it("passes the role-filtered nav list into AppShell for the mobile bottom bar", () => {
       const appLayoutSource = readFileSync(path.resolve(__dirname, "AppLayout.vue"), "utf-8");
-      expect(appLayoutSource).toContain(":nav-items=\"visibleNavItems\"");
+      expect(appLayoutSource).toContain(":nav-items=\"phoneNavItems\"");
       expect(appLayoutSource).toContain("useVisibleNavRoutes");
     });
 
