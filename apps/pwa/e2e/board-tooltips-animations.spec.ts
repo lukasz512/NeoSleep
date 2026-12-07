@@ -44,18 +44,17 @@ test("@CORE-405 AC1 hovering a mark on a card names it in a tooltip", async ({ p
 
   await openBoard(page, key);
   const mark = page.getByTestId(`work-card-${key}`).getByTestId("work-card-priority");
-  // The real board re-renders cards while it settles (polling, motion); a hover sent before that is lost with the replaced
-  // activator, so wait for the network, then move the pointer onto the mark in steps so mouseenter fires on the final node.
-  await page.waitForLoadState("networkidle");
-  await mark.scrollIntoViewIfNeeded();
-  const box = await mark.boundingBox();
-  expect(box).not.toBeNull();
-  await page.mouse.move(0, 0);
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 8 });
-  // Vuetify keeps one hidden tooltip per mark in the DOM, so only the shown one counts.
-  // Vuetify marks only the open overlay with .v-overlay--active.
+  // The real board polls and re-renders while it settles (so the network never idles); a hover sent onto a card that is
+  // then replaced is lost with its activator. Retry the pointer move until the one shown tooltip appears.
   const shown = page.locator(".v-tooltip.v-overlay--active");
-  await expect(shown).toHaveCount(1);
+  await expect(async () => {
+    await mark.scrollIntoViewIfNeeded();
+    const box = await mark.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(0, 0);
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 8 });
+    await expect(shown).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(shown).toContainText(/priority/i);
 });
 
