@@ -25,6 +25,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./board.mjs";
+import { CHECKLIST } from "./done-gate.mjs";
 
 const MAX_ROWS = 200;
 const MAX_TEXT = 300;
@@ -172,7 +173,30 @@ export async function voidRun({ runUrl, config, fetchImpl = fetch }) {
  * Reads the checks for every pending ticket and reports each result. An errored or unfinished
  * run reports nothing: the tickets stay in Verifying and the next run picks them up again.
  */
-export async function verifyPending({ config, runChecks, fetchImpl = fetch, log = console.log }) {
+export const READY_LABEL = "ready-to-close";
+
+/** CORE-388: a green verify closes what a session vouched for (label), with the evidence the server demands. */
+async function closeVerified({ keys, items, sha, config, fetchImpl, log }) {
+  const call = api(config, fetchImpl);
+  const checklist = Object.fromEntries(CHECKLIST.items.map((i) => [i.id, true]));
+  for (const item of items.filter((i) => keys.includes(i.key) && (i.labels ?? []).includes(READY_LABEL) && !(i.labels ?? []).includes("hold"))) {
+    await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ status: "done", evidence: { ci_sha: sha ?? item.git_sha, checklist } }) });
+    log(`${item.key}: closed by the agent`);
+  }
+}
+
+/** CORE-388: a red run on a commit takes back the closes the agent made on it. */
+async function reopenClosed({ sha, runUrl, config, fetchImpl, log }) {
+  const call = api(config, fetchImpl);
+  const { items } = await call("/items?status=done");
+  for (const item of items.filter((i) => (i.labels ?? []).includes(READY_LABEL) && i.git_sha === sha)) {
+    await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ status: "needs_review" }) });
+    await call(`/items/${item.key}/comments`, { method: "POST", body: JSON.stringify({ body: `Reopened: verification went red on ${sha.slice(0, 7)} (${runUrl}).` }) });
+    log(`${item.key}: reopened, verification is red`);
+  }
+}
+
+export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch, log = console.log }) {
   const items = await pendingItems({ config, fetchImpl });
   log(`${items.length} ticket(s) waiting for verification: ${items.map((i) => i.key).join(", ") || "none"}`);
   if (items.length === 0) return { state: null, reported: [] };
@@ -196,6 +220,8 @@ export async function verifyPending({ config, runChecks, fetchImpl = fetch, log 
     log(out.skipped ? `${item.key}: left Verifying meanwhile, skipped` : `${item.key}: ${state} (${runUrl})`);
     if (!out.skipped) reported.push(item.key);
   }
+  if (state === "pass") await closeVerified({ keys: reported, items, sha, config, fetchImpl, log });
+  if (state === "fail" && sha) await reopenClosed({ sha, runUrl, config, fetchImpl, log });
   return { state, reported };
 }
 
@@ -223,7 +249,7 @@ async function main() {
     console.log(`dry run: ${items.map((i) => i.key).join(", ") || "none"} → ${checks.map((c) => `${c.name} ${c.outcome}`).join("; ")} → ${overallState(checks)}`);
     return;
   }
-  const { state } = await verifyPending({ config, runChecks });
+  const { state } = await verifyPending({ config, sha, runChecks });
   if (state === "error") throw new Error("the checks could not be read; no ticket was marked. Fix the cause and re-run this workflow");
   if (state === "wait") console.log("a check has not finished; no ticket was marked. This workflow runs again when CI or the smoke test completes");
 }

@@ -124,8 +124,68 @@ const AGENT_FIELDS = new Set([
   "branch",
   "before_after",
   "ac_map",
+  "evidence",
+  "ready_to_close",
 ]);
+const READY_LABEL = "ready-to-close";
 const BEFORE_AFTER_MAX = 2000;
+
+/**
+ * CORE-388: a session closes a ticket only with this proof; the ids mirror .claude/done-checklist.json.
+ * Enforced here, so no client (CLI, hook, worker) can skip the Definition of Done.
+ */
+const DONE_CHECKLIST_IDS = [
+  "story_acs",
+  "new_test",
+  "tests_green",
+  "reviewed",
+  "handover",
+  "landed",
+  "no_hold",
+] as const;
+
+function requireDoneEvidence(
+  body: Record<string, unknown>,
+  current: {
+    git_sha: string | null;
+    verify_state: string | null;
+    labels: string[];
+    before_after: string | null;
+    ac_map: { tests?: unknown[] }[] | null;
+    links: { kind: string }[];
+  },
+): string {
+  const ev = body.evidence as
+    | { ci_sha?: unknown; checklist?: Record<string, unknown> }
+    | undefined;
+  const refuse = (why: string): never => {
+    throw new ForbiddenError(`Done needs evidence: ${why}`);
+  };
+  if (!ev || typeof ev !== "object") return refuse("send { ci_sha, checklist }");
+  if (
+    typeof ev.ci_sha !== "string" ||
+    !/^[0-9a-f]{40}$/.test(ev.ci_sha) ||
+    ev.ci_sha !== current.git_sha
+  ) {
+    return refuse("ci_sha must be the ticket's current commit");
+  }
+  const open = DONE_CHECKLIST_IDS.filter((id) => ev.checklist?.[id] !== true);
+  if (open.length > 0) return refuse(`checklist items open: ${open.join(", ")}`);
+  if (current.verify_state !== "pass") return refuse("verification has not passed");
+  if (current.labels.some((l) => l.toLowerCase() === "hold"))
+    return refuse("the ticket has a hold label");
+  if (!current.links.some((l) => l.kind === "artifact"))
+    return refuse("no Artifact link");
+  if (!current.before_after?.trim()) return refuse("no before/after on the card");
+  if (
+    !current.ac_map ||
+    current.ac_map.length === 0 ||
+    current.ac_map.some((e) => !e.tests || e.tests.length === 0)
+  ) {
+    return refuse("every AC needs a test");
+  }
+  return JSON.stringify({ ci_sha: ev.ci_sha, checklist: ev.checklist });
+}
 
 /**
  * A session picks work up (Building) and hands it over (Needs Review); closed work stays closed.
@@ -1027,9 +1087,28 @@ workBoardRouter.patch(
       actor,
       async (current, client) => {
         if (actor.kind !== "human") hideTriageFromMachines(actor, current, key);
+        // CORE-388: a session marks what only the merge and verify are still missing.
+        if (body.ready_to_close === true && !current.labels.includes(READY_LABEL)) {
+          patch.labels = [...(patch.labels ?? current.labels), READY_LABEL];
+        }
         if (patch.status === undefined || patch.status === current.status)
           return;
-        if (actor.kind !== "human") {
+        const marked = current.labels.includes(READY_LABEL);
+        if (
+          actor.kind !== "human" &&
+          patch.status === "done" &&
+          current.status === "needs_review" &&
+          (actor.kind === "session" || marked)
+        ) {
+          patch.status_note = requireDoneEvidence(body, current);
+        } else if (
+          actor.kind === "agent" &&
+          marked &&
+          current.status === "done" &&
+          patch.status === "needs_review"
+        ) {
+          // A red verify reopens what the agent closed; nothing else leaves Done.
+        } else if (actor.kind !== "human") {
           const pick =
             actor.kind === "session" &&
             current.status === "backlog" &&
