@@ -28,15 +28,16 @@
 3. **Admin from the app**: territory screen with drill-down, manager limited to own subtree, multi-territory user grants.
 4. **Deeper levels**: official-source import for level 1, on-demand children, US states/counties, MX municipios, PL powiaty/gminy.
 
-### Acceptance criteria
-- AC1 An MX user, doctor or patient gets no PL row from any endpoint (list, detail, search, calendar, notifications, queues).
-- AC2 A global admin sees all countries; a country-scoped admin sees only theirs.
-- AC3 Every new identity, organization and appointment gets a territory; a write without one is rejected.
-- AC4 Admin adds a country from the app and enables it for a tenant; it then appears in every country picker without a deploy.
-- AC5 A manager can create and edit nodes only below their own territory; any other node is rejected.
-- AC6 A user can hold several territories in one country; a second country is rejected unless the user is a global admin.
-- AC7 Level-1 nodes load from the official list; children of a node load on demand and are refused outside the caller's subtree.
-- AC8 No free-text `region` is written anywhere; `country_code` always equals the nearest country ancestor.
+### Epic outcomes
+The epic ships no code itself. Each outcome becomes an acceptance criterion with a `@<ticket> ACn` test in its child story: CORE-401 (OUT1, OUT2), CORE-402 (OUT3, OUT8), CORE-403 (OUT4, OUT5, OUT6), CORE-404 (OUT7).
+- OUT1 An MX user, doctor or patient gets no PL row from any endpoint (list, detail, search, calendar, notifications, queues).
+- OUT2 A global admin sees all countries; a country-scoped admin sees only theirs.
+- OUT3 Every new identity, organization and appointment gets a territory; a write without one is rejected.
+- OUT4 Admin adds a country from the app and enables it for a tenant; it then appears in every country picker without a deploy.
+- OUT5 A manager can create and edit nodes only below their own territory; any other node is rejected.
+- OUT6 A user can hold several territories in one country; a second country is rejected unless the user is a global admin.
+- OUT7 Level-1 nodes load from the official list; children of a node load on demand and are refused outside the caller's subtree.
+- OUT8 No free-text `region` is written anywhere; `country_code` always equals the nearest country ancestor.
 
 ### Still open
 - D4 reading above (one country per user).
