@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL, E2E_EMAIL, e2ePassword } from "./credentials";
 
 /**
@@ -54,85 +54,86 @@ async function openResources(page: Page) {
   return tile;
 }
 
+/** Replaces the file on a card and waits for the upload to be stored. */
+async function replaceFile(
+  page: Page,
+  tile: Locator,
+  pages: number,
+): Promise<void> {
+  const uploaded = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/v1/library/items/") &&
+      r.request().method() === "POST",
+  );
+  await tile.getByTestId("document-replace-input").setInputFiles({
+    name: `pages-${pages}.pdf`,
+    mimeType: "application/pdf",
+    buffer: pdfWithPages(pages),
+  });
+  expect((await uploaded).status()).toBe(201);
+  await expect(tile.getByTestId("document-slides")).toContainText(
+    String(pages),
+  );
+}
+
 test("@NEO-261 AC1 admin replaces a PDF on its card → new slide count shows at once and after a reload", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
+  const name = `Own ${Date.now()}`;
   await login(page, E2E_ADMIN_EMAIL);
-  const tile = await openResources(page);
+  await addOwnCard(page, name);
+  const tile = cardNamed(page, name);
   await expect(tile.getByTestId("document-replace-button")).toHaveCount(0);
   await expect(tile.getByTestId("document-history-button")).toHaveCount(0);
   await tile.getByTestId("document-menu").click();
   await expect(page.getByTestId("document-replace")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const uploaded = page.waitForResponse(
-    (r) =>
-      r.url().includes("/api/v1/library/items/") &&
-      r.request().method() === "POST",
-  );
-  await tile.getByTestId("document-replace-input").setInputFiles({
-    name: "new.pdf",
-    mimeType: "application/pdf",
-    buffer: pdfWithPages(3),
-  });
-  expect((await uploaded).status()).toBe(201);
-
-  await expect(tile.getByTestId("document-slides")).toContainText("3");
+  await replaceFile(page, tile, 3);
   await page.reload();
-  await expect(
-    page
-      .getByTestId("resource-document-tile")
-      .first()
-      .getByTestId("document-slides"),
-  ).toContainText("3");
+  await expect(cardNamed(page, name).getByTestId("document-slides")).toContainText(
+    "3",
+  );
 });
 
 test("@NEO-261 AC2 an undo toast follows a replace and Undo brings the previous file back", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
+  const name = `Own ${Date.now()}`;
   await login(page, E2E_ADMIN_EMAIL);
-  const tile = await openResources(page);
-  const uploaded = page.waitForResponse(
-    (r) =>
-      r.url().includes("/api/v1/library/items/") &&
-      r.request().method() === "POST",
-  );
-  await tile.getByTestId("document-replace-input").setInputFiles({
-    name: "five.pdf",
-    mimeType: "application/pdf",
-    buffer: pdfWithPages(5),
-  });
-  expect((await uploaded).status()).toBe(201);
-  await expect(tile.getByTestId("document-slides")).toContainText("5");
+  await addOwnCard(page, name);
+  const tile = cardNamed(page, name);
+  await replaceFile(page, tile, 5);
 
   const restored = page.waitForResponse(
     (r) => r.url().endsWith("/restore") && r.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Undo" }).click();
   expect((await restored).ok()).toBe(true);
-  await expect(tile.getByTestId("document-slides")).not.toContainText("5");
+  await expect(tile.getByTestId("document-slides")).toContainText("2");
   await page.reload();
-  await expect(
-    page
-      .getByTestId("resource-document-tile")
-      .first()
-      .getByTestId("document-slides"),
-  ).toContainText("3");
+  await expect(cardNamed(page, name).getByTestId("document-slides")).toContainText(
+    "2",
+  );
 });
 
 test("@NEO-261 AC3 admin opens the version history and restores an older version that stays current after a reload", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
+  const name = `Own ${Date.now()}`;
   await login(page, E2E_ADMIN_EMAIL);
-  const tile = await openResources(page);
+  await addOwnCard(page, name);
+  const tile = cardNamed(page, name);
+  await replaceFile(page, tile, 3);
+  await replaceFile(page, tile, 4);
   await tile.getByTestId("document-menu").click();
   await page.getByTestId("document-history").click();
 
   const dialog = page.getByTestId("library-history-dialog");
-  await expect(dialog.getByTestId("library-history-row").first()).toBeVisible();
-  expect(
-    await dialog.getByTestId("library-history-row").count(),
-  ).toBeGreaterThanOrEqual(3);
+  await expect(dialog.getByTestId("library-history-row")).toHaveCount(3);
 
   const restored = page.waitForResponse(
     (r) => r.url().endsWith("/restore") && r.request().method() === "POST",
