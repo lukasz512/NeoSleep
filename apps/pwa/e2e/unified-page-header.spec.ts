@@ -14,7 +14,7 @@ async function login(page: Page, email: string) {
 
 /** The e2e database may hold only a few rows, so make the page tall enough to scroll. */
 async function makeTall(page: Page) {
-  await page.addStyleTag({ content: ".layout-main__inner{min-height:3000px}" });
+  await page.addStyleTag({ content: ".layout-main__inner{min-height:3000px !important}" });
 }
 
 const scrollTo = (page: Page, y: number) => page.evaluate((top) => window.scrollTo(0, top), y);
@@ -35,7 +35,7 @@ test.describe("desktop", () => {
       const header = page.locator(".layout-page-header").first();
       await expect(header).toBeVisible();
       await makeTall(page);
-      const barBottom = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--v-layout-top")) || 0);
+      const barBottom = await page.evaluate(() => document.querySelector(".v-app-bar")?.getBoundingClientRect().bottom ?? 0);
       await scrollTo(page, 600);
       await expect(async () => {
         const top = await header.evaluate((el) => el.getBoundingClientRect().top);
