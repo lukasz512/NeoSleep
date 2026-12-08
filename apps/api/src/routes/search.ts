@@ -26,6 +26,37 @@ export interface SearchHit {
   region: string;
 }
 
+export interface PatientHit extends SearchHit {
+  gender: string | null;
+  age: number | null;
+  /** Delivered documents: done of total. Null when the tenant has no document forms. */
+  docs: { done: number; total: number } | null;
+  /** Diagnosis code, only for the doctor role (clinical data, not for sales roles). */
+  diagnosis: string | null;
+}
+
+export interface PractitionerHit extends SearchHit {
+  specialty: string;
+  institution: string;
+}
+
+/** The ICD-10 code out of the stored JSON ({"code": "G47.3"}); null when absent. */
+function diagnosisCode(value: Record<string, unknown> | null): string | null {
+  const code = value?.code;
+  return typeof code === "string" && code.trim() ? code.trim() : null;
+}
+
+/** Whole years since the date of birth; null for a missing, malformed or future date. The DOB itself is never returned. */
+export function ageFromDob(dob: string | null | undefined, now: Date = new Date()): number | null {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}/.test(dob)) return null;
+  const y = Number(dob.slice(0, 4));
+  const m = Number(dob.slice(5, 7));
+  const d = Number(dob.slice(8, 10));
+  let age = now.getUTCFullYear() - y;
+  if (now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < d)) age -= 1;
+  return age >= 0 && age < 130 ? age : null;
+}
+
 export const searchRouter: RouterType = Router();
 
 searchRouter.post(
@@ -50,11 +81,29 @@ searchRouter.post(
       const practitioners = await GetPractitionerListQuery(ctx, page);
       const organizations = await GetOrganizationListQuery(ctx, page);
       const out = {
-        patients: patients.items.map(
-          (p): SearchHit => ({ id: p.id, label: p.name, sublabel: typeof p.diagnosis_code === "string" ? p.diagnosis_code : "", region: p.region })
-        ),
+        patients: patients.items.map((p): PatientHit => {
+          const documents = p.intake_forms.filter((f) => f.category === "document");
+          const diagnosis = ctx.user.role === "doctor" ? diagnosisCode(p.diagnosis_code) : null;
+          return {
+            id: p.id,
+            label: p.name,
+            sublabel: diagnosis ?? "",
+            region: p.region,
+            gender: p.gender,
+            age: ageFromDob(p.date_of_birth),
+            docs: documents.length > 0 ? { done: documents.filter((f) => f.done).length, total: documents.length } : null,
+            diagnosis,
+          };
+        }),
         practitioners: practitioners.items.map(
-          (p): SearchHit => ({ id: p.id, label: p.name, sublabel: p.primary_specialty ?? "", region: p.region })
+          (p): PractitionerHit => ({
+            id: p.id,
+            label: p.name,
+            sublabel: p.primary_specialty ?? "",
+            region: p.region,
+            specialty: p.primary_specialty ?? "",
+            institution: p.institution ?? "",
+          })
         ),
         organizations: organizations.items.map(
           (o): SearchHit => ({ id: o.id, label: o.name, sublabel: o.city, region: o.region })

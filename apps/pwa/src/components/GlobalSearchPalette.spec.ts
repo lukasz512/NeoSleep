@@ -67,7 +67,7 @@ beforeEach(() => {
   push.mockReset();
   vi.mocked(apiFetch).mockReset();
   vi.mocked(askNeoSleepAi).mockReset();
-  vi.mocked(apiFetch).mockResolvedValue(reply(200, groups));
+  vi.mocked(apiFetch).mockImplementation(async (url) => (String(url).includes("/library/") ? reply(200, { items: [] }) : reply(200, groups)));
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -144,7 +144,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
 
   it("lists the visible pages before anything is typed", () => {
     const w = mountPalette();
-    const labels = w.findAll('[role="option"]').map((o) => o.text());
+    const labels = w.findAll('[role="option"]:not([data-testid^="gs-action-"])').map((o) => o.text());
     expect(labels).toHaveLength(2);
   });
 
@@ -188,7 +188,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
   });
 
   it("says so when the search is rate limited or fails", async () => {
-    vi.mocked(apiFetch).mockResolvedValueOnce(reply(429, {}));
+    vi.mocked(apiFetch).mockImplementation(async (url) => (String(url).includes("/library/") ? reply(200, { items: [] }) : reply(429, {})));
     const w = mountPalette();
     await typeTerm(w, "ana");
     expect(w.get('[data-testid="gs-status"]').text()).toBe(en["search.rate_limited"]);
@@ -323,7 +323,9 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     });
 
     it("@NEO-309 AC8 nothing found shows a centred block with an Ask AI button", async () => {
-      vi.mocked(apiFetch).mockResolvedValue(reply(200, { patients: [], practitioners: [], organizations: [] }));
+      vi.mocked(apiFetch).mockImplementation(async (url) =>
+        String(url).includes("/library/") ? reply(200, { items: [] }) : reply(200, { patients: [], practitioners: [], organizations: [] }),
+      );
       const w = mountPalette();
       await typeTerm(w, "zzzz");
       const empty = w.get('[data-testid="gs-empty"]');
@@ -384,5 +386,89 @@ describe("GlobalSearchPalette (CORE-292)", () => {
       await grab.trigger("pointermove", { clientY: 60, pointerId: 1 });
       expect((w.get(".gs-panel").element as HTMLElement).style.transform).toBe("translateY(0px)");
     });
+  });
+});
+
+describe("GlobalSearchPalette richer rows (CORE-418)", () => {
+  const rich = {
+    patients: [
+      { id: "p1", label: "Ana Lopez", sublabel: "G47.3", region: "MX", gender: "female", age: 54, docs: { done: 2, total: 3 }, diagnosis: "G47.3" },
+      { id: "p2", label: "Beto Cruz", sublabel: "", region: "MX", gender: "male", age: 41, docs: null, diagnosis: null },
+    ],
+    practitioners: [{ id: "d1", label: "Dr Ruiz", sublabel: "", region: "MX", specialty: "neurologist", institution: "Clinica Norte" }],
+    organizations: [],
+  };
+  const items = { items: [{ id: "polisomnografia", titleKey: null, title: "Polisomnografía guía", subtitleKey: null }, { id: "cpap", titleKey: null, title: "CPAP care", subtitleKey: null }] };
+
+  function route(url: string): Response {
+    return url.includes("/library/items") ? reply(200, items) : reply(200, rich);
+  }
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(apiFetch).mockImplementation(async (url) => route(String(url)));
+  });
+
+  it("@CORE-418 AC1 a patient row shows gender and age, and the diagnosis only when the API sent it", async () => {
+    const w = mountPalette("rep");
+    await typeTerm(w, "an");
+    const a = w.get('[data-testid="gs-option-patient-p1"]').text();
+    expect(a).toContain("F · 54 y");
+    expect(a).toContain("G47.3");
+    const b = w.get('[data-testid="gs-option-patient-p2"]').text();
+    expect(b).toContain("M · 41 y");
+    expect(b).not.toMatch(/G\d/);
+  });
+
+  it("@CORE-418 AC3 the documents badge reads done/total on desktop and is hidden on a phone", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "an");
+    expect(w.get('[data-testid="gs-docs-patient-p1"]').text()).toContain("2/3");
+    expect(w.find('[data-testid="gs-docs-patient-p2"]').exists()).toBe(false);
+    w.unmount();
+    const original = window.innerWidth;
+    try {
+      window.innerWidth = 375;
+      const p = mountPalette();
+      await typeTerm(p, "an");
+      expect(p.find('[data-testid="gs-docs-patient-p1"]').exists()).toBe(false);
+      expect(p.find('[data-testid="gs-option-patient-p1"]').exists()).toBe(true);
+    } finally {
+      window.innerWidth = original;
+    }
+  });
+
+  it("@CORE-418 AC4 a doctor row shows the specialty icon, the specialty and the institution", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "ru");
+    const row = w.get('[data-testid="gs-option-practitioner-d1"]');
+    expect(row.text()).toContain("Clinica Norte");
+    expect(row.text().toLowerCase()).toContain("neurologist");
+  });
+
+  it("@CORE-418 AC5 a Resources group matches library titles without diacritics and opens Resources", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "polisomnografia");
+    const row = w.get('[data-testid="gs-option-resource-polisomnografia"]');
+    expect(w.find('[data-testid="gs-option-resource-cpap"]').exists()).toBe(false);
+    await row.trigger("click");
+    expect(push).toHaveBeenCalledWith({ name: "resources" });
+    const bodies = vi.mocked(apiFetch).mock.calls.map((c) => JSON.stringify(c[1] ?? {}) + String(c[0]));
+    expect(bodies.filter((b) => b.includes("/library/items")).every((b) => !b.includes("polisomnografia"))).toBe(true);
+  });
+
+  it("@CORE-418 AC6 the empty box lists quick actions, and recents after a record was opened", async () => {
+    const w = mountPalette();
+    expect(w.find('[data-testid="gs-group-recent"]').exists()).toBe(false);
+    expect(w.find('[data-testid="gs-action-new-patient"]').exists()).toBe(true);
+    await w.get('[data-testid="gs-action-new-patient"]').trigger("click");
+    expect(push).toHaveBeenCalledWith({ name: "patients", query: { new: "1" } });
+    w.unmount();
+    const x = mountPalette();
+    await typeTerm(x, "an");
+    await x.get('[data-testid="gs-option-patient-p1"]').trigger("click");
+    x.unmount();
+    const y = mountPalette();
+    await flushPromises();
+    expect(y.get('[data-testid="gs-option-patient-p1"]').text()).toContain("Ana Lopez");
   });
 });

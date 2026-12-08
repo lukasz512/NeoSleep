@@ -6,7 +6,11 @@ import AppIcon from "./AppIcon.vue";
 import { MAX_AI_QUESTION_CHARS } from "../composables/useAiChat";
 import { useAiConversation } from "../composables/useAiConversation";
 import { canUseAi } from "../composables/canUseAi";
-import { useGlobalSearch, SEARCH_MIN_CHARS, type SearchHit } from "../composables/useGlobalSearch";
+import { useGlobalSearch, SEARCH_MIN_CHARS, type PatientHit, type PractitionerHit, type SearchHit } from "../composables/useGlobalSearch";
+import { useLibrary } from "../composables/useLibrary";
+import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
+import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
+import { practitionerSpecialtyIcon } from "../utils/hcpLabels";
 import { useSearchRecents, type RecentEntry } from "../composables/useSearchRecents";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import { MOBILE_BREAKPOINT } from "../config/layout";
@@ -53,6 +57,8 @@ type Row = {
   sublabel: string;
   group: string;
   icon: string;
+  /** Documents done/total, shown as trailing meta on desktop only (CORE-418). */
+  docs?: { done: number; total: number } | null;
   go: () => void;
   /** Set on a recent row: the pin button toggles this entry. */
   recent?: { pinned: boolean };
@@ -61,21 +67,79 @@ type Row = {
 const termText = computed(() => search.term.value.trim());
 const searching = computed(() => termText.value.length >= SEARCH_MIN_CHARS);
 
-function hitRows(group: "patients" | "practitioners" | "organizations", kind: string, routeName: string): Row[] {
-  const hits: SearchHit[] = search.groups.value?.[group] ?? [];
-  return hits.map((h) => ({
-    key: `${kind}-${h.id}`,
-    id: `${listboxId}-${kind}-${h.id}`,
-    label: h.label,
-    sublabel: h.sublabel,
-    group: kind,
-    icon: group === "patients" ? "nav-patients" : group === "practitioners" ? "nav-hcp" : "nav-hco",
-    go: () => {
-      recents.add({ key: `${kind}-${h.id}`, kind: kind as RecentEntry["kind"], id: h.id, label: h.label, sublabel: h.sublabel });
-      void goTo({ name: routeName, params: { id: h.id } });
-    },
-  }));
+const specialtyLabel = useSpecialtyLabel();
+const library = useLibrary();
+
+function patientSub(h: PatientHit): string {
+  const sex = h.gender === "female" || h.gender === "male" ? t(`app.patients.sexShort.${h.gender}`) : "";
+  const age = h.age === null || h.age === undefined ? "" : t("app.patients.ageShort", { age: h.age });
+  return [[sex, age].filter(Boolean).join(" · "), h.diagnosis ?? ""].filter(Boolean).join(" · ");
 }
+
+function hitRows(group: "patients" | "practitioners" | "organizations", kind: RecentEntry["kind"], routeName: string): Row[] {
+  const hits: SearchHit[] = search.groups.value?.[group] ?? [];
+  return hits.map((h) => {
+    let sublabel = h.sublabel;
+    let icon: string = KIND_ICON[kind];
+    let docs: Row["docs"];
+    if (kind === "patient") {
+      const p = h as PatientHit;
+      sublabel = patientSub(p);
+      docs = p.docs;
+    } else if (kind === "practitioner") {
+      const d = h as PractitionerHit;
+      sublabel = [specialtyLabel(d.specialty), d.institution].filter(Boolean).join(" · ");
+      icon = practitionerSpecialtyIcon(d.specialty);
+    }
+    return {
+      key: `${kind}-${h.id}`,
+      id: `${listboxId}-${kind}-${h.id}`,
+      label: h.label,
+      sublabel,
+      group: kind,
+      icon,
+      docs,
+      go: () => {
+        recents.add({ key: `${kind}-${h.id}`, kind, id: h.id, label: h.label, sublabel });
+        void goTo({ name: routeName, params: { id: h.id } });
+      },
+    };
+  });
+}
+
+const actionRows = computed<Row[]>(() =>
+  SPOTLIGHT_ACTIONS.filter((a) => !a.roles || (role.value && a.roles.includes(role.value))).map((a) => ({
+    key: `action-${a.id}`,
+    id: `${listboxId}-action-${a.id}`,
+    label: t(a.labelKey),
+    sublabel: "",
+    group: "action",
+    icon: a.icon,
+    go: () => void goTo(a.target),
+  })),
+);
+
+/** Library titles are matched in the browser, so the typed term never leaves it for Resources (CORE-418 AC5). */
+const MAX_RESOURCE_ROWS = 3;
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+const resourceRows = computed<Row[]>(() => {
+  const needle = fold(termText.value);
+  return library.items.value
+    .map((i) => ({ id: i.id, title: i.title ?? (i.titleKey ? t(i.titleKey) : "") }))
+    .filter((i) => i.title && fold(i.title).includes(needle))
+    .slice(0, MAX_RESOURCE_ROWS)
+    .map((i) => ({
+      key: `resource-${i.id}`,
+      id: `${listboxId}-resource-${i.id}`,
+      label: i.title,
+      sublabel: "",
+      group: "resource",
+      icon: "nav-resources",
+      go: () => void goTo({ name: "resources" }),
+    }));
+});
 
 const recentRows = computed<Row[]>(() =>
   recents.recents.value.map((e) => ({
@@ -125,9 +189,11 @@ const sections = computed(() => {
     out.push({ group: "patient", title: t("search.patients"), rows: hitRows("patients", "patient", "patient-detail") });
     out.push({ group: "practitioner", title: t("search.practitioners"), rows: hitRows("practitioners", "practitioner", "hcp-detail") });
     out.push({ group: "organization", title: t("search.organizations"), rows: hitRows("organizations", "organization", "hco-detail") });
+    out.push({ group: "resource", title: t("search.resources"), rows: resourceRows.value });
   }
   if (!searching.value) {
     out.push({ group: "recent", title: t("search.recent"), rows: recentRows.value });
+    out.push({ group: "action", title: t("search.quickActions"), rows: actionRows.value });
     out.push({ group: "page", title: t("search.goTo"), rows: pageRows.value.slice(0, SHORTCUT_COUNT) });
   } else {
     out.push({ group: "page", title: t("search.pages"), rows: pageRows.value });
@@ -164,6 +230,11 @@ watch(
     active.value = -1;
   },
 );
+
+// The library list is fetched once, the first time someone searches (CORE-418).
+watch(searching, (on) => {
+  if (on && library.items.value.length === 0) void library.load();
+});
 
 watch(
   () => props.open,
@@ -202,7 +273,9 @@ function onCloseClick(): void {
 const glowLevel = computed(() => (aiMode.value ? "ai" : searching.value ? "search" : "start"));
 const glowBusy = computed(() => loadingResults.value || (aiMode.value && ai.loading.value));
 
-async function goTo(target: { name: string; params: { id: string } } | { path: string }): Promise<void> {
+async function goTo(
+  target: { name: string; params: { id: string } } | { name: string; query?: Record<string, string> } | { path: string },
+): Promise<void> {
   close();
   await router.push(target);
 }
@@ -357,7 +430,7 @@ function onDragEnd(e: PointerEvent): void {
 
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
               <template v-for="section in sections" :key="section.group">
-                <div v-if="section.title" class="gs-group" role="presentation">
+                <div v-if="section.title" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">
                   <span>{{ section.title }}</span>
                   <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="(active = -1), recents.clear()">
                     {{ t("search.recent.clear") }}
@@ -372,7 +445,7 @@ function onDragEnd(e: PointerEvent): void {
                   :style="{ '--i': Math.min(rows.indexOf(row), 8) }"
                   role="option"
                   :aria-selected="row.id === activeId ? 'true' : 'false'"
-                  :data-testid="row.group === 'ai' ? 'gs-ai-entry' : `gs-option-${row.key}`"
+                  :data-testid="row.group === 'ai' ? 'gs-ai-entry' : row.group === 'action' ? `gs-${row.key}` : `gs-option-${row.key}`"
                   @click="row.go()"
                   @mousemove="active = rows.indexOf(row)"
                 >
@@ -381,6 +454,15 @@ function onDragEnd(e: PointerEvent): void {
                   </span>
                   <span class="gs-option-label">{{ row.label }}</span>
                   <span v-if="row.sublabel" class="gs-option-sub">{{ row.sublabel }}</span>
+                  <span
+                    v-if="row.docs && !isPhone"
+                    class="gs-option-docs"
+                    role="img"
+                    :data-testid="`gs-docs-${row.key}`"
+                    :aria-label="t('search.docs', { done: row.docs.done, total: row.docs.total })"
+                  >
+                    <AppIcon name="file" class="gs-option-docs-icon" aria-hidden="true" />{{ row.docs.done }}/{{ row.docs.total }}
+                  </span>
                   <button
                     v-if="row.recent"
                     type="button"
@@ -762,9 +844,27 @@ function onDragEnd(e: PointerEvent): void {
   white-space: nowrap;
 }
 .gs-option-sub {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   opacity: 0.6;
+}
+.gs-option-docs {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.gs-option-docs-icon {
+  width: 14px;
+  height: 14px;
 }
 .gs-recent-clear {
   min-height: 44px;
