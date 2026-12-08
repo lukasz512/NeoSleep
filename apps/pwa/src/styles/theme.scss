@@ -352,6 +352,8 @@ $pwa-avatar-patient-tints: (
   --glass-backdrop: radial-gradient(circle 46vmax at 50% 58%, rgb(47 199 184 / 0.5), transparent);
   /* CORE-428: the edit dialog stays light: a high floor, not the transparency slider. */
   --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
+  /* CORE-428: the biggest card (the content sheet) is thin liquid glass so the glow shows through it. */
+  --glass-sheet-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 30%, transparent);
   --mobile-nav-scrim: rgb(8 20 19 / 0.28);
   --menu-dur-in: 420ms;
   --menu-dur-out: 180ms;
@@ -376,6 +378,7 @@ $pwa-avatar-patient-tints: (
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
   --glass-backdrop: radial-gradient(circle 46vmax at 50% 58%, rgb(255 255 255 / 0.32), transparent);
   --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
+  --glass-sheet-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 30%, transparent);
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 

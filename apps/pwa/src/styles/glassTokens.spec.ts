@@ -138,6 +138,15 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     }
   });
 
+  it("@CORE-428 AC4 the biggest card (the content sheet) is thin glass: ~30% surface plus blur, in light and dark", () => {
+    for (const body of [light, dark]) {
+      const alpha = Number(token(body, "glass-sheet-surface").match(/(\d+)%, transparent/)![1]);
+      expect(alpha).toBeLessThanOrEqual(30);
+    }
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf-8");
+    expect(layout).toMatch(/\.layout-main__inner\s*{[^}]*var\(--glass-sheet-surface\)[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
+  });
+
   it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {
     expect(token(light, "glass-rim")).toBe("inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.25)");
     expect(token(light, "glass-sheen")).toContain("rgb(255 255 255 / 0) 45%");

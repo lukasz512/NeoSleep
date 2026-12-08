@@ -92,7 +92,7 @@ describe("AppLayout", () => {
     it("routed content is a paper sheet on the desk (NEO-85 record stack)", () => {
       const layoutSource = readFileSync(path.resolve(__dirname, "AppLayout.vue"), "utf-8");
       expect(layoutSource).toMatch(/<AppShell[\s\S]*?\bsheet\b[\s\S]*?>/);
-      expect(layoutSource).toMatch(/\.layout-main__inner\s*{[^}]*background:\s*var\(--pwa-sheet\)[^}]*box-shadow:\s*var\(--pwa-sheet-shadow\)/);
+      expect(layoutSource).toMatch(/\.layout-main__inner\s*{[^}]*background:\s*var\(--glass-sheen\),\s*var\(--glass-sheet-surface\)[^}]*box-shadow:[^;]*var\(--pwa-sheet-shadow\)/);
     });
   });
 

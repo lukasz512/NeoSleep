@@ -58,6 +58,20 @@ test("@CORE-428 AC1 the backdrop is one soft glow, not several hard-edged orbs",
   expect(bg.match(/radial-gradient\(/g)).toHaveLength(1);
 });
 
+test("@CORE-428 AC4 the biggest card (content sheet) is blurred thin glass, not an opaque panel", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const sheet = page.locator(".layout-main__inner");
+  await expect(sheet).toBeVisible();
+  const css = await sheet.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { filter: s.backdropFilter || s.webkitBackdropFilter, bg: s.backgroundColor };
+  });
+  expect(css.filter).toContain("blur");
+  const alpha = Number(css.bg.match(/\/\s*([\d.]+)\)/)?.[1] ?? "1");
+  expect(alpha).toBeLessThan(0.5);
+});
+
 test("@CORE-428 AC2 the filter button beside the list search is solid, not glass", async ({ page }) => {
   await signIn(page);
   await page.goto("/patients");

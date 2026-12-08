@@ -810,9 +810,12 @@ const moduleIcon = computed(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: var(--pwa-sheet);
+  /* CORE-428: the biggest card is liquid glass (~30% surface) over the single soft glow. */
+  background: var(--glass-sheen), var(--glass-sheet-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--pwa-sheet-shadow);
+  box-shadow: var(--glass-rim), var(--pwa-sheet-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
 }
