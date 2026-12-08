@@ -676,9 +676,11 @@ const moduleIcon = computed(() => {
   position: sticky;
   top: var(--v-layout-top);
   z-index: 5;
-  /* CORE-428: clear at rest so the glass sheet stays one smooth surface; it gains a surface only once content scrolls under it. */
-  background: rgba(var(--v-theme-surface), calc(0.75 * var(--p, 0)));
-  /* No backdrop-filter here: a filter on a child of the glass sheet paints a visible lighter patch (CORE-428). */
+  /* CORE-428: clear at rest; once content scrolls under it, it frosts that content like an iOS bar.
+     Safe only because the sheet itself has no backdrop-filter (a filter on both paints a patch). */
+  background: rgba(var(--v-theme-surface), calc(0.72 * var(--p, 0)));
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
@@ -811,14 +813,29 @@ const moduleIcon = computed(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* CORE-428: the biggest card is liquid glass (~30% surface) over the single soft glow. */
-  background: var(--glass-sheen), var(--glass-sheet-surface);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  /* CORE-428: the biggest card is glass (theme.scss --glass-sheet-*): specular edge, top highlight, deep quiet shadow. */
+  position: relative;
+  background: var(--glass-sheet-surface);
+  /* No backdrop-filter: over the plain desk it blurs nothing, whitens the fill and leaves ghosts of the content. */
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--glass-rim), var(--pwa-sheet-shadow);
+  box-shadow: var(--glass-sheet-depth);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
+}
+/* The specular edge: a 1px ring, brightest at the top-left and bottom-right corners like iOS 26 glass.
+   position: relative on the sheet anchors it; absolute children of views anchor to the sheet as they did under the old filter. */
+.layout-main__inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--glass-sheet-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 /* Phone: the sheet is inset on both sides; the bottom nav already reserves
    its own space (AppShell .app-shell__main--bottom-nav-space). */

@@ -16,10 +16,11 @@
 - n/a — internal visual change
 
 ### Acceptance Criteria
-- [ ] AC1: the app backdrop is one soft glow with no hard edge, white in dark and teal in light.
+- [ ] AC1: no glow or orbs: the desk behind the app is one plain colour (owner 2026-12-08: no orbs, just liquid glass).
 - [ ] AC2: the filter button beside the list search is solid, not glass.
 - [ ] AC3: the edit dialog uses at least 82% surface, in light and dark.
-- [ ] AC4: the biggest card, the content sheet every page sits on, is thin liquid glass (about 30% surface plus blur), so the glow shows through it.
+- [ ] AC4: the biggest card, the content sheet every page sits on, is iOS 26 style glass: a specular edge ring brightest at the corners, a top highlight, a hairline and a deep soft shadow; no blur on the sheet itself (over a plain desk it blurs nothing and leaves ghosts).
+- [ ] AC5: the page header frosts the content that scrolls under it, like an iOS bar.
 
 ### Open Questions
 - None: the "biggest card" is the content sheet (`.layout-main__inner`); small cards keep their slider-driven surface.

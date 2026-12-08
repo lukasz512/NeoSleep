@@ -119,16 +119,9 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     expect(body).toMatch(/var\(--glass-rim\)/);
   });
 
-  it("@CORE-428 AC1 the backdrop is one soft glow with no hard edge, white in dark and teal in light", () => {
-    for (const body of [light, dark]) {
-      const t = token(body, "glass-backdrop");
-      expect(t.match(/radial-gradient/g)).toHaveLength(1);
-      expect(t).toMatch(/,\s*transparent\)$/);
-      expect(t).not.toMatch(/\d+px,\s*transparent \d+px/);
-    }
-    expect(token(dark, "glass-backdrop")).toContain("rgb(255 255 255");
-    expect(token(light, "glass-backdrop")).toContain("rgb(47 199 184");
-    expect(css).toMatch(/\.v-application\.layout-root \{[^}]*var\(--glass-backdrop\)/);
+  it("@CORE-428 AC1 no glow or orbs: the desk behind the app is one plain colour", () => {
+    expect(css).not.toContain("--glass-backdrop");
+    expect(css).toMatch(/\.v-application\.layout-root \{\s*background: rgb\(var\(--v-theme-background\)\) !important;\s*\}/);
   });
 
   it("@CORE-428 AC3 the edit dialog stays light: at least 82% surface in light and dark", () => {
@@ -138,13 +131,22 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     }
   });
 
-  it("@CORE-428 AC4 the biggest card (the content sheet) is thin glass: ~30% surface plus blur, in light and dark", () => {
+  it("@CORE-428 AC4 the content sheet is glass: specular edge ring, top highlight, hairline, deep shadow, in light and dark", () => {
     for (const body of [light, dark]) {
-      const alpha = Number(token(body, "glass-sheet-surface").match(/(\d+)%, transparent/)![1]);
-      expect(alpha).toBeLessThanOrEqual(30);
+      expect(token(body, "glass-sheet-edge")).toMatch(/^linear-gradient\(160deg, rgb\(255 255 255 \/ [\d.]+\)/);
+      expect(token(body, "glass-sheet-depth")).toMatch(/^inset 0 1px 0 rgb\(255 255 255/);
+      expect(token(body, "glass-sheet-surface")).toBe("rgb(var(--v-theme-surface))");
     }
     const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf-8");
-    expect(layout).toMatch(/\.layout-main__inner\s*{[^}]*var\(--glass-sheet-surface\)[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
+    const sheet = layout.match(/\n\.layout-main__inner \{[^}]*\}/)![0];
+    expect(sheet).toContain("box-shadow: var(--glass-sheet-depth)");
+    expect(sheet).not.toMatch(/^\s*(-webkit-)?backdrop-filter:/m);
+    expect(layout).toMatch(/\.layout-main__inner::before \{[^}]*background: var\(--glass-sheet-edge\)[^}]*mask:/);
+  });
+
+  it("@CORE-428 AC5 the page header frosts the content that scrolls under it", () => {
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf-8");
+    expect(layout).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*backdrop-filter: blur\(20px\) saturate\(180%\)/);
   });
 
   it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {

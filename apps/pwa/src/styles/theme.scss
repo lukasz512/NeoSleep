@@ -348,12 +348,14 @@ $pwa-avatar-patient-tints: (
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 45%);
   --glass-ink: #262626;
   --glass-shadow: 0 8px 28px rgb(10 20 50 / 0.22);
-  /* CORE-428: one soft glow (no hard edge) behind the page centre, so the big card has light to blur. */
-  --glass-backdrop: radial-gradient(circle 60vmax at 50% 58%, rgb(47 199 184 / 0.12), transparent);
   /* CORE-428: the edit dialog stays light: a high floor, not the transparency slider. */
   --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
-  /* CORE-428: the biggest card (the content sheet) is thin liquid glass so the glow shows through it. */
-  --glass-sheet-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 30%, transparent);
+  /* CORE-428: the content sheet is iOS 26 style glass on a plain desk: a solid fill (a see-through one only shows
+     patches where views paint their own surface, and so would a light gradient), a specular edge brightest at the corners
+     (AppLayout's ::before), a hairline and a deep quiet shadow. The frosting lives on the page header (AppLayout). */
+  --glass-sheet-surface: rgb(var(--v-theme-surface));
+  --glass-sheet-edge: linear-gradient(160deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.35) 22%, rgb(255 255 255 / 0.08) 50%, rgb(255 255 255 / 0.3) 80%, rgb(255 255 255 / 0.85));
+  --glass-sheet-depth: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(14 22 21 / 0.04), 0 0 0 0.5px rgb(14 22 21 / 0.1), 0 1px 2px rgb(14 22 21 / 0.04), 0 24px 56px -20px rgb(14 22 21 / 0.18);
   --mobile-nav-scrim: rgb(8 20 19 / 0.28);
   --menu-dur-in: 420ms;
   --menu-dur-out: 180ms;
@@ -376,9 +378,10 @@ $pwa-avatar-patient-tints: (
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%);
   --glass-ink: #f2f2f2;
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
-  --glass-backdrop: radial-gradient(circle 60vmax at 50% 58%, rgb(255 255 255 / 0.07), transparent);
   --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
-  --glass-sheet-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 30%, transparent);
+  --glass-sheet-surface: rgb(var(--v-theme-surface));
+  --glass-sheet-edge: linear-gradient(160deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.08) 22%, rgb(255 255 255 / 0.02) 50%, rgb(255 255 255 / 0.06) 80%, rgb(255 255 255 / 0.2));
+  --glass-sheet-depth: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 28px 64px -24px rgb(0 0 0 / 0.7);
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 
@@ -452,10 +455,9 @@ body {
   outline: none;
 }
 
-/* CORE-420: ambient colour behind the app so the glass blur has something to show; fixed so it does not scroll with the content. */
+/* CORE-428: a plain desk, no glow or orbs; the glass reads from its own edge and light. */
 .v-application.layout-root {
-  background: var(--glass-backdrop), rgb(var(--v-theme-background)) !important;
-  background-attachment: fixed;
+  background: rgb(var(--v-theme-background)) !important;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */
