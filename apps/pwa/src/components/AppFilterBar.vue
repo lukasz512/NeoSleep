@@ -201,13 +201,12 @@ function removeChip(def: FilterDefinition, value: string) {
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 5%, var(--glass-surface));
+  /* CORE-428: a button is not a card; only cards take the glass transparency. */
+  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 5%, var(--glass-solid));
   box-shadow: var(--glass-rim);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
 
   &:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, var(--glass-surface));
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, var(--glass-solid));
   }
 }
 

@@ -114,15 +114,28 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
   it("@CORE-412 AC5 puts the dialog cards on the glass material", () => {
     const rule = css.slice(css.indexOf(":is(.pwa-form-dialog__card, .pwa-confirm-dialog__card) {"));
     const body = rule.slice(0, rule.indexOf("}"));
-    expect(body).toMatch(/var\(--glass-surface\)/);
+    expect(body).toMatch(/var\(--glass-dialog-surface\)/);
     expect(body).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
     expect(body).toMatch(/var\(--glass-rim\)/);
   });
 
-  it("@CORE-420 AC1 the app shell paints a colour backdrop in light and dark so the blur has something to show", () => {
-    expect(token(light, "glass-backdrop")).toMatch(/radial-gradient/);
-    expect(token(dark, "glass-backdrop")).toMatch(/radial-gradient/);
+  it("@CORE-428 AC1 the backdrop is one soft glow with no hard edge, white in dark and teal in light", () => {
+    for (const body of [light, dark]) {
+      const t = token(body, "glass-backdrop");
+      expect(t.match(/radial-gradient/g)).toHaveLength(1);
+      expect(t).toMatch(/,\s*transparent\)$/);
+      expect(t).not.toMatch(/\d+px,\s*transparent \d+px/);
+    }
+    expect(token(dark, "glass-backdrop")).toContain("rgb(255 255 255");
+    expect(token(light, "glass-backdrop")).toContain("rgb(47 199 184");
     expect(css).toMatch(/\.v-application\.layout-root \{[^}]*var\(--glass-backdrop\)/);
+  });
+
+  it("@CORE-428 AC3 the edit dialog stays light: at least 82% surface in light and dark", () => {
+    for (const body of [light, dark]) {
+      const alpha = Number(token(body, "glass-dialog-surface").match(/(\d+)%, transparent/)![1]);
+      expect(alpha).toBeGreaterThanOrEqual(82);
+    }
   });
 
   it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {
