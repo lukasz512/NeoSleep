@@ -51,3 +51,18 @@ test("@CORE-420 AC1 the signed-in app paints a colour backdrop behind the glass"
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
   expect(bg).toContain("radial-gradient");
 });
+
+test("@CORE-428 AC1 the backdrop is one soft glow, not several hard-edged orbs", async ({ page }) => {
+  await signIn(page);
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
+  expect(bg.match(/radial-gradient\(/g)).toHaveLength(1);
+});
+
+test("@CORE-428 AC2 the filter button beside the list search is solid, not glass", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const btn = page.locator(".app-filter-bar__btn--no-border").first();
+  await expect(btn).toBeVisible();
+  const filter = await btn.evaluate((el) => getComputedStyle(el).backdropFilter);
+  expect(filter === "none" || filter === "").toBe(true);
+});
