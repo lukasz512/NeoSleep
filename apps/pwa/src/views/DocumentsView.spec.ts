@@ -65,6 +65,15 @@ describe("DocumentsView", () => {
     apiFetch.mockReset();
   });
 
+  it("@CORE-413 AC4 renders no title of its own, the shared AppLayout header owns it", async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse(true, SAMPLE_INDEX));
+    const { wrapper } = await mountDocumentsView();
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Patient Informed Consent"));
+
+    expect(wrapper.find("h1").exists()).toBe(false);
+    expect(wrapper.find(".view-documents__header").exists()).toBe(false);
+  });
+
   it("loads and lists every document from the index endpoint", async () => {
     apiFetch.mockResolvedValueOnce(jsonResponse(true, SAMPLE_INDEX));
     const { wrapper } = await mountDocumentsView();

@@ -323,6 +323,34 @@ describe("AppLayout", () => {
       expect(source).toContain("providePageHeader(");
     });
 
+    describe("CORE-413 unified sticky page header", () => {
+      it("@CORE-413 AC1 the header sticks below the fixed app bar while the page scrolls", () => {
+        const source = readLayout();
+        expect(source).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*position: sticky;[^}]*top: var\(--v-layout-top\)/);
+      });
+
+      it("@CORE-413 AC2 the subtitle folds away with the scroll variable", () => {
+        const source = readLayout();
+        expect(source).toMatch(/\.layout-page-header__subtitle[^{]*\{[^}]*max-height: calc\(/);
+        expect(source).toMatch(/\.layout-page-header__subtitle[^{]*\{[^}]*opacity: calc\(1 - var\(--p(, 0)?\)\)/);
+      });
+
+      it("@CORE-413 AC3 the title shrinks 28 to 20 px on desktop and 24 to 17 px on phones, driven by --p", () => {
+        const source = readLayout();
+        expect(source).toContain("pageHeaderProgress(");
+        expect(source).toContain("--p");
+        expect(source).toMatch(/font-size: calc\(28px - 8px \* var\(--p(, 0)?\)\)/);
+        expect(source).toMatch(/font-size: calc\(24px - 7px \* var\(--p(, 0)?\)\)/);
+      });
+
+      it("@CORE-413 AC5 on phones the stuck header drops the subtitle and keeps icon, title and actions; Calendar keeps its own header", () => {
+        const source = readLayout();
+        // The subtitle is not rendered at all on phones (v-if), so no CSS rule is needed to hide it.
+        expect(source).toMatch(/v-if="!isMobile && [^"]*pageHeaderRow\.subtitle\.value !== null"/);
+        expect(source).not.toMatch(/\.layout-page-header__actions[^{]*\{[^}]*opacity: calc\(1 - var\(--p\)\)/);
+      });
+    });
+
     it("the app bar has no title on either breakpoint (NEO-108: it lives in the card)", () => {
       expect(readLayout()).not.toContain("<template #app-bar-title");
     });
@@ -404,7 +432,7 @@ describe("AppLayout", () => {
       expect(layout).toMatch(/--layout-row-inset:\s*12px/);
       expect(layout).toMatch(/--layout-card-inset:\s*calc\(var\(--layout-sheet-pad\) \+ var\(--layout-row-inset\)\)/);
       expect(layout).toContain("'layout-page-header--child': !!parentRoute");
-      expect(layout).toMatch(/\.layout-page-header__title \.layout-appbar__title \{\s*font-size: 24px;\s*font-weight: 700;/);
+      expect(layout).toMatch(/\.layout-page-header__title \.layout-appbar__title \{\s*font-size: calc\(24px - 7px \* var\(--p(, 0)?\)\);\s*font-weight: 700;/);
       expect(layout).toMatch(/\.layout-page-header--child \.layout-appbar__title \{\s*font-size: 14px;/);
       const list = readFileSync(path.resolve(__dirname, "../components/AppEntityList.css"), "utf-8");
       // Rows bleed to the sheet's edges (e2e/entity-list-width.spec.ts checks the boxes).
@@ -417,13 +445,13 @@ describe("AppLayout", () => {
     // row while the title only fades (no layout jump).
     it("NEO-152 list header: 28 px title, desktop-only count line 4 px under it, search fades the title", () => {
       const layout = readLayout();
-      expect(layout).toMatch(/\.layout-appbar__title \{\s*font-size: 28px;\s*font-weight: 700;/);
+      expect(layout).toMatch(/\.layout-appbar__title \{\s*font-size: calc\(28px - 8px \* var\(--p(, 0)?\)\);\s*font-weight: 700;/);
       expect(layout).toMatch(/\.layout-page-header__titles \{\s*display: flex;\s*flex-direction: column;\s*gap: var\(--space-1, 4px\);/);
       expect(layout).toMatch(/v-if="!isMobile && !parentRoute && pageHeaderRow\.subtitle\.value !== null"/);
-      expect(layout).toMatch(/\.layout-page-header__subtitle \{[^}]*height: 18px;/);
+      expect(layout).toMatch(/\.layout-page-header__subtitle \{[^}]*max-height: calc\(18px/);
       expect(layout).toMatch(/\.layout-page-header--search \.layout-page-header__back \{\s*opacity: 0;\s*pointer-events: none;/);
       expect(layout).not.toMatch(/\.layout-page-header--search[^{]*\{\s*display: none;/);
-      expect(layout).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*position: relative;/);
+      expect(layout).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*position: sticky;/);
       // The title changes with the page (view transition), no animation of its own.
       expect(layout).not.toContain('<Transition name="title-fade"');
     });
