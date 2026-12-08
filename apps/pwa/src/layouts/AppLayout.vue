@@ -676,8 +676,9 @@ const moduleIcon = computed(() => {
   position: sticky;
   top: var(--v-layout-top);
   z-index: 5;
-  background: rgba(var(--v-theme-surface), calc(0.6 + 0.4 * var(--p, 0)));
-  backdrop-filter: blur(calc(12px * var(--p, 0)));
+  /* CORE-428: clear at rest so the glass sheet stays one smooth surface; it gains a surface only once content scrolls under it. */
+  background: rgba(var(--v-theme-surface), calc(0.75 * var(--p, 0)));
+  /* No backdrop-filter here: a filter on a child of the glass sheet paints a visible lighter patch (CORE-428). */
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
