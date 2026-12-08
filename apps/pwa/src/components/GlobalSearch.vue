@@ -13,7 +13,7 @@ const trigger = ref<HTMLButtonElement | null>(null);
 
 const auth = useAuthStore();
 
-// CORE-351: the 3.2 s intro and the idle breath tell the user there is AI under the magnifier.
+// CORE-351 / NEO-309: one 3.2 s sparkle after login (once the orbs are gone) tells the user there is AI under the magnifier.
 const { state: hint } = useSearchHint({
   userId: () => auth.user?.id,
   reducedMotion: () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
@@ -114,23 +114,18 @@ useSearchShortcut({
 .gs-trigger-mini--a { top: 4px; right: 4px; }
 .gs-trigger-mini--b { bottom: 6px; left: 5px; background: #36c9ff; }
 .gs-trigger--intro .gs-lens,
-.gs-trigger--intro .gs-handle,
-.gs-trigger--breath .gs-lens,
-.gs-trigger--breath .gs-handle {
+.gs-trigger--intro .gs-handle {
   animation: gs-dissolve 3200ms cubic-bezier(0.37, 0, 0.63, 1) both;
 }
-.gs-trigger--intro .gs-trigger-spark,
-.gs-trigger--breath .gs-trigger-spark {
+.gs-trigger--intro .gs-trigger-spark {
   animation:
     gs-bloom 3200ms cubic-bezier(0.37, 0, 0.63, 1) both,
     gs-ta 3200ms linear both;
 }
-.gs-trigger--intro .gs-trigger-mini,
-.gs-trigger--breath .gs-trigger-mini {
+.gs-trigger--intro .gs-trigger-mini {
   animation: gs-tail 3200ms ease-out both;
 }
-.gs-trigger--intro .gs-trigger-mini--b,
-.gs-trigger--breath .gs-trigger-mini--b {
+.gs-trigger--intro .gs-trigger-mini--b {
   animation-delay: 160ms;
 }
 @keyframes gs-dissolve {

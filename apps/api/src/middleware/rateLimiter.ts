@@ -200,7 +200,8 @@ export const aiChatLimiter = rateLimit({
 /** POST /api/v1/search (CORE-292): 30 searches per 10 minutes per user. Mount after requireAuth. */
 export const searchLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  limit: 30,
+  // Raised only by playwright.config.ts's API webServer (repeated multi-browser runs share one user); unset elsewhere.
+  limit: Number(process.env.SEARCH_RATE_LIMIT_MAX) || 30,
   keyGenerator: (req) => `search:${req.user?.sub ?? "anonymous"}`,
   standardHeaders: true,
   legacyHeaders: false,
