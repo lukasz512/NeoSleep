@@ -39,7 +39,7 @@ test("@CORE-418 AC5 the empty box offers quick actions, and New patient opens th
   await page.getByTestId("gs-action-new-patient").click();
   await expect(page).toHaveURL(/\/patients/);
   await expect(page).not.toHaveURL(/new=1/);
-  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".pwa-form-dialog")).toBeVisible({ timeout: 20_000 });
 });
 
 test("@CORE-418 AC6 a record opened from the box comes back as a recent", async ({ page }) => {
