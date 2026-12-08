@@ -43,7 +43,10 @@
     >
       <template v-if="hcp" #header-actions>
         <VTooltip
-          v-if="canActivate && (hcp.status === 'pending_approval' || hcp.status === 'invited')"
+          v-if="
+            canActivate &&
+            (hcp.status === 'pending_approval' || hcp.status === 'invited')
+          "
           location="bottom"
         >
           <template #activator="{ props: tooltipProps }">
@@ -124,10 +127,19 @@
         </VTooltip>
       </template>
       <template v-if="hcp" #record-tile>
-        <AppAvatar :name="hcp.name" entity-type="hcp" :specialty="hcp.primary_specialty || hcp.specialty" :first-name="hcp.first_name" :last-name="hcp.last_name" :size="48" />
+        <AppAvatar
+          :name="hcp.name"
+          entity-type="hcp"
+          :specialty="hcp.primary_specialty || hcp.specialty"
+          :first-name="hcp.first_name"
+          :last-name="hcp.last_name"
+          :size="48"
+        />
       </template>
       <template v-if="hcp?.status === 'invited'" #title-extra>
-        <span class="hcp-detail__status-badge">{{ t("user.hcp.detail.statusInvited") }}</span>
+        <span class="hcp-detail__status-badge">{{
+          t("user.hcp.detail.statusInvited")
+        }}</span>
       </template>
       <template v-if="hcp" #record-details>
         <IdentityDetails
@@ -141,55 +153,96 @@
             <VRow>
               <VCol cols="12" md="6">
                 <div class="view-item__row">
-                  <dt class="view-item__label view-item__label--icon"><AppIcon name="mail" />{{ t("user.hcp.detail.email") }}</dt>
+                  <dt class="view-item__label view-item__label--icon">
+                    <AppIcon name="mail" />{{ t("user.hcp.detail.email") }}
+                  </dt>
                   <dd class="view-item__value">
-                    <a v-if="hcp.email" :href="`mailto:${hcp.email}`" class="view-item__link">{{ hcp.email }}</a>
+                    <a
+                      v-if="hcp.email"
+                      :href="`mailto:${hcp.email}`"
+                      class="view-item__link"
+                      >{{ hcp.email }}</a
+                    >
                     <span v-else class="view-item__empty">—</span>
                   </dd>
                 </div>
                 <div class="view-item__row">
-                  <dt class="view-item__label view-item__label--icon"><AppIcon name="phone" />{{ t("user.hcp.detail.phone") }}</dt>
+                  <dt class="view-item__label view-item__label--icon">
+                    <AppIcon name="phone" />{{ t("user.hcp.detail.phone") }}
+                  </dt>
                   <dd class="view-item__value">
-                    <a v-if="hcp.phone" :href="`tel:${hcp.phone}`" class="view-item__link">{{ hcp.phone }}</a>
+                    <a
+                      v-if="hcp.phone"
+                      :href="`tel:${hcp.phone}`"
+                      class="view-item__link"
+                      >{{ hcp.phone }}</a
+                    >
                     <span v-else class="view-item__empty">—</span>
                   </dd>
                 </div>
                 <div class="view-item__row">
-                  <dt class="view-item__label">{{ t("user.hcp.detail.specialty") }}</dt>
-                  <dd class="view-item__value">{{ specialtyLabel(hcp.specialty) }}</dd>
+                  <dt class="view-item__label">
+                    {{ t("user.hcp.detail.specialty") }}
+                  </dt>
+                  <dd class="view-item__value">
+                    {{ specialtyLabel(hcp.specialty) }}
+                  </dd>
                 </div>
                 <div class="view-item__row">
-                  <dt class="view-item__label">{{ t("user.hcp.detail.institution") }}</dt>
+                  <dt class="view-item__label">
+                    {{ t("user.hcp.detail.institution") }}
+                  </dt>
                   <dd class="view-item__value">
                     <EntityLink
-                      :to="hcp.organization_id ? { name: 'hco-detail', params: { id: hcp.organization_id } } : null"
+                      :to="
+                        hcp.organization_id
+                          ? {
+                              name: 'hco-detail',
+                              params: { id: hcp.organization_id },
+                            }
+                          : null
+                      "
                       :label="hcp.institution"
                     />
                   </dd>
                 </div>
                 <div class="view-item__row">
-                  <dt class="view-item__label">{{ t("user.hcp.detail.region") }}</dt>
+                  <dt class="view-item__label">
+                    {{ t("user.hcp.detail.region") }}
+                  </dt>
                   <dd class="view-item__value">{{ territoryLabel }}</dd>
                 </div>
                 <div class="view-item__row" data-testid="hcp-country">
-                  <dt class="view-item__label">{{ t("user.hcp.detail.country") }}</dt>
+                  <dt class="view-item__label">
+                    {{ t("user.hcp.detail.country") }}
+                  </dt>
                   <dd class="view-item__value">{{ hcp.region || "—" }}</dd>
                 </div>
                 <div class="view-item__row" data-testid="hcp-language">
-                  <dt class="view-item__label">{{ t("user.hcp.detail.language") }}</dt>
-                  <dd class="view-item__value">{{ hcp.language ? t(`app.language.${hcp.language}`) : "—" }}</dd>
+                  <dt class="view-item__label">
+                    {{ t("user.hcp.detail.language") }}
+                  </dt>
+                  <dd class="view-item__value">
+                    {{ hcp.language ? t(`app.language.${hcp.language}`) : "—" }}
+                  </dd>
                 </div>
                 <div v-if="licenseNumber" class="view-item__row">
-                  <dt class="view-item__label view-item__label--icon"><AppIcon name="id-card" />{{ t(licenseNumber.labelKey) }}</dt>
+                  <dt class="view-item__label view-item__label--icon">
+                    <AppIcon name="id-card" />{{ t(licenseNumber.labelKey) }}
+                  </dt>
                   <dd class="view-item__value">{{ licenseNumber.value }}</dd>
                 </div>
               </VCol>
               <VCol v-if="SHOW_CLINICS_PANEL" cols="12" md="6">
-                <h2 class="hcp-detail__clinics-title">{{ t("user.hcp.detail.clinics.title") }}</h2>
+                <h2 class="hcp-detail__clinics-title">
+                  {{ t("user.hcp.detail.clinics.title") }}
+                </h2>
                 <PractitionerClinicsPanel
                   :practitioner-id="hcp.id"
                   :organizations="hcp.organizations ?? []"
-                  :my-primary-organization-id="hcp.my_primary_organization_id ?? null"
+                  :my-primary-organization-id="
+                    hcp.my_primary_organization_id ?? null
+                  "
                   @changed="loadHCP"
                 />
               </VCol>
@@ -206,10 +259,15 @@
             />
           </template>
           <template #documents>
-            <EntityDocumentsPanel :endpoint="`/api/v1/practitioner/${hcp.id}/documents`" />
+            <EntityDocumentsPanel
+              :endpoint="`/api/v1/practitioner/${hcp.id}/documents`"
+            />
           </template>
           <template #history>
-            <EntityHistoryPanel :endpoint="`/api/v1/practitioner/${hcp.id}/history`" />
+            <EntityHistoryPanel
+              :endpoint="`/api/v1/practitioner/${hcp.id}/history`"
+              audit-filter
+            />
           </template>
         </DetailViewTabs>
       </template>
@@ -236,7 +294,6 @@ import { apiFetch } from "../composables/useApi";
 import { useEntityCacheStore } from "../stores/entityCache";
 import { useNotifications } from "../composables/useNotifications";
 import { useEntitySubmit } from "../composables/useEntitySubmit";
-import { useAsyncAction } from "../composables/useAsyncAction";
 import { useEntityDelete } from "../composables/useEntityDelete";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
@@ -255,7 +312,11 @@ import PatientNotesPanel from "../components/patient/PatientNotesPanel.vue";
 import PractitionerClinicsPanel from "../components/practitioner/PractitionerClinicsPanel.vue";
 import type { OrganizationAffiliation } from "../types/practitionerOrganization";
 import { useConfigStore } from "../stores/config";
-import { hcpFormFields, hcpFormDerive, resolveOrganizationIdForSubmit } from "../config/forms/hcpForm";
+import {
+  hcpFormFields,
+  hcpFormDerive,
+  resolveOrganizationIdForSubmit,
+} from "../config/forms/hcpForm";
 import {
   entityActionIcon,
   entityActionBtnClass,
@@ -268,7 +329,9 @@ const FormRenderer = defineAsyncComponent(
 const PractitionerInviteDialog = defineAsyncComponent(
   () => import("../components/practitioner/PractitionerInviteDialog.vue"),
 );
-const AppointmentDialog = defineAsyncComponent(() => import("../components/AppointmentDialog.vue"));
+const AppointmentDialog = defineAsyncComponent(
+  () => import("../components/AppointmentDialog.vue"),
+);
 
 interface HCP {
   id: string;
@@ -286,7 +349,8 @@ interface HCP {
   region?: string;
   territory_id?: string | null;
   territory_name?: string | null;
-  territory_path?: { id: string; name: string; code: string | null; kind: string }[] | null;
+  territory_path?:
+    { id: string; name: string; code: string | null; kind: string }[] | null;
   influence_tier?: string;
   language?: string | null;
   national_ids?: Record<string, string> | null;
@@ -306,21 +370,32 @@ const { submit } = useEntitySubmit();
 const configStore = useConfigStore();
 const { canEditPractitioners, isAdmin } = usePermissions();
 
-const hcpTabs = [
+const hcpTabs = computed(() => [
   { value: "details", labelKey: "user.hcp.detail.tabs.details" },
   { value: "notes", labelKey: "user.hcp.detail.tabs.notes" },
-  { value: "relatedPatients", labelKey: "user.hcp.detail.tabs.relatedPatients" },
+  {
+    value: "relatedPatients",
+    labelKey: "user.hcp.detail.tabs.relatedPatients",
+  },
   { value: "documents", labelKey: "user.hcp.detail.tabs.documents" },
   { value: "history", labelKey: "user.hcp.detail.tabs.history" },
-];
-const activeTab = ref((route.query.tab as string) || "details");
+]);
+const requestedTab = (route.query.tab as string) || "details";
+// An unknown tab (e.g. the old ?tab=audit) falls back to details.
+const activeTab = ref(
+  hcpTabs.value.some((t) => t.value === requestedTab)
+    ? requestedTab
+    : "details",
+);
 watch(activeTab, (tab) => {
   router.replace({ query: { ...route.query, tab } });
 });
 
 function specialtyLabel(code?: string): string {
   if (!code) return "—";
-  return configStore.specialtyItems.find((o) => o.value === code)?.title ?? code;
+  return (
+    configStore.specialtyItems.find((o) => o.value === code)?.title ?? code
+  );
 }
 
 /** Same territory_path-with-region-fallback pattern as PatientDetailView's regionBreadcrumb. */
@@ -332,18 +407,23 @@ const territoryLabel = computed(() => {
   return hcp.value?.territory_name || hcp.value?.region || "—";
 });
 /** PL PWZ / MX cédula (NEO-51) — whichever the practitioner has on file. */
-const licenseNumber = computed<{ labelKey: string; value: string } | null>(() => {
-  const ids = hcp.value?.national_ids;
-  if (ids?.pwz) return { labelKey: "app.identity.form.pwz", value: ids.pwz };
-  if (ids?.cedula) return { labelKey: "app.identity.form.cedula", value: ids.cedula };
-  return null;
-});
+const licenseNumber = computed<{ labelKey: string; value: string } | null>(
+  () => {
+    const ids = hcp.value?.national_ids;
+    if (ids?.pwz) return { labelKey: "app.identity.form.pwz", value: ids.pwz };
+    if (ids?.cedula)
+      return { labelKey: "app.identity.form.cedula", value: ids.cedula };
+    return null;
+  },
+);
 const canActivate = computed(
   () => authStore.user?.role === "admin" || authStore.user?.role === "manager",
 );
 /** Same button/action either way (ActivatePractitionerCommand IS the resend — see docs/stories/practitioner-invite-resend.md); only the label changes once an invite has already gone out once. */
 const activateLabelKey = computed(() =>
-  hcp.value?.status === "invited" ? "user.hcp.detail.resendInvite" : "user.hcp.detail.activate",
+  hcp.value?.status === "invited"
+    ? "user.hcp.detail.resendInvite"
+    : "user.hcp.detail.activate",
 );
 
 const hcpCache = useEntityCacheStore("hcp");
@@ -408,7 +488,11 @@ const showInviteDialog = ref(false);
 async function onInviteSent() {
   const wasResend = hcp.value?.status === "invited";
   notifications.show(
-    t(wasResend ? "user.hcp.detail.resendInviteSuccess" : "user.hcp.detail.activateSuccess"),
+    t(
+      wasResend
+        ? "user.hcp.detail.resendInviteSuccess"
+        : "user.hcp.detail.activateSuccess",
+    ),
     "success",
     undefined,
     { icon: "mail", context: hcp.value?.name },
@@ -434,7 +518,11 @@ async function onContactSubmit(
         return apiFetch(`/api/v1/practitioner/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...data, organization_id: organizationId, new_organization: undefined }),
+          body: JSON.stringify({
+            ...data,
+            organization_id: organizationId,
+            new_organization: undefined,
+          }),
         });
       },
       successMessage: t("user.hcp.form.editSuccess"),
@@ -476,7 +564,10 @@ async function loadHCP() {
       // Not a genuine 404 — ItemDetailLayout renders its own "connection
       // problem" + retry state for this (see :load-error), so no separate
       // toast on top of it.
-      loadFailure.value = await reportFailedResponse(res, { where: "HCPDetailView.load", path: "/api/v1/practitioner/:id" });
+      loadFailure.value = await reportFailedResponse(res, {
+        where: "HCPDetailView.load",
+        path: "/api/v1/practitioner/:id",
+      });
       loadFailed.value = true;
     }
   } catch (err) {

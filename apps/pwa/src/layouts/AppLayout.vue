@@ -159,6 +159,7 @@
           v-show="pageHeaderVisible"
           class="layout-page-header"
           :class="{ 'layout-page-header--search': pageHeaderRow.searchTakesRow.value, 'layout-page-header--child': !!parentRoute }"
+          :style="{ '--p': headerProgress }"
         >
           <AppButton
             v-if="parentRoute"
@@ -246,6 +247,7 @@ import {
   providePageHeaderRow,
   provideRecordHeaderClaim,
   isPageHeaderVisible,
+  pageHeaderProgress,
   PAGE_HEADER_ACTIONS_ID,
 } from "../composables/usePageHeader";
 import { useGlyphInset } from "../composables/useGlyphInset";
@@ -323,6 +325,18 @@ const { phoneNavItems } = useVisibleNavRoutes();
 const { unreadCount, startPolling, stopPolling } = useNotificationCenter();
 onMounted(startPolling);
 onUnmounted(stopPolling);
+
+// CORE-413: the page header is sticky; its --p variable (0 at the top, 1 once
+// scrolled) drives the title shrink, subtitle fold and background in CSS.
+const headerProgress = ref(0);
+function updateHeaderProgress() {
+  headerProgress.value = pageHeaderProgress(window.scrollY);
+}
+onMounted(() => {
+  updateHeaderProgress();
+  window.addEventListener("scroll", updateHeaderProgress, { passive: true });
+});
+onUnmounted(() => window.removeEventListener("scroll", updateHeaderProgress));
 
 // CORE-67: device order statuses refresh from the lab every 15 min while the
 // app is open; a scheduled job covers the rest of the day (4 runs).
@@ -525,7 +539,11 @@ const moduleIcon = computed(() => {
 .layout-page-header__subtitle {
   display: flex;
   align-items: center;
-  height: 18px;
+  /* CORE-413: folds away with the scroll (--p 0..1) */
+  max-height: calc(18px * (1 - var(--p, 0)));
+  opacity: calc(1 - var(--p, 0));
+  overflow: hidden;
+  margin-top: calc(-4px * var(--p, 0));
   font-size: 0.8125rem;
   line-height: 18px;
   white-space: nowrap;
@@ -542,8 +560,8 @@ const moduleIcon = computed(() => {
 }
 
 .layout-appbar__icon {
-  width: var(--appbar-row, 28px);
-  height: var(--appbar-row, 28px);
+  width: calc(28px - 6px * var(--p, 0));
+  height: calc(28px - 6px * var(--p, 0));
   flex-shrink: 0;
   color: rgb(var(--v-theme-primary));
 }
@@ -587,7 +605,7 @@ const moduleIcon = computed(() => {
 /* NEO-152: a list's name is the page's heading — 28 px bold on desktop
    (phones: 24 px, below), clearly above the 14 px table text. */
 .layout-appbar__title {
-  font-size: 28px;
+  font-size: calc(28px - 8px * var(--p, 0));
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 32px;
@@ -654,7 +672,13 @@ const moduleIcon = computed(() => {
 .layout-main__inner > .layout-page-header {
   /* NEO-152: the containing block of a list's open icon search, which
      covers this whole row (AppEntityList's overlay). */
-  position: relative;
+  /* CORE-413: sticky below the app bar; sticky is also a containing block. */
+  position: sticky;
+  top: var(--v-layout-top);
+  z-index: 5;
+  background: rgba(var(--v-theme-surface), calc(0.6 + 0.4 * var(--p, 0)));
+  backdrop-filter: blur(calc(12px * var(--p, 0)));
+  box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -675,14 +699,14 @@ const moduleIcon = computed(() => {
 
 /* NEO-115 title steps on phones: 1 — a main page title, 24 px bold. */
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__title {
-  font-size: 24px;
+  font-size: calc(24px - 7px * var(--p, 0));
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 32px;
 }
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__icon {
-  width: 24px;
-  height: 24px;
+  width: calc(24px - 4px * var(--p, 0));
+  height: calc(24px - 4px * var(--p, 0));
 }
 /* 2 — on an item page "← Module" is the way back, not a heading: a small
    grey link (the record name below is the heading, ItemDetailLayout). */

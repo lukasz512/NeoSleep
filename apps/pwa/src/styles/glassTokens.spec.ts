@@ -118,4 +118,15 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     expect(body).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
     expect(body).toMatch(/var\(--glass-rim\)/);
   });
+
+  it("@CORE-420 AC1 the app shell paints a colour backdrop in light and dark so the blur has something to show", () => {
+    expect(token(light, "glass-backdrop")).toMatch(/radial-gradient/);
+    expect(token(dark, "glass-backdrop")).toMatch(/radial-gradient/);
+    expect(css).toMatch(/\.v-application\.layout-root \{[^}]*var\(--glass-backdrop\)/);
+  });
+
+  it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {
+    expect(token(light, "glass-rim")).toBe("inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.25)");
+    expect(token(light, "glass-sheen")).toContain("rgb(255 255 255 / 0) 45%");
+  });
 });

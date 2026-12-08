@@ -45,3 +45,9 @@ test("@CORE-412 AC2 moving the slider changes the glass at once and survives a r
   await openMenu(page);
   await expect(input).toHaveValue("100");
 });
+
+test("@CORE-420 AC1 the signed-in app paints a colour backdrop behind the glass", async ({ page }) => {
+  await signIn(page);
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
+  expect(bg).toContain("radial-gradient");
+});

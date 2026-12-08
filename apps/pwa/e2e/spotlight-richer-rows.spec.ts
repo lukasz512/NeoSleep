@@ -52,7 +52,7 @@ test("@CORE-418 AC6 a record opened from the box comes back as a recent", async 
   await page.waitForURL(/\/patients\/[0-9a-f-]+/);
 
   await openBox(page);
-  await expect(page.locator('[data-testid^="gs-option-recent-patient-"]').first()).toBeVisible();
+  await expect(page.getByTestId("gs-group-recent")).toBeVisible();
 });
 
 test("@CORE-418 AC3 the Resources group lists library files and opens the Resources page", async ({ page }) => {

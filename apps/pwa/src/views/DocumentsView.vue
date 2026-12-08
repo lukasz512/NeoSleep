@@ -1,9 +1,5 @@
 <template>
   <div class="view-documents">
-    <div class="view-documents__header">
-      <h1 class="view-documents__title">{{ t("user.document-content.title") }}</h1>
-    </div>
-
     <AppLoadingState v-if="loading" />
     <AppErrorState
       v-else-if="loadError"
@@ -134,16 +130,6 @@ function openEditor(doc: DocumentContentIndexEntry): void {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.view-documents__header {
-  margin-bottom: 16px;
-}
-
-.view-documents__title {
-  font-size: 1.375rem;
-  font-weight: 600;
-  margin: 0 0 4px;
 }
 
 .view-documents__table {
