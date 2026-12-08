@@ -190,11 +190,11 @@ jobs:
 
       - name: Test — api (blocking)
         if: steps.scope.outputs.run_app == 'true'
-        run: pnpm --filter @neo/api test
+        run: pnpm --filter @neo/api test -- --coverage
 
       - name: Test — ui package (blocking)
         if: steps.scope.outputs.run_app == 'true'
-        run: pnpm --filter @neo/ui test
+        run: pnpm --filter @neo/ui test -- --coverage
 
       - name: Test — AJM corporativo client site (blocking)
         if: steps.scope.outputs.run_app == 'true'
@@ -202,11 +202,25 @@ jobs:
 
       - name: Test — pwa (blocking)
         if: steps.scope.outputs.run_app == 'true'
-        run: pnpm --filter @neo/pwa test
+        run: pnpm --filter @neo/pwa test -- --coverage
 
       - name: Test — web (blocking)
         if: steps.scope.outputs.run_app == 'true'
-        run: pnpm --filter @neo/web test
+        run: pnpm --filter @neo/web test -- --coverage
+
+      # Informational until CORE-394 turns on the thresholds in docs/testing/risk-classes.md.
+      - name: Coverage summary (informational)
+        if: always() && steps.scope.outputs.run_app == 'true'
+        run: node infrastructure/scripts/coverage-summary.mjs --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage reports
+        if: always() && steps.scope.outputs.run_app == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 14
 
       # apps/pwa/e2e/ (Playwright, ADR-020) — real browser engines only for the
       # auth behaviors jsdom/Postgres-integration tests genuinely can't cover

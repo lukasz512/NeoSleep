@@ -80,6 +80,22 @@ export function sharedViteConfig(appDir: string): Partial<UserConfig> {
   };
 }
 
+/**
+ * One coverage setup for every workspace (CORE-392). Only active under
+ * `vitest --coverage` (see the root `pnpm coverage`). Reports land in
+ * <repo>/coverage/<workspace>/ so CI and the traceability tooling find them in
+ * one place. Thresholds are NOT set here: they are informational until CORE-394.
+ */
+export function sharedCoverage(appDir: string): NonNullable<NonNullable<UserConfig["test"]>["coverage"]> {
+  return {
+    provider: "v8",
+    reporter: ["text-summary", "json-summary", "lcov"],
+    reportsDirectory: path.resolve(rootDir, "coverage", path.basename(appDir)),
+    include: ["src/**/*.{ts,vue}"],
+    exclude: ["**/*.spec.ts", "**/*.test.ts", "**/*.d.ts", "**/__guards__/**", "src/test/**", "**/test/**"],
+  };
+}
+
 /** Base Vitest/Vite resolve config shared across all apps (no brand plugin needed for tests). */
 export function sharedVitestResolve(): UserConfig["resolve"] {
   return { dedupe: SINGLETON_DEPS, alias: workspaceAliases() };
