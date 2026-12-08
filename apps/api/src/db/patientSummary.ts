@@ -117,3 +117,42 @@ export async function getNextAppointment(client: PoolClient, patientId: string):
     throw new DatabaseError("getNextAppointment", err);
   }
 }
+
+export interface PatientHistorySummary {
+  last_visit: string | null;
+  latest_ahi: number | null;
+  previous_ahi: number | null;
+  next_visit: string | null;
+}
+
+/** Key moments for the history strip (NEO-292): last completed visit, the two newest AHI results, next scheduled visit. */
+export async function getHistorySummary(client: PoolClient, patientId: string): Promise<PatientHistorySummary> {
+  try {
+    const visit = await client.query<{ start_at: Date }>(
+      `SELECT start_at
+         FROM appointment
+        WHERE patient_id = $1 AND deleted_at IS NULL AND status = 'completed'
+        ORDER BY start_at DESC
+        LIMIT 1`,
+      [patientId],
+    );
+    const ahi = await client.query<{ ahi_score: string }>(
+      `SELECT ahi_score
+         FROM sleep_study
+        WHERE patient_id = $1 AND status <> 'cancelled' AND ahi_score IS NOT NULL
+        ORDER BY COALESCE(study_date, results_received_at::date, created_at::date) DESC, created_at DESC
+        LIMIT 2`,
+      [patientId],
+    );
+    const next = await getNextAppointment(client, patientId);
+    return {
+      last_visit: iso(visit.rows[0]?.start_at ?? null),
+      latest_ahi: ahi.rows[0] ? Number(ahi.rows[0].ahi_score) : null,
+      previous_ahi: ahi.rows[1] ? Number(ahi.rows[1].ahi_score) : null,
+      next_visit: next?.start_at ?? null,
+    };
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new DatabaseError("getHistorySummary", err);
+  }
+}

@@ -1,6 +1,7 @@
 import type { TenantContext } from "../context/TenantContext.js";
 import { getAuditLogForEntities, findLeadConvertedToPatient } from "../db.js";
 import { getPatientTimeline, getPractitionerTimeline } from "../db/audit-log.js";
+import { getHistorySummary, type PatientHistorySummary } from "../db/patientSummary.js";
 import { requirePatientInScope, requirePractitionerInScope, requireOrganizationInScope } from "./entityAccess.js";
 
 /**
@@ -28,6 +29,7 @@ export interface PatientHistoryEntryDto {
 export interface PatientHistoryDto {
   entries: PatientHistoryEntryDto[];
   lead_source: { source: string | null; converted_at: string | null } | null;
+  summary: PatientHistorySummary;
 }
 
 /**
@@ -82,9 +84,11 @@ export async function GetHistoryForPatientQuery(ctx: TenantContext, patientId: s
   // Sequential, not Promise.all: one PoolClient runs one query at a time anyway.
   const rows = await getPatientTimeline(ctx.client, patientId);
   const lead = await findLeadConvertedToPatient(ctx.client, patientId);
+  const summary = await getHistorySummary(ctx.client, patientId);
 
   return {
     entries: toEntries(rows),
+    summary,
     lead_source: lead ? { source: lead.source, converted_at: lead.converted_at ? lead.converted_at.toISOString() : null } : null,
   };
 }
