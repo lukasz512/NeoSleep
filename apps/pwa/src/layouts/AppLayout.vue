@@ -705,10 +705,6 @@ const moduleIcon = computed(() => {
   width: calc(24px - 4px * var(--p, 0));
   height: calc(24px - 4px * var(--p, 0));
 }
-/* CORE-413: once stuck on a phone only icon, small title and actions remain. */
-.layout-root:not(.layout-root--desktop) .layout-page-header__subtitle {
-  display: none;
-}
 /* 2 — on an item page "← Module" is the way back, not a heading: a small
    grey link (the record name below is the heading, ItemDetailLayout). */
 .layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header--child {
