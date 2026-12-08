@@ -41,13 +41,14 @@ transcript() {  # transcript <file> <context tokens of the last assistant turn>
   jq -cn --argjson t "$2" '{type:"assistant",message:{usage:{input_tokens:10,cache_creation_input_tokens:0,cache_read_input_tokens:($t-10),output_tokens:5}}}' > "$1"
 }
 transcript "$TMP/small.jsonl" 120000
-ok "below 150k: silent" "$(kind "$GUARD" "$(jq -cn --arg p "$TMP/small.jsonl" '{session_id:"g1",transcript_path:$p}')")" none
+ok "@CORE-426 AC2 below 150k: silent" "$(kind "$GUARD" "$(jq -cn --arg p "$TMP/small.jsonl" '{session_id:"g1",transcript_path:$p}')")" none
 transcript "$TMP/big.jsonl" 160000
 IN="$(jq -cn --arg p "$TMP/big.jsonl" '{session_id:"g1",transcript_path:$p}')"
-ok "above 150k: fires"            "$(kind "$GUARD" "$IN")" guard
+ok "@CORE-426 AC2 above 150k: fires"            "$(kind "$GUARD" "$IN")" guard
 ok "above 150k again: fires once" "$(kind "$GUARD" "$IN")" none
 transcript "$TMP/huge.jsonl" 190000
-ok "above 185k: hard stop fires a second, last time" "$(kind "$GUARD" "$(jq -cn --arg p "$TMP/huge.jsonl" '{session_id:"g1",transcript_path:$p}')")" guard
+ok "@CORE-426 AC3 above 185k: hard stop fires a second, last time" "$(kind "$GUARD" "$(jq -cn --arg p "$TMP/huge.jsonl" '{session_id:"g1",transcript_path:$p}')")" guard
+ok "@CORE-426 AC1 settings.json window is 200000" "$(jq -r '.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW' "$(dirname "$0")/../settings.json")" 200000
 ok "no transcript: silent" "$(kind "$GUARD" '{"session_id":"g2","transcript_path":"/nope.jsonl"}')" none
 
 [ "$FAILS" -eq 0 ] && echo "all checks passed" || { echo "$FAILS check(s) failed"; exit 1; }
