@@ -345,7 +345,8 @@ describe("AppLayout", () => {
 
       it("@CORE-413 AC5 on phones the stuck header drops the subtitle and keeps icon, title and actions; Calendar keeps its own header", () => {
         const source = readLayout();
-        expect(source).toMatch(/\.layout-root:not\(\.layout-root--desktop\) \.layout-page-header__subtitle/);
+        // The subtitle is not rendered at all on phones (v-if), so no CSS rule is needed to hide it.
+        expect(source).toMatch(/v-if="!isMobile && [^"]*pageHeaderRow\.subtitle\.value !== null"/);
         expect(source).not.toMatch(/\.layout-page-header__actions[^{]*\{[^}]*opacity: calc\(1 - var\(--p\)\)/);
       });
     });
