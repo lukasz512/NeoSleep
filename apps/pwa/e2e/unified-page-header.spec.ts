@@ -35,12 +35,13 @@ test.describe("desktop", () => {
       const header = page.locator(".layout-page-header").first();
       await expect(header).toBeVisible();
       await makeTall(page);
-      const barBottom = await page.evaluate(() => document.querySelector(".v-app-bar")?.getBoundingClientRect().bottom ?? 0);
       await scrollTo(page, 600);
+      // The app bar slides in on entry (app-shell__enter), so read its bottom in the same retry as the header top, not once up front.
       await expect(async () => {
         const top = await header.evaluate((el) => el.getBoundingClientRect().top);
-        expect(Math.abs(top - barBottom)).toBeLessThanOrEqual(1);
-      }).toPass({ timeout: 5000 });
+        const barBottom = await page.evaluate(() => document.querySelector(".v-app-bar")?.getBoundingClientRect().bottom ?? 0);
+        expect(Math.abs(top - barBottom), `header top ${top} vs app bar bottom ${barBottom} on ${path}`).toBeLessThanOrEqual(1);
+      }).toPass({ timeout: 10000 });
     }
   });
 
@@ -81,8 +82,9 @@ test.describe("admin modules", () => {
     await login(page, E2E_ADMIN_EMAIL);
     for (const path of ["/patients", "/platform/board", "/documents"]) {
       await page.goto(path);
-      await expect(page.locator(".layout-page-header .layout-appbar__title").first()).toBeVisible();
-      await expect(page.locator("main h1, .layout-main h1")).toHaveCount(0);
+      await expect(page.locator(".layout-main__inner"), `layout rendered on ${path}`).toBeVisible({ timeout: 15000 });
+      await expect(page.locator(".layout-page-header .layout-appbar__title").first(), `shared title on ${path}`).toBeVisible({ timeout: 15000 });
+      await expect(page.locator("main h1, .layout-main h1"), `no own h1 on ${path}`).toHaveCount(0);
     }
   });
 });
