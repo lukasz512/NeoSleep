@@ -810,9 +810,12 @@ const moduleIcon = computed(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: var(--pwa-sheet);
+  /* CORE-432: the sheet is liquid glass, driven by the same --glass-* tokens (and Transparency slider) as dialogs. */
+  background: var(--glass-sheen), var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--pwa-sheet-shadow);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
 }

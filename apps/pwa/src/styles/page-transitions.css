@@ -36,9 +36,11 @@
 ::view-transition-group(pwa-page) {
   animation-duration: 0s;
   overflow: clip;
-  background: var(--pwa-sheet);
+  background: var(--glass-sheen), var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--pwa-sheet-shadow);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
 }
 /* Snapshots keep their own size, pinned to the sheet's top. */
 ::view-transition-old(pwa-page),

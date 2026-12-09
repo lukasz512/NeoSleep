@@ -125,6 +125,24 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     expect(css).toMatch(/\.v-application\.layout-root \{[^}]*var\(--glass-backdrop\)/);
   });
 
+  it("@CORE-432 AC1 the backdrop has no hard-edged discs, only soft washes that fade to transparent", () => {
+    for (const t of [light, dark]) {
+      const v = token(t, "glass-backdrop");
+      expect(v).not.toMatch(/\bcircle\b/);
+      expect(v).not.toMatch(/\d+px\b/);
+      expect(v).toMatch(/transparent 6\d%/);
+    }
+  });
+
+  it("@CORE-432 AC2 the main content sheet is glass (surface, blur, rim), also while a page change is in flight", () => {
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf8");
+    const sheet = layout.match(/\.layout-main__inner\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(sheet).toMatch(/var\(--glass-surface\)/);
+    expect(sheet).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
+    const vt = readFileSync(path.resolve(__dirname, "page-transitions.css"), "utf8");
+    expect(vt).toMatch(/::view-transition-group\(pwa-page\)\s*\{[^}]*var\(--glass-surface\)/);
+  });
+
   it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {
     expect(token(light, "glass-rim")).toBe("inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.25)");
     expect(token(light, "glass-sheen")).toContain("rgb(255 255 255 / 0) 45%");
