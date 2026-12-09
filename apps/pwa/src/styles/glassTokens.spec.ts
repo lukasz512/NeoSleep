@@ -114,15 +114,39 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
   it("@CORE-412 AC5 puts the dialog cards on the glass material", () => {
     const rule = css.slice(css.indexOf(":is(.pwa-form-dialog__card, .pwa-confirm-dialog__card) {"));
     const body = rule.slice(0, rule.indexOf("}"));
-    expect(body).toMatch(/var\(--glass-surface\)/);
+    expect(body).toMatch(/var\(--glass-dialog-surface\)/);
     expect(body).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
     expect(body).toMatch(/var\(--glass-rim\)/);
   });
 
-  it("@CORE-420 AC1 the app shell paints a colour backdrop in light and dark so the blur has something to show", () => {
-    expect(token(light, "glass-backdrop")).toMatch(/radial-gradient/);
-    expect(token(dark, "glass-backdrop")).toMatch(/radial-gradient/);
-    expect(css).toMatch(/\.v-application\.layout-root \{[^}]*var\(--glass-backdrop\)/);
+  it("@CORE-428 AC1 no glow or orbs: the desk behind the app is one plain colour", () => {
+    expect(css).not.toContain("--glass-backdrop");
+    expect(css).toMatch(/\.v-application\.layout-root \{\s*background: rgb\(var\(--v-theme-background\)\) !important;\s*\}/);
+  });
+
+  it("@CORE-428 AC3 the edit dialog stays light: at least 82% surface in light and dark", () => {
+    for (const body of [light, dark]) {
+      const alpha = Number(token(body, "glass-dialog-surface").match(/(\d+)%, transparent/)![1]);
+      expect(alpha).toBeGreaterThanOrEqual(82);
+    }
+  });
+
+  it("@CORE-428 AC4 the content sheet is glass: specular edge ring, top highlight, hairline, deep shadow, in light and dark", () => {
+    for (const body of [light, dark]) {
+      expect(token(body, "glass-sheet-edge")).toMatch(/^linear-gradient\(160deg, rgb\(255 255 255 \/ [\d.]+\)/);
+      expect(token(body, "glass-sheet-depth")).toMatch(/^inset 0 1px 0 rgb\(255 255 255/);
+      expect(token(body, "glass-sheet-surface")).toBe("rgb(var(--v-theme-surface))");
+    }
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf-8");
+    const sheet = layout.match(/\n\.layout-main__inner \{[^}]*\}/)![0];
+    expect(sheet).toContain("box-shadow: var(--glass-sheet-depth)");
+    expect(sheet).not.toMatch(/^\s*(-webkit-)?backdrop-filter:/m);
+    expect(layout).toMatch(/\.layout-main__inner::before \{[^}]*background: var\(--glass-sheet-edge\)[^}]*mask:/);
+  });
+
+  it("@CORE-428 AC5 the page header frosts the content that scrolls under it", () => {
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf-8");
+    expect(layout).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*backdrop-filter: blur\(20px\) saturate\(180%\)/);
   });
 
   it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {

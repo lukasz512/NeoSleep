@@ -588,11 +588,12 @@ describe("AppEntityList", () => {
       expect(css).toMatch(/\.app-entity-list__search :deep\(\.v-field--focused\)\s*{[^}]*box-shadow:[^}]*var\(--pwa-primary\)/);
     });
 
-    it("filter button beside the search is a matching glass square", () => {
+    it("@CORE-428 AC2 filter button beside the search is a solid square, not glass", () => {
       const filterSrc = readFileSync(path.resolve(__dirname, "./AppFilterBar.vue"), "utf-8");
       expect(filterSrc).toMatch(
-        /\.app-filter-bar__btn--no-border\s*{[^}]*border-radius:\s*14px[^}]*background:\s*color-mix\([^;]*var\(--glass-surface\)\)[^}]*box-shadow:\s*var\(--glass-rim\)/,
+        /\.app-filter-bar__btn--no-border\s*{[^}]*border-radius:\s*14px[^}]*background:\s*color-mix\([^;]*var\(--glass-solid\)\)[^}]*box-shadow:\s*var\(--glass-rim\)/,
       );
+      expect(filterSrc.match(/\.app-filter-bar__btn--no-border\s*{[^}]*}/)![0]).not.toMatch(/backdrop-filter/);
     });
 
     it("pagination footer has de-emphasized text instead of Vuetify's unstyled default", () => {

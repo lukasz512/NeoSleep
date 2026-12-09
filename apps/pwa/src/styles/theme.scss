@@ -348,8 +348,14 @@ $pwa-avatar-patient-tints: (
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 45%);
   --glass-ink: #262626;
   --glass-shadow: 0 8px 28px rgb(10 20 50 / 0.22);
-  /* CORE-420: the colour the blur has to show. A flat white page gave the glass nothing to refract. */
-  --glass-backdrop: radial-gradient(circle at 10% 12%, rgb(255 106 136 / 0.7) 0 140px, transparent 141px), radial-gradient(circle at 88% 10%, rgb(255 195 77 / 0.75) 0 170px, transparent 171px), radial-gradient(circle at 78% 78%, rgb(63 208 201 / 0.7) 0 190px, transparent 191px), radial-gradient(circle at 14% 86%, rgb(106 92 255 / 0.6) 0 160px, transparent 161px);
+  /* CORE-428: the edit dialog stays light: a high floor, not the transparency slider. */
+  --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
+  /* CORE-428: the content sheet is iOS 26 style glass on a plain desk: a solid fill (a see-through one only shows
+     patches where views paint their own surface, and so would a light gradient), a specular edge brightest at the corners
+     (AppLayout's ::before), a hairline and a deep quiet shadow. The frosting lives on the page header (AppLayout). */
+  --glass-sheet-surface: rgb(var(--v-theme-surface));
+  --glass-sheet-edge: linear-gradient(160deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.35) 22%, rgb(255 255 255 / 0.08) 50%, rgb(255 255 255 / 0.3) 80%, rgb(255 255 255 / 0.85));
+  --glass-sheet-depth: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(14 22 21 / 0.04), 0 0 0 0.5px rgb(14 22 21 / 0.1), 0 1px 2px rgb(14 22 21 / 0.04), 0 24px 56px -20px rgb(14 22 21 / 0.18);
   --mobile-nav-scrim: rgb(8 20 19 / 0.28);
   --menu-dur-in: 420ms;
   --menu-dur-out: 180ms;
@@ -372,7 +378,10 @@ $pwa-avatar-patient-tints: (
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%);
   --glass-ink: #f2f2f2;
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
-  --glass-backdrop: radial-gradient(circle at 10% 12%, rgb(255 106 136 / 0.45) 0 140px, transparent 141px), radial-gradient(circle at 88% 10%, rgb(255 195 77 / 0.34) 0 170px, transparent 171px), radial-gradient(circle at 78% 78%, rgb(63 208 201 / 0.4) 0 190px, transparent 191px), radial-gradient(circle at 14% 86%, rgb(106 92 255 / 0.6) 0 160px, transparent 161px);
+  --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
+  --glass-sheet-surface: rgb(var(--v-theme-surface));
+  --glass-sheet-edge: linear-gradient(160deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.08) 22%, rgb(255 255 255 / 0.02) 50%, rgb(255 255 255 / 0.06) 80%, rgb(255 255 255 / 0.2));
+  --glass-sheet-depth: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 28px 64px -24px rgb(0 0 0 / 0.7);
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 
@@ -446,10 +455,9 @@ body {
   outline: none;
 }
 
-/* CORE-420: ambient colour behind the app so the glass blur has something to show; fixed so it does not scroll with the content. */
+/* CORE-428: a plain desk, no glow or orbs; the glass reads from its own edge and light. */
 .v-application.layout-root {
-  background: var(--glass-backdrop), rgb(var(--v-theme-background)) !important;
-  background-attachment: fixed;
+  background: rgb(var(--v-theme-background)) !important;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */
@@ -841,8 +849,8 @@ body {
   max-height: 100%;
   border-radius: var(--pwa-modal-radius, 16px) !important;
   overflow: hidden;
-  /* CORE-412: Tahoe liquid glass; the scrim behind already separates it from the page. */
-  background: var(--glass-sheen), var(--glass-surface) !important;
+  /* CORE-412: Tahoe liquid glass; the scrim behind already separates it from the page. CORE-428: lighter than other cards. */
+  background: var(--glass-sheen), var(--glass-dialog-surface) !important;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-shadow) !important;

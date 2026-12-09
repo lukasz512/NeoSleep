@@ -16,7 +16,7 @@
 - n/a — internal visual change
 
 ### Acceptance Criteria
-- [ ] AC1: a signed-in user sees a colour backdrop behind the app content (light and dark), so the glass blur has something to show.
+- [ ] AC1: a signed-in user sees the theme's desk colour behind the app content (light and dark). Superseded by CORE-428 (2026-12-08): the colour backdrop and orbs were removed; the glass reads from its own edge.
 - [ ] AC2: the glass rim, sheen and shadow use the approved demo's values, in light and dark.
 
 ### Open Questions

@@ -46,8 +46,46 @@ test("@CORE-412 AC2 moving the slider changes the glass at once and survives a r
   await expect(input).toHaveValue("100");
 });
 
-test("@CORE-420 AC1 the signed-in app paints a colour backdrop behind the glass", async ({ page }) => {
+test("@CORE-420 AC1 the signed-in app paints the theme's desk colour behind the content (CORE-428: no colour backdrop)", async ({ page }) => {
+  await signIn(page);
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundColor);
+  expect(bg).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+});
+
+test("@CORE-428 AC1 no glow or orbs behind the app", async ({ page }) => {
   await signIn(page);
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
-  expect(bg).toContain("radial-gradient");
+  expect(bg).toBe("none");
+});
+
+test("@CORE-428 AC4 the content sheet is glass: an edge ring and a deep shadow, no blur artifacts", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const sheet = page.locator(".layout-main__inner");
+  await expect(sheet).toBeVisible();
+  const css = await sheet.evaluate((el) => {
+    const s = getComputedStyle(el);
+    const ring = getComputedStyle(el, "::before");
+    return { filter: s.backdropFilter, shadow: s.boxShadow, ring: ring.backgroundImage };
+  });
+  expect(css.filter === "none" || css.filter === "").toBe(true);
+  expect(css.shadow).toContain("inset");
+  expect(css.ring).toContain("linear-gradient");
+});
+
+test("@CORE-428 AC5 the page header frosts content scrolling under it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const header = page.locator(".layout-main__inner > .layout-page-header");
+  await expect(header).toBeVisible();
+  expect(await header.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain("blur");
+});
+
+test("@CORE-428 AC2 the filter button beside the list search is solid, not glass", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const btn = page.locator(".app-filter-bar__btn--no-border").first();
+  await expect(btn).toBeVisible();
+  const filter = await btn.evaluate((el) => getComputedStyle(el).backdropFilter);
+  expect(filter === "none" || filter === "").toBe(true);
 });
