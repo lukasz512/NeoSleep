@@ -51,3 +51,21 @@ test("@CORE-420 AC1 the signed-in app paints a colour backdrop behind the glass"
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
   expect(bg).toContain("radial-gradient");
 });
+
+test("@CORE-432 AC1 no hard-edged disc is painted behind the app, and it stays so after a reload", async ({ page }) => {
+  await signIn(page);
+  await page.reload();
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
+  expect(bg).toContain("radial-gradient");
+  expect(bg).not.toMatch(/circle/);
+});
+
+test("@CORE-432 AC2 the main content sheet is translucent, blurred glass", async ({ page }) => {
+  await signIn(page);
+  const sheet = await page.evaluate(() => {
+    const cs = getComputedStyle(document.querySelector(".layout-main__inner")!);
+    return { blur: cs.backdropFilter, bg: cs.backgroundColor };
+  });
+  expect(sheet.blur).toContain("blur");
+  expect(sheet.bg).not.toMatch(/^rgb\(/);
+});
