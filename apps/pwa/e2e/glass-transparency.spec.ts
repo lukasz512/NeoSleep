@@ -55,6 +55,8 @@ test("@CORE-420 AC1 the signed-in app paints a colour backdrop behind the glass"
 test("@CORE-432 AC1 no hard-edged disc is painted behind the app, and it stays so after a reload", async ({ page }) => {
   await signIn(page);
   await page.reload();
+  // The app renders after the reload; wait for the root instead of racing it.
+  await page.locator(".v-application.layout-root").waitFor();
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
   expect(bg).toContain("radial-gradient");
   expect(bg).not.toMatch(/circle/);
