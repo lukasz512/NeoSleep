@@ -63,3 +63,14 @@ test("@NEO-309 AC3 a picked result shows up under Recent and can be pinned", asy
   await pin.click();
   await expect(pin).toHaveAttribute("aria-pressed", "true");
 });
+
+test("@CORE-434 AC1 no hits shows one Ask AI entry; hits show it apart from the results", async ({ page }) => {
+  await openPalette(page);
+  const input = page.getByTestId("gs-input");
+  await input.fill("zzzqqqxxx");
+  await expect(page.getByTestId("gs-empty-ai")).toBeVisible();
+  await expect(page.getByTestId("gs-ai-entry")).toHaveCount(0);
+  await input.fill("an");
+  await expect(page.getByTestId("gs-ai-entry")).toBeVisible();
+  await expect(page.getByTestId("gs-ai-sep")).toBeVisible();
+});
