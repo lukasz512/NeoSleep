@@ -3188,6 +3188,7 @@
   "app.formRenderer.validation.server.new_password": "Use at least 8 characters",
   "app.formRenderer.validation.server.pwz": "Enter a valid PWZ number",
   "app.formRenderer.validation.server.cedula": "Enter a valid cédula profesional",
+  "app.formRenderer.validation.server.role": "Doctor needs a practitioner record and a signed partner agreement. Send an invitation first.",
   "app.formRenderer.validation.server.licenseNumber": "Enter a valid licence number",
   "app.formRenderer.fact.sex": "Sex",
   "app.formRenderer.fact.age": "Age",
