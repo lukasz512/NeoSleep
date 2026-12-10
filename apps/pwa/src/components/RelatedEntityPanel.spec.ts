@@ -116,10 +116,13 @@ describe("RelatedEntityPanel", () => {
     expect(wrapper.text()).not.toContain(en["app.errorState.title"]);
   });
 
-  it("a request that never reached the server says to check the connection", async () => {
+  // CORE-435: while the browser is online, an unanswered request is our outage, not the user's connection.
+  it("a request that never reached the server says the service is unavailable, with a code", async () => {
     const wrapper = await mountPanel({ offline: true });
-    expect(wrapper.text()).toContain(en["common.error.network.title"]);
-    expect(wrapper.text()).toContain(en["common.error.network.body"]);
+    expect(wrapper.text()).toContain(en["common.error.unavailable.title"]);
+    expect(wrapper.text()).toContain(en["common.error.unavailable.body"]);
+    expect(wrapper.text()).toContain("API-UNREACHABLE");
+    expect(wrapper.text()).not.toContain(en["common.error.network.body"]);
   });
 
   // CSS values aren't observable through a jsdom mount — read the scoped

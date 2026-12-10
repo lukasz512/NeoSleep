@@ -1,5 +1,10 @@
 # Pings the Cloud Run APIs every 10 minutes and fails loudly if one is down,
 # so an outage shows up as a red run before someone opens the app (CORE-66).
+# CORE-435: the first failure (and the recovery) also goes out as a Telegram
+# message and an email, via infrastructure/scripts/outage-alert.mjs. A run that
+# keeps failing stays quiet. Missing secrets only warn.
+# Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, RESEND_API_KEY,
+# RESEND_FROM_EMAIL, ALERT_EMAIL_TO.
 # Cold starts themselves are handled by MIN_INSTANCES in deploy-api.yml.
 # The URLs are public (same values as OAUTH_REDIRECT_ORIGIN in
 # infrastructure/cloud-run/<env>.env.yaml).
@@ -10,6 +15,10 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   ping:
@@ -23,8 +32,44 @@ jobs:
           - target: dev
             url: https://neosleep-api-dev-692668694184.us-west2.run.app
     steps:
+      - uses: actions/checkout@v4
       - name: Ping health endpoint
+        id: ping
+        continue-on-error: true
         run: |
-          curl -sf --retry 2 --retry-delay 5 -o /dev/null \
-            -w "${{ matrix.target }}: HTTP %{http_code} in %{time_total}s\n" \
-            "${{ matrix.url }}/health"
+          code=$(curl -s --retry 2 --retry-delay 5 -o /dev/null \
+            -w "%{http_code}" "${{ matrix.url }}/health" || true)
+          echo "${{ matrix.target }}: HTTP ${code}"
+          echo "http=${code}" >> "$GITHUB_OUTPUT"
+          [ "${code}" = "200" ]
+      - name: Look up this target's previous result
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=none
+          run_id=$(gh run list --repo "${{ github.repository }}" --workflow keep-api-warm.yml \
+            --status completed --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          if [ -n "$run_id" ]; then
+            prev=$(gh api "repos/${{ github.repository }}/actions/runs/${run_id}/jobs" \
+              --jq '.jobs[] | select(.name == "ping (${{ matrix.target }})") | .conclusion' || true)
+          fi
+          echo "previous=${prev:-none}" >> "$GITHUB_OUTPUT"
+      - name: Alert on outage or recovery
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ secrets.RESEND_FROM_EMAIL }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+        run: |
+          status=up
+          [ "${{ steps.ping.outcome }}" = "success" ] || status=down
+          node infrastructure/scripts/outage-alert.mjs \
+            --target "${{ matrix.target }}" --status "$status" \
+            --http "${{ steps.ping.outputs.http }}" \
+            --previous "${{ steps.previous.outputs.previous }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: Fail the run when the API is down
+        if: steps.ping.outcome != 'success'
+        run: exit 1
