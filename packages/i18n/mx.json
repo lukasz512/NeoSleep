@@ -3195,7 +3195,7 @@
   "app.formRenderer.validation.server.new_password": "Usa al menos 8 caracteres",
   "app.formRenderer.validation.server.pwz": "Ingresa un número PWZ válido",
   "app.formRenderer.validation.server.cedula": "Ingresa una cédula profesional válida",
-  "app.formRenderer.validation.server.role": "El rol Doctor requiere un registro de profesional y un convenio de socio firmado. Envía primero una invitación.",
+  "app.formRenderer.validation.server.role": "El rol Doctor requiere un registro de profesional activo y un convenio de socio firmado. Envía primero una invitación.",
   "app.formRenderer.validation.server.licenseNumber": "Ingresa un número de cédula válido",
   "app.formRenderer.fact.sex": "Sexo",
   "app.formRenderer.fact.age": "Edad",
