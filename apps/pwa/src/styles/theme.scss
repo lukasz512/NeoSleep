@@ -455,9 +455,10 @@ body {
   outline: none;
 }
 
-/* CORE-428: a plain desk, no glow or orbs; the glass reads from its own edge and light. */
+/* CORE-432 (reverses CORE-428's plain desk): soft edgeless washes behind the glass, so the blur has colour to show. */
 .v-application.layout-root {
-  background: rgb(var(--v-theme-background)) !important;
+  background: var(--glass-backdrop), rgb(var(--v-theme-background)) !important;
+  background-attachment: fixed;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */
