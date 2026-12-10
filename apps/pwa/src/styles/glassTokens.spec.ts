@@ -126,9 +126,18 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     }
   });
 
-  it("@CORE-428 AC5 the page header frosts the content that scrolls under it", () => {
+  it("@NEO-311 AC1 the page header has no backdrop-filter of its own (it painted a band over the sheet)", () => {
     const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf-8");
-    expect(layout).toMatch(/\.layout-main__inner > \.layout-page-header \{[^}]*backdrop-filter: blur\(20px\) saturate\(180%\)/);
+    const header = layout.match(/\.layout-main__inner > \.layout-page-header \{[^}]*\}/)?.[0] ?? "";
+    expect(header).not.toMatch(/backdrop-filter/);
+  });
+
+  it("@NEO-311 AC2 transparency 0 is fully solid and the washes sit inside the sheet, not on the desk", () => {
+    for (const t of [light, dark]) expect(token(t, "glass-alpha-max")).toBe("100");
+    const theme = readFileSync(path.resolve(__dirname, "theme.scss"), "utf8");
+    expect(theme.match(/\.v-application\.layout-root \{[^}]*\}/)?.[0]).not.toMatch(/glass-backdrop/);
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf8");
+    expect(layout).toMatch(/\.layout-main__inner::before \{[^}]*var\(--glass-backdrop\)[^}]*opacity: var\(--glass-t\)/);
   });
 
   it("@CORE-432 AC1 the backdrop has no hard-edged discs, only soft washes that fade to transparent", () => {

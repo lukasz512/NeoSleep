@@ -337,7 +337,7 @@ $pwa-avatar-patient-tints: (
 :root {
   --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) calc((var(--glass-alpha-max) - var(--glass-t) * (var(--glass-alpha-max) - var(--glass-alpha-min))) * 1%), transparent);
   --glass-t: 0.6;
-  --glass-alpha-max: 90;
+  --glass-alpha-max: 100;
   --glass-alpha-min: 24;
   /* CORE-358: the bottom nav sits over scrolling lists, so it needs a mostly opaque surface; at 58% row text showed through the labels. */
   --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 94%, transparent);
@@ -369,7 +369,7 @@ $pwa-avatar-patient-tints: (
 }
 [data-theme="dark"] {
   --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) calc((var(--glass-alpha-max) - var(--glass-t) * (var(--glass-alpha-max) - var(--glass-alpha-min))) * 1%), transparent);
-  --glass-alpha-max: 96;
+  --glass-alpha-max: 100;
   --glass-alpha-min: 66;
   --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
   --glass-edge: rgb(255 255 255 / 0.22);
@@ -455,10 +455,10 @@ body {
   outline: none;
 }
 
-/* CORE-432 (reverses CORE-428's plain desk): soft edgeless washes behind the glass, so the blur has colour to show. */
+/* NEO-311: the desk is plain again. The colour washes live inside the sheet (AppLayout .layout-main__inner::before),
+   so nothing coloured shows outside the sheet's outline. */
 .v-application.layout-root {
-  background: var(--glass-backdrop), rgb(var(--v-theme-background)) !important;
-  background-attachment: fixed;
+  background: rgb(var(--v-theme-background)) !important;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */

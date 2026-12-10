@@ -467,7 +467,8 @@ onBeforeUnmount(() => {
 }
 
 .dp--shown .dp__aurora {
-  opacity: 1;
+  /* NEO-311: follows the Transparency slider; solid (0) shows no colour. */
+  opacity: var(--glass-t, 0.6);
 }
 
 /* Out within LEAVE_MS, so it is gone before the route changes. */

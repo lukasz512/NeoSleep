@@ -676,11 +676,9 @@ const moduleIcon = computed(() => {
   position: sticky;
   top: var(--v-layout-top);
   z-index: 5;
-  /* CORE-428: clear at rest; once content scrolls under it, it frosts that content like an iOS bar.
-     Safe only because the sheet itself has no backdrop-filter (a filter on both paints a patch). */
-  background: rgba(var(--v-theme-surface), calc(0.72 * var(--p, 0)));
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  /* CORE-428: clear at rest; once content scrolls under it, it gets a surface. NEO-311: no blur filter here,
+     the sheet has one and a second filter painted a full-width band behind the page title. */
+  background: rgba(var(--v-theme-surface), calc(0.9 * var(--p, 0)));
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
@@ -821,6 +819,20 @@ const moduleIcon = computed(() => {
   box-shadow: var(--glass-sheet-rim), var(--glass-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
+  position: relative;
+  isolation: isolate;
+}
+/* NEO-311: the colour the glass bends lives inside the sheet's own outline, never on the desk around it.
+   It fades with the Transparency slider: at 0 (solid) it is gone. */
+.layout-main__inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-backdrop);
+  opacity: var(--glass-t);
+  pointer-events: none;
 }
 /* Phone: the sheet is inset on both sides; the bottom nav already reserves
    its own space (AppShell .app-shell__main--bottom-nav-space). */
