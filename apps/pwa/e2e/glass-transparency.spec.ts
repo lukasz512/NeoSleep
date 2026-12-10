@@ -52,12 +52,13 @@ test("@CORE-420 AC1 the signed-in app paints the theme's desk colour behind the 
   expect(bg).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
 });
 
-test("@CORE-428 AC5 the page header frosts content scrolling under it", async ({ page }) => {
+test("@NEO-311 AC1 the page header paints no blur band of its own", async ({ page }) => {
   await signIn(page);
   await page.goto("/patients");
   const header = page.locator(".layout-main__inner > .layout-page-header");
   await expect(header).toBeVisible();
-  expect(await header.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain("blur");
+  const filter = await header.evaluate((el) => getComputedStyle(el).backdropFilter);
+  expect(filter === "none" || filter === "").toBe(true);
 });
 
 test("@CORE-428 AC2 the filter button beside the list search is solid, not glass", async ({ page }) => {
@@ -69,14 +70,19 @@ test("@CORE-428 AC2 the filter button beside the list search is solid, not glass
   expect(filter === "none" || filter === "").toBe(true);
 });
 
-test("@CORE-432 AC1 no hard-edged disc is painted behind the app, and it stays so after a reload", async ({ page }) => {
+test("@NEO-311 AC2 the colour washes sit inside the sheet, the desk is plain, and 0 is solid", async ({ page }) => {
   await signIn(page);
   await page.reload();
   // The app renders after the reload; wait for the root instead of racing it.
   await page.locator(".v-application.layout-root").waitFor();
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
-  expect(bg).toContain("radial-gradient");
-  expect(bg).not.toMatch(/circle/);
+  expect(bg).toBe("none");
+  const wash = await page.evaluate(() => {
+    const cs = getComputedStyle(document.querySelector(".layout-main__inner")!, "::before");
+    return { img: cs.backgroundImage, opacity: cs.opacity };
+  });
+  expect(wash.img).toContain("radial-gradient");
+  expect(wash.img).not.toMatch(/circle/);
 });
 
 test("@CORE-432 AC2 the main content sheet is translucent, blurred glass", async ({ page }) => {
