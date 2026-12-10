@@ -59,6 +59,8 @@
   "app.common.notFoundSubtitle": "Mogło zostać przeniesione lub usunięte, albo nie masz do niego dostępu",
   "common.error.network.title": "Nie można połączyć się z serwerem",
   "common.error.network.body": "Sprawdź połączenie z internetem i spróbuj ponownie.",
+  "common.error.unavailable.title": "Usługa jest chwilowo niedostępna",
+  "common.error.unavailable.body": "Pracujemy nad tym. Spróbuj ponownie za kilka minut.",
   "common.error.timeout.title": "Serwer odpowiada zbyt długo",
   "common.error.timeout.body": "Upłynął limit czasu żądania. Spróbuj ponownie za chwilę.",
   "common.error.server.title": "Wystąpił problem po naszej stronie",
