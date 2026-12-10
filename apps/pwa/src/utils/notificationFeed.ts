@@ -7,6 +7,9 @@
 
 export type NotificationActionKind = "call" | "reschedule";
 
+/** Why a "needs action" event was closed by the visit's live state (CORE-437). */
+export type NotificationResolution = "confirmed" | "rescheduled" | "cancelled" | "past";
+
 export interface NotificationAction {
   kind: NotificationActionKind;
   href: string;

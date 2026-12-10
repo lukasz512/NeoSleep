@@ -26,6 +26,7 @@ export const NOTIFICATION_TYPE_VIEWS: Readonly<Record<string, NotificationTypeVi
   appointment_patient_cannot_attend: { icon: "user-x", tone: "attention" },
   appointment_patient_unconfirmed: { icon: "alert-triangle", tone: "attention" },
   appointment_patient_no_email: { icon: "mail", tone: "appointment" },
+  patient_email_bounced: { icon: "mail", tone: "attention" },
   partner_order_status_changed: { icon: "nav-treatment-plans", tone: "order" },
   device_order_placed: { icon: "nav-treatment-plans", tone: "order" },
   questionnaire_submitted: { icon: "form-screening", tone: "form" },

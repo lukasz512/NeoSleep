@@ -54,7 +54,7 @@ const row = (id: string, type: string, title: string, created: string, extra: Re
   ...extra,
 });
 
-const ITEMS = [
+const ALL_ITEMS = [
   row("n1", "appointment_patient_cannot_attend", "A patient can't come to an appointment", minutesAgo(12), {
     subject_name: "Mariana Ruiz",
     subject_at: daysFromNow(1, 10),
@@ -63,12 +63,29 @@ const ITEMS = [
       { kind: "reschedule", href: "/appointments" },
     ],
   }),
+  row("n7", "appointment_patient_unconfirmed", "A patient hasn't confirmed", minutesAgo(20), {
+    subject_name: "Pani Anna Frąckowska",
+    subject_at: daysFromNow(1, 22),
+    actions: [
+      { kind: "call", href: "tel:+48600100200" },
+      { kind: "reschedule", href: "/appointments" },
+    ],
+  }),
+  row("n8", "appointment_patient_unconfirmed", "A patient hasn't confirmed", minutesAgo(40), {
+    subject_name: "Jan Kowalski",
+    subject_at: daysFromNow(1, 11),
+    resolution: "confirmed",
+  }),
   row("n2", "questionnaire_submitted", "Questionnaire submitted", minutesAgo(48), { subject_name: "Jorge Peña", group_count: 3, action_url: "/patients" }),
   row("n3", "appointment_booked", "New appointment booked", minutesAgo(190), { subject_name: "Lucía Herrera", subject_at: daysFromNow(3, 9) }),
   row("n4", "device_order_placed", "Device order placed", minutesAgo(60 * 26), { subject_name: "Andrés Molina", read_at: minutesAgo(60 * 20), action_url: "/patients" }),
   row("n5", "practitioner_invite_accepted", "Doctor joined the platform", minutesAgo(60 * 30), { subject_name: "Dra. Elena Torres", read_at: minutesAgo(60 * 29), action_url: "/hcp" }),
   row("n6", "appointment_rescheduled", "Appointment rescheduled", minutesAgo(60 * 72), { subject_name: "Sofía Ramírez", subject_at: daysFromNow(2, 16), read_at: minutesAgo(60 * 70) }),
 ];
+
+// n7/n8 (CORE-437: an open and a settled "unconfirmed" row) only with `?extra=1`, so the
+// default list still fits the phone screen for the swipe-to-close test.
+const ITEMS = ALL_ITEMS.filter((n) => params.has("extra") || (n.id !== "n7" && n.id !== "n8"));
 
 const realFetch = window.fetch.bind(window);
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {

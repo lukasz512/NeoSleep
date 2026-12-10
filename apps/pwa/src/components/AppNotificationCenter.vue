@@ -106,6 +106,11 @@
                   <span class="notif-row__text">
                     <span class="notif-row__title">{{ rowTitle(item) }}</span>
                     <span v-if="rowContext(item)" class="notif-row__context">{{ rowContext(item) }}</span>
+                    <span v-if="rowWhen(item)" class="notif-row__context">{{ rowWhen(item) }}</span>
+                    <span v-if="item.resolution" class="notif-row__resolved" :data-testid="`notif-resolved-${item.id}`">
+                      <AppIcon :name="item.resolution === 'confirmed' ? 'check-circle' : 'clock'" />
+                      {{ t(`notificationCenter.resolved.${item.resolution}`) }}
+                    </span>
                   </span>
                   <span class="notif-row__meta">
                     <time class="notif-row__time" :datetime="item.createdAt">{{ rowTime(item) }}</time>
@@ -207,19 +212,21 @@ function rowTitle(item: CenterNotification): string {
   return te(key) ? t(key) : item.title;
 }
 
-/** Who it is about, the visit time and how many events it folds — joined, never stored. */
+/** Who it is about and how many events it folds — joined, never stored. */
 function rowContext(item: CenterNotification): string {
   const parts: string[] = [];
   if (item.subjectName) parts.push(item.subjectName);
-  if (item.subjectAt) {
-    const at = new Date(item.subjectAt);
-    if (!Number.isNaN(at.getTime())) {
-      parts.push(at.toLocaleString(intlLocaleFor(locale.value), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
-    }
-  }
   if (item.groupCount > 1) parts.push(t("notificationCenter.grouped", { count: item.groupCount }));
   if (parts.length === 0 && !te(`notificationCenter.types.${item.type}`) && item.body) parts.push(item.body);
   return parts.join(" · ");
+}
+
+/** The visit time on its own line, so a long name never splits the date mid-way. */
+function rowWhen(item: CenterNotification): string {
+  if (!item.subjectAt) return "";
+  const at = new Date(item.subjectAt);
+  if (Number.isNaN(at.getTime())) return "";
+  return at.toLocaleString(intlLocaleFor(locale.value), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function rowTime(item: CenterNotification): string {
@@ -567,10 +574,32 @@ onBeforeUnmount(() => {
   color: inherit;
 }
 
-.notif-row__main:hover,
-.notif-row__main:focus-visible {
+/* CORE-437: hover/focus tint the whole row (text + quick actions) — one
+   surface — instead of only the text part, which left the buttons hanging
+   against the card's bottom edge. */
+.notif-row__swipe:hover,
+.notif-row__swipe:focus-within {
   background: rgba(var(--v-theme-on-surface), 0.05);
+}
+
+.notif-row__main:focus-visible {
   outline: none;
+}
+
+.notif-row__resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-success));
+}
+
+.notif-row__resolved :deep(.app-icon) {
+  width: 14px;
+  height: 14px;
 }
 
 .notif-row__icon {
@@ -623,7 +652,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
 }
 
@@ -655,7 +684,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 12px 12px 60px;
+  padding: 4px 12px 12px 60px;
 }
 
 .notif-row__action {

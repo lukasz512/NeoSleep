@@ -256,6 +256,34 @@ export function resolveNotificationActions(
 }
 
 /**
+ * Why an "act on it" row no longer needs anyone (CORE-437). Decided at read
+ * time from the visit's live state, so a row never keeps saying "unconfirmed"
+ * after the patient confirmed, the visit moved or was cancelled, or it passed.
+ */
+export type NotificationResolution = "confirmed" | "rescheduled" | "cancelled" | "past";
+
+export interface AppointmentLiveState {
+  status: string | null;
+  patientResponse: string | null;
+  startAt: Date | null;
+}
+
+export function resolveNotificationResolution(
+  type: string,
+  live: AppointmentLiveState,
+  now: Date = new Date(),
+): NotificationResolution | null {
+  if (!isNotificationType(type) || !NOTIFICATION_CATALOG[type].actions?.length) return null;
+  if (!live.status || !live.startAt) return null;
+  if (live.status === "cancelled") return "cancelled";
+  if (live.status !== "scheduled" || live.startAt.getTime() <= now.getTime()) return "past";
+  if (live.patientResponse === "confirmed") return "confirmed";
+  // "can't attend" is answered once the response is cleared (a reschedule clears it)
+  if (type === "appointment_patient_cannot_attend" && live.patientResponse !== "cannot_attend") return "rescheduled";
+  return null;
+}
+
+/**
  * The link an in-app row opens, rebuilt when the list is read (CORE-4): an
  * appointment event links to its own visit, also for rows stored before
  * deep links existed (their action_url is the bare calendar). Other types
