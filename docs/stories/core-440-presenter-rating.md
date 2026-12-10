@@ -15,7 +15,7 @@
 - 🏢 Client: engagement data per slide (CLM-lite) without a Veeva licence.
 - 🩺 Patient: no downstream patient effect.
 - 🚀 NeoCRM/Platform: generic showing table, tenant-driven, reusable for every deck and tenant.
-- ⚖️ Compliance: ratings are about slides, not about a named person, and the doctor is not told they are captured. Needs a legal look before reps use it with HCPs (LFPDPPP / GDPR: is a hidden reaction signal personal data once tied to an encounter?). Admin-only until then.
+- ⚖️ Compliance: ratings are about slides, not about a named person, and the doctor is not told they are captured. Cleared by the lawyer on 2026-12-11: it is an automation tool for the rep (which products landed, so a product can be proposed for the patient's or doctor's cart, CORE-455). Routes stay admin-only in this slice; widening to reps is a separate change.
 
 ### Medical-Industry Trend Check
 - Veeva CLM tracks time and reactions per slide (vendor material, directional). Hidden gesture rating is our own variant.
@@ -33,10 +33,10 @@
 - [ ] AC3 Admin closes the presentation and a summary shows time and rating per page and the average, still there after a reload.
 - [ ] AC4 The footer counter has a small dot. Tapping it opens quick config where the admin skips, reorders pages for this showing, and the presenter follows it.
 - [ ] AC5 A user who is not an admin cannot start or read a showing (API returns 403) and the app hides the entry.
-- [ ] AC6 The showing is saved in the tenant schema (real DB), and another tenant cannot read it.
+- [ ] AC6 The showing is saved in the tenant's own schema (real DB), and another tenant cannot read it.
 
 ### Open Questions
-- Legal: hidden rating of a doctor's reaction. Not blocking slice 1 (admin-only), blocking rollout to reps.
+- none (legal cleared 2026-12-11, see Compliance)
 
 ### Hand-off
-→ `/dev feat presenter-rating` (this ticket), then `/perspective legal` before reps get it.
+→ `/dev feat presenter-rating` (this ticket).
