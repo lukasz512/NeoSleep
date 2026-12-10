@@ -1,3 +1,6 @@
+import { mkdirSync, rmdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL, E2E_EMAIL, e2ePassword } from "./credentials";
 
@@ -22,31 +25,61 @@ async function openStudio(page: Page) {
 const primaryVar = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--pwa-primary").trim().toLowerCase());
 
-test.afterEach(async ({ page }) => {
-  // Leave the shared dev tenant on its own teal.
-  await page.request.delete("/api/v1/config/theme").catch(() => undefined);
-});
+/**
+ * The theme is one value for the whole tenant, so tests that save or reset it must not overlap
+ * (parallel workers, repeat-each). A directory is an atomic cross-process lock.
+ */
+const LOCK = join(tmpdir(), "neo-e2e-theme-lock");
+async function withThemeLock(page: Page, body: () => Promise<void>) {
+  for (let waited = 0; ; waited += 100) {
+    try {
+      mkdirSync(LOCK);
+      break;
+    } catch {
+      try {
+        if (Date.now() - statSync(LOCK).mtimeMs > 60_000) rmdirSync(LOCK); // abandoned by a crashed worker
+      } catch {
+        /* released meanwhile */
+      }
+      if (waited > 120_000) throw new Error("theme lock not released");
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  try {
+    await page.request.delete("/api/v1/config/theme");
+    await body();
+  } finally {
+    await page.request.delete("/api/v1/config/theme").catch(() => undefined);
+    rmdirSync(LOCK);
+  }
+}
 
 test("@CORE-449 AC1 a saved preset repaints the app and survives a reload", async ({ page }) => {
+  test.setTimeout(180_000);
   await signIn(page);
-  await openStudio(page);
-  await page.getByTestId("theme-preset-ocean").click();
-  await expect.poll(() => primaryVar(page)).toBe("#1d5fa8");
-  await page.getByTestId("theme-save").click();
-  await page.reload();
-  await expect.poll(() => primaryVar(page)).toBe("#1d5fa8");
+  await withThemeLock(page, async () => {
+    await openStudio(page);
+    await page.getByTestId("theme-preset-ocean").click();
+    await expect.poll(() => primaryVar(page)).toBe("#1d5fa8");
+    await page.getByTestId("theme-save").click();
+    await page.reload();
+    await expect.poll(() => primaryVar(page)).toBe("#1d5fa8");
+  });
 });
 
 test("@CORE-449 AC2 Reset puts the NeoSleep teal back, also after a reload", async ({ page }) => {
+  test.setTimeout(180_000);
   await signIn(page);
-  await openStudio(page);
-  await page.getByTestId("theme-preset-plum").click();
-  await page.getByTestId("theme-save").click();
-  await expect.poll(() => primaryVar(page)).toBe("#7a3e9d");
-  await page.getByTestId("theme-reset").click();
-  await page.reload();
-  await expect.poll(() => primaryVar(page)).not.toBe("#7a3e9d");
-  await expect(page.locator("style#tenant-theme")).toHaveCount(0);
+  await withThemeLock(page, async () => {
+    await openStudio(page);
+    await page.getByTestId("theme-preset-plum").click();
+    await page.getByTestId("theme-save").click();
+    await expect.poll(() => primaryVar(page)).toBe("#7a3e9d");
+    await page.getByTestId("theme-reset").click();
+    await page.reload();
+    await expect.poll(() => primaryVar(page)).not.toBe("#7a3e9d");
+    await expect(page.locator("style#tenant-theme")).toHaveCount(0);
+  });
 });
 
 test("@CORE-449 AC3 the account menu shows the Theme entry to an admin", async ({ page }) => {
