@@ -78,4 +78,28 @@ describe("PATCH /api/v1/users/:id — doctor role", () => {
     expect(res.status).toBe(403);
     expect(await roleOf(id)).toBe("rep");
   }, 15000);
+
+  it("@NEO-312 AC1 a role change writes the previous and the new role to the audit log", async () => {
+    const id = await makeUser({ practitioner: true, agreement: true });
+    const res = await request(app).patch(`/api/v1/users/${id}`).set("Authorization", await authFor("admin")).send({ role: "doctor" });
+    expect(res.status).toBe(200);
+    const row = await withTenant(TENANT_SLUG, async (client) =>
+      (await client.query<{ entity_before: { role?: string } | null; entity_after: { role?: string } }>(
+        `SELECT entity_before, entity_after FROM audit_log WHERE entity_type = 'User' AND entity_id = $1 AND action = 'update' ORDER BY created_at DESC LIMIT 1`,
+        [id]
+      )).rows[0]
+    );
+    expect(row?.entity_before?.role).toBe("rep");
+    expect(row?.entity_after.role).toBe("doctor");
+  }, 15000);
+
+  it("@NEO-312 AC2 editing other fields of an existing doctor without an agreement still saves", async () => {
+    const id = await makeUser({ practitioner: false, agreement: false });
+    await withTenant(TENANT_SLUG, async (client) => {
+      await client.query(`UPDATE user_roles SET role = 'doctor' WHERE user_id = $1`, [id]);
+    });
+    const res = await request(app).patch(`/api/v1/users/${id}`).set("Authorization", await authFor("admin")).send({ role: "doctor", status: "inactive" });
+    expect(res.status).toBe(200);
+    expect(await roleOf(id)).toBe("doctor");
+  }, 15000);
 });
