@@ -580,9 +580,9 @@
 /* Header: small uppercase labels in the brand colour on a stronger rule, like
    the printed header row of a record form. */
 .app-entity-list__table-wrap :deep(.v-table > .v-table__wrapper > table > thead > tr > th) {
-  /* Opaque sheet colour: the header row is sticky (fixed-header, NEO-130),
-     so rows scroll underneath it and must not show through. */
-  background: var(--pwa-sheet);
+  /* CORE-444: no fill. The sheet is glass, and an opaque sheet colour here painted a lighter band
+     across the header row. Rows that scroll under it show through; accepted over a visible band. */
+  background: transparent;
   border-bottom: 0;
   box-shadow: inset 0 -1.5px 0 var(--pwa-rule-strong);
   font-size: 0.65625rem;

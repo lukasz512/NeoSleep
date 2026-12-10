@@ -187,7 +187,8 @@ function run(action: MirroredAction) {
 }
 .record-toolbar-bg {
   z-index: 4;
-  background: var(--pwa-sheet, rgb(var(--v-theme-surface)));
+  /* CORE-444: clear at rest (the sheet is glass); a surface only once the header has docked. */
+  background: rgba(var(--v-theme-surface), calc(0.9 * var(--rh-rule, 0)));
 }
 /* The hairline that appears once the header has docked. */
 .record-toolbar-bg::after {
