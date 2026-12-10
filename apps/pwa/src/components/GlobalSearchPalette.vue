@@ -234,7 +234,7 @@ watch(bodyContentEl, (el) => {
   bodyObserver.observe(el);
 });
 onBeforeUnmount(() => bodyObserver?.disconnect());
-const bodyStyle = computed(() => (bodyHeight.value === null ? undefined : { height: `${bodyHeight.value}px` }));
+const bodyStyle = computed(() => (bodyHeight.value === null || isPhone.value ? undefined : { height: `${bodyHeight.value}px` }));
 
 const aiLength = computed(() => ai.question.value.length);
 const aiOver = computed(() => aiLength.value > MAX_AI_QUESTION_CHARS);
@@ -816,13 +816,14 @@ function onDragEnd(e: PointerEvent): void {
 .gs-body {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow: hidden;
   max-height: calc(min(480px, 100dvh - 18dvh - 32px) - 24px - 52px - 8px);
   transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-root--phone .gs-body {
+  flex: 1;
   max-height: none;
   transition: none;
 }
@@ -851,14 +852,14 @@ function onDragEnd(e: PointerEvent): void {
 .gs-ai-sep {
   height: 1px;
   margin: 10px 8px 6px;
-  background: rgb(var(--v-theme-on-surface) / 0.1);
+  background: rgba(var(--v-theme-on-surface), 0.16);
 }
 .gs-option--ai {
-  background: rgb(var(--v-theme-primary) / 0.08);
+  background: rgba(var(--v-theme-primary), 0.12);
 }
 .gs-option--ai.gs-option--active {
-  background: rgb(var(--v-theme-primary) / 0.14);
-  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary) / 0.4);
+  background: rgba(var(--v-theme-primary), 0.18);
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.4);
 }
 .gs-group {
   display: flex;

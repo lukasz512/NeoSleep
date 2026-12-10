@@ -355,7 +355,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
       await typeTerm(w, "ana");
       expect(w.find('[data-testid="gs-ai-sep"]').exists()).toBe(true);
       expect(w.get('[data-testid="gs-ai-entry"]').classes()).toContain("gs-option--ai");
-      expect(paletteSource).toMatch(/\.gs-option--ai \{[^}]*background: rgb\(var\(--v-theme-primary\) \/ 0\.08\)/);
+      expect(paletteSource).toMatch(/\.gs-option--ai \{[^}]*background: rgba\(var\(--v-theme-primary\), 0\.12\)/);
     });
 
     it("@CORE-434 AC3 height and rows animate, and reduced motion turns both off", () => {
