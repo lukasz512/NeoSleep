@@ -1,4 +1,5 @@
-import { ref, computed, onMounted, onUnmounted, watch } from "vue";
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
+import { getPrefsIdentity } from "@prefs";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useDebounceFn } from "@vueuse/core";
@@ -410,7 +411,27 @@ export function useEntityList(opts: EntityListOptions) {
     hasCompletedInitialLoad.value = true;
   }
 
+  // CORE-436: on a page reload the list can mount before the signed-in user is known, so its first
+  // fetch ran with default filters. Once the user is known their saved filters/sort/page size are
+  // restored into the refs (by useFilters / useListTableState, a tick or two later); fetch again
+  // so the rows match the filters the toolbar shows.
+  let mounted = false;
+  watch(
+    () => {
+      const id = getPrefsIdentity();
+      return id ? `${id.tenant}:${id.userId}` : "";
+    },
+    async (key, prev) => {
+      if (!mounted || !key || key === prev) return;
+      await nextTick();
+      await nextTick();
+      tableOptions.value.page = 1;
+      void loadData();
+    },
+  );
+
   onMounted(() => {
+    mounted = true;
     void loadData({ quiet: restored });
     window.addEventListener("entity-list-refresh", onRefresh);
   });
