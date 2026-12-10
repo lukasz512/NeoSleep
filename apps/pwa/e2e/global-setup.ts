@@ -14,11 +14,10 @@ function seedE2EUser(): void {
   // CORE-181: the seeded patient/doctor ids reach every test worker through env.
   const line = out.split("\n").find((l) => l.startsWith("E2E_SEED "));
   if (!line) throw new Error(`seed:e2e-user printed no E2E_SEED line:\n${out}`);
-  const ids = JSON.parse(line.slice("E2E_SEED ".length)) as { patientId: string; practitionerId: string; inviteeId: string; notifAppointmentId: string };
+  const ids = JSON.parse(line.slice("E2E_SEED ".length)) as { patientId: string; practitionerId: string; inviteeId: string };
   process.env.E2E_PATIENT_ID = ids.patientId;
   process.env.E2E_PRACTITIONER_ID = ids.practitionerId;
   process.env.E2E_INVITEE_ID = ids.inviteeId;
-  process.env.E2E_NOTIF_APPOINTMENT_ID = ids.notifAppointmentId;
 }
 
 /**

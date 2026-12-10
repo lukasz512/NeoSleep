@@ -18,8 +18,6 @@ import type { PoolClient } from "pg";
 import { withTenant, insertStaffUser } from "../src/db.js";
 import { insertPractitioner } from "../src/db/practitioner.js";
 import { insertPatient } from "../src/db/patient.js";
-import { insertAppointment, getTenantDefaultTimezone } from "../src/db/appointment.js";
-import { notify } from "../src/notifications/notify.js";
 import { ensurePartnerDocumentsReady } from "../src/testing/partnerDocumentsFixture.js";
 import { assertLocalDatabase, requireE2EPassword } from "./e2e-seed-guard.js";
 
@@ -28,7 +26,6 @@ export const E2E_ADMIN_EMAIL = "e2e-admin@neosleepcare.com";
 const E2E_DOCTOR_EMAIL = "e2e-doctor@neosleepcare.com";
 const E2E_INVITEE_EMAIL = "e2e-invitee@neosleepcare.com";
 const E2E_PATIENT_EMAIL = "e2e-patient@neosleepcare.com";
-const E2E_NOTIF_PATIENT_EMAIL = "e2e-notif-patient@neosleepcare.com";
 /** Synthetic values for the fields the patient edit form requires. */
 const PATIENT_REQUIRED = { gender: "male", date_of_birth: "1980-05-01", phone: "+52 55 0000 0000" };
 
@@ -93,26 +90,7 @@ async function seed(): Promise<void> {
     );
     // A reused local DB: earlier runs' visits are cancelled so the card starts with nothing booked.
     await client.query(`UPDATE appointment SET status = 'cancelled', updated_at = now() WHERE patient_id = $1 AND status = 'scheduled'`, [patientId]);
-    // CORE-437: an open "patient hasn't confirmed" bell row for the admin, on its own patient so
-    // no other spec's visits touch it. A rerun cancels the previous run's visit and starts fresh.
-    const notifPatientId =
-      (await idByEmail(client, "patient", E2E_NOTIF_PATIENT_EMAIL)) ??
-      (await insertPatient(client, { first_name: "Nora", last_name: "E2E Notif", email: E2E_NOTIF_PATIENT_EMAIL, practitioner_id: practitionerId, ...PATIENT_REQUIRED })).id;
-    await client.query(`UPDATE appointment SET status = 'cancelled', updated_at = now() WHERE patient_id = $1 AND status = 'scheduled'`, [notifPatientId]);
-    const start = new Date(Date.now() + 2 * 24 * 3600_000);
-    const notifAppointment = await insertAppointment(client, {
-      patient_id: notifPatientId,
-      practitioner_id: practitionerId,
-      organization_id: null,
-      territory_id: null,
-      created_by_user_id: adminUser.rows[0].id,
-      start_at: start.toISOString(),
-      end_at: new Date(start.getTime() + 3600_000).toISOString(),
-      timezone: await getTenantDefaultTimezone(client),
-    });
-    const adminIdentity = await client.query<{ id: string }>(`SELECT identity_id AS id FROM users WHERE id = $1`, [adminUser.rows[0].id]);
-    await notify(client, { type: "appointment_patient_unconfirmed", recipients: [adminIdentity.rows[0].id], entityId: notifAppointment.id, link: { appointmentId: notifAppointment.id } });
-    return { practitionerId, patientId, inviteeId, notifAppointmentId: notifAppointment.id };
+    return { practitionerId, patientId, inviteeId };
   });
   console.log(`E2E_SEED ${JSON.stringify(ids)}`);
 }

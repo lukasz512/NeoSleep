@@ -15,6 +15,7 @@
     "oa:smoke": "tsx --env-file=../../.env scripts/oa-smoke.ts",
     "oa:test-order": "tsx --env-file=../../.env scripts/oa-test-order.ts",
     "seed:e2e-user": "tsx --env-file=../../.env scripts/seed-e2e-user.ts",
+    "seed:e2e-notif-visit": "tsx --env-file=../../.env scripts/seed-e2e-notif-visit.ts",
     "seed:qa-user": "tsx --env-file=../../.env scripts/seed-qa-user.ts",
     "seed:qa-users": "tsx scripts/seed-qa-users.ts",
     "db:curated-copy": "tsx --env-file=../../.env scripts/curated-copy.ts",
