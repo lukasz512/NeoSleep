@@ -64,6 +64,21 @@ test("@CORE-437 AC2 a settled row shows why and no buttons", async ({ page }) =>
   await expect(page.locator('[data-testid="notif-row-n8"] .notif-row__action')).toHaveCount(0);
 });
 
+test("@CORE-437 AC5 the card unfolds with a height transition when the rows arrive late", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/e2e/harness/notification-center.html?delay=1500");
+  await page.locator(".notif-center__bell").click();
+  await expect(page.getByText("Loading")).toBeVisible();
+  const small = (await box(page, ".notif-center__list")).height;
+  await expect(page.locator('[data-testid^="notif-row-"]').first()).toBeAttached();
+  // the list is still on its way up when the rows land, and ends taller than the "Loading" box
+  const running = await page.evaluate(() =>
+    document.querySelector(".notif-center__list")!.getAnimations().some((a) => "transitionProperty" in a && (a as CSSTransition).transitionProperty === "height"),
+  );
+  expect(running).toBe(true);
+  await expect.poll(async () => (await box(page, ".notif-center__list")).height).toBeGreaterThan(small + 100);
+});
+
 test("phone: the card spans the screen with an 8 px margin", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openAndSettle(page);

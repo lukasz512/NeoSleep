@@ -5,7 +5,7 @@
  * the notification API from fixtures, so a real browser can check what jsdom
  * can't: the glass card lands on the bell, fits the phone and scrolls its list.
  *
- * `?theme=dark` · `?open=1` (opens the bell once the router is ready) · `?lang=pl|mx`
+ * `?theme=dark` · `?delay=<ms>` (slow list) · `?open=1` (opens the bell once the router is ready) · `?lang=pl|mx`
  */
 import { createApp, defineComponent, h, nextTick, onMounted } from "vue";
 import { createPinia } from "pinia";
@@ -94,7 +94,10 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const unread = url.includes("filter=unread");
     const items = unread ? ITEMS.filter((n) => !n.read_at) : ITEMS;
     const body = url.includes("unread-count") ? { count: 3 } : { items, total: items.length };
-    return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const reply = () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    // `?delay=900` holds the list back, so the card's unfold from "Loading" to the rows can be filmed.
+    const delay = Number(params.get("delay") ?? 0);
+    return delay > 0 && !url.includes("unread-count") ? new Promise<Response>((r) => setTimeout(() => r(reply()), delay)) : Promise.resolve(reply());
   }
   return realFetch(input, init);
 };

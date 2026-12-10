@@ -63,7 +63,8 @@
       </button>
     </div>
 
-    <div class="notif-center__list" data-glass-scroll>
+    <div class="notif-center__list" data-glass-scroll :style="listHeight === null ? undefined : { height: `${listHeight}px` }">
+     <div ref="listBody" class="notif-center__list-body">
       <p v-if="loading && items.length === 0" class="notif-center__state">{{ t("layout.loader.label") }}</p>
       <p v-else-if="loadError" class="notif-center__state">
         {{ t("notificationCenter.error.load") }} {{ loadFailureText?.body }} {{ loadFailureText?.reference }}
@@ -136,6 +137,7 @@
           </ul>
         </section>
       </template>
+     </div>
     </div>
   </AppGlassPopover>
 </template>
@@ -176,6 +178,13 @@ const { items, unreadCount, loading, loadError, loadFailure, fetchList, markRead
 const loadFailureText = useErrorTextFor(loadFailure);
 
 const open = ref(false);
+/**
+ * The list grows to its content with a transition, so the card unfolds when the rows
+ * arrive instead of jumping from the "Loading" line to the full list. Null = natural height.
+ */
+const listBody = ref<HTMLElement | null>(null);
+const listHeight = ref<number | null>(null);
+let listObserver: ResizeObserver | null = null;
 const filter = ref<(typeof FILTERS)[number]>("all");
 /** "12 min" is measured from when the card opened, not per render. */
 const now = ref(new Date());
@@ -191,8 +200,21 @@ onMounted(() => window.addEventListener("resize", onResize));
 const badge = computed(() => badgeLabel(unreadCount.value));
 const groups = computed(() => groupNotifications(items.value, now.value));
 
+watch(listBody, (el) => {
+  listObserver?.disconnect();
+  listObserver = null;
+  if (!el || typeof ResizeObserver === "undefined") return;
+  listObserver = new ResizeObserver(() => {
+    listHeight.value = el.offsetHeight;
+  });
+  listObserver.observe(el);
+});
+
 watch(open, (isOpen) => {
-  if (!isOpen) return;
+  if (!isOpen) {
+    listHeight.value = null;
+    return;
+  }
   now.value = new Date();
   void fetchList(filter.value);
 });
@@ -298,6 +320,7 @@ function onRowClickCapture(e: MouseEvent) {
 }
 
 onBeforeUnmount(() => {
+  listObserver?.disconnect();
   window.removeEventListener("resize", onResize);
   endRowListeners();
 });
@@ -484,6 +507,12 @@ onBeforeUnmount(() => {
 .notif-center__list {
   max-height: 480px;
   padding: 0 8px 8px;
+  box-sizing: content-box;
+  transition: height 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notif-center__list-body {
+  display: flow-root;
 }
 
 .notif-center__state {
@@ -719,6 +748,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .notif-center__list,
   .notif-row__swipe {
     transition: none;
   }
