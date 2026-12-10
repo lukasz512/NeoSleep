@@ -13,8 +13,8 @@ async function box(page: Page, selector: string) {
   return b;
 }
 
-async function openAndSettle(page: Page) {
-  await page.goto("/e2e/harness/notification-center.html?open=1");
+async function openAndSettle(page: Page, extra = false) {
+  await page.goto(`/e2e/harness/notification-center.html?open=1${extra ? "&extra=1" : ""}`);
   await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
   // Wait for the flight to land: open class on, no running transition, box still.
   await expect
@@ -43,6 +43,46 @@ test("desktop: the bell lands in the card's top-right corner", async ({ page }) 
   await expect(page.getByText("Needs action")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Notifications" })).toHaveCount(0);
+});
+
+test("@CORE-437 AC3 a row's buttons sit inside its surface, below the text, nothing overlaps", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAndSettle(page, true);
+  const swipe = await box(page, '[data-testid="notif-row-n7"] .notif-row__swipe');
+  const text = await box(page, '[data-testid="notif-row-n7"] .notif-row__text');
+  const actions = await box(page, '[data-testid="notif-row-n7"] .notif-row__actions');
+  expect(actions.y).toBeGreaterThanOrEqual(text.y + text.height);
+  expect(actions.y + actions.height).toBeLessThanOrEqual(swipe.y + swipe.height + 0.5);
+  // the Call button is a real touch target
+  expect((await box(page, '[data-testid="notif-row-n7"] .notif-row__action')).height).toBeGreaterThanOrEqual(32);
+});
+
+test("@CORE-437 AC2 a settled row shows why and no buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAndSettle(page, true);
+  await expect(page.getByTestId("notif-resolved-n8")).toHaveText("Patient confirmed");
+  await expect(page.locator('[data-testid="notif-row-n8"] .notif-row__action')).toHaveCount(0);
+});
+
+test("@CORE-437 AC5 the card unfolds with a height transition when the rows arrive late", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/e2e/harness/notification-center.html?delay=1500");
+  await page.locator(".notif-center__bell").click();
+  await expect(page.getByText("Loading")).toBeVisible();
+  const small = (await box(page, ".notif-center__list")).height;
+  // Record the height transition as an event: a one-off getAnimations() check raced the
+  // ResizeObserver (not started yet) and slow CI runners (already finished).
+  await page.evaluate(() => {
+    const w = window as unknown as { __heightRuns: number };
+    w.__heightRuns = 0;
+    document.querySelector(".notif-center__list")!.addEventListener("transitionrun", (e) => {
+      if ((e as TransitionEvent).propertyName === "height") w.__heightRuns += 1;
+    });
+  });
+  await expect(page.locator('[data-testid^="notif-row-"]').first()).toBeAttached();
+  // the list eases up when the rows land, and ends taller than the "Loading" box
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __heightRuns: number }).__heightRuns)).toBeGreaterThan(0);
+  await expect.poll(async () => (await box(page, ".notif-center__list")).height).toBeGreaterThan(small + 100);
 });
 
 test("phone: the card spans the screen with an 8 px margin", async ({ page }) => {

@@ -225,7 +225,9 @@ export async function UpdateUserCommand(
   // unchanged doctor/kam/msl value must round-trip through an edit of
   // unrelated fields (territory, status, ...) without failing VALID_ROLES,
   // which deliberately excludes 'doctor' (ADR-014: doctor accounts are only
-  // ever provisioned via InvitePractitionerCommand's GDPR-consent flow).
+  // provisioned via InvitePractitionerCommand's GDPR-consent flow). The one
+  // exception (NEO-310): an admin may set 'doctor' on an existing user who
+  // already has a practitioner record and a signed partner agreement.
   if (input.role !== undefined && input.role !== target.role) {
     assertMayGrantRole(ctx, input.role);
     if (input.role === "doctor") {
@@ -247,12 +249,17 @@ export async function UpdateUserCommand(
   const after = await getUserById(ctx.client, id);
   if (after) await syncSupportPlatformAccess(ctx.client, ctx.user.email, after);
 
+  const changedBefore: Record<string, string> = {
+    ...(input.email !== undefined && input.email !== target.email ? { email: target.email } : {}),
+    ...(input.role !== undefined && input.role !== target.role ? { role: target.role } : {}),
+  };
   await insertAuditLog(ctx.client, {
     user_id: ctx.user.id,
     action: "update",
     entity_type: "User",
     entity_id: id,
-    entity_before: input.email !== undefined && input.email !== target.email ? { email: target.email } : undefined,
+    // NEO-312: a role change keeps the previous role, so a promotion can be reconstructed.
+    entity_before: Object.keys(changedBefore).length > 0 ? changedBefore : undefined,
     entity_after: {
       status: before.status, region: before.region, role: before.role, territory_id: before.scope_territory_id,
       ...(input.email !== undefined && input.email !== target.email ? { email: input.email } : {}),

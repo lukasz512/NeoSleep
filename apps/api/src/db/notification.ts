@@ -70,6 +70,9 @@ export interface NotificationListRow extends Notification {
   subject_phone: string | null;
   /** The appointment's start, for appointment events. */
   subject_at: Date | null;
+  /** The appointment's live status and the patient's answer (CORE-437), for the resolution. */
+  subject_status: string | null;
+  subject_response: string | null;
 }
 
 export interface GetNotificationsPaginatedResult {
@@ -97,7 +100,9 @@ const SUBJECT_JOIN = `
 const SUBJECT_COLS = `
   NULLIF(concat_ws(' ', si.title, si.first_name, si.last_name), '') AS subject_name,
   si.phone AS subject_phone,
-  sa.start_at AS subject_at`;
+  sa.start_at AS subject_at,
+  sa.status AS subject_status,
+  sa.patient_response AS subject_response`;
 
 export async function getNotificationsPaginated(
   client: PoolClient,

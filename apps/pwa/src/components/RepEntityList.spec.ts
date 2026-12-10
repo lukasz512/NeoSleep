@@ -293,11 +293,13 @@ describe("AppEntityList", () => {
       expect(text).not.toContain(en["app.errorState.title"]);
     });
 
-    it("a request that never reached the server says to check the connection", async () => {
+    // CORE-435: while the browser is online, an unanswered request is our outage, not the user's connection.
+    it("a request that never reached the server says the service is unavailable, with a code", async () => {
       const wrapper = await mountEntityList({ fetchImpl: () => Promise.reject(new TypeError("Failed to fetch")) });
       const text = wrapper.find(".app-entity-list__error-wrap").text();
-      expect(text).toContain(en["common.error.network.title"]);
-      expect(text).toContain(en["common.error.network.body"]);
+      expect(text).toContain(en["common.error.unavailable.title"]);
+      expect(text).toContain("API-UNREACHABLE");
+      expect(text).not.toContain(en["common.error.network.body"]);
     });
 
     it("a 200 that isn't JSON (e.g. index.html) is a server-side problem, not 'offline'", async () => {

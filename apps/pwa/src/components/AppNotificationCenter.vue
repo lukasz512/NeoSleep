@@ -63,7 +63,8 @@
       </button>
     </div>
 
-    <div class="notif-center__list" data-glass-scroll>
+    <div class="notif-center__list" data-glass-scroll :style="listHeight === null ? undefined : { height: `${listHeight}px` }">
+     <div ref="listBody" class="notif-center__list-body">
       <p v-if="loading && items.length === 0" class="notif-center__state">{{ t("layout.loader.label") }}</p>
       <p v-else-if="loadError" class="notif-center__state">
         {{ t("notificationCenter.error.load") }} {{ loadFailureText?.body }} {{ loadFailureText?.reference }}
@@ -106,6 +107,11 @@
                   <span class="notif-row__text">
                     <span class="notif-row__title">{{ rowTitle(item) }}</span>
                     <span v-if="rowContext(item)" class="notif-row__context">{{ rowContext(item) }}</span>
+                    <span v-if="rowWhen(item)" class="notif-row__context">{{ rowWhen(item) }}</span>
+                    <span v-if="item.resolution" class="notif-row__resolved" :data-testid="`notif-resolved-${item.id}`">
+                      <AppIcon :name="item.resolution === 'confirmed' ? 'check-circle' : 'clock'" />
+                      {{ t(`notificationCenter.resolved.${item.resolution}`) }}
+                    </span>
                   </span>
                   <span class="notif-row__meta">
                     <time class="notif-row__time" :datetime="item.createdAt">{{ rowTime(item) }}</time>
@@ -131,6 +137,7 @@
           </ul>
         </section>
       </template>
+     </div>
     </div>
   </AppGlassPopover>
 </template>
@@ -171,6 +178,13 @@ const { items, unreadCount, loading, loadError, loadFailure, fetchList, markRead
 const loadFailureText = useErrorTextFor(loadFailure);
 
 const open = ref(false);
+/**
+ * The list grows to its content with a transition, so the card unfolds when the rows
+ * arrive instead of jumping from the "Loading" line to the full list. Null = natural height.
+ */
+const listBody = ref<HTMLElement | null>(null);
+const listHeight = ref<number | null>(null);
+let listObserver: ResizeObserver | null = null;
 const filter = ref<(typeof FILTERS)[number]>("all");
 /** "12 min" is measured from when the card opened, not per render. */
 const now = ref(new Date());
@@ -186,8 +200,21 @@ onMounted(() => window.addEventListener("resize", onResize));
 const badge = computed(() => badgeLabel(unreadCount.value));
 const groups = computed(() => groupNotifications(items.value, now.value));
 
+watch(listBody, (el) => {
+  listObserver?.disconnect();
+  listObserver = null;
+  if (!el || typeof ResizeObserver === "undefined") return;
+  listObserver = new ResizeObserver(() => {
+    listHeight.value = el.offsetHeight;
+  });
+  listObserver.observe(el);
+});
+
 watch(open, (isOpen) => {
-  if (!isOpen) return;
+  if (!isOpen) {
+    listHeight.value = null;
+    return;
+  }
   now.value = new Date();
   void fetchList(filter.value);
 });
@@ -207,19 +234,21 @@ function rowTitle(item: CenterNotification): string {
   return te(key) ? t(key) : item.title;
 }
 
-/** Who it is about, the visit time and how many events it folds — joined, never stored. */
+/** Who it is about and how many events it folds — joined, never stored. */
 function rowContext(item: CenterNotification): string {
   const parts: string[] = [];
   if (item.subjectName) parts.push(item.subjectName);
-  if (item.subjectAt) {
-    const at = new Date(item.subjectAt);
-    if (!Number.isNaN(at.getTime())) {
-      parts.push(at.toLocaleString(intlLocaleFor(locale.value), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
-    }
-  }
   if (item.groupCount > 1) parts.push(t("notificationCenter.grouped", { count: item.groupCount }));
   if (parts.length === 0 && !te(`notificationCenter.types.${item.type}`) && item.body) parts.push(item.body);
   return parts.join(" · ");
+}
+
+/** The visit time on its own line, so a long name never splits the date mid-way. */
+function rowWhen(item: CenterNotification): string {
+  if (!item.subjectAt) return "";
+  const at = new Date(item.subjectAt);
+  if (Number.isNaN(at.getTime())) return "";
+  return at.toLocaleString(intlLocaleFor(locale.value), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function rowTime(item: CenterNotification): string {
@@ -291,6 +320,7 @@ function onRowClickCapture(e: MouseEvent) {
 }
 
 onBeforeUnmount(() => {
+  listObserver?.disconnect();
   window.removeEventListener("resize", onResize);
   endRowListeners();
 });
@@ -477,6 +507,12 @@ onBeforeUnmount(() => {
 .notif-center__list {
   max-height: 480px;
   padding: 0 8px 8px;
+  box-sizing: content-box;
+  transition: height 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notif-center__list-body {
+  display: flow-root;
 }
 
 .notif-center__state {
@@ -567,10 +603,32 @@ onBeforeUnmount(() => {
   color: inherit;
 }
 
-.notif-row__main:hover,
-.notif-row__main:focus-visible {
+/* CORE-437: hover/focus tint the whole row (text + quick actions) — one
+   surface — instead of only the text part, which left the buttons hanging
+   against the card's bottom edge. */
+.notif-row__swipe:hover,
+.notif-row__swipe:focus-within {
   background: rgba(var(--v-theme-on-surface), 0.05);
+}
+
+.notif-row__main:focus-visible {
   outline: none;
+}
+
+.notif-row__resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(var(--v-theme-success));
+}
+
+.notif-row__resolved :deep(.app-icon) {
+  width: 14px;
+  height: 14px;
 }
 
 .notif-row__icon {
@@ -623,7 +681,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
 }
 
@@ -655,7 +713,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 12px 12px 60px;
+  padding: 4px 12px 12px 60px;
 }
 
 .notif-row__action {
@@ -690,6 +748,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .notif-center__list,
   .notif-row__swipe {
     transition: none;
   }
