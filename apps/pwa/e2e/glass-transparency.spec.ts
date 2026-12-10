@@ -46,10 +46,27 @@ test("@CORE-412 AC2 moving the slider changes the glass at once and survives a r
   await expect(input).toHaveValue("100");
 });
 
-test("@CORE-420 AC1 the signed-in app paints a colour backdrop behind the glass", async ({ page }) => {
+test("@CORE-420 AC1 the signed-in app paints the theme's desk colour behind the content (CORE-428: no colour backdrop)", async ({ page }) => {
   await signIn(page);
-  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
-  expect(bg).toContain("radial-gradient");
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundColor);
+  expect(bg).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+});
+
+test("@CORE-428 AC5 the page header frosts content scrolling under it", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const header = page.locator(".layout-main__inner > .layout-page-header");
+  await expect(header).toBeVisible();
+  expect(await header.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain("blur");
+});
+
+test("@CORE-428 AC2 the filter button beside the list search is solid, not glass", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/patients");
+  const btn = page.locator(".app-filter-bar__btn--no-border").first();
+  await expect(btn).toBeVisible();
+  const filter = await btn.evaluate((el) => getComputedStyle(el).backdropFilter);
+  expect(filter === "none" || filter === "").toBe(true);
 });
 
 test("@CORE-432 AC1 no hard-edged disc is painted behind the app, and it stays so after a reload", async ({ page }) => {

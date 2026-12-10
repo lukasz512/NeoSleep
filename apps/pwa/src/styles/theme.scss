@@ -353,6 +353,8 @@ $pwa-avatar-patient-tints: (
   --glass-shadow: 0 8px 28px rgb(10 20 50 / 0.22);
   /* CORE-420/432: the colour the blur has to show. Soft, edgeless washes only: hard-edged discs read as stray dots. */
   --glass-backdrop: radial-gradient(120% 90% at 0% 100%, rgb(106 92 255 / 0.42), transparent 62%), radial-gradient(90% 80% at 100% 0%, rgb(255 170 120 / 0.34), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(63 208 201 / 0.28), transparent 60%);
+  /* CORE-428: the edit dialog stays light: a high floor, not the transparency slider. */
+  --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
   --mobile-nav-scrim: rgb(8 20 19 / 0.28);
   --menu-dur-in: 420ms;
   --menu-dur-out: 180ms;
@@ -379,6 +381,7 @@ $pwa-avatar-patient-tints: (
   --glass-ink: #f2f2f2;
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
   --glass-backdrop: radial-gradient(120% 90% at 0% 100%, rgb(106 92 255 / 0.4), transparent 62%), radial-gradient(90% 80% at 100% 0%, rgb(255 140 110 / 0.2), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(63 208 201 / 0.22), transparent 60%);
+  --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 
@@ -452,10 +455,9 @@ body {
   outline: none;
 }
 
-/* CORE-420: ambient colour behind the app so the glass blur has something to show; fixed so it does not scroll with the content. */
+/* CORE-428: a plain desk, no glow or orbs; the glass reads from its own edge and light. */
 .v-application.layout-root {
-  background: var(--glass-backdrop), rgb(var(--v-theme-background)) !important;
-  background-attachment: fixed;
+  background: rgb(var(--v-theme-background)) !important;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */
@@ -847,8 +849,8 @@ body {
   max-height: 100%;
   border-radius: var(--pwa-modal-radius, 16px) !important;
   overflow: hidden;
-  /* CORE-412: Tahoe liquid glass; the scrim behind already separates it from the page. */
-  background: var(--glass-sheen), var(--glass-surface) !important;
+  /* CORE-412: Tahoe liquid glass; the scrim behind already separates it from the page. CORE-428: lighter than other cards. */
+  background: var(--glass-sheen), var(--glass-dialog-surface) !important;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-rim), var(--glass-shadow) !important;

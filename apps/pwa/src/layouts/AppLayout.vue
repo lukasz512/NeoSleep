@@ -676,8 +676,11 @@ const moduleIcon = computed(() => {
   position: sticky;
   top: var(--v-layout-top);
   z-index: 5;
-  background: rgba(var(--v-theme-surface), calc(0.6 + 0.4 * var(--p, 0)));
-  backdrop-filter: blur(calc(12px * var(--p, 0)));
+  /* CORE-428: clear at rest; once content scrolls under it, it frosts that content like an iOS bar.
+     Safe only because the sheet itself has no backdrop-filter (a filter on both paints a patch). */
+  background: rgba(var(--v-theme-surface), calc(0.72 * var(--p, 0)));
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
