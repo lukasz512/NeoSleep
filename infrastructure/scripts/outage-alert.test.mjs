@@ -24,8 +24,8 @@ test("@CORE-435 AC4: a failure after a healthy run sends Telegram and email nami
   const r = await runAlert({ status: "down", previous: "success", target: "prod", http: "503", runUrl: "https://gh/run/1" }, ENV, fetchFn);
   assert.equal(r.kind, "down");
   assert.equal(calls.length, 2);
-  const telegram = calls.find((c) => c.url.includes("api.telegram.org"));
-  const email = calls.find((c) => c.url.includes("api.resend.com"));
+  const telegram = calls.find((c) => new URL(c.url).hostname === "api.telegram.org");
+  const email = calls.find((c) => new URL(c.url).hostname === "api.resend.com");
   assert.match(telegram.body.text, /PROD is DOWN/);
   assert.match(telegram.body.text, /HTTP 503/);
   assert.equal(telegram.body.chat_id, "42");
