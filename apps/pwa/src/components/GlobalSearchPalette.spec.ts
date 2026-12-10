@@ -304,9 +304,9 @@ describe("GlobalSearchPalette (CORE-292)", () => {
       expect(w.get(".gs-panel").classes()).toContain("gs-panel--busy");
     });
 
-    it("@NEO-309 AC6 rows rise one after another, 45 ms apart", () => {
-      expect(paletteSource).toContain("calc(var(--i, 0) * 45ms)");
-      expect(paletteSource).toMatch(/gs-rise 520ms/);
+    it("@NEO-309 AC6 rows rise one after another, 28 ms apart (CORE-434)", () => {
+      expect(paletteSource).toContain("calc(var(--i, 0) * 28ms)");
+      expect(paletteSource).toMatch(/gs-rise 260ms/);
       const w = mountPalette();
       const second = w.findAll('[role="option"]')[1];
       expect(second?.attributes("style")).toContain("--i: 1");
@@ -334,6 +334,34 @@ describe("GlobalSearchPalette (CORE-292)", () => {
       await w.get('[data-testid="gs-empty-ai"]').trigger("click");
       await flushPromises();
       expect(askNeoSleepAi).toHaveBeenCalledWith("zzzz");
+    });
+
+    it("@CORE-434 AC1 nothing found shows Ask AI once, and Enter opens it", async () => {
+      vi.mocked(apiFetch).mockImplementation(async (url) =>
+        String(url).includes("/library/") ? reply(200, { items: [] }) : reply(200, { patients: [], practitioners: [], organizations: [] }),
+      );
+      vi.mocked(askNeoSleepAi).mockResolvedValue({ ok: true, answer: "ok" });
+      const w = mountPalette();
+      await typeTerm(w, "zzzz");
+      expect(w.find('[data-testid="gs-ai-entry"]').exists()).toBe(false);
+      expect(w.findAll('[data-testid="gs-empty-ai"]')).toHaveLength(1);
+      await w.get('[data-testid="gs-input"]').trigger("keydown", { key: "Enter" });
+      await flushPromises();
+      expect(askNeoSleepAi).toHaveBeenCalledWith("zzzz");
+    });
+
+    it("@CORE-434 AC2 the Ask AI row is set apart with a divider and a tint", async () => {
+      const w = mountPalette("admin");
+      await typeTerm(w, "ana");
+      expect(w.find('[data-testid="gs-ai-sep"]').exists()).toBe(true);
+      expect(w.get('[data-testid="gs-ai-entry"]').classes()).toContain("gs-option--ai");
+      expect(paletteSource).toMatch(/\.gs-option--ai \{[^}]*background: rgb\(var\(--v-theme-primary\) \/ 0\.08\)/);
+    });
+
+    it("@CORE-434 AC3 height and rows animate, and reduced motion turns both off", () => {
+      expect(paletteSource).toMatch(/\.gs-body \{[^}]*transition: height 320ms/);
+      expect(paletteSource).toMatch(/<TransitionGroup name="gs-row">/);
+      expect(paletteSource).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.gs-body,[\s\S]*transition: none/);
     });
 
     it("@NEO-309 AC9 three glow levels: start, search and the full AI glow", async () => {

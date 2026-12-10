@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import AppIcon from "./AppIcon.vue";
@@ -199,7 +199,8 @@ const sections = computed(() => {
     out.push({ group: "page", title: t("search.pages"), rows: pageRows.value });
   }
   const filtered = out.filter((s) => s.rows.length > 0);
-  if (aiRow.value) filtered.push({ group: "ai", title: "", rows: [aiRow.value] });
+  // CORE-434: with nothing found the empty block carries the one Ask AI button, so no second entry here.
+  if (aiRow.value && !emptyResults.value) filtered.push({ group: "ai", title: "", rows: [aiRow.value] });
   return filtered;
 });
 
@@ -217,6 +218,23 @@ const statusKey = computed(() => {
   return "";
 });
 const liveText = computed(() => (search.status.value === "ok" || !searching.value ? t("search.count", { n: resultCount.value }, resultCount.value) : ""));
+
+/** CORE-434: on desktop the panel body eases to its content height instead of jumping. */
+const bodyContentEl = ref<HTMLElement | null>(null);
+const bodyHeight = ref<number | null>(null);
+let bodyObserver: ResizeObserver | null = null;
+watch(bodyContentEl, (el) => {
+  bodyObserver?.disconnect();
+  bodyObserver = null;
+  bodyHeight.value = null;
+  if (!el || isPhone.value || typeof ResizeObserver === "undefined") return;
+  bodyObserver = new ResizeObserver(() => {
+    bodyHeight.value = el.offsetHeight;
+  });
+  bodyObserver.observe(el);
+});
+onBeforeUnmount(() => bodyObserver?.disconnect());
+const bodyStyle = computed(() => (bodyHeight.value === null ? undefined : { height: `${bodyHeight.value}px` }));
 
 const aiLength = computed(() => ai.question.value.length);
 const aiOver = computed(() => aiLength.value > MAX_AI_QUESTION_CHARS);
@@ -312,7 +330,9 @@ function onInputKeydown(e: KeyboardEvent): void {
       openAi();
       return;
     }
-    rows.value[active.value]?.go();
+    const row = rows.value[active.value];
+    if (row) row.go();
+    else if (emptyResults.value && aiAllowed.value) openAi();
   }
 }
 
@@ -428,9 +448,14 @@ function onDragEnd(e: PointerEvent): void {
               </button>
             </div>
 
+            <div class="gs-body" data-testid="gs-body" :style="bodyStyle">
+             <div class="gs-body-scroll">
+              <div ref="bodyContentEl" class="gs-body-content">
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
+              <TransitionGroup name="gs-row">
               <template v-for="section in sections" :key="section.group">
-                <div v-if="section.title" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">
+                <div v-if="section.group === 'ai'" :key="`${section.group}-sep`" class="gs-ai-sep" role="presentation" data-testid="gs-ai-sep" />
+                <div v-if="section.title" :key="`${section.group}-head`" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">
                   <span>{{ section.title }}</span>
                   <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="(active = -1), recents.clear()">
                     {{ t("search.recent.clear") }}
@@ -441,7 +466,7 @@ function onDragEnd(e: PointerEvent): void {
                   :id="row.id"
                   :key="row.key"
                   class="gs-option"
-                  :class="{ 'gs-option--active': row.id === activeId }"
+                  :class="{ 'gs-option--active': row.id === activeId, 'gs-option--ai': row.group === 'ai' }"
                   :style="{ '--i': Math.min(rows.indexOf(row), 8) }"
                   role="option"
                   :aria-selected="row.id === activeId ? 'true' : 'false'"
@@ -477,6 +502,7 @@ function onDragEnd(e: PointerEvent): void {
                   </button>
                 </div>
               </template>
+              </TransitionGroup>
             </div>
 
             <div v-if="emptyResults" class="gs-empty" data-testid="gs-empty">
@@ -486,6 +512,9 @@ function onDragEnd(e: PointerEvent): void {
               <button v-if="aiAllowed" type="button" class="gs-empty-ai" data-testid="gs-empty-ai" @click="openAi">{{ t("search.empty.askAi") }}</button>
             </div>
             <p v-if="statusKey" class="gs-status" data-testid="gs-status">{{ t(statusKey) }}</p>
+              </div>
+             </div>
+            </div>
             <p class="gs-sr" aria-live="polite">{{ liveText }}</p>
           </div>
 
@@ -783,11 +812,53 @@ function onDragEnd(e: PointerEvent): void {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
-.gs-list {
+/* CORE-434: the body eases its height (desktop sets it from the content), the scroller caps it. */
+.gs-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  max-height: calc(min(480px, 100dvh - 18dvh - 32px) - 24px - 52px - 8px);
+  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gs-root--phone .gs-body {
+  max-height: none;
+  transition: none;
+}
+.gs-body-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.gs-list {
+  overflow: visible;
+}
+.gs-row-move {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gs-row-leave-active {
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.gs-row-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+/* The Ask AI entry is its own zone: a hairline above it and a tinted ground (CORE-434). */
+.gs-ai-sep {
+  height: 1px;
+  margin: 10px 8px 6px;
+  background: rgb(var(--v-theme-on-surface) / 0.1);
+}
+.gs-option--ai {
+  background: rgb(var(--v-theme-primary) / 0.08);
+}
+.gs-option--ai.gs-option--active {
+  background: rgb(var(--v-theme-primary) / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary) / 0.4);
 }
 .gs-group {
   display: flex;
@@ -808,8 +879,8 @@ function onDragEnd(e: PointerEvent): void {
   padding: 10px 12px;
   border-radius: 16px;
   cursor: pointer;
-  animation: gs-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
+  animation: gs-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
 }
 .gs-option--active {
   background: rgb(var(--v-theme-on-surface) / 0.06);
@@ -912,7 +983,7 @@ function onDragEnd(e: PointerEvent): void {
   gap: 8px;
   padding: 32px 16px;
   text-align: center;
-  animation: gs-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gs-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .gs-empty-icon {
   width: 32px;
@@ -1072,6 +1143,11 @@ function onDragEnd(e: PointerEvent): void {
   .gs-option,
   .gs-empty {
     animation: none !important;
+  }
+  .gs-body,
+  .gs-row-move,
+  .gs-row-leave-active {
+    transition: none;
   }
   .gs-enter-from .gs-panel,
   .gs-leave-to .gs-panel,
