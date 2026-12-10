@@ -70,12 +70,18 @@ test("@CORE-437 AC5 the card unfolds with a height transition when the rows arri
   await page.locator(".notif-center__bell").click();
   await expect(page.getByText("Loading")).toBeVisible();
   const small = (await box(page, ".notif-center__list")).height;
+  // Record the height transition as an event: a one-off getAnimations() check raced the
+  // ResizeObserver (not started yet) and slow CI runners (already finished).
+  await page.evaluate(() => {
+    const w = window as unknown as { __heightRuns: number };
+    w.__heightRuns = 0;
+    document.querySelector(".notif-center__list")!.addEventListener("transitionrun", (e) => {
+      if ((e as TransitionEvent).propertyName === "height") w.__heightRuns += 1;
+    });
+  });
   await expect(page.locator('[data-testid^="notif-row-"]').first()).toBeAttached();
-  // the list is still on its way up when the rows land, and ends taller than the "Loading" box
-  const running = await page.evaluate(() =>
-    document.querySelector(".notif-center__list")!.getAnimations().some((a) => "transitionProperty" in a && (a as CSSTransition).transitionProperty === "height"),
-  );
-  expect(running).toBe(true);
+  // the list eases up when the rows land, and ends taller than the "Loading" box
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __heightRuns: number }).__heightRuns)).toBeGreaterThan(0);
   await expect.poll(async () => (await box(page, ".notif-center__list")).height).toBeGreaterThan(small + 100);
 });
 
