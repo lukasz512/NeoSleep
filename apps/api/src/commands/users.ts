@@ -16,6 +16,7 @@ import {
 } from "../db.js";
 import { insertAuditLog } from "../db.js";
 import { syncSupportPlatformAccess } from "../db/platformAdmin.js";
+import { getDoctorRoleEligibility } from "../db/doctorLink.js";
 import { assertTerritoryAccess } from "../middleware/requireScope.js";
 import { EmailInUseError, ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { hashToken } from "../utils/hashToken.js";
@@ -227,7 +228,16 @@ export async function UpdateUserCommand(
   // ever provisioned via InvitePractitionerCommand's GDPR-consent flow).
   if (input.role !== undefined && input.role !== target.role) {
     assertMayGrantRole(ctx, input.role);
-    if (!VALID_ROLES.includes(input.role)) {
+    if (input.role === "doctor") {
+      // NEO-310: only an admin, and only for someone who already went through the
+      // invite flow (practitioner record + signed partner agreement). Never a blank
+      // promotion — that would skip the GDPR consent capture of ADR-014.
+      if (ctx.user.role !== "admin") throw new ForbiddenError("Only an admin can assign the doctor role");
+      const eligibility = await getDoctorRoleEligibility(ctx.client, id);
+      if (!eligibility.hasPractitioner || !eligibility.hasSignedAgreement) {
+        throw new ValidationError("role doctor needs a linked practitioner record and a signed partner agreement", "role");
+      }
+    } else if (!VALID_ROLES.includes(input.role)) {
       throw new ValidationError(`role must be one of: ${VALID_ROLES.join(", ")}`);
     }
   }
