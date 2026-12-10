@@ -52,27 +52,6 @@ test("@CORE-420 AC1 the signed-in app paints the theme's desk colour behind the 
   expect(bg).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
 });
 
-test("@CORE-428 AC1 no glow or orbs behind the app", async ({ page }) => {
-  await signIn(page);
-  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
-  expect(bg).toBe("none");
-});
-
-test("@CORE-428 AC4 the content sheet is glass: an edge ring and a deep shadow, no blur artifacts", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/patients");
-  const sheet = page.locator(".layout-main__inner");
-  await expect(sheet).toBeVisible();
-  const css = await sheet.evaluate((el) => {
-    const s = getComputedStyle(el);
-    const ring = getComputedStyle(el, "::before");
-    return { filter: s.backdropFilter, shadow: s.boxShadow, ring: ring.backgroundImage };
-  });
-  expect(css.filter === "none" || css.filter === "").toBe(true);
-  expect(css.shadow).toContain("inset");
-  expect(css.ring).toContain("linear-gradient");
-});
-
 test("@CORE-428 AC5 the page header frosts content scrolling under it", async ({ page }) => {
   await signIn(page);
   await page.goto("/patients");
@@ -88,4 +67,24 @@ test("@CORE-428 AC2 the filter button beside the list search is solid, not glass
   await expect(btn).toBeVisible();
   const filter = await btn.evaluate((el) => getComputedStyle(el).backdropFilter);
   expect(filter === "none" || filter === "").toBe(true);
+});
+
+test("@CORE-432 AC1 no hard-edged disc is painted behind the app, and it stays so after a reload", async ({ page }) => {
+  await signIn(page);
+  await page.reload();
+  // The app renders after the reload; wait for the root instead of racing it.
+  await page.locator(".v-application.layout-root").waitFor();
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage);
+  expect(bg).toContain("radial-gradient");
+  expect(bg).not.toMatch(/circle/);
+});
+
+test("@CORE-432 AC2 the main content sheet is translucent, blurred glass", async ({ page }) => {
+  await signIn(page);
+  const sheet = await page.evaluate(() => {
+    const cs = getComputedStyle(document.querySelector(".layout-main__inner")!);
+    return { blur: cs.backdropFilter, bg: cs.backgroundColor };
+  });
+  expect(sheet.blur).toContain("blur");
+  expect(sheet.bg).not.toMatch(/^rgb\(/);
 });

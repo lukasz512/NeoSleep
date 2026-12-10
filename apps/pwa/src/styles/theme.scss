@@ -345,17 +345,16 @@ $pwa-avatar-patient-tints: (
   --glass-blur: blur(24px) saturate(200%) brightness(1.1);
   --glass-edge: rgb(255 255 255 / 0.55);
   --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.25);
+  /* CORE-432: the big content sheet gets a hairline, not the dialog rim: a thin top highlight and a faint ring. */
+  --glass-sheet-rim: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 0.5px rgb(255 255 255 / 0.3);
+  --glass-sheet-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 45%);
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 45%);
   --glass-ink: #262626;
   --glass-shadow: 0 8px 28px rgb(10 20 50 / 0.22);
+  /* CORE-420/432: the colour the blur has to show. Soft, edgeless washes only: hard-edged discs read as stray dots. */
+  --glass-backdrop: radial-gradient(120% 90% at 0% 100%, rgb(106 92 255 / 0.42), transparent 62%), radial-gradient(90% 80% at 100% 0%, rgb(255 170 120 / 0.34), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(63 208 201 / 0.28), transparent 60%);
   /* CORE-428: the edit dialog stays light: a high floor, not the transparency slider. */
   --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
-  /* CORE-428: the content sheet is iOS 26 style glass on a plain desk: a solid fill (a see-through one only shows
-     patches where views paint their own surface, and so would a light gradient), a specular edge brightest at the corners
-     (AppLayout's ::before), a hairline and a deep quiet shadow. The frosting lives on the page header (AppLayout). */
-  --glass-sheet-surface: rgb(var(--v-theme-surface));
-  --glass-sheet-edge: linear-gradient(160deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.35) 22%, rgb(255 255 255 / 0.08) 50%, rgb(255 255 255 / 0.3) 80%, rgb(255 255 255 / 0.85));
-  --glass-sheet-depth: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(14 22 21 / 0.04), 0 0 0 0.5px rgb(14 22 21 / 0.1), 0 1px 2px rgb(14 22 21 / 0.04), 0 24px 56px -20px rgb(14 22 21 / 0.18);
   --mobile-nav-scrim: rgb(8 20 19 / 0.28);
   --menu-dur-in: 420ms;
   --menu-dur-out: 180ms;
@@ -375,13 +374,14 @@ $pwa-avatar-patient-tints: (
   --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
   --glass-edge: rgb(255 255 255 / 0.22);
   --glass-rim: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  /* CORE-432: dark sheet = a barely-there ring and no sheen, so no artificial white glow. */
+  --glass-sheet-rim: inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  --glass-sheet-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.02), rgb(255 255 255 / 0) 45%);
   --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%);
   --glass-ink: #f2f2f2;
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+  --glass-backdrop: radial-gradient(120% 90% at 0% 100%, rgb(106 92 255 / 0.4), transparent 62%), radial-gradient(90% 80% at 100% 0%, rgb(255 140 110 / 0.2), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(63 208 201 / 0.22), transparent 60%);
   --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
-  --glass-sheet-surface: rgb(var(--v-theme-surface));
-  --glass-sheet-edge: linear-gradient(160deg, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0.08) 22%, rgb(255 255 255 / 0.02) 50%, rgb(255 255 255 / 0.06) 80%, rgb(255 255 255 / 0.2));
-  --glass-sheet-depth: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 28px 64px -24px rgb(0 0 0 / 0.7);
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 
@@ -455,9 +455,10 @@ body {
   outline: none;
 }
 
-/* CORE-428: a plain desk, no glow or orbs; the glass reads from its own edge and light. */
+/* CORE-432 (reverses CORE-428's plain desk): soft edgeless washes behind the glass, so the blur has colour to show. */
 .v-application.layout-root {
-  background: rgb(var(--v-theme-background)) !important;
+  background: var(--glass-backdrop), rgb(var(--v-theme-background)) !important;
+  background-attachment: fixed;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */

@@ -813,29 +813,14 @@ const moduleIcon = computed(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  /* CORE-428: the biggest card is glass (theme.scss --glass-sheet-*): specular edge, top highlight, deep quiet shadow. */
-  position: relative;
-  background: var(--glass-sheet-surface);
-  /* No backdrop-filter: over the plain desk it blurs nothing, whitens the fill and leaves ghosts of the content. */
+  /* CORE-432: the sheet is liquid glass, driven by the same --glass-* tokens (and Transparency slider) as dialogs. */
+  background: var(--glass-sheet-sheen), var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--glass-sheet-depth);
+  box-shadow: var(--glass-sheet-rim), var(--glass-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
-}
-/* The specular edge: a 1px ring, brightest at the top-left and bottom-right corners like iOS 26 glass.
-   position: relative on the sheet anchors it; absolute children of views anchor to the sheet as they did under the old filter. */
-.layout-main__inner::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--glass-sheet-edge);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
 }
 /* Phone: the sheet is inset on both sides; the bottom nav already reserves
    its own space (AppShell .app-shell__main--bottom-nav-space). */
