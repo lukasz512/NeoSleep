@@ -816,7 +816,7 @@ const moduleIcon = computed(() => {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--glass-sheet-rim), var(--glass-shadow);
+  box-shadow: var(--glass-sheet-rim), var(--glass-sheet-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
   position: relative;
