@@ -305,7 +305,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     });
 
     it("@NEO-309 AC6 rows rise one after another, 28 ms apart (CORE-434)", () => {
-      expect(paletteSource).toContain("calc(var(--i, 0) * 28ms)");
+      expect(paletteSource).toContain("calc(200ms + var(--i, 0) * 28ms)");
       expect(paletteSource).toMatch(/gs-rise 260ms/);
       const w = mountPalette();
       const second = w.findAll('[role="option"]')[1];
@@ -359,7 +359,7 @@ describe("GlobalSearchPalette (CORE-292)", () => {
     });
 
     it("@CORE-434 AC3 height and rows animate, and reduced motion turns both off", () => {
-      expect(paletteSource).toMatch(/\.gs-body \{[^}]*transition: height 320ms/);
+      expect(paletteSource).toMatch(/\.gs-body \{[^}]*transition: height 440ms/);
       expect(paletteSource).toMatch(/<TransitionGroup name="gs-row">/);
       expect(paletteSource).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*\.gs-body,[\s\S]*transition: none/);
     });
