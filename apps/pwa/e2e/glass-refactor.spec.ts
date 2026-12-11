@@ -36,8 +36,9 @@ test("@CORE-456 AC4 the patients table header is glass and its th/td rules draw 
   const th = page.locator(".app-entity-list__table thead th").first();
   await expect(th).toBeVisible();
   const header = await th.evaluate((el) => ({ anim: getComputedStyle(el).animationName, blur: getComputedStyle(el).backdropFilter }));
-  expect(header.anim).toBe("app-entity-list-rule-draw");
+  // Vue's scoped CSS suffixes keyframe names with a hash, so match the prefix.
+  expect(header.anim).toMatch(/^app-entity-list-rule-draw/);
   expect(header.blur).toContain("blur");
   const td = page.locator(".app-entity-list__table tbody td").first();
-  if (await td.count()) expect(await td.evaluate((el) => getComputedStyle(el).animationName)).toBe("app-entity-list-rule-draw");
+  if (await td.count()) expect(await td.evaluate((el) => getComputedStyle(el).animationName)).toMatch(/^app-entity-list-rule-draw/);
 });
