@@ -93,6 +93,27 @@ describe("PATCH /api/v1/users/:id — doctor role", () => {
     expect(row?.entity_after.role).toBe("doctor");
   }, 15000);
 
+  it("@NEO-314 AC1 Doctor is refused when the practitioner is inactive or has withdrawn data consent", async () => {
+    const auth = await authFor("admin");
+    for (const setClause of ["status = 'inactive'", "status = 'pending_approval'", "data_consent_withdrawn_at = now()"]) {
+      const id = await makeUser({ practitioner: true, agreement: true });
+      await withTenant(TENANT_SLUG, async (client) => {
+        await client.query(`UPDATE practitioner SET ${setClause} WHERE identity_id = (SELECT identity_id FROM users WHERE id = $1)`, [id]);
+      });
+      const res = await request(app).patch(`/api/v1/users/${id}`).set("Authorization", auth).send({ role: "doctor" });
+      expect(res.status).toBe(400);
+      expect(res.body.field).toBe("role");
+      expect(await roleOf(id)).toBe("rep");
+    }
+  }, 30000);
+
+  it("@NEO-314 AC2 Doctor is still granted for an active practitioner with consent and an agreement", async () => {
+    const id = await makeUser({ practitioner: true, agreement: true });
+    const res = await request(app).patch(`/api/v1/users/${id}`).set("Authorization", await authFor("admin")).send({ role: "doctor" });
+    expect(res.status).toBe(200);
+    expect(await roleOf(id)).toBe("doctor");
+  }, 15000);
+
   it("@NEO-312 AC2 editing other fields of an existing doctor without an agreement still saves", async () => {
     const id = await makeUser({ practitioner: false, agreement: false });
     await withTenant(TENANT_SLUG, async (client) => {
