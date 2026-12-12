@@ -122,6 +122,7 @@
             @change-password="router.push({ name: 'change-password', query: { from: CHANGE_PASSWORD_FROM_MENU } })"
             @report-problem="openReportProblem({ where: String(route.name ?? '') })"
             @my-reports="router.push({ name: 'my-reports' })"
+            @open-theme="router.push({ name: 'theme' })"
             @logout="onLogout"
             @close="menuOpen = false"
           />

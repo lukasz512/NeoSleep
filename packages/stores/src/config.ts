@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, shallowRef, computed } from "vue";
 import { brandColors } from "@brand/colors";
+import { isHexColor, type TenantTheme } from "@brand/themeColors";
 import { reportCaught, type ApiFetchOptions } from "@api";
 import { useThemeStore } from "./theme";
 
@@ -37,6 +38,8 @@ export interface AppConfig {
   color_scheme: "light" | "dark";
   /** Tenant's role → avatar badge icon overrides (CORE-114, app_config.metadata.userRoleBadges). */
   user_role_badges: Record<string, string>;
+  /** The look an admin chose (CORE-449); null = the app's own teal. */
+  theme: TenantTheme | null;
 }
 
 const defaults: AppConfig = {
@@ -52,7 +55,23 @@ const defaults: AppConfig = {
   surface_color:      "#fafafa",
   color_scheme:       "light",
   user_role_badges:   {},
+  theme:              null,
 };
+
+/** Accepts the API's theme only when every field is usable; anything else means "no custom theme". */
+function parseTheme(value: unknown): TenantTheme | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (!isHexColor(v.primary) || !isHexColor(v.secondary)) return null;
+  if (typeof v.radius !== "number" || typeof v.intensity !== "number") return null;
+  return {
+    primary: v.primary,
+    secondary: v.secondary,
+    radius: Math.min(24, Math.max(0, v.radius)),
+    intensity: Math.min(100, Math.max(40, v.intensity)),
+    preset: typeof v.preset === "string" ? v.preset : null,
+  };
+}
 
 /** Keeps only string values — the API passes this map through from a jsonb column. */
 function stringRecord(value: unknown): Record<string, string> {
@@ -108,12 +127,28 @@ export function createConfigStore(apiFetch: ApiFetchFn, applyI18nOverrides?: I18
           surface_color:       normalizeHex(data.surface_color)       ?? defaults.surface_color,
           color_scheme:        data.color_scheme === "dark" ? "dark" : "light",
           user_role_badges:    stringRecord(data.user_role_badges),
+          theme:               parseTheme(data.theme),
         };
         useThemeStore().setTenantDefault(config.value.color_scheme);
         return config.value;
       } finally {
         loading.value = false;
       }
+    }
+
+    /** Saves the admin's theme (or, with null, removes it). Returns the stored theme, or undefined when the API refused. */
+    async function saveTheme(theme: TenantTheme | null): Promise<TenantTheme | null | undefined> {
+      const res = await apiFetch("/api/v1/config/theme", {
+        method: theme ? "PUT" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        ...(theme ? { body: JSON.stringify(theme) } : {}),
+        handleErrors: true,
+      });
+      if (!res.ok) return undefined;
+      const data = (await res.json()) as { theme?: unknown };
+      const saved = parseTheme(data.theme);
+      config.value = { ...config.value, theme: saved };
+      return saved;
     }
 
     async function save(updates: Partial<AppConfig>): Promise<AppConfig | null> {
@@ -202,7 +237,7 @@ export function createConfigStore(apiFetch: ApiFetchFn, applyI18nOverrides?: I18
     }
 
     return {
-      config, loading, defaults, load, save, applyToDom,
+      config, loading, defaults, load, save, saveTheme, applyToDom,
       options, loadOptions, loadI18nOverrides, regionItems, specialtyItems, institutionTypeItems,
     };
   });
