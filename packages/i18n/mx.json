@@ -3664,7 +3664,7 @@
   "user.hcp.detail.inviteDialog.title": "Enviar invitación",
   "user.hcp.detail.inviteDialog.body": "La invitación sale en el idioma del médico. Cámbialo solo si el médico lee en otro.",
   "user.hcp.detail.inviteDialog.send": "Enviar invitación",
-  "app.bootSplash.connecting": "Conectando con el servidor…",
-  "app.bootSplash.slow": "Está tardando más de lo habitual. El servidor se está iniciando, puede tardar un momento.",
-  "app.bootSplash.retry": "Intentar de nuevo"
+  "app.bootSplash.slow": "Está tardando más de lo habitual",
+  "app.bootSplash.retry": "Intentar de nuevo",
+  "app.bootSplash.almost": "Un momento más"
 }

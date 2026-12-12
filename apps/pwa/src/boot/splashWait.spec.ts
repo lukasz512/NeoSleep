@@ -8,9 +8,9 @@ import { injectBootSplash, BOOT_SPLASH_ID } from "./splash";
  */
 
 const COPY = {
-  en: { connecting: "Connecting en", slow: "Slow en", retry: "Retry en" },
-  pl: { connecting: "Łączę pl", slow: "Wolno pl", retry: "Ponów pl" },
-  mx: { connecting: "Conectando mx", slow: "Lento mx", retry: "Reintentar mx" },
+  en: { slow: "Slow en", almost: "Almost en", retry: "Retry en" },
+  pl: { slow: "Wolno pl", almost: "Prawie pl", retry: "Ponów pl" },
+  mx: { slow: "Lento mx", almost: "Casi mx", retry: "Reintentar mx" },
 };
 const BUILT = `<!doctype html><html><head></head><body><div id="app"></div></body></html>`;
 
@@ -43,7 +43,7 @@ describe("boot splash wait feedback (CORE-477)", () => {
     expect(html.indexOf('<img class="boot-splash__logo')).toBeGreaterThan(html.indexOf(`<div id="${BOOT_SPLASH_ID}"`));
   });
 
-  it("@CORE-477 AC2 stages the wait: quiet, connecting at 4 s, slow at 10 s, retry at 20 s", async () => {
+  it("@CORE-477 AC2 stages the wait: quiet, slow at 4 s, almost at 12 s, retry at 20 s", async () => {
     vi.useFakeTimers();
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
@@ -52,14 +52,15 @@ describe("boot splash wait feedback (CORE-477)", () => {
     await vi.advanceTimersByTimeAsync(3900);
     expect(status().textContent).toBe("");
     await vi.advanceTimersByTimeAsync(200);
-    expect(status().textContent).toBe("Connecting en");
+    expect(status().textContent).toBe("Slow en...");
+    expect(status().querySelectorAll(".boot-splash__dots b")).toHaveLength(3);
     expect(el.classList.contains("boot-splash--slow")).toBe(false);
     await vi.advanceTimersByTimeAsync(1000);
     expect(el.classList.contains("boot-splash--slow")).toBe(true);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(status().textContent).toBe("Slow en");
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(status().textContent).toBe("Almost en...");
     expect(status().querySelector("button")).toBeNull();
-    await vi.advanceTimersByTimeAsync(10000);
+    await vi.advanceTimersByTimeAsync(8000);
     const retry = status().querySelector("button") as HTMLButtonElement;
     expect(retry.textContent).toBe("Retry en");
     retry.click();
@@ -82,13 +83,13 @@ describe("boot splash wait feedback (CORE-477)", () => {
     vi.useFakeTimers();
     boot({ locale: "pl" });
     await vi.advanceTimersByTimeAsync(4100);
-    expect(status().textContent).toBe("Łączę pl");
+    expect(status().textContent).toBe("Wolno pl...");
 
     document.body.innerHTML = "";
     localStorage.clear();
     boot({ lang: "es-MX" });
     await vi.advanceTimersByTimeAsync(4100);
-    expect(status().textContent).toBe("Conectando mx");
+    expect(status().textContent).toBe("Lento mx...");
   });
 
   it("@CORE-477 AC5 announces politely and goes silent once the splash is removed", async () => {

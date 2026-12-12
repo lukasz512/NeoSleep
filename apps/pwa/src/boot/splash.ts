@@ -141,19 +141,28 @@ const css = `
    the status line only speaks once the wait is no longer normal. */
 .boot-splash__brand {
   position: absolute; left: 0; right: 0;
-  top: calc(max(16px, env(safe-area-inset-top)) + clamp(24px, 10vh, 96px));
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
-  padding: 0 16px; text-align: center;
+  top: calc(36% - 24px);
+  display: flex; justify-content: center; padding: 0 16px;
   animation: boot-splash-brand-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
 .boot-splash__logo { height: 48px; width: auto; max-width: 70vw; }
 .boot-splash__logo--dark { display: none; }
-.boot-splash__status { min-height: 24px; color: #10312e; font: 500 15px/1.4 system-ui, sans-serif; }
-.boot-splash__status span { display: block; animation: boot-splash-brand-in 0.4s ease-out both; }
+.boot-splash__status {
+  position: absolute; left: 16px; right: 16px;
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 48px);
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  min-height: 24px; color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
+  font: 500 16px/1.4 system-ui, sans-serif;
+}
+.boot-splash__status > span { animation: boot-splash-brand-in 0.4s ease-out both; }
+.boot-splash__dots b { font-weight: inherit; animation: boot-splash-dot 1.2s ease-in-out infinite; }
+.boot-splash__dots b:nth-child(2) { animation-delay: 0.2s; }
+.boot-splash__dots b:nth-child(3) { animation-delay: 0.4s; }
+@keyframes boot-splash-dot { 0%, 80%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
 .boot-splash__retry {
-  margin-top: 12px; min-height: 44px; padding: 0 20px; border-radius: 12px;
-  border: 1px solid var(--bs-primary-dark); background: rgb(255 255 255 / 0.85);
-  color: #10312e; font: inherit; cursor: pointer;
+  min-height: 44px; padding: 0 20px; border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.8); background: rgb(16 49 46 / 0.55);
+  color: #fff; font: inherit; cursor: pointer; text-shadow: none;
 }
 @keyframes boot-splash-brand-in { from { opacity: 0; transform: translateY(8px); } }
 /* Past ~5 s the orbs settle into a slow breath, so a long wait reads calm, not frantic. */
@@ -161,27 +170,23 @@ const css = `
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .boot-splash__logo--light { display: none; }
   :root:not([data-theme="light"]) .boot-splash__logo--dark { display: inline; }
-  :root:not([data-theme="light"]) .boot-splash__status { color: #e6f0ef; }
-  :root:not([data-theme="light"]) .boot-splash__retry { background: rgb(17 17 17 / 0.7); color: #e6f0ef; }
 }
 :root[data-theme="dark"] .boot-splash__logo--light { display: none; }
 :root[data-theme="dark"] .boot-splash__logo--dark { display: inline; }
-:root[data-theme="dark"] .boot-splash__status { color: #e6f0ef; }
-:root[data-theme="dark"] .boot-splash__retry { background: rgb(17 17 17 / 0.7); color: #e6f0ef; }
 @media (prefers-reduced-motion: reduce) {
-  .boot-splash__brand, .boot-splash__status span { animation: none; }
+  .boot-splash__brand, .boot-splash__status > span, .boot-splash__dots b { animation: none; }
 }
 `;
 
 /** Splash copy per locale, read from the i18n JSON at build time (see vite.config.ts). */
 export interface SplashCopy {
-  connecting: string;
   slow: string;
+  almost: string;
   retry: string;
 }
 
 /** Wait stages, in ms since the splash first painted (CORE-477). */
-export const SPLASH_STAGES_MS = { connecting: 4000, calm: 5000, slow: 10000, retry: 20000 } as const;
+export const SPLASH_STAGES_MS = { slow: 4000, calm: 5000, almost: 12000, retry: 20000 } as const;
 
 function markup(): string {
   return `
@@ -195,15 +200,15 @@ function markup(): string {
   <div class="boot-splash__brand">
     <img class="boot-splash__logo boot-splash__logo--light" src="${BRAND_LOGO_LIGHT_URL}" alt="" />
     <img class="boot-splash__logo boot-splash__logo--dark" src="${BRAND_LOGO_DARK_URL}" alt="" />
-    <div class="boot-splash__status" role="status" aria-live="polite"></div>
   </div>
+  <div class="boot-splash__status" role="status" aria-live="polite"></div>
 </div>`;
 }
 
 /**
  * Staged wait feedback, plain ES5 so it runs before any bundle: the status line
- * speaks at 4 s ("connecting"), 10 s ("slower than usual") and offers a retry at
- * 20 s; the orbs calm down at 5 s. It also fires a no-cors ping at the API's
+ * says "taking longer than usual" at 4 s, "almost there" at 12 s and offers a retry
+ * at 20 s; the orbs calm down at 5 s. It also fires a no-cors ping at the API's
  * unauthenticated /health right away, so a cold Cloud Run instance starts waking
  * while the bundle is still downloading. Stops by itself once the splash is gone.
  */
@@ -219,12 +224,12 @@ try{loc=(JSON.parse(localStorage.getItem(${JSON.stringify(APP_STORAGE_KEYS.setti
 if(!C[loc]){var l=navigator.language||"";loc=l.indexOf("pl")===0?"pl":l.indexOf("es")===0?"mx":"en"}
 var c=C[loc]||C.en,st=el.querySelector(".boot-splash__status");if(!c||!st)return;
 function live(){return document.getElementById(${id})===el}
-function say(text,retry){if(!live())return;st.textContent="";var s=document.createElement("span");s.textContent=text;st.appendChild(s);
+function say(text,retry){if(!live())return;st.textContent="";var s=document.createElement("span");s.appendChild(document.createTextNode(text));if(!retry){var d=document.createElement("i");d.className="boot-splash__dots";d.style.fontStyle="normal";d.innerHTML="<b>.</b><b>.</b><b>.</b>";s.appendChild(d)}st.appendChild(s);
 if(retry){var b=document.createElement("button");b.type="button";b.className="boot-splash__retry";b.textContent=c.retry;b.onclick=function(){location.reload()};st.appendChild(b)}}
-setTimeout(function(){say(c.connecting)},${t.connecting});
-setTimeout(function(){if(live())el.className+=" boot-splash--slow"},${t.calm});
 setTimeout(function(){say(c.slow)},${t.slow});
-setTimeout(function(){say(c.slow,true)},${t.retry});
+setTimeout(function(){if(live())el.className+=" boot-splash--slow"},${t.calm});
+setTimeout(function(){say(c.almost)},${t.almost});
+setTimeout(function(){say(c.almost,true)},${t.retry});
 ${ping}
 })();`;
   return `<script>${body}</script>`;

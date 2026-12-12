@@ -3664,7 +3664,7 @@
   "user.hcp.detail.inviteDialog.title": "Wyślij zaproszenie",
   "user.hcp.detail.inviteDialog.body": "Zaproszenie wyjdzie w języku lekarza. Zmień go tylko, jeśli lekarz czyta w innym.",
   "user.hcp.detail.inviteDialog.send": "Wyślij zaproszenie",
-  "app.bootSplash.connecting": "Łączę z serwerem…",
-  "app.bootSplash.slow": "Trwa dłużej niż zwykle. Serwer się budzi, to może potrwać chwilę.",
-  "app.bootSplash.retry": "Spróbuj ponownie"
+  "app.bootSplash.slow": "Trwa dłużej niż zwykle",
+  "app.bootSplash.retry": "Spróbuj ponownie",
+  "app.bootSplash.almost": "Jeszcze chwila"
 }

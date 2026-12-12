@@ -3664,7 +3664,7 @@
   "user.hcp.detail.inviteDialog.title": "Send invite",
   "user.hcp.detail.inviteDialog.body": "The invite goes out in the doctor's own language. Change it only if the doctor reads another.",
   "user.hcp.detail.inviteDialog.send": "Send invite",
-  "app.bootSplash.connecting": "Connecting to the server…",
-  "app.bootSplash.slow": "Taking longer than usual. The server is waking up, this can take a moment.",
-  "app.bootSplash.retry": "Try again"
+  "app.bootSplash.slow": "Taking longer than usual",
+  "app.bootSplash.retry": "Try again",
+  "app.bootSplash.almost": "Almost there"
 }

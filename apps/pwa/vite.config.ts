@@ -18,7 +18,7 @@ import { pwaBranding, type PwaBranding } from "./src/config/pwaBranding.ts";
 function loadSplashCopy(): Record<string, SplashCopy> {
   const read = (locale: string): SplashCopy => {
     const json = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../packages/i18n/${locale}.json`), "utf8")) as Record<string, string>;
-    return { connecting: json["app.bootSplash.connecting"], slow: json["app.bootSplash.slow"], retry: json["app.bootSplash.retry"] };
+    return { slow: json["app.bootSplash.slow"], almost: json["app.bootSplash.almost"], retry: json["app.bootSplash.retry"] };
   };
   return { en: read("en"), pl: read("pl"), mx: read("mx") };
 }

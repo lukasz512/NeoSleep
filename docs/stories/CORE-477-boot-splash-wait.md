@@ -11,7 +11,7 @@
 
 ### Acceptance Criteria
 - [ ] AC1: the static boot splash shows the logo from the first frame, in the light or dark variant to match the theme (`splashWait.spec.ts`).
-- [ ] AC2: the wait is staged: nothing extra at first, "connecting" at 4 s, "taking longer than usual" at 10 s, a "Try again" button at 20 s that reloads; the orbs breathe slowly from 5 s (`splashWait.spec.ts`).
+- [ ] AC2: the wait is staged: nothing extra at first, "taking longer than usual…" (animated dots, bottom of the screen) at 4 s, "almost there…" at 12 s, a "Try again" button at 20 s that reloads; the orbs breathe slowly from 5 s (`splashWait.spec.ts`).
 - [ ] AC3: the splash pings the API's unauthenticated `/health` as soon as it paints, in parallel with the bundle download, so a cold instance wakes early; with no API URL it pings nothing (`splashWait.spec.ts`).
 - [ ] AC4: all wait copy comes from the i18n JSON (en, pl, mx), in the saved locale, else the browser language (`splashWait.spec.ts`, i18n parity).
 - [ ] AC5: the status line is announced politely (`role=status`), stops speaking once the splash is removed, and its motion is off under reduced motion (`splashWait.spec.ts`).
