@@ -246,6 +246,53 @@ test("@CORE-388 AC5 red run reopens closed ticket", async () => {
   assert.ok(calls.some((c) => c.method === "POST" && /CORE-7\/comments/.test(c.url)));
 });
 
+// CORE-454 AC1/AC2: a merged card nobody marked closes itself when the board already holds its proof.
+const proven = (key, over = {}) => ({
+  key,
+  verify_state: "pending",
+  done_when: "- A",
+  labels: [],
+  git_sha: SHA,
+  ac_map: [{ ac: "AC1", tests: [{ name: "t", file: "t.spec.ts", status: "pass" }] }],
+  links: [{ kind: "artifact", url: "https://claude.ai/artifact/x" }],
+  before_after: "Before: x. After: y.",
+  ...over,
+});
+const mergeFetch = (calls, items, events = {}) => async (url, init = {}) => {
+  const method = init.method ?? "GET";
+  calls.push({ method, url, body: init.body ? JSON.parse(init.body) : null });
+  const one = /\/items\/([A-Z]+-\d+)$/.exec(url);
+  const json = url.includes("status=verifying") ? { items } : url.includes("status=done") ? { items: [] } : one ? { item: items.find((i) => i.key === one[1]), events: events[one[1]] ?? [] } : {};
+  return { ok: true, status: 200, json: async () => json };
+};
+const mergeRun = (calls, items, events) =>
+  verifyPending({ config, sha: SHA, runChecks: () => [{ name: "CI", outcome: "pass", url: "https://ci/1" }], fetchImpl: mergeFetch(calls, items, events), log: () => {} });
+
+test("@CORE-454 AC1 a green verify marks and closes an unmarked card whose board data meets the Definition of Done", async () => {
+  const calls = [];
+  await mergeRun(calls, [proven("CORE-1")]);
+  const patches = calls.filter((c) => c.method === "PATCH");
+  assert.deepEqual(patches[0].body, { ready_to_close: true });
+  assert.equal(patches[1].body.status, "done");
+  assert.equal(patches[1].body.evidence.ci_sha, SHA);
+});
+
+test("@CORE-454 AC2 a card with a gap is not closed; one comment lists the gaps, not a second one", async () => {
+  const calls = [];
+  const gap = proven("CORE-2", { links: [], before_after: "" });
+  await mergeRun(calls, [gap, proven("CORE-3", { labels: ["hold"] })]);
+  assert.equal(calls.filter((c) => c.method === "PATCH").length, 0);
+  const comments = calls.filter((c) => c.method === "POST" && /comments$/.test(c.url));
+  assert.equal(comments.length, 1, "hold is deliberate and gets no comment");
+  assert.match(comments[0].url, /CORE-2\/comments/);
+  assert.match(comments[0].body.body, /Not closed on merge/);
+  assert.match(comments[0].body.body, /handover/);
+
+  const again = [];
+  await mergeRun(again, [gap], { "CORE-2": [{ kind: "comment", body: "Not closed on merge: 1 item missing" }] });
+  assert.equal(again.filter((c) => c.method === "POST" && /comments$/.test(c.url)).length, 0);
+});
+
 test("voiding a run posts its url to the board", async () => {
   let seen;
   const fetchImpl = async (url, init) => {

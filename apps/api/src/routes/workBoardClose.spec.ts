@@ -170,6 +170,25 @@ describe("session closes a ticket only with evidence (CORE-388)", () => {
     }
   });
 
+  it("@CORE-454 AC5 the agent returns a Needs Review card to Backlog and nothing else leaves Needs Review", async () => {
+    const prev = process.env.WORK_BOARD_AGENT_TOKEN_SHA256;
+    process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = createHash("sha256").update(AGENT_TOKEN).digest("hex");
+    try {
+      const key = await staged();
+      expect((await agentPatch(key, { status: "done", evidence: EVIDENCE })).status).toBeGreaterThanOrEqual(400);
+      expect(await statusOf(key)).toBe("needs_review");
+      expect((await agentPatch(key, { status: "backlog" })).status).toBe(200);
+      expect(await statusOf(key)).toBe("backlog");
+      const done = await staged();
+      await getDb().query("UPDATE platform.work_item SET status = 'done' WHERE team_key = $1 AND number = $2", [TEAM, Number(done.split("-")[1])]);
+      expect((await agentPatch(done, { status: "backlog" })).status).toBeGreaterThanOrEqual(400);
+      expect(await statusOf(done)).toBe("done");
+    } finally {
+      if (prev === undefined) delete process.env.WORK_BOARD_AGENT_TOKEN_SHA256;
+      else process.env.WORK_BOARD_AGENT_TOKEN_SHA256 = prev;
+    }
+  });
+
   it("@CORE-388 AC3 a session still cannot close from Building", async () => {
     const created = await request(app).post(`${BASE}/items`).set("X-Session-Token", token).send({ team: TEAM, title: `Building ${SUFFIX}`, ...FIELDS });
     const res = await patch(created.body.item.key, { status: "done", evidence: EVIDENCE });
