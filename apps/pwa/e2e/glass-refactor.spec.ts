@@ -32,9 +32,11 @@ test("@CORE-456 AC1 @CORE-456 AC2 @CORE-456 AC3 the signed-in sheet wears the so
 
 test("@CORE-456 AC4 the patients table header is glass and its th/td rules draw in on load", async ({ page }) => {
   await signIn(page);
-  await page.goto("/patients");
+  // Same path as patient-data-flow: click the nav link (no second cold load), then wait for the list to settle.
+  await page.getByRole("link", { name: /patients/i }).first().click();
+  await page.waitForURL("**/patients");
   const th = page.locator(".app-entity-list__table thead th").first();
-  await expect(th).toBeVisible();
+  await expect(th).toBeVisible({ timeout: 20_000 });
   const header = await th.evaluate((el) => ({ anim: getComputedStyle(el).animationName, blur: getComputedStyle(el).backdropFilter }));
   // Vue's scoped CSS suffixes keyframe names with a hash, so match the prefix.
   expect(header.anim).toMatch(/^app-entity-list-rule-draw/);
