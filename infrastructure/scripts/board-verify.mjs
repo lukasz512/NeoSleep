@@ -25,7 +25,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "./board.mjs";
-import { CHECKLIST } from "./done-gate.mjs";
+import { CHECKLIST, itemFacts } from "./done-gate.mjs";
 
 const MAX_ROWS = 200;
 const MAX_TEXT = 300;
@@ -190,6 +190,43 @@ async function closeVerified({ keys, items, sha, config, fetchImpl, log }) {
   }
 }
 
+export const NOT_CLOSED_MARK = "Not closed on merge";
+
+/** CORE-454: what the board alone can vouch for. Review and the red-first test stay with the session. */
+export function boardGaps(item) {
+  const facts = itemFacts(item);
+  const failed = [];
+  if (!facts.storyAcs || !facts.acsTested) failed.push("story_acs");
+  if (!facts.handover) failed.push("handover");
+  return CHECKLIST.items.filter((i) => failed.includes(i.id)).map(({ id, text }) => `- ${id}: ${text}`);
+}
+
+/**
+ * CORE-454: after a green verify, a card nobody marked is marked ready-to-close when the board
+ * already holds its proof, so closeVerified closes it in the same run. A card with a gap gets one
+ * comment that lists it. `hold` is deliberate and stays silent.
+ */
+async function markProven({ keys, items, config, fetchImpl, log }) {
+  const call = api(config, fetchImpl);
+  const ready = [];
+  for (const listed of items.filter((i) => keys.includes(i.key) && !(i.labels ?? []).includes(READY_LABEL) && !(i.labels ?? []).includes("hold"))) {
+    try {
+      const { item, events = [] } = await call(`/items/${listed.key}`);
+      const gaps = boardGaps(item);
+      if (gaps.length === 0) {
+        await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ ready_to_close: true }) });
+        ready.push({ ...item, labels: [...(item.labels ?? []), READY_LABEL] });
+      } else if (!events.some((e) => String(e.body ?? "").startsWith(NOT_CLOSED_MARK))) {
+        await call(`/items/${item.key}/comments`, { method: "POST", body: JSON.stringify({ body: `${NOT_CLOSED_MARK}: ${gaps.length} item(s) missing, so the card stays in Needs Review.\n${gaps.join("\n")}` }) });
+        log(`${item.key}: not closed on merge, ${gaps.length} gap(s) commented`);
+      }
+    } catch (err) {
+      log(`${listed.key}: merge close skipped (${err.message}); the other tickets continue`);
+    }
+  }
+  return ready;
+}
+
 /** CORE-388: a red run on a commit takes back the closes the agent made on it. */
 const REOPEN_WINDOW_MS = 2 * 3_600_000;
 /** Done tickets the agent closed lately. A ticket's own commit is never the dev HEAD under test, so recency is the match. */
@@ -236,7 +273,12 @@ export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch,
     log(out.skipped ? `${item.key}: left Verifying meanwhile, skipped` : `${item.key}: ${state} (${runUrl})`);
     if (!out.skipped) reported.push(item.key);
   }
-  if (state === "pass") await closeVerified({ keys: reported, items, sha, config, fetchImpl, log });
+  if (state === "pass") {
+    const proven = await markProven({ keys: reported, items, config, fetchImpl, log });
+    const byKey = new Map(items.map((i) => [i.key, i]));
+    for (const p of proven) byKey.set(p.key, p); // the fresh copy carries the new label and the ticket's own commit
+    await closeVerified({ keys: reported, items: [...byKey.values()], sha, config, fetchImpl, log });
+  }
   if (state === "fail" && sha) await reopenClosed({ sha, runUrl, config, fetchImpl, log });
   return { state, reported };
 }

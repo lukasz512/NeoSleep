@@ -116,6 +116,8 @@ export const AGENT_MOVES: Readonly<
   to_spec: ["spec_ready"],
   approved: ["building"],
   building: ["needs_review", "approved"],
+  // CORE-454: the daily sweep returns an abandoned card, with the reason commented. Never to Done.
+  needs_review: ["backlog"],
 };
 
 const AGENT_FIELDS = new Set([
