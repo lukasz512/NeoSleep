@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, hitBetween, shake } from "./effects";
+import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, confettiCount, hitBetween, shake } from "./effects";
 import {
   FLIGHT_MS,
   IMPACT_FROM,
@@ -338,5 +338,23 @@ describe("neocrm page › no dead stretch in the story (CORE-511)", () => {
     expect(beatMotion(0.9, 0).x).toBeCloseTo(0, 9);
     expect(beatMotion(0.9, 0).lift).toBeCloseTo(0, 9);
     expect(Math.abs(beatMotion(0.9, 1).x)).toBeLessThan(1e-9);
+  });
+});
+
+describe("neocrm page › the phone gets the same story, lighter (CORE-511)", () => {
+  const route = (width: number) =>
+    planRoute({ width, gutter: Math.min(48, Math.max(16, width * 0.05)), x0: width * 0.58, channel: Number.NaN, gap: 0, start: 380, end: 9000, fanY: 2300, stampY: 5200, edges: [6400, 6700, 7000] });
+  it("@CORE-511 AC5 under 700 px the parcel has the same big events as on a computer", () => {
+    const kinds = (w: number) => route(w).route.events.map((e) => e.kind).filter((k) => k !== "bounce");
+    expect(390).toBeLessThan(ROUTE_WIDE);
+    expect(kinds(390)).toEqual(kinds(1280));
+    expect(kinds(390)).toEqual(expect.arrayContaining(["catch", "fan", "stamp", "spring"]));
+  });
+  it("@CORE-511 AC5 AC7 the phone throws fewer confetti pieces, no shake, and reduced motion none at all", () => {
+    expect(confettiCount(false)).toBeLessThan(confettiCount(true));
+    expect(confettiCount(false)).toBeGreaterThan(0);
+    expect(confettiCount(true, true)).toBe(0);
+    expect(confettiCount(false, true)).toBe(0);
+    expect(shake(50, 0)).toEqual({ x: 0, y: 0 });
   });
 });

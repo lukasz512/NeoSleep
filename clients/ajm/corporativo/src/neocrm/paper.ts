@@ -4,7 +4,7 @@
 // The rules are in trail.ts; this file only reads the page and draws.
 // Decoration only: the canvases ignore the pointer and are hidden from screen readers (LivePaper.vue).
 import { FLIGHT_MS, IMPACT_FROM, IMPACT_MS, ROUTE_WIDE, STORY, beatMotion, clamp, eventLift, eventX, fractionAt, glide, impactG, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
-import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, hitBetween, shake } from "./effects";
+import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, confettiCount, hitBetween, shake } from "./effects";
 import type { Plan } from "./trail";
 import type { Layout, Parcel3d, Shadow } from "./parcel3d";
 
@@ -180,7 +180,7 @@ export function startPaper(o: PaperOptions): () => void {
   // confetti on the three hits (stamp, kick, landing), in page coordinates; fewer pieces on a phone
   const confettiBursts: Array<{ x: number; y: number; t0: number; n: number }> = [];
   function confettiAt(x: number, y: number) {
-    confettiBursts.push({ x, y, t0: performance.now(), n: wide ? 28 : 12 });
+    confettiBursts.push({ x, y, t0: performance.now(), n: confettiCount(wide, reduce) });
     if (confettiBursts.length > 3) confettiBursts.shift();
   }
   let shakeAt = -1e9;

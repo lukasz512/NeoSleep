@@ -20,6 +20,11 @@ export function shake(age: number, power: number): { x: number; y: number } {
   return { x: Math.sin(age * 0.09) * a, y: Math.cos(age * 0.13) * a * 0.7 };
 }
 
+/** How many confetti pieces a burst throws: a phone gets fewer, and a reader who asked for less motion none. */
+export function confettiCount(wide: boolean, reduced = false): number {
+  return reduced ? 0 : wide ? 28 : 12;
+}
+
 export const CONFETTI_MS = 1600;
 const COLORS = 4;
 
