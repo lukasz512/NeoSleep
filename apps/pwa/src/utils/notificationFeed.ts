@@ -36,7 +36,6 @@ export interface FeedGroup<T extends FeedItem> {
 }
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const DAY_MS = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
@@ -45,6 +44,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
  */
 export function groupNotifications<T extends FeedItem>(items: readonly T[], now: Date = new Date()): FeedGroup<T>[] {
   const today = startOfDay(now);
+  // A calendar step back, not `today - 24 h`: a daylight-saving day is 23 or 25 hours long.
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
   const sorted = [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const groups: FeedGroup<T>[] = [];
   for (const item of sorted) {
@@ -54,7 +55,7 @@ export function groupNotifications<T extends FeedItem>(items: readonly T[], now:
     let group = groups.find((g) => g.key === key);
     if (!group) {
       const day = startOfDay(created);
-      const kind: FeedGroupKind = day >= today ? "today" : day >= today - DAY_MS ? "yesterday" : "date";
+      const kind: FeedGroupKind = day >= today ? "today" : day >= yesterday ? "yesterday" : "date";
       group = { key, kind, date: new Date(created.getFullYear(), created.getMonth(), created.getDate(), 12), items: [] };
       groups.push(group);
     }
