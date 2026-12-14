@@ -363,10 +363,28 @@ onMounted(markAppReady);
 // flying one sits exactly on it, then the flying one is dropped in that frame.
 const LOGO_LAND_MS = 1000;
 const LOGO_REST_MS = 1300;
+const BAR_SETTLE_CAP_MS = 1800;
+/**
+ * CORE-510: the app bar rises 14 px into place while it enters (AppShell). Measuring the
+ * logo's landing spot mid-rise lands it low, and the bar logo then hops up when it takes
+ * over. Wait until the entrance has finished (capped) before measuring.
+ */
+function whenBarSettled(): Promise<void> {
+  const started = performance.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      const entering = document.querySelector(".app-shell__enter") !== null;
+      if (!entering || performance.now() - started > BAR_SETTLE_CAP_MS) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
+}
 onMounted(async () => {
   if (!hasFlyingLogo()) return;
   document.documentElement.setAttribute(LOGO_FLIGHT_ATTR, "1");
   await whenLogoSettled(LOGO_REST_MS);
+  await whenBarSettled();
   const target = document.querySelector(".layout-app__bar-logo-link > *");
   if (!target || target.getBoundingClientRect().width === 0) return removeLogo();
   await flyLogoTo(target, { ms: LOGO_LAND_MS, surface: true });

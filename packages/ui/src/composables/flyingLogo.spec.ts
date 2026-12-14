@@ -6,6 +6,7 @@ import {
   fadeOutLogo,
   flyLogoTo,
   hasFlyingLogo,
+  logoAloneDelay,
   removeLogo,
   whenLogoSettled,
   markLogoSettling,
@@ -78,6 +79,16 @@ describe("flying logo (CORE-498)", () => {
     expect(el.style.opacity).toBe("0");
     await vi.advanceTimersByTimeAsync(500);
     expect(hasFlyingLogo()).toBe(false);
+  });
+
+  it("@CORE-510 AC2 the card waits until the logo has been alone long enough, and never when there is no logo", () => {
+    expect(logoAloneDelay(2400)).toBe(0);
+    mountLogo();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    expect(logoAloneDelay(2400)).toBe(1400);
+    vi.spyOn(performance, "now").mockReturnValue(5000);
+    expect(logoAloneDelay(2400)).toBe(0);
+    vi.restoreAllMocks();
   });
 
   it("@CORE-498 AC4 the bar landing waits until the logo has rested mid-screen", async () => {
