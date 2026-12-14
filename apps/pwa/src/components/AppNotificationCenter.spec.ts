@@ -88,6 +88,7 @@ async function openBell(wrapper: VueWrapper) {
 }
 
 const card = () => document.querySelector<HTMLElement>('[data-testid="notification-center"]')!;
+const SOURCE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "AppNotificationCenter.vue"), "utf-8");
 
 describe("AppNotificationCenter — glass card (CORE-4)", () => {
   describe("badge", () => {
@@ -112,20 +113,87 @@ describe("AppNotificationCenter — glass card (CORE-4)", () => {
     expect(card().querySelector('[data-motion="avatar"]')).not.toBeNull();
   });
 
-  it("pins events with quick actions under Needs action, the rest under Today", async () => {
-    // At midday, so the rows (12 and 30 min old) are Today even when the suite runs just after midnight.
+  it("@NEO-322 AC1 splits the list by day: Today, Yesterday, then a dated heading", async () => {
+    // At midday, so "12 min ago" is Today even when the suite runs just after midnight.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2032, 0, 15, 12, 0));
     try {
-      const rows = [{ ...ROWS[0]!, created_at: minutesAgo(12) }, { ...ROWS[1]!, created_at: minutesAgo(30) }];
-      apiFetch.mockImplementation((url: string) => (url.startsWith("/api/v1/notification?") ? respond({ items: rows, total: 2 }) : respond({})));
+      const at = (days: number, hour: number) => new Date(2032, 0, 15 - days, hour, 0).toISOString();
+      const rows = [
+        { ...ROWS[0]!, id: "t1", created_at: minutesAgo(12) },
+        { ...ROWS[1]!, id: "y1", created_at: at(1, 18) },
+        { ...ROWS[1]!, id: "d1", created_at: at(3, 9) },
+      ];
+      apiFetch.mockImplementation((url: string) => (url.startsWith("/api/v1/notification?") ? respond({ items: rows, total: 3 }) : respond({})));
       const wrapper = await mountBell();
       await openBell(wrapper);
       const headings = [...card().querySelectorAll(".notif-center__group-title")].map((h) => h.textContent?.trim());
-      expect(headings).toEqual(["Needs action", "Today"]);
+      expect(headings).toHaveLength(3);
+      expect(headings.slice(0, 2)).toEqual(["Today", "Yesterday"]);
+      expect(headings[2]).toMatch(/12/);
+      expect(card().textContent).not.toContain("Needs action");
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("@NEO-322 AC2 a row's time is its own column that never shrinks or wraps", () => {
+    const meta = SOURCE.match(/\.notif-row__meta\s*\{[\s\S]*?\}/)?.[0] ?? "";
+    expect(meta).toMatch(/flex:\s*none/);
+    expect(meta).toMatch(/min-width:\s*44px/);
+    expect(SOURCE.match(/\.notif-row__time\s*\{[\s\S]*?\}/)?.[0] ?? "").toMatch(/white-space:\s*nowrap/);
+    expect(SOURCE.match(/\.notif-center__list\s*\{[\s\S]*?\}/)?.[0] ?? "").toMatch(/overflow-x:\s*hidden/);
+  });
+
+  it("@NEO-322 AC3 the day heading is a thin tint over the glass, not an opaque strip", () => {
+    const heading = SOURCE.match(/\.notif-center__group-title\s*\{[\s\S]*?\}/)?.[0] ?? "";
+    expect(heading).toMatch(/background:\s*color-mix\([^;]*\b30%,\s*transparent\)/);
+    expect(heading).toMatch(/backdrop-filter:\s*blur/);
+  });
+
+  describe("mark all as read (NEO-322 AC4, AC5)", () => {
+    it("@NEO-322 AC5 in Unread every row and its day heading leave together, then the empty state shows", async () => {
+      const wrapper = await mountBell();
+      await openBell(wrapper);
+      card().querySelectorAll<HTMLElement>(".notif-center__toggle button")[1]!.click();
+      await flushPromises();
+      vi.useFakeTimers();
+      try {
+        card().querySelector<HTMLElement>(".notif-center__mark-all")!.click();
+        await vi.advanceTimersByTimeAsync(5000);
+        await flushPromises();
+        expect(card().querySelectorAll(".notif-row")).toHaveLength(0);
+        expect(card().querySelectorAll(".notif-center__group-title")).toHaveLength(0);
+        expect(card().querySelector("[data-testid='notif-empty']")).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("@NEO-322 AC5 in All the rows stay and only lose the unread look", async () => {
+      const wrapper = await mountBell();
+      await openBell(wrapper);
+      expect(card().querySelectorAll(".notif-row--unread")).toHaveLength(2);
+      card().querySelector<HTMLElement>(".notif-center__mark-all")!.click();
+      await flushPromises();
+      expect(card().querySelectorAll(".notif-row")).toHaveLength(2);
+      expect(card().querySelectorAll(".notif-row--unread")).toHaveLength(0);
+    });
+
+    it("@NEO-322 AC4 a heading exists only while a row of its day does", async () => {
+      const wrapper = await mountBell();
+      await openBell(wrapper);
+      const rowsPerHeading = [...card().querySelectorAll(".notif-center__group")].map((g) => g.querySelectorAll(".notif-row").length);
+      expect(rowsPerHeading.length).toBeGreaterThan(0);
+      expect(rowsPerHeading.every((n) => n > 0)).toBe(true);
+    });
+  });
+
+  it("@NEO-322 AC6 motion is scaled, honours reduced motion, and animates enter and leave", () => {
+    expect(SOURCE).toMatch(/MOTION_SCALE\s*=\s*1\.3/);
+    expect(SOURCE).toMatch(/prefers-reduced-motion:\s*reduce/);
+    expect(SOURCE).toMatch(/@enter="growIn"\s+@leave="collapseOut"/);
+    expect(SOURCE).toMatch(/name="notif-roll"/);
   });
 
   it("names the patient and uses the short in-app title instead of the push copy", async () => {
@@ -145,7 +213,7 @@ describe("AppNotificationCenter — glass card (CORE-4)", () => {
     expect(second.querySelector(".notif-row__context")?.textContent).toContain("3 updates");
   });
 
-  it("shows Call and Find new time only on the Needs action row", async () => {
+  it("shows Call and Find new time only on the row that has quick actions", async () => {
     const wrapper = await mountBell();
     await openBell(wrapper);
     const actions = [...card().querySelectorAll<HTMLAnchorElement>('[data-testid="notif-row-n1"] .notif-row__action')];
@@ -203,7 +271,6 @@ describe("AppNotificationCenter — glass card (CORE-4)", () => {
 });
 
 describe("AppNotificationCenter bell — badge and focus (CORE-134)", () => {
-  const SOURCE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "AppNotificationCenter.vue"), "utf-8");
   const rule = (selector: string) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return SOURCE.match(new RegExp(`(^|\\n)${escaped}\\s*\\{[\\s\\S]*?\\}`))?.[0] ?? "";

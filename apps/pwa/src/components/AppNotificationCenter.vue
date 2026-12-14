@@ -35,9 +35,9 @@
     <header class="notif-center__head" data-glass-swipe>
       <div class="notif-center__heading">
         <h2 class="notif-center__title" data-motion="name">{{ t("notificationCenter.title") }}</h2>
-        <p class="notif-center__summary" data-motion="role">
-          {{ unreadCount > 0 ? t("notificationCenter.summary.unread", { count: unreadCount }) : t("notificationCenter.summary.caughtUp") }}
-        </p>
+        <Transition name="notif-roll" mode="out-in">
+          <p :key="summaryText" class="notif-center__summary" data-motion="role">{{ summaryText }}</p>
+        </Transition>
       </div>
       <span class="notif-center__anchor" data-motion="avatar" aria-hidden="true">
         <AppIcon name="bell" />
@@ -58,31 +58,37 @@
           {{ t(`notificationCenter.filter.${value}`) }}
         </button>
       </div>
-      <button v-if="unreadCount > 0" type="button" class="notif-center__mark-all" @click="onMarkAllRead">
-        {{ t("notificationCenter.markAllRead") }}
-      </button>
+      <Transition name="notif-fade">
+        <button v-if="unreadCount > 0" type="button" class="notif-center__mark-all" @click="onMarkAllRead">
+          {{ t("notificationCenter.markAllRead") }}
+        </button>
+      </Transition>
     </div>
 
-    <div class="notif-center__list" data-glass-scroll :style="listHeight === null ? undefined : { height: `${listHeight}px` }">
+    <div
+      class="notif-center__list"
+      :class="{ 'notif-center__list--sweeping': sweeping }"
+      data-glass-scroll
+      :style="{ '--notif-motion': MOTION_SCALE, ...(listHeight === null ? {} : { height: `${listHeight}px` }) }"
+    >
      <div ref="listBody" class="notif-center__list-body">
       <p v-if="loading && items.length === 0" class="notif-center__state">{{ t("layout.loader.label") }}</p>
       <p v-else-if="loadError" class="notif-center__state">
         {{ t("notificationCenter.error.load") }} {{ loadFailureText?.body }} {{ loadFailureText?.reference }}
       </p>
-      <p v-else-if="items.length === 0" class="notif-center__state">
-        {{ filter === "unread" ? t("notificationCenter.empty.unread") : t("notificationCenter.empty.all") }}
-      </p>
       <template v-else>
+        <!-- NEO-322: a day heading and its rows are one section; the section leaves with its
+             last row, so the heading never outlives the notifications it names. -->
+        <TransitionGroup tag="div" :css="false" @enter="growIn" @leave="collapseOut">
         <section v-for="group in groups" :key="group.key" class="notif-center__group" data-motion="row">
-          <h3 class="notif-center__group-title" :class="{ 'notif-center__group-title--action': group.key === 'needsAction' }">
-            {{ t(`notificationCenter.group.${group.key}`) }}
-          </h3>
-          <ul class="notif-center__items">
+          <h3 class="notif-center__group-title">{{ groupLabel(group) }}</h3>
+          <TransitionGroup tag="ul" class="notif-center__items" :css="false" @enter="growIn" @leave="collapseOut">
             <li
               v-for="item in group.items"
               :key="item.id"
               class="notif-row"
               :class="{ 'notif-row--unread': !item.readAt }"
+              :style="{ '--i': rowOrder.get(item.id) ?? 0 }"
               :data-testid="`notif-row-${item.id}`"
             >
               <span v-if="rowSwipe?.id === item.id && rowSwipe.active" class="notif-row__reveal" aria-hidden="true">
@@ -115,10 +121,10 @@
                   </span>
                   <span class="notif-row__meta">
                     <time class="notif-row__time" :datetime="item.createdAt">{{ rowTime(item) }}</time>
-                    <span v-if="!item.readAt" class="notif-row__dot" aria-hidden="true" />
+                    <span class="notif-row__dot" :class="{ 'notif-row__dot--off': item.readAt }" aria-hidden="true" />
                   </span>
                 </component>
-                <div v-if="group.key === 'needsAction' && item.actions.length" class="notif-row__actions">
+                <div v-if="!item.readAt && item.actions.length" class="notif-row__actions">
                   <component
                     :is="action.kind === 'call' ? 'a' : RouterLink"
                     v-for="action in item.actions"
@@ -134,8 +140,14 @@
                 </div>
               </div>
             </li>
-          </ul>
+          </TransitionGroup>
         </section>
+        </TransitionGroup>
+        <Transition :css="false" @enter="emptyIn">
+          <p v-if="showEmpty" class="notif-center__state" data-testid="notif-empty">
+            {{ filter === "unread" ? t("notificationCenter.empty.unread") : t("notificationCenter.empty.all") }}
+          </p>
+        </Transition>
       </template>
      </div>
     </div>
@@ -143,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, Transition, TransitionGroup, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 import { useErrorTextFor } from "@ui";
@@ -155,6 +167,7 @@ import { MOBILE_BREAKPOINT } from "../config/layout";
 import { notificationTypeView, type NotificationTypeView } from "../config/notificationTypes";
 import {
   badgeLabel,
+  formatGroupLabel,
   formatNotificationTime,
   groupNotifications,
   intlLocaleFor,
@@ -168,6 +181,10 @@ const ANCHOR_SIZE = 40;
 const FILTERS = ["all", "unread"] as const;
 /** A move shorter than this is still a tap. */
 const SWIPE_SLOP = 6;
+/** NEO-322: every motion in the card runs at this multiple of its base duration (Łukasz's pick: 1.3). */
+const MOTION_SCALE = 1.3;
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+const EASE_SPRING = "cubic-bezier(0.34, 1.45, 0.64, 1)";
 
 const { t, te, locale } = useI18n();
 // Polling lifecycle is owned by AppLayout.vue (always mounted for the whole
@@ -198,7 +215,112 @@ function onResize() {
 onMounted(() => window.addEventListener("resize", onResize));
 
 const badge = computed(() => badgeLabel(unreadCount.value));
-const groups = computed(() => groupNotifications(items.value, now.value));
+/**
+ * In Unread a row that was just read lingers (showing its read look) until it is
+ * dismissed, so it fades first and then collapses instead of vanishing at once.
+ */
+const lingering = ref<string[]>([]);
+const sweeping = ref(false);
+const timers = new Set<ReturnType<typeof setTimeout>>();
+
+const visibleItems = computed(() =>
+  filter.value === "all" ? items.value : items.value.filter((n) => !n.readAt || lingering.value.includes(n.id)),
+);
+const groups = computed(() => groupNotifications(visibleItems.value, now.value));
+/** Top-to-bottom position of every row, for the staggered read sweep. */
+const rowOrder = computed(() => new Map(groups.value.flatMap((g) => g.items).map((n, i) => [n.id, i])));
+const showEmpty = computed(() => !(loading.value && items.value.length === 0) && !loadError.value && visibleItems.value.length === 0);
+const summaryText = computed(() =>
+  unreadCount.value > 0 ? t("notificationCenter.summary.unread", { count: unreadCount.value }) : t("notificationCenter.summary.caughtUp"),
+);
+
+function groupLabel(group: (typeof groups.value)[number]): string {
+  return formatGroupLabel(group, now.value, intlLocaleFor(locale.value), {
+    today: t("notificationCenter.group.today"),
+    yesterday: t("notificationCenter.group.yesterday"),
+  });
+}
+
+// ── Motion: rows and sections grow in and collapse out (Web Animations, scaled) ──
+function motionScale(): number {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return MOTION_SCALE;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MOTION_SCALE;
+}
+
+function animates(el: Element): el is HTMLElement {
+  return el instanceof HTMLElement && typeof el.animate === "function" && motionScale() > 0;
+}
+
+function growIn(el: Element, done: () => void) {
+  if (!animates(el)) return done();
+  const height = el.offsetHeight;
+  el.style.overflow = "hidden";
+  const finish = () => {
+    el.style.overflow = "";
+    done();
+  };
+  const a = el.animate(
+    [
+      { height: "0px", opacity: 0, transform: "translateY(-10px)" },
+      { height: `${height}px`, opacity: 1, transform: "none" },
+    ],
+    { duration: 480 * motionScale(), easing: EASE_SPRING },
+  );
+  a.onfinish = finish;
+  a.oncancel = finish;
+}
+
+function collapseOut(el: Element, done: () => void) {
+  if (!animates(el)) return done();
+  const height = el.offsetHeight;
+  el.style.overflow = "hidden";
+  const slide = el.tagName === "LI" ? "translateX(48px)" : "none";
+  const a = el.animate(
+    [
+      { height: `${height}px`, opacity: 1, transform: "none" },
+      { height: "0px", opacity: 0, transform: slide },
+    ],
+    { duration: 380 * motionScale(), easing: EASE_OUT, fill: "forwards" },
+  );
+  a.onfinish = done;
+  a.oncancel = done;
+}
+
+/** The empty state arrives after the sections that were leaving are gone. */
+function emptyIn(el: Element, done: () => void) {
+  if (!animates(el)) return done();
+  const leaving = listBody.value?.querySelector(".notif-center__group") ? 360 : 0;
+  const a = el.animate(
+    [
+      { opacity: 0, transform: "translateY(8px)" },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 360 * motionScale(), delay: leaving * motionScale(), easing: EASE_OUT, fill: "backwards" },
+  );
+  a.onfinish = done;
+  a.oncancel = done;
+}
+
+function later(fn: () => void, ms: number) {
+  const id = setTimeout(() => {
+    timers.delete(id);
+    fn();
+  }, ms * motionScale());
+  timers.add(id);
+}
+
+function dismiss(ids: string[]) {
+  lingering.value = lingering.value.filter((id) => !ids.includes(id));
+}
+
+/** Swipe: in Unread the row first shows as read, then leaves. */
+function readRow(id: string) {
+  if (filter.value === "unread") {
+    lingering.value = [...lingering.value, id];
+    later(() => dismiss([id]), 520);
+  }
+  void markRead(id);
+}
 
 watch(listBody, (el) => {
   listObserver?.disconnect();
@@ -220,6 +342,7 @@ watch(open, (isOpen) => {
 });
 
 function setFilter(next: (typeof FILTERS)[number]) {
+  lingering.value = [];
   filter.value = next;
   void fetchList(next);
 }
@@ -252,10 +375,13 @@ function rowWhen(item: CenterNotification): string {
 }
 
 function rowTime(item: CenterNotification): string {
-  return formatNotificationTime(item.createdAt, now.value, intlLocaleFor(locale.value), {
-    now: t("notificationCenter.time.now"),
-    minutes: (n) => t("notificationCenter.time.minutes", { n }),
-  });
+  return formatNotificationTime(
+    item.createdAt,
+    now.value,
+    intlLocaleFor(locale.value),
+    { now: t("notificationCenter.time.now"), minutes: (n) => t("notificationCenter.time.minutes", { n }) },
+    { clockOnly: true },
+  );
 }
 
 function onItemClick(item: CenterNotification) {
@@ -263,7 +389,19 @@ function onItemClick(item: CenterNotification) {
   open.value = false;
 }
 
+/**
+ * All: the unread look fades off row by row, top to bottom. Unread: the same wave, then
+ * each row leaves; the last row of a day takes its heading with it, and only then does
+ * the empty state appear.
+ */
 function onMarkAllRead() {
+  const unread = visibleItems.value.filter((n) => !n.readAt).map((n) => n.id);
+  sweeping.value = true;
+  later(() => (sweeping.value = false), unread.length * 70 + 700);
+  if (filter.value === "unread") {
+    lingering.value = [...lingering.value, ...unread];
+    unread.forEach((id, i) => later(() => dismiss([id]), 380 + i * 70));
+  }
   void markAllRead();
 }
 
@@ -310,7 +448,7 @@ function onRowPointerUp(e: PointerEvent) {
   setTimeout(() => (swallowClick = false), 0);
   // springs back either way (the CSS transition carries it); a long swipe also marks it read
   s.el.style.transform = "";
-  if (swipeOutcome(s.dx) === "read") void markRead(s.id);
+  if (swipeOutcome(s.dx) === "read") readRow(s.id);
 }
 
 function onRowClickCapture(e: MouseEvent) {
@@ -320,6 +458,7 @@ function onRowClickCapture(e: MouseEvent) {
 }
 
 onBeforeUnmount(() => {
+  timers.forEach(clearTimeout);
   listObserver?.disconnect();
   window.removeEventListener("resize", onResize);
   endRowListeners();
@@ -506,6 +645,7 @@ onBeforeUnmount(() => {
 /* ── The list: scrolls inside the card, capped on desktop ── */
 .notif-center__list {
   max-height: 480px;
+  overflow-x: hidden;
   padding: 0 8px 8px;
   box-sizing: content-box;
   transition: height 380ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -527,7 +667,11 @@ onBeforeUnmount(() => {
   margin-top: 4px;
 }
 
+/* NEO-322: the day heading stays under the glass instead of painting a white strip over it. */
 .notif-center__group-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   margin: 0;
   padding: 8px 12px 4px;
   font-size: 0.75rem;
@@ -535,10 +679,36 @@ onBeforeUnmount(() => {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: rgba(var(--v-theme-on-surface), 0.55);
+  background: color-mix(in srgb, var(--glass-solid, rgb(var(--v-theme-surface))) 30%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
-.notif-center__group-title--action {
-  color: rgb(var(--v-theme-warning));
+/* Summary and "mark all" change with a short roll / fade, not a jump. */
+.notif-roll-enter-active,
+.notif-roll-leave-active {
+  transition:
+    opacity calc(160ms * var(--notif-motion, 1.3)) ease,
+    transform calc(240ms * var(--notif-motion, 1.3)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+.notif-roll-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.notif-roll-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.notif-fade-enter-active,
+.notif-fade-leave-active {
+  transition:
+    opacity calc(240ms * var(--notif-motion, 1.3)) ease,
+    transform calc(300ms * var(--notif-motion, 1.3)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+.notif-fade-enter-from,
+.notif-fade-leave-to {
+  opacity: 0;
+  transform: translateX(14px);
 }
 
 .notif-center__items {
@@ -579,8 +749,19 @@ onBeforeUnmount(() => {
 .notif-row__swipe {
   position: relative;
   border-radius: inherit;
-  transition: transform 260ms var(--menu-spring, cubic-bezier(0.34, 1.3, 0.64, 1));
+  transition:
+    transform 260ms var(--menu-spring, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    background-color calc(500ms * var(--notif-motion, 1.3)) ease;
   touch-action: pan-y;
+}
+
+/* Unread rows carry a faint brand tint that fades when read ("mark all" sweeps it row by row). */
+.notif-row--unread .notif-row__swipe {
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 7%, transparent);
+}
+
+.notif-center__list--sweeping .notif-row__swipe {
+  transition-delay: 0s, calc(var(--i, 0) * 70ms * var(--notif-motion, 1.3));
 }
 
 .notif-row__swipe--dragging {
@@ -593,6 +774,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 12px;
   width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
   border: none;
   border-radius: inherit;
@@ -670,6 +852,10 @@ onBeforeUnmount(() => {
   color: rgb(var(--v-theme-on-surface));
 }
 
+.notif-row__title {
+  transition: font-weight calc(300ms * var(--notif-motion, 1.3)) ease;
+}
+
 .notif-row--unread .notif-row__title {
   font-weight: 650;
 }
@@ -691,6 +877,7 @@ onBeforeUnmount(() => {
   align-items: flex-end;
   gap: 6px;
   flex: none;
+  min-width: 44px;
   padding-top: 2px;
 }
 
@@ -706,6 +893,11 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 50%;
   background: rgb(var(--v-theme-primary));
+  transition: transform calc(320ms * var(--notif-motion, 1.3)) var(--menu-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.notif-row__dot--off {
+  transform: scale(0);
 }
 
 /* ── Quick actions (Needs action only, CORE-4 D2) ── */
@@ -749,7 +941,13 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .notif-center__list,
-  .notif-row__swipe {
+  .notif-row__swipe,
+  .notif-row__dot,
+  .notif-row__title,
+  .notif-roll-enter-active,
+  .notif-roll-leave-active,
+  .notif-fade-enter-active,
+  .notif-fade-leave-active {
     transition: none;
   }
 }
