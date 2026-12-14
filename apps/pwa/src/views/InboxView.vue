@@ -359,11 +359,19 @@ onMounted(() => void inbox.loadWaiting());
     grid-template-columns: 1fr;
   }
 }
+.inbox-view__row:focus-visible,
+.inbox-view__hit:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}
 .inbox-view__hit {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   width: 100%;
+  min-height: 44px;
   padding: 8px 12px;
   border: 1px solid rgb(var(--v-theme-on-surface) / 0.14);
   border-radius: 8px;
