@@ -67,14 +67,15 @@ function play() {
     stopPlay = () => {};
   };
   const tick = (now: number) => {
-    window.scrollTo(0, playScroll(now - t0, 0, to, ms));
+    // "instant": the page's smooth scrolling would restart on every frame and never get going
+    window.scrollTo({ top: playScroll(now - t0, 0, to, ms), behavior: "instant" });
     if (now - t0 >= ms) halt();
     else raf = requestAnimationFrame(tick);
   };
   stopPlay = halt;
   playing.value = true;
   for (const e of ["wheel", "touchstart", "keydown"]) window.addEventListener(e, halt, { passive: true });
-  window.scrollTo(0, 0);
+  window.scrollTo({ top: 0, behavior: "instant" });
   raf = requestAnimationFrame(tick);
 }
 let stop = () => {};

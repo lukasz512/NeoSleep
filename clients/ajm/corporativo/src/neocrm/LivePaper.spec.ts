@@ -153,8 +153,8 @@ describe("neocrm page › the reader's switches (CORE-511)", () => {
     step(t0 + 100);
     // far into the walk the page is well past the start, and at the end it is on the last pixel
     step(t0 + 1e9);
-    const last = to.mock.calls.at(-1) as [number, number];
-    expect(last[1]).toBe(10000 - window.innerHeight);
+    const last = to.mock.calls.at(-1) as [{ top: number; behavior: string }];
+    expect(last[0]).toEqual({ top: 10000 - window.innerHeight, behavior: "instant" });
     await w.vm.$nextTick();
     expect(w.find(".ctl__play").attributes("aria-pressed")).toBe("false");
     // a second walk is stopped by the reader's own hand
