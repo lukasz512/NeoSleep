@@ -10,7 +10,7 @@ import {
   AttachDocumentInboxCommand,
   DismissDocumentInboxCommand,
 } from "../commands/documentInbox.js";
-import { GetWaitingDocumentsQuery, GetDocumentProposalsQuery } from "../queries/documentInbox.js";
+import { GetWaitingDocumentsQuery, GetDocumentProposalsQuery, SearchPatientsForInboxQuery } from "../queries/documentInbox.js";
 import { routeParam } from "./utils.js";
 
 /**
@@ -68,6 +68,20 @@ documentInboxRouter.get(
     const items = await withTenant(slug, async (client) => GetWaitingDocumentsQuery(await buildContext(req, client, slug)));
     res.set("Cache-Control", "no-store");
     res.json(items);
+  })
+);
+
+// GET /api/v1/document-inbox/patient-search?q=&birthDate=: manual patient pick (CORE-512). Name only, never an ID number.
+documentInboxRouter.get(
+  "/document-inbox/patient-search",
+  requireStudyRole,
+  asyncHandler(async (req: Request, res: Response) => {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const birthDate = typeof req.query.birthDate === "string" ? req.query.birthDate : undefined;
+    const slug = tenantSlugFromHost(req.hostname);
+    const hits = await withTenant(slug, async (client) => SearchPatientsForInboxQuery(await buildContext(req, client, slug), { q, birthDate }));
+    res.set("Cache-Control", "no-store");
+    res.json(hits);
   })
 );
 
