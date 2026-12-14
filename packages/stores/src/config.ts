@@ -70,6 +70,7 @@ function parseTheme(value: unknown): TenantTheme | null {
     radius: Math.min(24, Math.max(0, v.radius)),
     intensity: Math.min(100, Math.max(40, v.intensity)),
     preset: typeof v.preset === "string" ? v.preset : null,
+    look: v.look === "aurora" ? "aurora" : "plain",
   };
 }
 

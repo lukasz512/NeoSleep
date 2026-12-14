@@ -1,5 +1,5 @@
 import type { ThemeInstance } from "vuetify";
-import { resolveTheme, type TenantTheme } from "@brand/themeColors";
+import { resolveTheme, themeCss, type TenantTheme } from "@brand/themeColors";
 
 /**
  * Paints the admin's tenant theme (CORE-449): Vuetify's primary/secondary for both
@@ -43,16 +43,16 @@ export function applyTenantTheme(vuetifyTheme: ThemeInstance, theme: TenantTheme
       else target[key] = next[key];
     }
   }
-  paintCssVariables(resolved && theme ? { resolved, radius: theme.radius } : null, doc);
+  paintCssVariables(theme, doc);
 }
 
-function paintCssVariables(
-  input: { resolved: ReturnType<typeof resolveTheme>; radius: number } | null,
-  doc: Document,
-): void {
+function paintCssVariables(theme: TenantTheme | null, doc: Document): void {
+  const root = doc.documentElement;
   let el = doc.getElementById(STYLE_ID);
-  if (!input) {
+  if (!theme) {
     el?.remove();
+    delete root.dataset.tenantTheme;
+    delete root.dataset.look;
     return;
   }
   if (!el) {
@@ -60,11 +60,9 @@ function paintCssVariables(
     el.id = STYLE_ID;
     doc.head.appendChild(el);
   }
-  const { resolved, radius } = input;
-  const block = (s: typeof resolved.light) =>
-    `--pwa-primary:${s.primary} !important;--pwa-primary-hover:${s.primaryDarken} !important;--pwa-secondary:${s.secondary} !important;`;
-  el.textContent =
-    // html:root outranks the app's [data-theme] blocks; !important beats the inline vars applyToDom sets from primary_color.
-    `html:root{${block(resolved.light)}--pwa-radius:${radius}px !important;}` +
-    `html:root[data-theme="dark"]{${block(resolved.dark)}}`;
+  el.textContent = themeCss(theme);
+  // Hooks for styles/tenant-look.css: secondary accents apply to any custom theme, the glowing backdrop only to "aurora".
+  root.dataset.tenantTheme = "custom";
+  if (theme.look === "aurora") root.dataset.look = "aurora";
+  else delete root.dataset.look;
 }

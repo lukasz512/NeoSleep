@@ -12,6 +12,7 @@ import "./styles/theme.scss";
 import "./styles/app-responsive.scss";
 import "./styles/page-transitions.css";
 import "./styles/flags.css";
+import "./styles/tenant-look.css";
 import "@brand/spacing.css";
 import "@brand/transitions.css";
 import "./styles/transitions.css";

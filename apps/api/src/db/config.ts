@@ -46,6 +46,8 @@ export interface TenantTheme {
   radius: number;
   intensity: number;
   preset: string | null;
+  /** CORE-509: "aurora" = glowing backdrop behind the glass sheet. */
+  look: "plain" | "aurora";
 }
 
 export type AppConfigUpdate = Partial<
@@ -121,12 +123,15 @@ export function parseTheme(value: unknown): TenantTheme | null {
   if (typeof v.secondary !== "string" || !HEX.test(v.secondary)) return null;
   if (typeof v.radius !== "number" || !Number.isInteger(v.radius) || v.radius < 0 || v.radius > 24) return null;
   if (typeof v.intensity !== "number" || !Number.isInteger(v.intensity) || v.intensity < 40 || v.intensity > 100) return null;
+  // Themes saved before CORE-509 have no look; they read as "plain". A look that is present but unknown is invalid.
+  if (v.look !== undefined && v.look !== "plain" && v.look !== "aurora") return null;
   return {
     primary: v.primary.toLowerCase(),
     secondary: v.secondary.toLowerCase(),
     radius: v.radius,
     intensity: v.intensity,
     preset: typeof v.preset === "string" && /^[a-z]{1,20}$/.test(v.preset) ? v.preset : null,
+    look: v.look === "aurora" ? "aurora" : "plain",
   };
 }
 

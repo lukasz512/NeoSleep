@@ -112,3 +112,51 @@ test("@CORE-449 AC5 the button text color stays readable after picking a light s
   const numbers = (ratio.match(/\d+(\.\d+)?/g) ?? []).map(Number);
   expect(Math.max(...numbers)).toBeGreaterThanOrEqual(4.5);
 });
+
+const rootVar = (page: Page, name: string) =>
+  page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+test("@CORE-509 AC1 @CORE-509 AC6 the Aurora preset glows behind the sheet and survives a reload", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  await withThemeLock(page, async () => {
+    await openStudio(page);
+    await expect(page.getByTestId("theme-preset-aurora")).toBeVisible();
+    await page.getByTestId("theme-preset-aurora").click();
+    await expect(page.locator("html")).toHaveAttribute("data-look", "aurora");
+    expect(await rootVar(page, "--pwa-aurora")).toContain("radial-gradient");
+    await page.getByTestId("theme-save").click();
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-look", "aurora");
+    const bg = await page.evaluate(
+      () => getComputedStyle(document.querySelector(".v-application.layout-root")!).backgroundImage,
+    );
+    expect(bg).toContain("radial-gradient");
+  });
+});
+
+test("@CORE-509 AC4 @CORE-509 AC5 roundness and intensity visibly change the sheet and the glow", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  await withThemeLock(page, async () => {
+    await openStudio(page);
+    await page.getByTestId("theme-preset-aurora").click();
+    await page.getByTestId("theme-radius").fill("0");
+    await expect.poll(() => rootVar(page, "--pwa-sheet-radius")).toBe("0px");
+    const glow = await rootVar(page, "--pwa-aurora");
+    await page.getByTestId("theme-intensity").fill("40");
+    await expect.poll(() => rootVar(page, "--pwa-aurora")).not.toBe(glow);
+  });
+});
+
+test("@CORE-509 AC2 @CORE-509 AC3 the light twin is pale and the secondary is published for avatars and links", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page);
+  await withThemeLock(page, async () => {
+    await openStudio(page);
+    await page.getByTestId("theme-preset-aurora").click();
+    await expect.poll(async () => (await rootVar(page, "--pwa-secondary")).toLowerCase()).toBe("#ff6fb1");
+    expect(await rootVar(page, "--pwa-secondary-text")).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(await rootVar(page, "--pwa-aurora")).toContain("radial-gradient");
+  });
+});

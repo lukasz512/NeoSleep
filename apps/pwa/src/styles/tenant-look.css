@@ -1,0 +1,28 @@
+/*
+ * CORE-509: where the admin's theme (utils/applyTenantTheme.ts) shows beyond the primary color.
+ * The custom properties come from packages/brand themeColors.ts `themeCss`; these rules are the consumers.
+ * Everything is keyed on <html data-tenant-theme="custom">, so the default app is untouched.
+ */
+
+/* Secondary: people avatars (doctors, users), content links and the progress bars. */
+html[data-tenant-theme="custom"] .app-avatar--doctor:not(.app-avatar--photo),
+html[data-tenant-theme="custom"] .app-avatar--person:not(.app-avatar--photo) {
+  background: var(--pwa-secondary) !important;
+  color: var(--pwa-on-secondary) !important;
+}
+html[data-tenant-theme="custom"] .layout-main__inner a[href]:not(.v-btn):not(.v-list-item):not(.v-tab):not(.v-chip) {
+  color: var(--pwa-secondary-text);
+  text-decoration-color: color-mix(in srgb, var(--pwa-secondary-text) 45%, transparent);
+}
+html[data-tenant-theme="custom"] .v-progress-linear__determinate {
+  background: linear-gradient(90deg, var(--pwa-primary), var(--pwa-secondary)) !important;
+}
+
+/* Aurora: the page behind the glass sheet glows in the primary and secondary colors. */
+html[data-look="aurora"] .v-application.layout-root {
+  background: var(--pwa-aurora) !important;
+  background-attachment: fixed !important;
+}
+html[data-look="aurora"] .layout-main__inner {
+  --glass-blur: blur(28px) saturate(170%);
+}

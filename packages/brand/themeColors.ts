@@ -21,21 +21,32 @@ export interface TenantTheme {
   intensity: number;
   /** Key of the preset the admin started from, for display only. */
   preset: string | null;
+  /** "aurora" paints a glowing backdrop behind the glass content sheet; "plain" keeps the app's own (CORE-509). */
+  look: ThemeLook;
 }
+
+export type ThemeLook = "plain" | "aurora";
+export const THEME_LOOKS: readonly ThemeLook[] = ["plain", "aurora"];
+export const isThemeLook = (v: unknown): v is ThemeLook => v === "plain" || v === "aurora";
 
 export interface ThemePreset {
   key: string;
   primary: string;
   secondary: string;
+  look: ThemeLook;
+  radius?: number;
+  intensity?: number;
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
-  { key: "neosleep", primary: DEFAULT_PRIMARY, secondary: DEFAULT_SECONDARY },
-  { key: "ocean", primary: "#1D5FA8", secondary: "#E08A1E" },
-  { key: "plum", primary: "#7A3E9D", secondary: "#2E8F6B" },
-  { key: "sunset", primary: "#B5471F", secondary: "#3F5F8F" },
-  { key: "forest", primary: "#2F6B3A", secondary: "#8A6A2E" },
-  { key: "graphite", primary: "#374151", secondary: "#0E8F82" },
+  { key: "neosleep", primary: DEFAULT_PRIMARY, secondary: DEFAULT_SECONDARY, look: "plain" },
+  { key: "ocean", primary: "#1D5FA8", secondary: "#E08A1E", look: "plain" },
+  { key: "plum", primary: "#7A3E9D", secondary: "#2E8F6B", look: "plain" },
+  { key: "sunset", primary: "#B5471F", secondary: "#3F5F8F", look: "plain" },
+  { key: "forest", primary: "#2F6B3A", secondary: "#8A6A2E", look: "plain" },
+  { key: "graphite", primary: "#374151", secondary: "#0E8F82", look: "plain" },
+  { key: "aurora", primary: "#6D4DE0", secondary: "#FF6FB1", look: "aurora", radius: 20, intensity: 100 },
+  { key: "lagoon", primary: "#0E7C86", secondary: "#F2A65A", look: "aurora", radius: 18, intensity: 90 },
 ];
 
 export const DEFAULT_THEME: TenantTheme = {
@@ -44,6 +55,7 @@ export const DEFAULT_THEME: TenantTheme = {
   radius: DEFAULT_RADIUS,
   intensity: DEFAULT_INTENSITY,
   preset: "neosleep",
+  look: "plain",
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -115,6 +127,8 @@ interface Shades {
   primaryDarken: string;
   secondary: string;
   onSecondary: string;
+  /** The secondary as text or a thin line on this mode's content sheet: pulled until it reads at 4.5:1. */
+  secondaryText: string;
 }
 
 /** Everything the app paints from a tenant theme. */
@@ -130,14 +144,64 @@ export function resolveTheme(theme: TenantTheme): ResolvedTheme {
   const darkPrimary = darkSurfaceVariant(primary);
   const darkSecondary = darkSurfaceVariant(secondary);
   return {
-    light: { primary, onPrimary: onColor(primary), primaryDarken: hoverShade(primary), secondary, onSecondary: onColor(secondary) },
+    light: {
+      primary,
+      onPrimary: onColor(primary),
+      primaryDarken: hoverShade(primary),
+      secondary,
+      onSecondary: onColor(secondary),
+      secondaryText: lightSurfaceVariant(secondary),
+    },
     dark: {
       primary: darkPrimary,
       onPrimary: onColor(darkPrimary),
       primaryDarken: hoverShade(darkPrimary),
       secondary: darkSecondary,
       onSecondary: onColor(darkSecondary),
+      secondaryText: darkSecondary,
     },
     radius: theme.radius,
   };
+}
+
+/** Darkened until it reads at 4.5:1 on a white sheet (the counterpart of darkSurfaceVariant). */
+export function lightSurfaceVariant(hex: string, surface = "#ffffff"): string {
+  let out = hex;
+  for (let step = 1; step <= 20 && contrastRatio(out, surface) < MIN_CONTRAST; step++) {
+    out = mixColors(hex, "#000000", step * 0.05);
+  }
+  return out;
+}
+
+/** Buttons stay pills from the default roundness up; a squarer theme squares them too. */
+export function buttonRadius(radius: number): string {
+  return radius >= DEFAULT_RADIUS ? "9999px" : `${Math.round(radius * 1.5)}px`;
+}
+
+/** Page backdrop of the aurora look: two colour glows (primary top right, secondary bottom left) over a deep or pale base. */
+export function auroraBackground(primary: string, secondary: string, intensity: number, mode: "light" | "dark"): string {
+  const glow = Math.round((mode === "dark" ? 0.5 : 0.34) * intensity);
+  const base = mode === "dark" ? "#0a0f24" : "#f5f3ff";
+  const mix = (c: string, pct: number) => `color-mix(in srgb, ${c} ${pct}%, transparent)`;
+  return (
+    `radial-gradient(70% 55% at 92% -8%, ${mix(primary, glow)}, transparent 62%),` +
+    `radial-gradient(60% 55% at -6% 108%, ${mix(secondary, glow)}, transparent 60%),` +
+    `radial-gradient(45% 40% at 62% 118%, ${mix(primary, Math.round(glow * 0.6))}, transparent 60%),${base}`
+  );
+}
+
+/** The CSS custom properties a theme sets on the page, one block per mode. */
+export function themeCss(theme: TenantTheme): string {
+  const r = resolveTheme(theme);
+  const radius = theme.radius;
+  const shape =
+    `--pwa-radius:${radius}px !important;--pwa-radius-pill:${buttonRadius(radius)} !important;` +
+    `--pwa-sheet-radius:${Math.round((radius * 4) / 3)}px !important;--pwa-modal-radius:${Math.min(40, Math.round((radius * 7) / 3))}px !important;` +
+    `--pwa-list-row-radius:${radius + 2}px !important;`;
+  const block = (s: Shades, mode: "light" | "dark") =>
+    `--pwa-primary:${s.primary} !important;--pwa-primary-hover:${s.primaryDarken} !important;--pwa-secondary:${s.secondary} !important;` +
+    `--pwa-on-secondary:${s.onSecondary} !important;--pwa-secondary-text:${s.secondaryText} !important;` +
+    (theme.look === "aurora" ? `--pwa-aurora:${auroraBackground(s.primary, s.secondary, theme.intensity, mode)} !important;` : "");
+  // html:root outranks the app's [data-theme] blocks; !important beats the inline vars applyToDom sets from primary_color.
+  return `html:root{${block(r.light, "light")}${shape}}html:root[data-theme="dark"]{${block(r.dark, "dark")}}`;
 }

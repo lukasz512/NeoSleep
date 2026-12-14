@@ -14,8 +14,12 @@
           :data-testid="`theme-preset-${preset.key}`"
           @click="pickPreset(preset)"
         >
-          <span class="theme-studio__dot" :style="{ background: preset.primary }" />
-          <span class="theme-studio__dot" :style="{ background: preset.secondary }" />
+          <span class="theme-studio__mini" :style="miniStyle(preset)" aria-hidden="true">
+            <span class="theme-studio__mini-sheet" :style="{ borderRadius: `${Math.round((preset.radius ?? DEFAULT_THEME.radius) / 3)}px` }">
+              <span class="theme-studio__mini-btn" :style="{ background: preset.primary }" />
+              <span class="theme-studio__mini-dot" :style="{ background: preset.secondary }" />
+            </span>
+          </span>
           {{ t(`theme.preset.${preset.key}`) }}
         </button>
       </div>
@@ -36,6 +40,21 @@
         <input id="theme-secondary" v-model="draft.secondary" type="color" data-testid="theme-secondary" @input="touched" />
         <code>{{ draft.secondary }}</code>
       </label>
+
+      <div class="theme-studio__row" role="group" :aria-label="t('theme.look')">
+        <span class="theme-studio__label">{{ t("theme.look") }}</span>
+        <button
+          v-for="look in THEME_LOOKS"
+          :key="look"
+          type="button"
+          class="theme-studio__look"
+          :aria-pressed="draft.look === look"
+          :data-testid="`theme-look-${look}`"
+          @click="pickLook(look)"
+        >
+          {{ t(`theme.look.${look}`) }}
+        </button>
+      </div>
 
       <label class="theme-studio__row" for="theme-radius">
         <span class="theme-studio__label">{{ t("theme.radius") }}</span>
@@ -68,11 +87,14 @@ import { useTheme } from "vuetify";
 import {
   DEFAULT_THEME,
   THEME_PRESETS,
+  THEME_LOOKS,
+  auroraBackground,
   contrastRatio,
   applyIntensity,
   onColor,
   primaryProblem,
   type TenantTheme,
+  type ThemeLook,
   type ThemePreset,
 } from "@brand/themeColors";
 import AppButton from "../components/AppButton.vue";
@@ -108,8 +130,28 @@ function touched(): void {
 function pickPreset(preset: ThemePreset): void {
   draft.primary = preset.primary;
   draft.secondary = preset.secondary;
+  draft.look = preset.look;
+  draft.radius = preset.radius ?? DEFAULT_THEME.radius;
+  draft.intensity = preset.intensity ?? DEFAULT_THEME.intensity;
   draft.preset = preset.key;
   paint();
+}
+
+function pickLook(look: ThemeLook): void {
+  draft.look = look;
+  touched();
+}
+
+/** A preset tile is drawn in its own look: the aurora glow behind a tiny sheet, or a flat tint. */
+function miniStyle(preset: ThemePreset): Record<string, string> {
+  const dark = document.documentElement.dataset.theme === "dark";
+  const intensity = preset.intensity ?? DEFAULT_THEME.intensity;
+  return {
+    background:
+      preset.look === "aurora"
+        ? auroraBackground(preset.primary, preset.secondary, intensity, dark ? "dark" : "light")
+        : dark ? "#1e1e1e" : "#eef1f0",
+  };
 }
 
 async function save(): Promise<void> {
@@ -157,7 +199,15 @@ onUnmounted(() => applyTenantTheme(vuetifyTheme, saved));
   background: rgb(var(--v-theme-surface-container)); color: rgb(var(--v-theme-on-surface));
 }
 .theme-studio__preset[aria-pressed="true"] { border-color: rgb(var(--v-theme-primary)); }
-.theme-studio__dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.2); }
+.theme-studio__mini { display: grid; place-items: center; width: 64px; height: 44px; border-radius: 10px; border: 1px solid rgb(0 0 0 / 0.15); overflow: hidden; }
+.theme-studio__mini-sheet { display: flex; align-items: center; gap: 4px; padding: 5px 6px; background: rgb(255 255 255 / 0.55); backdrop-filter: blur(4px); }
+.theme-studio__mini-btn { width: 20px; height: 10px; border-radius: 99px; }
+.theme-studio__mini-dot { width: 10px; height: 10px; border-radius: 50%; }
+.theme-studio__look {
+  min-height: 44px; padding: 0 16px; border: 2px solid transparent; border-radius: var(--pwa-radius); cursor: pointer; font: inherit;
+  background: rgb(var(--v-theme-surface-container)); color: rgb(var(--v-theme-on-surface));
+}
+.theme-studio__look[aria-pressed="true"] { border-color: rgb(var(--v-theme-primary)); }
 .theme-studio__row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .theme-studio__label { flex: 0 0 120px; }
 .theme-studio__row input[type="range"] { flex: 1; min-width: 120px; accent-color: rgb(var(--v-theme-primary)); }

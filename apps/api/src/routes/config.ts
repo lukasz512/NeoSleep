@@ -84,7 +84,7 @@ configRouter.put(
   asyncHandler(async (req: Request, res: Response) => {
     const theme = parseTheme(req.body);
     if (!theme) {
-      res.status(400).json({ error: "Invalid theme: primary and secondary as #rrggbb, radius 0-24, intensity 40-100." });
+      res.status(400).json({ error: "Invalid theme: primary and secondary as #rrggbb, radius 0-24, intensity 40-100, look plain or aurora." });
       return;
     }
     // A primary this light would vanish against white cards (WCAG non-text contrast, 3:1).

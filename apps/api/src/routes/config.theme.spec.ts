@@ -43,7 +43,27 @@ describe("tenant theme (CORE-449)", () => {
     const put = await request(app).put("/api/v1/config/theme").set("Authorization", admin).send(OCEAN);
     expect(put.status).toBe(200);
     const get = await request(app).get("/api/v1/config/app");
-    expect(get.body.theme).toEqual(OCEAN);
+    // CORE-509: a theme sent without a look is stored as "plain" (changed deliberately: the stored shape gained `look`).
+    expect(get.body.theme).toEqual({ ...OCEAN, look: "plain" });
+  });
+
+  it("@CORE-509 AC1 an aurora theme is saved with its look and comes back after a reload", async () => {
+    const AURORA = { primary: "#6d4de0", secondary: "#ff6fb1", radius: 20, intensity: 100, preset: "aurora", look: "aurora" };
+    const put = await request(app).put("/api/v1/config/theme").set("Authorization", admin).send(AURORA);
+    expect(put.status).toBe(200);
+    expect((await request(app).get("/api/v1/config/app")).body.theme).toEqual(AURORA);
+  });
+
+  it("@CORE-509 AC6 an unknown look is refused and a theme saved before looks existed still loads as plain", async () => {
+    const res = await request(app).put("/api/v1/config/theme").set("Authorization", admin).send({ ...OCEAN, look: "neon" });
+    expect(res.status).toBe(400);
+    await withTenant(TENANT_SLUG, (client) =>
+      client.query(
+        `UPDATE app_config SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('theme', $1::jsonb)`,
+        [JSON.stringify(OCEAN)],
+      ),
+    );
+    expect((await request(app).get("/api/v1/config/app")).body.theme).toEqual({ ...OCEAN, look: "plain" });
   });
 
   it("@CORE-449 AC2 reset removes the theme, so the app falls back to its own teal", async () => {
