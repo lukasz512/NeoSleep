@@ -21,43 +21,40 @@ vi.mock("../composables/useVisibleNavRoutes", () => ({
 import { apiFetch } from "../composables/useApi";
 import { useAuthStore } from "../stores/auth";
 import { useDocumentInbox } from "../composables/useDocumentInbox";
+import { useNotifications } from "../composables/useNotifications";
 import GlobalSearch from "./GlobalSearch.vue";
 
 /**
- * CORE-484 file inbox in the global search. Story: docs/stories/core-484-global-search-file-inbox.md.
- * The API side is proven against a real database in apps/api/src/routes/documentInbox.spec.ts;
- * the real-browser path is apps/pwa/e2e/document-inbox.spec.ts.
+ * CORE-484 / CORE-512: the global search only SEARCHES. A drop anywhere stores the files and shows a
+ * toast with a link to the Inbox view; the palette shows one shortcut line when files wait.
+ * Story: docs/stories/core-512-document-inbox-view.md. The API side is proven against a real database in
+ * apps/api/src/routes/documentInbox.spec.ts; the real-browser path is apps/pwa/e2e/document-inbox.spec.ts.
  */
 function reply(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-const PROPOSALS = {
-  documentId: "doc-1",
-  filename: "Jan_Kowalski_wyniki.pdf",
-  candidates: [{ id: "p1", label: "Jan Kowalski", hits: 2 }],
-  leaderId: "p1",
-  suggestedName: "Jan Kowalski",
-};
+const WAITING = [{ id: "doc-9", filename: "old.pdf", mimeType: "application/pdf", sizeBytes: 5, expiresAt: "2026-12-20T10:00:00.000Z" }];
 
-function api(overrides: Record<string, () => Response> = {}) {
+function api(waiting: unknown[] = []) {
+  let n = 0;
   vi.mocked(apiFetch).mockImplementation(async (url, init) => {
     const key = `${(init as RequestInit | undefined)?.method ?? "GET"} ${String(url)}`;
-    if (overrides[key]) return overrides[key]();
-    if (key === "POST /api/v1/document-inbox") return reply(201, { id: "doc-1", upload: { signedUrl: "https://storage.test/u" } });
-    if (key === "POST /api/v1/document-inbox/doc-1/uploaded") return reply(204);
-    if (key === "GET /api/v1/document-inbox/doc-1/proposals") return reply(200, PROPOSALS);
-    if (key === "GET /api/v1/document-inbox") return reply(200, []);
-    if (key === "POST /api/v1/document-inbox/doc-1/attach") return reply(200, { documentId: "f1", patientId: "p1" });
+    if (key === "POST /api/v1/document-inbox") {
+      n += 1;
+      return reply(201, { id: `doc-${n}`, upload: { signedUrl: "https://storage.test/u" } });
+    }
+    if (key.endsWith("/uploaded")) return reply(204);
+    if (key === "GET /api/v1/document-inbox") return reply(200, waiting);
     return reply(200, { patients: [], practitioners: [], organizations: [] });
   });
 }
 
-const pdf = () => new File(["%PDF"], "Jan_Kowalski_wyniki.pdf", { type: "application/pdf" });
+const pdf = (name = "Jan_Kowalski_wyniki.pdf") => new File(["%PDF"], name, { type: "application/pdf" });
 
-function dropFile(file: File): void {
+function dropFiles(files: File[]): void {
   const event = new Event("drop", { cancelable: true });
-  Object.assign(event, { dataTransfer: { types: ["Files"], files: [file], items: [] } });
+  Object.assign(event, { dataTransfer: { types: ["Files"], files, items: [] } });
   window.dispatchEvent(event);
 }
 
@@ -72,138 +69,123 @@ function mountApp(role = "doctor", locale: "en" | "pl" | "mx" = "en") {
   return wrapper;
 }
 
+const postsToInbox = () =>
+  vi.mocked(apiFetch).mock.calls.filter(([url, init]) => String(url) === "/api/v1/document-inbox" && (init as RequestInit | undefined)?.method === "POST");
+
 beforeEach(() => {
   push.mockReset();
   vi.mocked(apiFetch).mockReset();
-  useDocumentInbox().reset();
+  const inbox = useDocumentInbox();
+  inbox.waiting.value = [];
+  inbox.rejected.value = null;
+  inbox.failed.value = false;
+  useNotifications().notifications.value = [];
 });
 afterEach(() => {
   wrapper?.unmount();
   wrapper = undefined;
 });
 
-describe("global search file inbox (CORE-484)", () => {
-  it("@CORE-484 AC1 a file dropped anywhere opens the search with the proposals, and Esc leaves it waiting, not stored twice", async () => {
+describe("global search and the document inbox (CORE-512)", () => {
+  it("@CORE-512 AC5 a file dropped anywhere is stored, the search stays closed and a toast links to the Inbox", async () => {
     api();
     const w = mountApp();
-    expect(w.find('[data-testid="gs-inbox"]').exists()).toBe(false);
-
-    dropFile(pdf());
+    dropFiles([pdf()]);
     await flushPromises();
 
-    expect(w.find('[data-testid="gs-search"]').exists()).toBe(true);
-    expect(w.get('[data-testid="gs-inbox"]').text()).toContain("Jan_Kowalski_wyniki.pdf");
-    expect(w.get('[data-testid="gs-inbox-attach"]').text()).toBe("Attach to Jan Kowalski");
-    expect(w.get('[data-testid="gs-inbox-create"]').text()).toBe("Create patient Jan Kowalski");
-
-    // Closing keeps the file in the pending list; only the explicit "Delete file" removes it.
-    await w.get('[role="dialog"]').trigger("keydown", { key: "Escape" });
-    await flushPromises();
-    expect(vi.mocked(apiFetch).mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "DELETE")).toBe(false);
+    expect(postsToInbox()).toHaveLength(1);
+    expect(w.find('[data-testid="gs-search"]').exists()).toBe(false);
+    const toast = useNotifications().notifications.value.at(-1);
+    expect(toast?.message).toBe("Added to the document inbox");
+    await toast?.action?.run();
+    expect(push).toHaveBeenCalledWith({ name: "inbox" });
   });
 
-  it("@CORE-484 AC1 a rep gets no drop zone, and a dragged text selection is ignored", async () => {
+  it("@CORE-512 AC4 several files dropped at once are all stored, and more than 5 are refused with a message", async () => {
     api();
-    const w = mountApp("rep");
-    dropFile(pdf());
+    mountApp();
+    dropFiles([pdf("a.pdf"), pdf("b.pdf"), pdf("c.pdf")]);
     await flushPromises();
-    expect(w.find('[data-testid="gs-search"]').exists()).toBe(false);
-    expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+    expect(postsToInbox()).toHaveLength(3);
 
-    w.unmount();
+    vi.mocked(apiFetch).mockClear();
+    dropFiles(Array.from({ length: 6 }, (_, i) => pdf(`f${i}.pdf`)));
+    await flushPromises();
+    expect(postsToInbox()).toHaveLength(0);
+    expect(useNotifications().notifications.value.at(-1)?.message).toBe("You can add up to 5 files at once.");
+  });
+
+  it("@CORE-512 AC4 a file type we do not accept is refused with a message and nothing is uploaded", async () => {
+    api();
+    mountApp();
+    dropFiles([new File(["x"], "a.exe", { type: "application/x-msdownload" })]);
+    await flushPromises();
+
+    expect(useNotifications().notifications.value.at(-1)?.message).toBe("Only PDF, JPG, PNG and HEIC files are accepted.");
+    expect(postsToInbox()).toHaveLength(0);
+  });
+
+  it("@CORE-512 AC6 a rep gets no drop zone, no inbox line, and a dragged text selection is ignored", async () => {
+    api(WAITING);
+    const rep = mountApp("rep");
+    dropFiles([pdf()]);
+    await flushPromises();
+    expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+    await rep.get('[data-testid="gs-trigger"]').trigger("click");
+    await flushPromises();
+    expect(rep.find('[data-testid="gs-inbox-line"]').exists()).toBe(false);
+
+    rep.unmount();
     wrapper = undefined;
-    const doctor = mountApp("doctor");
+    mountApp("doctor");
     const textDrag = new Event("drop", { cancelable: true });
     Object.assign(textDrag, { dataTransfer: { types: ["text/plain"], files: [], items: [] } });
     window.dispatchEvent(textDrag);
     await flushPromises();
-    expect(doctor.find('[data-testid="gs-search"]').exists()).toBe(false);
+    expect(postsToInbox()).toHaveLength(0);
   });
 
-  it("@CORE-484 AC2 the + button in the search box gives the same file chip and proposals as a drop", async () => {
-    api();
+  it("@CORE-512 AC5 the palette shows one shortcut line with the count and the soonest deletion date, and it opens the Inbox", async () => {
+    api(WAITING);
     const w = mountApp();
     await w.get('[data-testid="gs-trigger"]').trigger("click");
     await flushPromises();
 
-    const input = w.get<HTMLInputElement>('[data-testid="gs-file"]');
-    Object.defineProperty(input.element, "files", { value: [pdf()], configurable: true });
-    await input.trigger("change");
-    await flushPromises();
-
-    expect(w.get('[data-testid="gs-inbox-attach"]').text()).toBe("Attach to Jan Kowalski");
-    expect(w.find('[data-testid="gs-inbox-create"]').exists()).toBe(true);
-  });
-
-  it("@CORE-484 AC2 a file type we do not accept is refused with a message and nothing is uploaded", async () => {
-    api();
-    const w = mountApp();
-    await w.get('[data-testid="gs-trigger"]').trigger("click");
-    await flushPromises();
-
-    const input = w.get<HTMLInputElement>('[data-testid="gs-file"]');
-    Object.defineProperty(input.element, "files", { value: [new File(["x"], "a.exe", { type: "application/x-msdownload" })], configurable: true });
-    await input.trigger("change");
-    await flushPromises();
-
-    expect(w.get('[data-testid="gs-inbox-rejected"]').text()).toBe("Only PDF, JPG, PNG and HEIC files are accepted.");
-    expect(vi.mocked(apiFetch).mock.calls.some(([url, init]) => String(url) === "/api/v1/document-inbox" && (init as RequestInit | undefined)?.method === "POST")).toBe(false);
-  });
-
-  it("@CORE-484 AC3 approving attaches the file to the chosen patient", async () => {
-    api();
-    const w = mountApp();
-    dropFile(pdf());
-    await flushPromises();
-    await w.get('[data-testid="gs-inbox-attach"]').trigger("click");
-    await flushPromises();
-
-    const attach = vi.mocked(apiFetch).mock.calls.find(([url]) => String(url).endsWith("/attach"));
-    expect(JSON.parse(String((attach?.[1] as RequestInit).body))).toEqual({ patientId: "p1" });
+    const line = w.get('[data-testid="gs-inbox-line"]');
+    expect(line.text()).toContain("Files waiting: 1");
+    expect(line.text()).toContain(new Date(WAITING[0]!.expiresAt).toLocaleDateString());
+    expect(w.find('[data-testid="gs-file"]').exists()).toBe(false);
     expect(w.find('[data-testid="gs-inbox"]').exists()).toBe(false);
+
+    await line.trigger("click");
+    await flushPromises();
+    expect(push).toHaveBeenCalled();
   });
 
-  it("@CORE-484 AC5 create patient opens the patient form with the name from the file", async () => {
-    api();
-    const w = mountApp();
-    dropFile(pdf());
-    await flushPromises();
-    await w.get('[data-testid="gs-inbox-create"]').trigger("click");
-    await flushPromises();
-
-    expect(push).toHaveBeenCalledWith({ name: "patients", query: { new: "1", inbox: "doc-1", name: "Jan Kowalski" } });
-  });
-
-  it("@CORE-484 AC6 the pending list shows each waiting file with its deletion date", async () => {
-    api({ "GET /api/v1/document-inbox": () => reply(200, [{ id: "doc-9", filename: "old.pdf", mimeType: "application/pdf", sizeBytes: 5, expiresAt: "2026-12-20T10:00:00.000Z" }]) });
+  it("@CORE-512 AC5 with nothing waiting the palette has no inbox line", async () => {
+    api([]);
     const w = mountApp();
     await w.get('[data-testid="gs-trigger"]').trigger("click");
     await flushPromises();
-
-    const row = w.get('[data-testid="gs-inbox-waiting-item"]');
-    expect(row.text()).toContain("old.pdf");
-    expect(row.text()).toContain("deleted on");
+    expect(w.find('[data-testid="gs-inbox-line"]').exists()).toBe(false);
   });
 
-  it("@CORE-484 AC12 the same flow reads in Polish and Mexican Spanish, and every key exists in all three languages", async () => {
-    api();
+  it("@CORE-512 AC7 the new inbox keys exist in all three languages and read in Polish and Mexican Spanish", async () => {
+    api(WAITING);
     const w = mountApp("doctor", "pl");
-    dropFile(pdf());
+    await w.get('[data-testid="gs-trigger"]').trigger("click");
     await flushPromises();
-    expect(w.get('[data-testid="gs-inbox-attach"]').text()).toBe("Dołącz do pacjenta Jan Kowalski");
-    expect(w.get('[data-testid="gs-inbox-create"]').text()).toBe("Utwórz pacjenta Jan Kowalski");
+    expect(w.get('[data-testid="gs-inbox-line"]').text()).toContain("Pliki czekające: 1");
     w.unmount();
     wrapper = undefined;
 
-    useDocumentInbox().reset();
     const w2 = mountApp("doctor", "mx");
-    dropFile(pdf());
+    await w2.get('[data-testid="gs-trigger"]').trigger("click");
     await flushPromises();
-    expect(w2.get('[data-testid="gs-inbox-attach"]').text()).toBe("Adjuntar a Jan Kowalski");
-    expect(w2.get('[data-testid="gs-inbox-create"]').text()).toBe("Crear paciente Jan Kowalski");
+    expect(w2.get('[data-testid="gs-inbox-line"]').text()).toContain("Archivos en espera: 1");
 
-    const keys = Object.keys(en).filter((k) => k.startsWith("search.inbox."));
-    expect(keys.length).toBeGreaterThan(10);
+    const keys = Object.keys(en).filter((k) => k.startsWith("search.inbox.") || k.startsWith("user.inbox."));
+    expect(keys.length).toBeGreaterThan(30);
     for (const k of keys) {
       expect(k in pl, `pl ${k}`).toBe(true);
       expect(k in mx, `mx ${k}`).toBe(true);

@@ -9,7 +9,7 @@ import { canUseAi } from "../composables/canUseAi";
 import { useGlobalSearch, SEARCH_MIN_CHARS, type PatientHit, type PractitionerHit, type SearchHit } from "../composables/useGlobalSearch";
 import { useNotifications } from "../composables/useNotifications";
 import { useLibrary } from "../composables/useLibrary";
-import { useDocumentInbox, canUseInbox, INBOX_ACCEPT } from "../composables/useDocumentInbox";
+import { useDocumentInbox, canUseInbox } from "../composables/useDocumentInbox";
 import { useVoiceInput } from "../composables/useVoiceInput";
 import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
 import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
@@ -46,7 +46,6 @@ const COUNTER_FROM = 400;
 const role = computed(() => rolePreviewStore.previewRole ?? authStore.user?.role);
 const aiAllowed = computed(() => canUseAi(role.value));
 const inboxAllowed = computed(() => canUseInbox(role.value));
-const fileEl = ref<HTMLInputElement | null>(null);
 
 const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform ?? "");
 const aiMode = ref(false);
@@ -296,30 +295,15 @@ async function onMic(): Promise<void> {
   await voice.start();
 }
 
-/** CORE-484: the "+" button picks a file; it goes through the same path as a drop. */
-function onFilePicked(e: Event): void {
-  const input = e.target as HTMLInputElement;
-  const files = Array.from(input.files ?? []);
-  input.value = "";
-  void inbox.stage(files);
-}
-
-async function onInboxAttach(patientId: string): Promise<void> {
-  const ok = await inbox.attach(patientId);
-  if (ok) notifications.show(t("search.inbox.attached"), "success", "search.inbox.attached");
-  else notifications.show(t("search.inbox.attachFailed"), "error", "search.inbox.attachFailed");
-}
-
-/** Create patient reuses the patient form: it opens with the name from the file and attaches the file after saving. */
-function onInboxCreate(): void {
-  const id = inbox.documentId.value;
-  if (!id) return;
-  const name = inbox.proposals.value?.suggestedName ?? "";
-  void goTo({ name: "patients", query: { new: "1", inbox: id, ...(name ? { name } : {}) } });
-}
-
-function expiryDate(iso: string): string {
-  return new Date(iso).toLocaleDateString();
+/** CORE-512: one standing line under the box; the files themselves are assigned in the Inbox view. */
+const waitingLine = computed(() => {
+  const n = inbox.waiting.value.length;
+  if (!n) return "";
+  const soonest = inbox.waiting.value.reduce((a, b) => (a.expiresAt <= b.expiresAt ? a : b));
+  return t("search.inbox.waitingLine", { n, date: new Date(soonest.expiresAt).toLocaleDateString() });
+});
+function onOpenInbox(): void {
+  void goTo({ name: "inbox" });
 }
 
 /** NEO-309: the X clears what was typed first and closes only when the input is already empty. */
@@ -482,12 +466,6 @@ function onDragEnd(e: PointerEvent): void {
                 :placeholder="t('search.placeholder')"
                 @keydown="onInputKeydown"
               />
-              <template v-if="inboxAllowed">
-                <input ref="fileEl" type="file" class="gs-file" data-testid="gs-file" tabindex="-1" :accept="INBOX_ACCEPT" @change="onFilePicked" />
-                <button type="button" class="gs-close gs-add" data-testid="gs-add" :aria-label="t('search.inbox.add')" @click="fileEl?.click()">
-                  <AppIcon name="plus" aria-hidden="true" />
-                </button>
-              </template>
               <button
                 v-if="voice.enabled.value"
                 type="button"
@@ -516,48 +494,10 @@ function onDragEnd(e: PointerEvent): void {
              <div class="gs-body-scroll">
               <div ref="bodyContentEl" class="gs-body-content">
             <p v-if="voice.state.value === 'denied' || voice.state.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-voice-error">{{ t(`search.voice.${voice.state.value}`) }}</p>
-            <section v-if="inboxAllowed && inbox.phase.value !== 'idle'" class="gs-inbox" data-testid="gs-inbox">
-              <div class="gs-group" role="presentation">
-                <span>{{ inbox.phase.value === "uploading" ? t("search.inbox.reading", { name: inbox.filename.value }) : t("search.inbox.proposals", { name: inbox.filename.value }) }}</span>
-              </div>
-              <p v-if="inbox.phase.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-inbox-error">{{ t("search.inbox.error") }}</p>
-              <template v-if="inbox.proposals.value">
-                <p v-if="!inbox.proposals.value.candidates.length" class="gs-status" data-testid="gs-inbox-nomatch">{{ t("search.inbox.noMatch") }}</p>
-                <p v-else-if="!inbox.proposals.value.leaderId" class="gs-status" data-testid="gs-inbox-pick">{{ t("search.inbox.pickPatient") }}</p>
-                <button
-                  v-for="c in inbox.proposals.value.candidates"
-                  :key="c.id"
-                  type="button"
-                  class="gs-option gs-inbox-btn"
-                  :disabled="inbox.busy.value"
-                  data-testid="gs-inbox-attach"
-                  @click="onInboxAttach(c.id)"
-                >
-                  <span class="gs-option-tile"><AppIcon name="nav-patients" class="gs-option-icon" aria-hidden="true" /></span>
-                  <span class="gs-option-label">{{ t("search.inbox.attachTo", { name: c.label }) }}</span>
-                </button>
-                <button type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-create" @click="onInboxCreate">
-                  <span class="gs-option-tile"><AppIcon name="plus" class="gs-option-icon" aria-hidden="true" /></span>
-                  <span class="gs-option-label">
-                    {{ inbox.proposals.value.suggestedName ? t("search.inbox.createPatient", { name: inbox.proposals.value.suggestedName }) : t("search.inbox.createPatientBlank") }}
-                  </span>
-                </button>
-              </template>
-              <button v-if="inbox.documentId.value" type="button" class="gs-option gs-inbox-btn" :disabled="inbox.busy.value" data-testid="gs-inbox-dismiss" @click="inbox.dismiss()">
-                <span class="gs-option-tile"><AppIcon name="trash" class="gs-option-icon" aria-hidden="true" /></span>
-                <span class="gs-option-label">{{ t("search.inbox.dismiss") }}</span>
-              </button>
-              <p class="gs-status" data-testid="gs-inbox-later">{{ t("search.inbox.laterHint") }}</p>
-            </section>
-            <p v-else-if="inboxAllowed && inbox.rejected.value" class="gs-status gs-status--error" role="alert" data-testid="gs-inbox-rejected">{{ t(`search.inbox.rejected.${inbox.rejected.value}`) }}</p>
-            <section v-else-if="inboxAllowed && inbox.waiting.value.length && !searching" class="gs-inbox" data-testid="gs-inbox-waiting">
-              <div class="gs-group" role="presentation"><span>{{ t("search.inbox.waiting.title") }}</span></div>
-              <button v-for="w in inbox.waiting.value" :key="w.id" type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-waiting-item" :aria-label="t('search.inbox.waiting.open', { name: w.filename })" @click="inbox.openProposals(w.id)">
-                <span class="gs-option-tile"><AppIcon name="file" class="gs-option-icon" aria-hidden="true" /></span>
-                <span class="gs-option-label">{{ w.filename }}</span>
-                <span class="gs-option-sub">{{ t("search.inbox.waiting.until", { date: expiryDate(w.expiresAt) }) }}</span>
-              </button>
-            </section>
+            <button v-if="inboxAllowed && waitingLine" type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-line" @click="onOpenInbox">
+              <span class="gs-option-tile"><AppIcon name="file" class="gs-option-icon" aria-hidden="true" /></span>
+              <span class="gs-option-label">{{ waitingLine }}</span>
+            </button>
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
               <TransitionGroup name="gs-row">
               <template v-for="section in sections" :key="section.group">
@@ -885,13 +825,6 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
   opacity: 0.7;
 }
-.gs-file {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
 .gs-inbox-btn {
   width: 100%;
   border: 0;
@@ -899,9 +832,6 @@ function onDragEnd(e: PointerEvent): void {
   color: inherit;
   font: inherit;
   text-align: left;
-}
-[data-testid="gs-inbox-dismiss"] {
-  color: rgb(var(--v-theme-error, 179 38 30));
 }
 .gs-inbox-btn:hover:not(:disabled) {
   background: rgb(var(--v-theme-on-surface) / 0.06);

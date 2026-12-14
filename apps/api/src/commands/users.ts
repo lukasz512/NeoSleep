@@ -237,7 +237,7 @@ export async function UpdateUserCommand(
       if (ctx.user.role !== "admin") throw new ForbiddenError("Only an admin can assign the doctor role");
       const eligibility = await getDoctorRoleEligibility(ctx.client, id);
       if (!eligibility.hasPractitioner || !eligibility.hasSignedAgreement) {
-        throw new ValidationError("role doctor needs a linked practitioner record and a signed partner agreement", "role");
+        throw new ValidationError("role doctor needs a linked, active practitioner record and a signed partner agreement", "role");
       }
     } else if (!VALID_ROLES.includes(input.role)) {
       throw new ValidationError(`role must be one of: ${VALID_ROLES.join(", ")}`);

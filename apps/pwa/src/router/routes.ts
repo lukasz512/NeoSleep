@@ -66,6 +66,8 @@ export const routes: RouteRecordRaw[] = [
   // list; what each role sees within it (own / territory / redacted) is still decided by the API
   // (queries/encounter.ts + queries/appointment.ts, merged in queries/calendar.ts).
   { path: "/calendar", name: "calendar", component: () => import("../views/CalendarView.vue"), meta: { layout: "app", requiresAuth: true, roles: STAFF_AND_SUPPORT, phoneOwnHeader: true } },
+  // CORE-512: files dropped on the app wait here to be assigned to a patient (same roles as the patient Documents tab).
+  { path: "/inbox", name: "inbox", component: () => import("../views/InboxView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "doctor", "manager"] } },
   // Old routes, kept so bookmarks/links still work — no `layout: "app"` meta, so appNavRoutes (below)
   // never lists them in the sidebar/bottom bar.
   { path: "/planner", redirect: "/calendar" },
