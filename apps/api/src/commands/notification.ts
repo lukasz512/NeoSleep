@@ -4,6 +4,7 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from "../db.js";
+import { getRolesForIdentity, hiddenTypesForRoles } from "../notifications/audience.js";
 import { NotFoundError, ValidationError } from "../errors.js";
 
 /**
@@ -32,6 +33,6 @@ export async function MarkAllNotificationsReadCommand(ctx: TenantContext): Promi
   const identityId = await getIdentityIdForUser(ctx.client, ctx.user.id);
   if (!identityId) return { updated: 0 };
 
-  const updated = await markAllNotificationsRead(ctx.client, identityId);
+  const updated = await markAllNotificationsRead(ctx.client, identityId, hiddenTypesForRoles(await getRolesForIdentity(ctx.client, identityId)));
   return { updated };
 }
