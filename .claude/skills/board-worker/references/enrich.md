@@ -5,7 +5,10 @@ Run `/enrich-user-story` against the ticket's title + description. If it surface
 
 For real questions, run `/decision-form` (one `questions.json` in the scratchpad, one recommended option each, a named `expert`). Then:
 - **Single path regardless of the answers** (the answers only tune details): continue on the recommended defaults, and say so at the top of the form ("the branch assumes the recommended options").
-- **The answers change what gets built**: do not implement. Publish the form with capabilities `{"comments": {}}`, link it on the card (`kind: artifact`), comment `Decision needed: <form link>` (not `Blocked:`), add the label `needs-decision` if the agent may write labels, otherwise put it in the first comment line, and leave the card in `building` with a clean working tree.
+- **The answers change what gets built**: do not implement. Publish the form with capabilities `{"comments": {}}`, link it on the card (`kind: artifact`), comment that starts exactly with `Decision needed: <form link>` (nothing before it; the board has no label write for machines), and leave the card in `building` with a clean working tree.
+- **Claim first**: the claim step already stored the `worker/<id>-<slug>` branch on the card, so the 3-day Building-without-branch bounce (CORE-223) does not send it back to Backlog while it waits.
+- **Recommended options must be buildable unattended**: never recommend an option that needs always-blocked code (migrations, `auth.ts`, consent, `audit_log`, identities/patient/practitioner backend). Offer it only as a non-recommended variant and say it needs a human session.
+- **Who answers**: the unattended run cannot wait or watch. The answers come back in a morning session, which copies them onto the card as a comment starting `[decision-form]` (`pnpm board comment`).
 - **Pick-up**: a card whose latest comment starts with `[decision-form]` is read first on the next run. Apply the answers, then continue from step 5 with no open questions left.
 
 Compliance-sensitive scope (step 4) and self-check failures (step 8) are not affected: they stay `Blocked:`.

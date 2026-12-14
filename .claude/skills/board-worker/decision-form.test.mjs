@@ -36,3 +36,12 @@ test("@CORE-505 AC5 compliance scope and self-check failures stay Blocked", () =
   assert.match(enrich, /Compliance-sensitive scope \(step 4\) and self-check failures \(step 8\)[^.]*stay `Blocked:`/);
   assert.match(skill, /`Blocked:` comment with the card left in `building`/);
 });
+
+test("@CORE-505 AC4 selection also takes building cards with a [decision-form] answer", () => {
+  assert.match(skill, /also take `building` cards whose latest comment starts with `\[decision-form\]`/);
+});
+
+test("@CORE-505 AC1 the Decision needed comment starts with the prefix and recommended options stay buildable", () => {
+  assert.match(enrich, /starts exactly with `Decision needed:/);
+  assert.match(enrich, /never recommend an option that needs always-blocked code/);
+});
