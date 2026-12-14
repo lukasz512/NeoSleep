@@ -679,9 +679,9 @@ onBeforeUnmount(() => {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: rgba(var(--v-theme-on-surface), 0.55);
-  background: color-mix(in srgb, var(--glass-solid, rgb(var(--v-theme-surface))) 30%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 3%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 /* Summary and "mark all" change with a short roll / fade, not a jump. */

@@ -147,7 +147,7 @@ describe("AppNotificationCenter — glass card (CORE-4)", () => {
 
   it("@NEO-322 AC3 the day heading is a thin tint over the glass, not an opaque strip", () => {
     const heading = SOURCE.match(/\.notif-center__group-title\s*\{[\s\S]*?\}/)?.[0] ?? "";
-    expect(heading).toMatch(/background:\s*color-mix\([^;]*\b30%,\s*transparent\)/);
+    expect(heading).toMatch(/background:\s*color-mix\([^;]*\b3%,\s*transparent\)/);
     expect(heading).toMatch(/backdrop-filter:\s*blur/);
   });
 
