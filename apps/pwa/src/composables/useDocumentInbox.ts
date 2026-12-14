@@ -64,8 +64,12 @@ async function json<T>(path: string, init?: RequestInit): Promise<T | null> {
 }
 
 async function loadWaiting(): Promise<void> {
-  const rows = await json<InboxWaiting[]>("/api/v1/document-inbox");
-  if (rows) waiting.value = rows;
+  try {
+    const rows = await json<InboxWaiting[]>("/api/v1/document-inbox");
+    if (rows) waiting.value = rows;
+  } catch {
+    // benign: the pending list is a convenience; offline or a failed call just leaves it as it was.
+  }
 }
 
 /** Takes the first acceptable file: registers it, uploads straight to storage, loads the proposals. */
