@@ -41,7 +41,7 @@ export function huntPlan({ event, changed = [], inputs = {}, ready = false, labe
     return { skip: false, specs: specs.join(" "), repeat, browsers: browsers.join(" ") || "webkit", repeat2: 0, browsers2: "" };
   }
   // Sunday: the deep weekly audit, 20× on all three engines (CORE-450 E3). Other nights: WebKit 3×.
-  if (dayOfWeek === 0) return { skip: false, specs: "", repeat: 20, browsers: ENGINES.join(" "), repeat2: 0, browsers2: "" };
+  if (dayOfWeek === 0) return { skip: false, specs: "", repeat: 5, browsers: "webkit", repeat2: 3, browsers2: "chromium firefox" };
   return { skip: false, specs: "", repeat: 3, browsers: "webkit", repeat2: 0, browsers2: "" };
 }
 

@@ -9,9 +9,9 @@ test("nightly (not Sunday): the whole suite on WebKit, 3 times", () => {
   assert.deepEqual(leg(huntPlan({ event: "schedule", dayOfWeek: 3 })), { specs: "", repeat: 3, browsers: "webkit", repeat2: 0, browsers2: "" });
 });
 
-test("@CORE-450 AC5 Sunday: the deep audit, 20 times on all three engines", () => {
+test("@CORE-450 AC5 Sunday: the deep audit, 5x WebKit then 3x chromium and firefox (fits the job timeout, CORE-491)", () => {
   const p = huntPlan({ event: "schedule", dayOfWeek: 0 });
-  assert.deepEqual(leg(p), { specs: "", repeat: 20, browsers: "chromium firefox webkit", repeat2: 0, browsers2: "" });
+  assert.deepEqual(leg(p), { specs: "", repeat: 5, browsers: "webkit", repeat2: 3, browsers2: "chromium firefox" });
   assert.equal(p.skip, false);
 });
 

@@ -14,7 +14,7 @@
 - [ ] AC2: a ready hunt runs the specs changed vs dev 10 times on WebKit, then 3 times on chromium and firefox, and the legs are merged into one verdict per test and engine (`flake-hunt-plan.test.mjs`, `flake-report.test.mjs`).
 - [ ] AC3: the report splits "always fails" (failed on every run, a broken test, turns the run red) from "fails sometimes" (a flake, listed, never red) (`flake-report.test.mjs`).
 - [ ] AC4: the ubuntu-latest leg stays a measurement and never turns the run red (workflow `continue-on-error`, unchanged from CORE-58).
-- [ ] AC5: on Sunday the nightly run is the deep audit, 20 times on all three engines; other nights stay WebKit 3 times (`flake-hunt-plan.test.mjs`).
+- [ ] AC5: on Sunday the nightly run is the deep audit of the whole suite, 5 times on WebKit then 3 times on chromium and firefox (about 70 min, inside the 120 min job timeout; CORE-491); other nights stay WebKit 3 times (`flake-hunt-plan.test.mjs`).
 
 ### Not in this ticket (follow-ups, decided in r2)
 - A comment on the branch ticket and a "Flaky tests" ticket (E2): CI has no board token, so this needs the session or a board endpoint. Goes to CORE-451.

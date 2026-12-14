@@ -4,7 +4,7 @@
 #   - we know when the CI test job can leave the ubuntu-24.04 pin (CORE-208, CORE-242).
 #
 # - Nightly on dev: the whole suite on WebKit, 3× (WebKit is the engine that differs
-#   between the images). On Sunday the deep audit instead: 20× on all three engines (CORE-450).
+#   between the images). On Sunday the deep audit instead: whole suite, 5× WebKit then 3× chromium and firefox (CORE-450, CORE-491).
 # - A branch that is ready (CORE-450): the `ready` label on its PR, or `pnpm hunt` from the
 #   session at handover. The spec files changed vs dev, 10× WebKit then 3× chromium and
 #   firefox. A plain push starts NO hunt: a red work-in-progress test is a test bug and plain
@@ -95,7 +95,8 @@ jobs:
         image: [ubuntu-24.04, ubuntu-latest]
     runs-on: ${{ matrix.image }}
     continue-on-error: ${{ matrix.image == 'ubuntu-latest' }}
-    timeout-minutes: 60
+    # 3 WebKit repeats of the whole suite take ~22 min; the Sunday audit needs ~70 (CORE-491).
+    timeout-minutes: 120
     services:
       postgres:
         image: postgres:15
