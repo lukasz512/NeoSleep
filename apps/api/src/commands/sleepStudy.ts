@@ -3,6 +3,7 @@ import { requirePatientInScope } from "../queries/entityAccess.js";
 import { insertSleepStudy, updateSleepStudy, deleteSleepStudy, getSleepStudyById, updatePatient, type SleepStudy } from "../db.js";
 import { insertAuditLog } from "../db.js";
 import { ValidationError, NotFoundError } from "../errors.js";
+import { notifyPatientEvent } from "../notifications/patientEvents.js";
 import { SLEEP_STUDY_STATUSES, SLEEP_STUDY_TYPES, type SleepStudyInsert, type SleepStudyUpdate } from "../db/sleepStudy.js";
 
 /**
@@ -67,6 +68,8 @@ export async function CreateSleepStudyCommand(
     request_id: ctx.requestId,
   });
 
+  await notifyPatientEvent(ctx, "sleep_study_added", { patientId: study.patient_id, entityId: study.id });
+
   return study;
 }
 
@@ -104,6 +107,12 @@ export async function UpdateSleepStudyCommand(
     entity_after: { status: after.status },
     request_id: ctx.requestId,
   });
+
+  // NEO-326: the result arrived (first time the status reaches results_received or interpreted).
+  const RESULT_STATUSES: readonly string[] = ["results_received", "interpreted"];
+  if (RESULT_STATUSES.includes(after.status) && !RESULT_STATUSES.includes(before.status)) {
+    await notifyPatientEvent(ctx, "sleep_study_result_ready", { patientId: after.patient_id, entityId: id });
+  }
 
   return after;
 }

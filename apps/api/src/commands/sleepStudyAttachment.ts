@@ -4,6 +4,7 @@ import { insertAuditLog } from "../db.js";
 import { NotFoundError, ValidationError } from "../errors.js";
 import { uploadPartnerDocument } from "../services/partnerDocuments.js";
 import { requireSleepStudyInScope } from "../queries/sleepStudy.js";
+import { notifyPatientEvent } from "../notifications/patientEvents.js";
 
 /**
  * COMMANDS — sleep_study file attachments (PDF results, manual upload).
@@ -33,7 +34,7 @@ export async function UploadSleepStudyAttachmentCommand(
     throw new ValidationError("Uploaded file is empty");
   }
   // CORE-104: the study (and so its patient) must be within the caller's reach.
-  await requireSleepStudyInScope(ctx, input.sleepStudyId);
+  const study = await requireSleepStudyInScope(ctx, input.sleepStudyId);
 
   const safeFilename = (input.filename || "results.pdf").trim().slice(0, MAX_FILENAME_LENGTH);
   const path = `sleep-study/${input.sleepStudyId}/${Date.now()}-${safeFilename}`;
@@ -66,6 +67,8 @@ export async function UploadSleepStudyAttachmentCommand(
     entity_after: { for_entity_type: "sleep_study", for_entity_id: input.sleepStudyId, filename: safeFilename },
     request_id: ctx.requestId,
   });
+
+  await notifyPatientEvent(ctx, "patient_document_added", { patientId: study.patient_id, entityId: input.sleepStudyId });
 
   return attachment;
 }
