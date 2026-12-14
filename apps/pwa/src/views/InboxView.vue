@@ -1,7 +1,6 @@
 <template>
   <div class="inbox-view" data-testid="inbox-view">
     <header class="inbox-view__head">
-      <h1 class="inbox-view__title">{{ t("user.inbox.title") }}</h1>
       <p class="inbox-view__sub">{{ t("user.inbox.subtitle") }}</p>
     </header>
 
@@ -251,6 +250,9 @@ onMounted(() => void inbox.loadWaiting());
   display: flex;
   flex-direction: column;
   gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   max-width: 880px;
   margin: 0 auto;
   padding: 16px;
@@ -265,7 +267,7 @@ onMounted(() => void inbox.loadWaiting());
 .inbox-view__empty {
   margin: 0;
   font-size: 14px;
-  color: rgb(var(--v-theme-on-surface) / 0.65);
+  color: rgba(var(--v-theme-on-surface), 0.65);
 }
 .inbox-view__h2 {
   margin: 0;
@@ -279,12 +281,12 @@ onMounted(() => void inbox.loadWaiting());
   flex-wrap: wrap;
   gap: 12px;
   padding: 16px;
-  border: 1px dashed rgb(var(--v-theme-on-surface) / 0.3);
+  border: 1px dashed rgba(var(--v-theme-on-surface), 0.3);
   border-radius: 12px;
 }
 .inbox-view__drop--over {
   border-color: rgb(var(--v-theme-primary));
-  background: rgb(var(--v-theme-primary) / 0.06);
+  background: rgba(var(--v-theme-primary), 0.06);
 }
 .inbox-view__file {
   position: absolute;
@@ -307,7 +309,7 @@ onMounted(() => void inbox.loadWaiting());
   list-style: none;
 }
 .inbox-view__item {
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.14);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
   border-radius: 12px;
 }
 .inbox-view__row {
@@ -329,15 +331,18 @@ onMounted(() => void inbox.loadWaiting());
   height: 20px;
   opacity: 0.6;
 }
+.inbox-view__row {
+  flex-wrap: wrap;
+}
 .inbox-view__name {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .inbox-view__due {
   flex: none;
   font-size: 13px;
-  color: rgb(var(--v-theme-on-surface) / 0.65);
+  color: rgba(var(--v-theme-on-surface), 0.65);
 }
 .inbox-view__due--urgent {
   color: rgb(var(--v-theme-error));
@@ -373,7 +378,7 @@ onMounted(() => void inbox.loadWaiting());
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid rgb(var(--v-theme-on-surface) / 0.14);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -382,7 +387,7 @@ onMounted(() => void inbox.loadWaiting());
   cursor: pointer;
 }
 .inbox-view__hit:hover {
-  background: rgb(var(--v-theme-on-surface) / 0.06);
+  background: rgba(var(--v-theme-on-surface), 0.06);
 }
 .inbox-view__actions {
   display: flex;
