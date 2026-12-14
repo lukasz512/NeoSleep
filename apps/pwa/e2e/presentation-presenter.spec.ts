@@ -168,8 +168,9 @@ test("@CORE-440 AC5 a rep does not see the present entry and the API refuses", a
   test.setTimeout(60_000);
   const token = await login(page, E2E_EMAIL);
   const headers = { Authorization: `Bearer ${token}` };
+  // CORE-489: the page itself is admin-only now, so a rep is sent away from it and sees no entry at all.
   await page.goto("/presentations");
-  await expect(page.locator(".view-presentations__card").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page).not.toHaveURL(/\/presentations/, { timeout: 30_000 });
   await expect(page.getByTestId("presentation-present")).toHaveCount(0);
   await expect(page.getByTestId("presentation-showings")).toHaveCount(0);
   const list = await page.request.get("/api/v1/presentation", { headers });
