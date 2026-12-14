@@ -36,5 +36,5 @@ test("@CORE-444 AC2 the record toolbar has no opaque fill at rest", async ({ pag
   await expect(bar).toBeAttached({ timeout: 20_000 });
   const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
   // At rest --rh-rule is 0, so the fill is fully transparent.
-  expect(bg).toBe("rgba(0, 0, 0, 0)");
+  expect(bg).toMatch(/^rgba\(\d+, \d+, \d+, 0\)$/);
 });
