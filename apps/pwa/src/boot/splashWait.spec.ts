@@ -36,7 +36,7 @@ describe("boot splash wait feedback (CORE-477)", () => {
     vi.restoreAllMocks();
   });
 
-  it("@CORE-477 AC1 paints the logo in both theme variants from static HTML", () => {
+  it("@CORE-477 AC1 @CORE-498 AC1 paints the logo in both theme variants from static HTML", () => {
     const html = injectBootSplash(BUILT, { copy: COPY });
     expect(html).toContain('src="/brand/logos/logo/logo_light.svg"');
     expect(html).toContain('src="/brand/logos/logo/logo_dark.svg"');
