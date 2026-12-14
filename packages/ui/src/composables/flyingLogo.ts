@@ -65,13 +65,13 @@ export function centeredBox(width: number, yFraction: number): LogoBox {
  * crossfades the wordmark colour for a light/dark surface instead of the teal
  * auth backdrop. Resolves when the move has finished.
  */
-export function flyLogoTo(target: Element | LogoBox, opts: { ms?: number; surface?: boolean } = {}): Promise<void> {
+export function flyLogoTo(target: Element | LogoBox, opts: { ms?: number; surface?: boolean; ease?: string } = {}): Promise<void> {
   const el = node();
   if (!el) return Promise.resolve();
   takeOver(el);
   const box = target instanceof Element ? boxOf(target) : target;
   const ms = opts.ms ?? 900;
-  el.style.transition = `transform ${ms}ms ${EASE}`;
+  el.style.transition = `transform ${ms}ms ${opts.ease ?? EASE}`;
   el.style.transform = transformFor(box);
   if (opts.surface === true) el.setAttribute("data-surface", "1");
   if (opts.surface === false) el.removeAttribute("data-surface");

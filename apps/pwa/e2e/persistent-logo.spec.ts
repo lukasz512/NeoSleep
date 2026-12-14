@@ -37,7 +37,7 @@ test.describe("persistent logo", () => {
 
   test("@CORE-510 AC3 after sign-in the logo grows to the middle, then goes home before the app appears", async ({ page }) => {
     await page.addInitScript(() => {
-      type Frame = { width: number; top: number; left: number; bar: number | null };
+      type Frame = { width: number; top: number; left: number; bar: number | null; card: number };
       const w = window as unknown as { __frames3: Frame[] };
       w.__frames3 = [];
       const tick = () => {
@@ -45,7 +45,8 @@ test.describe("persistent logo", () => {
         if (el) {
           const r = el.getBoundingClientRect();
           const enter = document.querySelector(".app-shell__enter");
-          w.__frames3.push({ width: r.width, top: r.top, left: r.left, bar: enter ? Number(getComputedStyle(enter).opacity) : null });
+          const card = document.querySelector(".auth-card");
+          w.__frames3.push({ width: r.width, top: r.top, left: r.left, bar: enter ? Number(getComputedStyle(enter).opacity) : null, card: card ? Number(getComputedStyle(card).opacity) : 0 });
         }
         requestAnimationFrame(tick);
       };
@@ -60,9 +61,14 @@ test.describe("persistent logo", () => {
     await page.waitForURL("**/leads");
     await expect(page.locator("#neo-flying-logo")).toHaveCount(0, { timeout: 15_000 });
 
-    const frames = await page.evaluate(() => (window as unknown as { __frames3: { width: number; top: number; left: number; bar: number | null }[] }).__frames3);
+    const frames = await page.evaluate(() => (window as unknown as { __frames3: { width: number; top: number; left: number; bar: number | null; card: number }[] }).__frames3);
     const widest = Math.max(...frames.map((f) => f.width));
     expect(widest, "the logo grows past its login size on the way to the middle").toBeGreaterThan(280);
+    const shown = frames.findIndex((f) => f.card > 0.95);
+    expect(shown, "the card was on screen").toBeGreaterThanOrEqual(0);
+    const grew = frames.slice(shown).find((f) => f.width > frames[shown].width + 4);
+    expect(grew, "the logo starts to grow").toBeDefined();
+    expect(grew!.card, "the card has already gone when the logo starts to move").toBeLessThan(0.05);
     const home = frames[frames.length - 1];
     const firstShown = frames.find((f) => f.bar !== null && f.bar > 0.05);
     expect(firstShown, "the app appears").toBeDefined();

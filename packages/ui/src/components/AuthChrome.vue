@@ -148,7 +148,9 @@ const logoWrapEl = ref<HTMLElement | null>(null);
 const WRAP_ENTER_OFFSET = 28;
 const LOGO_WIDTH = 260;
 const LOGO_FLIGHT_MS = 1000;
-const CENTRE_FLIGHT_MS = 800;
+const CENTRE_FLIGHT_MS = 1100;
+// A soft start and a soft stop, like something heavy being lowered: it leaves slowly, speeds up, settles.
+const CENTRE_EASE = "cubic-bezier(0.5, 0, 0.25, 1)";
 const prefersReducedMotion =
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -191,7 +193,7 @@ function flyLogoHome(): Promise<void> {
 async function flyLogoToCentre(): Promise<void> {
   if (!logoFlies || prefersReducedMotion) return;
   markLogoSettling();
-  await flyLogoTo(centeredBox(Math.min(300, window.innerWidth * 0.7), 0.46), { ms: CENTRE_FLIGHT_MS });
+  await flyLogoTo(centeredBox(Math.min(300, window.innerWidth * 0.7), 0.46), { ms: CENTRE_FLIGHT_MS, ease: CENTRE_EASE });
 }
 
 async function playExit(): Promise<void> {
