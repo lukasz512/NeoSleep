@@ -5,6 +5,7 @@ import {
   getUnreadNotificationCount,
   type NotificationListRow,
 } from "../db.js";
+import { getRolesForIdentity, hiddenTypesForRoles } from "../notifications/audience.js";
 import { resolveNotificationActions, resolveNotificationLink, resolveNotificationResolution, type NotificationAction, type NotificationResolution } from "../notifications/catalog.js";
 
 /**
@@ -84,7 +85,7 @@ export async function GetNotificationListQuery(
   const page   = input.page ?? 1;
   const limit  = input.limit ?? 20;
 
-  const { rows, total } = await getNotificationsPaginated(ctx.client, identityId, filter, page, limit);
+  const { rows, total } = await getNotificationsPaginated(ctx.client, identityId, filter, page, limit, hiddenTypesForRoles(await getRolesForIdentity(ctx.client, identityId)));
   return { items: rows.map(toDto), total };
 }
 
@@ -96,6 +97,6 @@ export async function GetUnreadNotificationCountQuery(ctx: TenantContext): Promi
   const identityId = await getIdentityIdForUser(ctx.client, ctx.user.id);
   if (!identityId) return { count: 0 };
 
-  const count = await getUnreadNotificationCount(ctx.client, identityId);
+  const count = await getUnreadNotificationCount(ctx.client, identityId, hiddenTypesForRoles(await getRolesForIdentity(ctx.client, identityId)));
   return { count };
 }

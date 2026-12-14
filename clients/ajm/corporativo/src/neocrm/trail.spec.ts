@@ -1,17 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, confettiCount, hitBetween, shake } from "./effects";
 import {
   FLIGHT_MS,
+  IMPACT_FROM,
+  IMPACT_MS,
+  MOTION,
   ROUTE_WIDE,
   STORY,
   anchors,
   arc,
+  beatMotion,
   collected,
   eventLift,
   eventX,
   fractionAt,
   glide,
+  impactG,
+  impactSt,
   launchAt,
   launchStep,
+  longestStill,
   packAt,
   paperStrength,
   parcelSize,
@@ -264,5 +272,89 @@ describe("neocrm page › the route comes from the page (CORE-215 round 11)", ()
       expect(end - launchTop).toBeCloseTo(height * 0.55);
     }
     expect(launchAt(100, 0, 800)).toBe(0.97);
+  });
+});
+
+describe("neocrm page › the impact plays on a clock (CORE-511)", () => {
+  it("@CORE-511 AC1 the stamp press takes 1.2 s and the kick 0.8 s, nothing is left to scroll speed", () => {
+    expect(impactSt(0)).toBe(0);
+    // the press ends at 0.48 of the stamp's window after 1.2 s
+    expect(impactSt(1200)).toBeCloseTo(0.48, 5);
+    // the kick swings from 0.5 to 0.64 and takes 0.8 s
+    expect(impactSt(1300)).toBeCloseTo(0.5, 5);
+    expect(impactSt(2100)).toBeCloseTo(0.64, 5);
+    expect(impactSt(IMPACT_MS)).toBe(1);
+    expect(impactSt(IMPACT_MS * 4)).toBe(1);
+    expect(impactSt(-50)).toBe(0);
+  });
+
+  it("@CORE-511 AC1 the clock, not the scroll, decides where the story is while the impact plays", () => {
+    // the reader has already flown to the end, the story still sits at the start of the impact
+    expect(impactG(0.95, 0)).toBeCloseTo(IMPACT_FROM, 5);
+    // halfway through the press
+    expect(impactG(0.95, 600)).toBeCloseTo(IMPACT_FROM + 0.06 * impactSt(600), 5);
+    // when the clock is done the scroll takes over again
+    expect(impactG(0.95, IMPACT_MS)).toBe(0.95);
+    // before the impact, or with no clock running, nothing changes
+    expect(impactG(0.5, null)).toBe(0.5);
+    expect(impactG(0.95, null)).toBe(0.95);
+  });
+});
+
+describe("neocrm page › hits have weight (CORE-511)", () => {
+  it("@CORE-511 AC3 a hit is found once on the impact clock, and freezes it for at most 120 ms", () => {
+    expect(hitBetween(1100, 1210)).toBe(0);
+    expect(hitBetween(1210, 1300)).toBe(-1);
+    expect(hitBetween(2000, 2100)).toBe(1);
+    expect(HIT_STOP_MS).toBeGreaterThan(0);
+    expect(HIT_STOP_MS).toBeLessThanOrEqual(120);
+  });
+  it("@CORE-511 AC3 the shake fades to nothing, and a phone (power 0) gets none", () => {
+    expect(Math.hypot(shake(40, 1).x, shake(40, 1).y)).toBeGreaterThan(0.5);
+    expect(shake(SHAKE_MS, 1)).toEqual({ x: 0, y: 0 });
+    expect(shake(40, 0)).toEqual({ x: 0, y: 0 });
+  });
+  it("@CORE-511 AC3 confetti flies out, spins and fades before it ends", () => {
+    const a = confetti(100, 3, 24, 40);
+    const b = confetti(900, 3, 24, 40);
+    expect(Math.hypot(b.x, b.y)).toBeGreaterThan(Math.hypot(a.x, a.y) * 0.5);
+    expect(b.rot).not.toBe(a.rot);
+    expect(confetti(CONFETTI_MS, 3, 24, 40).alpha).toBe(0);
+  });
+});
+
+describe("neocrm page › no dead stretch in the story (CORE-511)", () => {
+  it("@CORE-511 AC2 no stretch of the story longer than 0.04 has neither an event nor motion", () => {
+    expect(longestStill()).toBeLessThanOrEqual(0.04 + 1e-9);
+    // the three stretches that used to be empty each have a beat now
+    const covered = (g: number) => MOTION.some((m) => g >= m.from && g <= m.to);
+    for (const g of [0.24, 0.46, 0.55, 0.9]) expect(covered(g)).toBe(true);
+  });
+  it("@CORE-511 AC2 the in-between beats really move the parcel, and end where they began", () => {
+    expect(beatMotion(0.22, 0).x).toBeGreaterThan(0.1);
+    expect(beatMotion(0.56, 0).lift).toBeGreaterThan(0.1);
+    expect(Math.abs(beatMotion(0.17, 0).x)).toBeLessThan(1e-9);
+    expect(Math.abs(beatMotion(0.9, 0.15).x) + beatMotion(0.9, 0.15).lift).toBeGreaterThan(0.05);
+    expect(beatMotion(0.9, 0).x).toBeCloseTo(0, 9);
+    expect(beatMotion(0.9, 0).lift).toBeCloseTo(0, 9);
+    expect(Math.abs(beatMotion(0.9, 1).x)).toBeLessThan(1e-9);
+  });
+});
+
+describe("neocrm page › the phone gets the same story, lighter (CORE-511)", () => {
+  const route = (width: number) =>
+    planRoute({ width, gutter: Math.min(48, Math.max(16, width * 0.05)), x0: width * 0.58, channel: Number.NaN, gap: 0, start: 380, end: 9000, fanY: 2300, stampY: 5200, edges: [6400, 6700, 7000] });
+  it("@CORE-511 AC5 under 700 px the parcel has the same big events as on a computer", () => {
+    const kinds = (w: number) => route(w).route.events.map((e) => e.kind).filter((k) => k !== "bounce");
+    expect(390).toBeLessThan(ROUTE_WIDE);
+    expect(kinds(390)).toEqual(kinds(1280));
+    expect(kinds(390)).toEqual(expect.arrayContaining(["catch", "fan", "stamp", "spring"]));
+  });
+  it("@CORE-511 AC5 AC7 the phone throws fewer confetti pieces, no shake, and reduced motion none at all", () => {
+    expect(confettiCount(false)).toBeLessThan(confettiCount(true));
+    expect(confettiCount(false)).toBeGreaterThan(0);
+    expect(confettiCount(true, true)).toBe(0);
+    expect(confettiCount(false, true)).toBe(0);
+    expect(shake(50, 0)).toEqual({ x: 0, y: 0 });
   });
 });

@@ -1,7 +1,11 @@
 /**
  * Installed-app name and icons per release channel (CORE-178). A dev install
  * must not look like prod on the home screen: it gets the orange DEV icons
- * (scripts/generate-pwa-icons.mjs) and its full name carries the version.
+ * (scripts/generate-pwa-icons.mjs) and its full name carries version.build, so
+ * the installed app says which build it is (NEO-328). Chrome's "Review name
+ * update" dialog then appears on every deploy, which is fine as long as the
+ * manifest is never served stale (it is not precached, see vite.config.ts):
+ * a stale copy once made it show a downgrade (NEO-327).
  * The label under the icon stays short and version-free — it fits ~12
  * characters, and iOS copies it once at "Add to Home Screen", so a version
  * there would go stale; the always-current version sits in the app bar badge.

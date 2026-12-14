@@ -51,6 +51,22 @@ interface NeoPwaOptions {
   iconMaskable512?: string;
 }
 
+/** The manifest must always come from the network. vite-plugin-pwa precaches
+ *  it by default and the worker serves precache cache-first, so Chrome's
+ *  app-identity check got the previous deploy's copy (NEO-327). Must sit after
+ *  VitePWA in the plugin list. */
+function manifestNotPrecachedPlugin(): Plugin {
+  return {
+    name: "neo-manifest-not-precached",
+    buildStart() {
+      const api = this.environment.config.plugins.find((p) => p.name === "vite-plugin-pwa")?.api as
+        | { extendManifestEntries: (fn: (entries: { url: string }[]) => { url: string }[]) => void }
+        | undefined; // plugin's documented API; absent only when PWA is disabled
+      api?.extendManifestEntries((entries) => entries.filter((e) => e.url !== "manifest.webmanifest"));
+    },
+  };
+}
+
 function neoPwaPlugin(opts: NeoPwaOptions): ReturnType<typeof VitePWA> {
   const config: Partial<VitePWAOptions> = {
     registerType: "autoUpdate",
@@ -159,6 +175,7 @@ export default defineConfig(mergeConfig(sharedViteConfig(__dirname), {
       description: "Sales rep CRM for NeoSleep — manage HCPs, leads, and post-call forms.",
       startUrl:    "/",
     }),
+    manifestNotPrecachedPlugin(),
     vuetify({
       autoImport: true,
       styles: { configFile: "src/styles/vuetify-settings.scss" },

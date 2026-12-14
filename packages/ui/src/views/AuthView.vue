@@ -291,6 +291,7 @@ import { PASSWORD_CHANGED_NOTICE } from "../composables/useChangePasswordFlow";
 import { createUseResetPasswordFlow } from "../composables/useResetPasswordFlow";
 import { useMagneticPointer } from "../composables/useMagneticPointer";
 import { AUTH_BACKDROP_KEY } from "../composables/authBackdrop";
+import { logoAloneDelay } from "../composables/flyingLogo";
 import { reportCaught, type ApiFetchOptions } from "@api";
 import { useThemeStore, type AuthTokenStorage } from "@stores";
 import { useAppVersionLabel } from "../composables/useAppVersionLabel";
@@ -475,6 +476,8 @@ const backdropExiting = ref(false);
 const appVersionLabel = useAppVersionLabel();
 const BADGE_ENTER_DELAY = 150;
 const BADGE_EXIT_DURATION = 250;
+// A short pause after the card is gone, so the logo starts moving once the card has really left.
+const CARD_GONE_BEAT_MS = 200;
 
 const prefersReducedMotion =
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -488,6 +491,8 @@ function wait(ms: number): Promise<void> {
 // card anyway and report which step was stuck — a hang throws nothing, so it
 // would otherwise never reach the error log.
 const ENTER_FAILSAFE_MS = 6000;
+// Page-start time by which the splash logo has faded in (1 s + 0.8 s) and had 1.5 s on its own.
+const LOGO_ALONE_MS = 3300;
 let enterStage = "mounted";
 // CORE-349: the exit sequence hides the badge again, so "badge hidden" alone can't
 // tell a stuck entrance from a sign-in that already started leaving.
@@ -501,6 +506,7 @@ const enterFailsafe = setTimeout(() => {
   });
   // A sign-in already leaving must not have its card replayed.
   if (exitStarted) return;
+  void authChromeRef.value?.flyLogoHome();
   void authCardRef.value?.playEnter();
   void authChromeRef.value?.playEnter();
   badgeVisible.value = true;
@@ -511,6 +517,7 @@ onMounted(async () => {
   if (prefersReducedMotion) {
     // Both resolve instantly under reduced motion — still needed, since
     // autoPlay=false means nothing else ever makes the card/logo visible.
+    void authChromeRef.value?.flyLogoHome();
     await authCardRef.value?.playEnter();
     await authChromeRef.value?.playEnter();
     enterFinished = true;
@@ -519,7 +526,11 @@ onMounted(async () => {
   }
   enterStage = "backdrop";
   await backdrop?.whenEntered();
+  enterStage = "logo";
+  // CORE-510: let the splash logo be seen alone in the centre before the card rises.
+  await wait(logoAloneDelay(LOGO_ALONE_MS));
   enterStage = "card";
+  void authChromeRef.value?.flyLogoHome();
   await authCardRef.value?.playEnter();
   enterStage = "chrome";
   await authChromeRef.value?.playEnter();
@@ -537,7 +548,10 @@ async function playExitSequence(): Promise<void> {
   }
   badgeVisible.value = false;
   await Promise.all([wait(BADGE_EXIT_DURATION), authChromeRef.value?.playExit()]);
+  // CORE-510: the card leaves first; once it is gone the logo (alone on the backdrop) is lowered to the middle.
   await authCardRef.value?.playExit();
+  await wait(CARD_GONE_BEAT_MS);
+  await authChromeRef.value?.flyLogoToCentre();
   backdropExiting.value = true;
   await backdrop?.playExit();
 }

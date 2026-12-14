@@ -15,7 +15,7 @@
  * before any path alias exists.
  */
 import { brandColors } from "../../../../packages/brand/colors";
-import { BRAND_AUTH_BACKGROUND_URL, BRAND_LOGO_DARK_URL, BRAND_LOGO_LIGHT_URL } from "../../../../packages/brand/logos";
+import { BRAND_AUTH_BACKGROUND_URL, BRAND_LOGO_DARK_URL, BRAND_LOGO_LIGHT_URL, FLYING_LOGO_ID } from "../../../../packages/brand/logos";
 import { APP_STORAGE_KEYS } from "../config/storageKeys";
 
 export const BOOT_SPLASH_ID = "boot-splash";
@@ -139,14 +139,6 @@ const css = `
 
 /* Logo + staged wait status (CORE-477). The logo is there from the first frame;
    the status line only speaks once the wait is no longer normal. */
-.boot-splash__brand {
-  position: absolute; left: 0; right: 0;
-  top: calc(36% - 24px);
-  display: flex; justify-content: center; padding: 0 16px;
-  animation: boot-splash-brand-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
-}
-.boot-splash__logo { height: 48px; width: auto; max-width: 70vw; }
-.boot-splash__logo--dark { display: none; }
 .boot-splash__status {
   position: absolute; left: 16px; right: 16px;
   bottom: calc(max(24px, env(safe-area-inset-bottom)) + 48px);
@@ -167,15 +159,38 @@ const css = `
 @keyframes boot-splash-brand-in { from { opacity: 0; transform: translateY(8px); } }
 /* Past ~5 s the orbs settle into a slow breath, so a long wait reads calm, not frantic. */
 #${BOOT_SPLASH_ID}.boot-splash--slow .boot-splash__orb { animation-duration: 610ms, 3.2s; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .boot-splash__logo--light { display: none; }
-  :root:not([data-theme="light"]) .boot-splash__logo--dark { display: inline; }
-}
-:root[data-theme="dark"] .boot-splash__logo--light { display: none; }
-:root[data-theme="dark"] .boot-splash__logo--dark { display: inline; }
 @media (prefers-reduced-motion: reduce) {
-  .boot-splash__brand, .boot-splash__status > span, .boot-splash__dots b { animation: none; }
+  .boot-splash__status > span, .boot-splash__dots b { animation: none; }
 }
+`;
+
+/**
+ * The one logo (CORE-498). Its own style tag, because the splash's is removed
+ * when the splash lifts and this element lives on through login and into the
+ * app bar (flyingLogo.ts moves it). Same wordmark scheme as the login: white
+ * on the teal backdrop in light mode, dark ink in dark mode; \`data-surface\`
+ * flips it for the app bar. Placed at the splash's logo spot (36% down, 48 px).
+ */
+const flyingLogoCss = `
+#${FLYING_LOGO_ID} {
+  position: fixed; left: 0; top: 0; width: 536px; height: 90px; z-index: 2147483001; pointer-events: none;
+  transform-origin: 0 0;
+  transform: translate(calc(50vw - 143px), calc(36vh - 24px)) scale(0.5336);
+  --fl-white: 1; --fl-ink: 0;
+  animation: fl-in 0.8s ease-out 1s both;
+}
+#${FLYING_LOGO_ID} img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.7s ease; }
+#${FLYING_LOGO_ID} .fl-white { opacity: var(--fl-white); }
+#${FLYING_LOGO_ID} .fl-ink { opacity: var(--fl-ink); }
+#${FLYING_LOGO_ID}[data-surface] { --fl-white: 0; --fl-ink: 1; }
+@keyframes fl-in { from { opacity: 0; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #${FLYING_LOGO_ID} { --fl-white: 0; --fl-ink: 1; }
+  :root:not([data-theme="light"]) #${FLYING_LOGO_ID}[data-surface] { --fl-white: 1; --fl-ink: 0; }
+}
+:root[data-theme="dark"] #${FLYING_LOGO_ID} { --fl-white: 0; --fl-ink: 1; }
+:root[data-theme="dark"] #${FLYING_LOGO_ID}[data-surface] { --fl-white: 1; --fl-ink: 0; }
+@media (prefers-reduced-motion: reduce) { #${FLYING_LOGO_ID} { animation: none; } #${FLYING_LOGO_ID} img { transition: none; } }
 `;
 
 /** Splash copy per locale, read from the i18n JSON at build time (see vite.config.ts). */
@@ -197,11 +212,11 @@ function markup(): string {
   </div>
   <span class="boot-splash__orb boot-splash__orb--big" aria-hidden="true"></span>
   <span class="boot-splash__orb boot-splash__orb--medium" aria-hidden="true"></span>
-  <div class="boot-splash__brand">
-    <img class="boot-splash__logo boot-splash__logo--light" src="${BRAND_LOGO_LIGHT_URL}" alt="" />
-    <img class="boot-splash__logo boot-splash__logo--dark" src="${BRAND_LOGO_DARK_URL}" alt="" />
-  </div>
-  <div class="boot-splash__status" role="status" aria-live="polite"></div>
+    <div class="boot-splash__status" role="status" aria-live="polite"></div>
+</div>
+<div id="${FLYING_LOGO_ID}" aria-hidden="true">
+  <img class="fl-white" src="${BRAND_LOGO_DARK_URL}" alt="" />
+  <img class="fl-ink" src="${BRAND_LOGO_LIGHT_URL}" alt="" />
 </div>`;
 }
 
@@ -263,7 +278,7 @@ export function injectBootSplash(
   html: string,
   opts: { copy?: Record<string, SplashCopy>; apiUrl?: string } = {},
 ): string {
-  const head = `<link rel="preload" as="image" href="${BRAND_AUTH_BACKGROUND_URL}" fetchpriority="high">\n<style id="${BOOT_SPLASH_ID}-style">${css.replace(/\s*\n\s*/g, " ").trim()}</style>`;
+  const head = `<link rel="preload" as="image" href="${BRAND_AUTH_BACKGROUND_URL}" fetchpriority="high">\n<style id="${BOOT_SPLASH_ID}-style">${css.replace(/\s*\n\s*/g, " ").trim()}</style>\n<style id="${FLYING_LOGO_ID}-style">${flyingLogoCss.replace(/\s*\n\s*/g, " ").trim()}</style>`;
   const withSplash = html.replace("</head>", `${head}\n</head>`).replace("<body>", `<body>${markup()}${opts.copy ? script(opts.copy, opts.apiUrl ?? "") : ""}`);
   return deferBundleCss(withSplash);
 }

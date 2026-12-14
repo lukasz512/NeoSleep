@@ -489,5 +489,11 @@
       "alt": "Two hands shaking",
       "caption": "Thirty minutes and we'll see"
     }
+  },
+  "motion": {
+    "play": "Play the journey",
+    "stop": "Stop",
+    "soundOn": "Sound on",
+    "soundOff": "Sound off"
   }
 }

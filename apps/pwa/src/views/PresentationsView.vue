@@ -218,7 +218,7 @@
               <AppIcon name="pencil" class="app-entity-list__icon" />
             </AppButton>
             <AppButton
-              v-if="isAdmin && fileTypeOf(p) === 'pdf'"
+              v-if="isAdmin && ['pdf', 'html', 'htm'].includes(fileTypeOf(p))"
               icon
               variant="flat"
               size="small"

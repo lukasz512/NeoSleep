@@ -7,7 +7,10 @@ import { MAX_AI_QUESTION_CHARS } from "../composables/useAiChat";
 import { useAiConversation } from "../composables/useAiConversation";
 import { canUseAi } from "../composables/canUseAi";
 import { useGlobalSearch, SEARCH_MIN_CHARS, type PatientHit, type PractitionerHit, type SearchHit } from "../composables/useGlobalSearch";
+import { useNotifications } from "../composables/useNotifications";
 import { useLibrary } from "../composables/useLibrary";
+import { useDocumentInbox, canUseInbox } from "../composables/useDocumentInbox";
+import { useVoiceInput } from "../composables/useVoiceInput";
 import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
 import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
 import { practitionerSpecialtyIcon } from "../utils/hcpLabels";
@@ -28,6 +31,9 @@ const { visibleNavItems } = useVisibleNavRoutes();
 const search = useGlobalSearch();
 const ai = useAiConversation();
 const recents = useSearchRecents();
+const inbox = useDocumentInbox();
+const voice = useVoiceInput();
+const notifications = useNotifications();
 
 /** NEO-309: the empty palette keeps only this many page shortcuts under the recents. */
 const SHORTCUT_COUNT = 3;
@@ -39,6 +45,7 @@ const COUNTER_FROM = 400;
 
 const role = computed(() => rolePreviewStore.previewRole ?? authStore.user?.role);
 const aiAllowed = computed(() => canUseAi(role.value));
+const inboxAllowed = computed(() => canUseInbox(role.value));
 
 const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform ?? "");
 const aiMode = ref(false);
@@ -260,6 +267,8 @@ watch(
     if (open) {
       keyboardNav.value = false;
       isPhone.value = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
+      if (inboxAllowed.value) void inbox.loadWaiting();
+      void voice.loadStatus();
       await nextTick();
       inputEl.value?.focus();
     } else {
@@ -274,6 +283,27 @@ watch(
 
 function close(): void {
   emit("update:open", false);
+}
+
+/** CORE-484: the microphone fills the search box with the transcript; denial leaves typing intact. */
+async function onMic(): Promise<void> {
+  if (voice.state.value === "listening") {
+    const text = await voice.stop();
+    if (text) search.term.value = text;
+    return;
+  }
+  await voice.start();
+}
+
+/** CORE-512: one standing line under the box; the files themselves are assigned in the Inbox view. */
+const waitingLine = computed(() => {
+  const n = inbox.waiting.value.length;
+  if (!n) return "";
+  const soonest = inbox.waiting.value.reduce((a, b) => (a.expiresAt <= b.expiresAt ? a : b));
+  return t("search.inbox.waitingLine", { n, date: new Date(soonest.expiresAt).toLocaleDateString() });
+});
+function onOpenInbox(): void {
+  void goTo({ name: "inbox" });
 }
 
 /** NEO-309: the X clears what was typed first and closes only when the input is already empty. */
@@ -436,6 +466,18 @@ function onDragEnd(e: PointerEvent): void {
                 :placeholder="t('search.placeholder')"
                 @keydown="onInputKeydown"
               />
+              <button
+                v-if="voice.enabled.value"
+                type="button"
+                class="gs-close gs-add"
+                :class="{ 'gs-mic--on': voice.state.value === 'listening' }"
+                data-testid="gs-mic"
+                :aria-pressed="voice.state.value === 'listening'"
+                :aria-label="t(voice.state.value === 'listening' ? 'search.voice.stop' : 'search.voice.start')"
+                @click="onMic"
+              >
+                <AppIcon name="mic" aria-hidden="true" />
+              </button>
               <kbd class="gs-shortcut" data-testid="gs-shortcut" aria-hidden="true">{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
               <button
                 type="button"
@@ -451,6 +493,11 @@ function onDragEnd(e: PointerEvent): void {
             <div class="gs-body" data-testid="gs-body" :style="bodyStyle">
              <div class="gs-body-scroll">
               <div ref="bodyContentEl" class="gs-body-content">
+            <p v-if="voice.state.value === 'denied' || voice.state.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-voice-error">{{ t(`search.voice.${voice.state.value}`) }}</p>
+            <button v-if="inboxAllowed && waitingLine" type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-line" @click="onOpenInbox">
+              <span class="gs-option-tile"><AppIcon name="file" class="gs-option-icon" aria-hidden="true" /></span>
+              <span class="gs-option-label">{{ waitingLine }}</span>
+            </button>
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
               <TransitionGroup name="gs-row">
               <template v-for="section in sections" :key="section.group">
@@ -778,6 +825,17 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
   opacity: 0.7;
 }
+.gs-inbox-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gs-inbox-btn:hover:not(:disabled) {
+  background: rgb(var(--v-theme-on-surface) / 0.06);
+}
 .gs-field-icon {
   flex: none;
   width: 20px;
@@ -806,6 +864,9 @@ function onDragEnd(e: PointerEvent): void {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+.gs-mic--on {
+  color: var(--v-theme-error, #b3261e);
 }
 .gs-close:focus-visible,
 .gs-send:focus-visible {

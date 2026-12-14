@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const STORIES = "docs/stories";
-const TEST_DIRS = ["apps", "packages", "infrastructure", ".claude/skills", ".claude/hooks"];
+const TEST_DIRS = ["apps", "packages", "clients", "infrastructure", ".claude/skills", ".claude/hooks"];
 const TEST_FILE = /\.(spec|test)\.(ts|mjs|js)$|\.test\.sh$/;
 const TAG = /@([A-Z]{2,10}-\d+)((?:[\s,]+AC\d+)+)/g;
 // page.route("**/api/…") answers the API in the browser: the spec never reaches the server.
@@ -100,7 +100,7 @@ export function collectTags(root) {
   const files = TEST_DIRS.flatMap((d) => walk(root, d, []));
   for (const file of files) {
     const src = readFileSync(join(root, file), "utf8");
-    const realBackend = file.startsWith("apps/pwa/e2e/") && !src.includes("/e2e/harness/") && !STUBBED_API.test(src);
+    const realBackend = (file.startsWith("apps/pwa/e2e/") || /^clients\/[^/]+\/[^/]+\/e2e\//.test(file)) && !src.includes("/e2e/harness/") && !STUBBED_API.test(src);
     src.split("\n").forEach((text, i) => {
       for (const m of text.matchAll(TAG)) {
         const ticket = m[1];

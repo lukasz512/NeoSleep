@@ -7,7 +7,8 @@
 // Prints the gaps and exits 1 when any item is missing. English only (CLAUDE.md).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CHECKLIST_URL = new URL("../../.claude/done-checklist.json", import.meta.url);
@@ -72,6 +73,20 @@ export function gitFacts(base = "dev") {
   };
 }
 
+/**
+ * CORE-497: once the branch is merged, origin/dev..HEAD is empty and the diff facts vanish. The facts
+ * frozen at needs_review (marker.frozen) stand in then; a live, non-empty diff always wins.
+ */
+export function mergeGitFacts(live, frozen) {
+  if ((live.changedFiles ?? []).length === 0 && frozen && (frozen.changedFiles ?? []).length > 0) return frozen;
+  return live;
+}
+
+/** CORE-497: the red-on-base verdict comes from running the new tests on the old code, never from a typed flag. */
+export function redOnBaseVerdict({ exitCode, ran }) {
+  return ran === true && exitCode !== 0;
+}
+
 /** What the board itself knows about a ticket: the server's view wins over anything a session claims. */
 export function itemFacts(item) {
   const links = item.links ?? [];
@@ -95,6 +110,21 @@ export function markerFacts(ticket) {
   return JSON.parse(readFileSync(file, "utf-8"));
 }
 
+/** CORE-497: freeze the diff facts into the marker while the branch still differs from dev (call at needs_review). */
+export function freezeFacts(ticket, base = "dev") {
+  const file = new URL(`../../.claude/local/artifacts/${ticket}.json`, import.meta.url);
+  const live = gitFacts(base);
+  if (live.changedFiles.length === 0) return false;
+  mkdirSync(dirname(fileURLToPath(file)), { recursive: true });
+  writeFileSync(file, JSON.stringify({ ...markerFacts(ticket), frozen: live }, null, 2));
+  return true;
+}
+
+/** Live git facts, with the frozen ones standing in once the merge has emptied the diff. */
+export function gateGitFacts(ticket, base = "dev") {
+  return mergeGitFacts(gitFacts(base), markerFacts(ticket).frozen);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const ticket = args.find((a) => !a.startsWith("--"));
@@ -103,7 +133,7 @@ async function main() {
     return i >= 0 ? args[i + 1] : undefined;
   };
   if (!ticket) throw new Error("usage: done-gate.mjs <TICKET> [--base dev] [--facts file.json]");
-  const facts = opt("facts") ? JSON.parse(readFileSync(opt("facts"), "utf-8")) : { ...markerFacts(ticket), ...gitFacts(opt("base") ?? "dev") };
+  const facts = opt("facts") ? JSON.parse(readFileSync(opt("facts"), "utf-8")) : { ...markerFacts(ticket), ...gateGitFacts(ticket, opt("base") ?? "dev") };
   const result = evaluate(facts);
   if (result.ok) {
     console.log(`${ticket}: every Definition-of-Done item is met`);

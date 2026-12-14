@@ -4,6 +4,7 @@
       v-model="showAddModal"
       :fields="patientFormFields"
       :derive="patientFormDerive"
+      :initial-data="addPrefill"
       title-key="app.patients.form.title"
       submit-label-key="app.patients.form.submit"
       avatar-entity-type="patient"
@@ -198,10 +199,26 @@ const showAddModal = ref(false);
 // The spotlight "New patient" action lands here with ?new=1 (CORE-418): open the form, then drop the flag.
 const route = useRoute() as ReturnType<typeof useRoute> | undefined;
 const router = useRouter() as ReturnType<typeof useRouter> | undefined;
+// CORE-484: "Create patient" from the file inbox arrives with ?inbox=<id>&name=<First Last>: the form opens with
+// the name from the file name, and the file is attached to the new patient once it is saved.
+const inboxId = ref<string | null>(null);
+const addPrefill = ref<Record<string, unknown> | undefined>(undefined);
+function prefillFromFileName(name: string): Record<string, unknown> {
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+  return { first_name: first, last_name: rest.join(" ") };
+}
 onMounted(() => {
   if (route?.query.new !== "1") return;
-  if (canAdd.value) showAddModal.value = true;
-  void router?.replace({ query: { ...route.query, new: undefined } });
+  const inbox = typeof route.query.inbox === "string" ? route.query.inbox : null;
+  const name = typeof route.query.name === "string" ? route.query.name : "";
+  if (canAdd.value) {
+    if (inbox) {
+      inboxId.value = inbox;
+      addPrefill.value = prefillFromFileName(name);
+    }
+    showAddModal.value = true;
+  }
+  void router?.replace({ query: { ...route.query, new: undefined, inbox: undefined, name: undefined } });
 });
 const showEditModal = ref(false);
 const showAppointmentDialog = ref(false);
@@ -264,15 +281,32 @@ function onAddPatient() {
   showAddModal.value = true;
 }
 
+/** Attaches the inbox file to the patient the form just created; a failure leaves the file in the pending list. */
+async function attachInboxFile(res: Response): Promise<void> {
+  const id = inboxId.value;
+  if (!id || !res.ok) return;
+  const created = (await res.clone().json()) as { id?: string };
+  if (!created.id) return;
+  inboxId.value = null;
+  await apiFetch(`/api/v1/document-inbox/${id}/attach`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ patientId: created.id }),
+  });
+}
+
 async function onPatientSubmit(data: Record<string, unknown>, done: (ok: boolean) => void) {
   await submit(
     {
-      request: () =>
-        apiFetch("/api/v1/patient", {
+      request: async () => {
+        const res = await apiFetch("/api/v1/patient", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
-        }),
+        });
+        await attachInboxFile(res);
+        return res;
+      },
       successMessage: t("app.patients.form.success"),
       openCreated: "patient-detail",
       icon: "nav-patients",

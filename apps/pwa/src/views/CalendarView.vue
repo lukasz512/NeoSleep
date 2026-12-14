@@ -186,7 +186,7 @@
 <script setup lang="ts">
 import { reportCaught } from "@api";
 import { AppSegmentedTabs } from "@ui";
-import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from "vue";
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import { useRoute, useRouter } from "vue-router";
@@ -254,7 +254,19 @@ const TRANSITION_FETCH_WAIT_MS = 350;
  * Default: a doctor starts on their day, other staff on the week; a phone
  * starts on the month with today's list under it (the old agenda's job).
  */
-const calendarType = ref<CalendarViewType>(!smAndUp.value ? "month" : isDoctor.value ? "day" : "week");
+/** CORE-492: the view the user last picked comes back on the next visit (per user, per device). */
+const savedType = usePersistedState<string>("view:calendar:type", "", {
+  validate: (v) => (VIEWS.some((x) => x === v) ? v : ""),
+});
+const isViewType = (v: string): v is CalendarViewType => VIEWS.some((x) => x === v);
+const calendarType = ref<CalendarViewType>(
+  isViewType(savedType.value) ? savedType.value : !smAndUp.value ? "month" : isDoctor.value ? "day" : "week",
+);
+watch(calendarType, (v) => (savedType.value = v));
+// The signed-in user can become known after this view mounted (page reload): take their saved view then.
+watch(savedType, (v) => {
+  if (isViewType(v) && v !== calendarType.value) calendarType.value = v;
+});
 const calendarValue = ref(startOfDay(new Date()));
 const selectedDay = ref(startOfDay(new Date()));
 const miniMonth = ref(new Date(calendarValue.value.getFullYear(), calendarValue.value.getMonth(), 1));
@@ -316,7 +328,8 @@ watch([calendarType, phone, narrow, locale], () => void nextTick(measure), { flu
 
 const KINDS: readonly CalendarItemKind[] = ["appointment", "encounter"];
 const KIND_COLOR: Record<CalendarItemKind, string> = { appointment: "#128F83", encounter: "#F59E0B" };
-const visibleKinds = reactive<Record<CalendarItemKind, boolean>>({ appointment: true, encounter: true });
+/** CORE-492: which kinds are ticked is remembered per user, per device. */
+const visibleKinds = usePersistedState<Record<CalendarItemKind, boolean>>("view:calendar:kinds", { appointment: true, encounter: true });
 
 interface CalendarItemDto {
   kind: CalendarItemKind;
@@ -381,7 +394,7 @@ const shownEntries = computed(() => {
 const gridEvents = computed<CalendarGridEvent[]>(() => {
   const now = Date.now();
   return shownEntries.value
-    .filter((e) => !showSide.value || visibleKinds[e.kind])
+    .filter((e) => !showSide.value || visibleKinds.value[e.kind])
     .map((e) => toGridEvent(e, now));
 });
 
