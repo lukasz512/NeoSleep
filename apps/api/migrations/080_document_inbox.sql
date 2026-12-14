@@ -1,5 +1,5 @@
 -- =============================================================================
--- Migration 079: document_inbox (CORE-484)
+-- Migration 080: document_inbox (CORE-484)
 --
 -- One row per file dropped on / added to the global search. The file waits in
 -- the private storage bucket until a person approves an action (attach to a
@@ -991,6 +991,17 @@ BEGIN
     CONSTRAINT presentation_status_check CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text, 'draft'::text])))
 );$tenant_ddl$;
 
+  EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS presentation_showing (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    presentation_id uuid NOT NULL,
+    user_id uuid,
+    encounter_id uuid,
+    started_at timestamp with time zone NOT NULL,
+    ended_at timestamp with time zone NOT NULL,
+    slide_views jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);$tenant_ddl$;
+
   EXECUTE $tenant_ddl$CREATE TABLE IF NOT EXISTS product (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     name text NOT NULL,
@@ -1892,6 +1903,8 @@ END) STORED,
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS patient_practitioner_practitioner_idx ON patient_practitioner USING btree (practitioner_id);$tenant_ddl$;
 
+  EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS presentation_showing_presentation_idx ON presentation_showing USING btree (presentation_id, created_at DESC);$tenant_ddl$;
+
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS questionnaire_request_patient_idx ON questionnaire_request USING btree (patient_id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$CREATE INDEX IF NOT EXISTS signature_handoff_owner_idx ON signature_handoff USING btree (purpose, owner_ref);$tenant_ddl$;
@@ -2086,6 +2099,12 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE practitioner_organization DROP CONSTRAINT IF EXISTS practitioner_organization_practitioner_id_fkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE presentation DROP CONSTRAINT IF EXISTS presentation_product_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing DROP CONSTRAINT IF EXISTS presentation_showing_encounter_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing DROP CONSTRAINT IF EXISTS presentation_showing_presentation_id_fkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing DROP CONSTRAINT IF EXISTS presentation_showing_user_id_fkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE presentation DROP CONSTRAINT IF EXISTS presentation_uploaded_by_fkey;$tenant_ddl$;
 
@@ -2368,6 +2387,8 @@ END) STORED,
   EXECUTE $tenant_ddl$ALTER TABLE practitioner DROP CONSTRAINT IF EXISTS practitioner_pkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE presentation DROP CONSTRAINT IF EXISTS presentation_pkey;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing DROP CONSTRAINT IF EXISTS presentation_showing_pkey;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE product DROP CONSTRAINT IF EXISTS product_code_key;$tenant_ddl$;
 
@@ -2706,6 +2727,9 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE presentation
     ADD CONSTRAINT presentation_pkey PRIMARY KEY (id);$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing
+    ADD CONSTRAINT presentation_showing_pkey PRIMARY KEY (id);$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE product
     ADD CONSTRAINT product_code_key UNIQUE (code);$tenant_ddl$;
@@ -3132,6 +3156,15 @@ END) STORED,
 
   EXECUTE $tenant_ddl$ALTER TABLE presentation
     ADD CONSTRAINT presentation_product_id_fkey FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE SET NULL;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing
+    ADD CONSTRAINT presentation_showing_encounter_id_fkey FOREIGN KEY (encounter_id) REFERENCES encounter(id) ON DELETE SET NULL;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing
+    ADD CONSTRAINT presentation_showing_presentation_id_fkey FOREIGN KEY (presentation_id) REFERENCES presentation(id) ON DELETE CASCADE;$tenant_ddl$;
+
+  EXECUTE $tenant_ddl$ALTER TABLE presentation_showing
+    ADD CONSTRAINT presentation_showing_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;$tenant_ddl$;
 
   EXECUTE $tenant_ddl$ALTER TABLE presentation
     ADD CONSTRAINT presentation_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL;$tenant_ddl$;
