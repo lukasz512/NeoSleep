@@ -13,6 +13,8 @@ const BASE_HEIGHT = 90;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** Set on <html> while the app bar's own logo waits for the flying one to land. */
 export const LOGO_FLIGHT_ATTR = "data-logo-flight";
+/** Set on <html> once the flying logo sits in the app bar's corner (CORE-510). */
+export const LOGO_LANDED_ATTR = "data-logo-landed";
 
 export interface LogoBox {
   left: number;
@@ -91,6 +93,7 @@ export function whenLogoSettled(ms: number): Promise<void> {
 export function removeLogo(): void {
   node()?.remove();
   document.documentElement.removeAttribute(LOGO_FLIGHT_ATTR);
+  document.documentElement.removeAttribute(LOGO_LANDED_ATTR);
   controlled = false;
   settledAt = 0;
 }
@@ -114,4 +117,27 @@ export function fadeOutLogo(): void {
 export function logoAloneDelay(visibleMs: number): number {
   if (!node()) return 0;
   return Math.max(0, Math.round(visibleMs - performance.now()));
+}
+
+/** The logo has reached its corner: the app may now appear around it (CORE-510). */
+export function markLogoLanded(): void {
+  document.documentElement.setAttribute(LOGO_LANDED_ATTR, "1");
+}
+
+/**
+ * Resolves once the app may appear (CORE-510): at once when no logo is flying to the bar,
+ * otherwise when it has landed in its corner, or after `capMs` so a stuck flight never
+ * leaves the app hidden.
+ */
+export function whenLogoLanded(capMs: number): Promise<void> {
+  const root = document.documentElement;
+  const started = performance.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      const waiting = root.hasAttribute(LOGO_FLIGHT_ATTR) && !root.hasAttribute(LOGO_LANDED_ATTR);
+      if (!waiting || performance.now() - started > capMs) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
 }

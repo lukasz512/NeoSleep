@@ -8,5 +8,7 @@
 - [ ] AC1: the landing waits until the app bar has finished its entrance, so the logo ends exactly where the bar logo rests, with no upward hop (`e2e/persistent-logo.spec.ts`).
 - [ ] AC2: the login card (and the logo's move up) waits until the logo has been on screen alone for a beat; a page that already took longer adds no extra wait (`flyingLogo.spec.ts`, `e2e/persistent-logo.spec.ts`).
 
+- [ ] AC3: after sign-in the card leaves first and the logo grows and glides to the middle together with it; once the orbs have gone it goes to its corner, and the app appears only after it is there (`e2e/persistent-logo.spec.ts`).
+
 ### Out of scope
 - Changing the length of the flights themselves.

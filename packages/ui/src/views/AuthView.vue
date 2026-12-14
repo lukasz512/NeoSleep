@@ -546,7 +546,8 @@ async function playExitSequence(): Promise<void> {
   }
   badgeVisible.value = false;
   await Promise.all([wait(BADGE_EXIT_DURATION), authChromeRef.value?.playExit()]);
-  await authCardRef.value?.playExit();
+  // CORE-510: the logo grows and glides to the middle together with the card leaving.
+  await Promise.all([authCardRef.value?.playExit(), authChromeRef.value?.flyLogoToCentre()]);
   backdropExiting.value = true;
   await backdrop?.playExit();
 }
