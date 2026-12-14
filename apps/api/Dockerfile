@@ -64,6 +64,13 @@ COPY --from=build /app/packages/email/package.json ./packages/email/package.json
 COPY --from=build /app/packages/email/dist ./packages/email/dist
 COPY --from=build /app/packages/email/assets ./packages/email/assets
 
+# apneadock.es (OrthoApnea) sends only its leaf certificate, not the intermediate
+# "Don Dominio RSA DV SSL CA 2". Browsers fetch it themselves, Node does not, so
+# every OA call failed with "unable to verify the first certificate" (NEO-321).
+# NODE_EXTRA_CA_CERTS adds this one intermediate to the trusted set; verification stays on.
+COPY apps/api/certs/oa-intermediate.pem ./certs/oa-intermediate.pem
+ENV NODE_EXTRA_CA_CERTS=/app/certs/oa-intermediate.pem
+
 COPY --from=build /app/packages/i18n/en.json /app/packages/i18n/pl.json /app/packages/i18n/mx.json ./packages/i18n/
 
 # Unprivileged user. Chromium unpacks itself into /tmp, which stays writable.

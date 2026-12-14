@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import GlobalSearchPalette from "./GlobalSearchPalette.vue";
 import { useSearchShortcut } from "../composables/useSearchShortcut";
 import { useSearchHint } from "../composables/useSearchHint";
 import { canUseAi } from "../composables/canUseAi";
+import { canUseInbox, useDocumentInbox } from "../composables/useDocumentInbox";
 import { useAuthStore } from "../stores/auth";
 
 const { t } = useI18n();
@@ -25,6 +26,37 @@ function setOpen(value: boolean): void {
   open.value = value;
   if (!value) void nextTick(() => trigger.value?.focus());
 }
+
+// CORE-484: a file dropped anywhere in the app opens the search with its proposals. Only files
+// trigger it (text and links dragged inside the page are left alone) and only for roles with access.
+const inbox = useDocumentInbox();
+const dragging = ref(false);
+const carriesFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+function onDragOver(e: DragEvent): void {
+  if (!canUseInbox(auth.user?.role) || !carriesFiles(e)) return;
+  e.preventDefault();
+  dragging.value = true;
+}
+function onDragLeave(e: DragEvent): void {
+  if (e.relatedTarget === null) dragging.value = false;
+}
+function onDrop(e: DragEvent): void {
+  dragging.value = false;
+  if (!canUseInbox(auth.user?.role) || !carriesFiles(e)) return;
+  e.preventDefault();
+  setOpen(true);
+  void inbox.stageFromDrop(e.dataTransfer);
+}
+onMounted(() => {
+  window.addEventListener("dragover", onDragOver);
+  window.addEventListener("dragleave", onDragLeave);
+  window.addEventListener("drop", onDrop);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("dragover", onDragOver);
+  window.removeEventListener("dragleave", onDragLeave);
+  window.removeEventListener("drop", onDrop);
+});
 
 useSearchShortcut({
   toggle: () => setOpen(!open.value),
@@ -53,9 +85,25 @@ useSearchShortcut({
     <span class="gs-trigger-mini gs-trigger-mini--b" aria-hidden="true" />
   </button>
   <GlobalSearchPalette :open="open" @update:open="setOpen" />
+  <Teleport to="body">
+    <div v-if="dragging" class="gs-dropzone" data-testid="gs-dropzone" aria-hidden="true">{{ t("search.inbox.drop") }}</div>
+  </Teleport>
 </template>
 
 <style scoped>
+.gs-dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px dashed rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-surface) / 0.85);
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 20px;
+  pointer-events: none;
+}
 .gs-trigger {
   display: inline-flex;
   align-items: center;

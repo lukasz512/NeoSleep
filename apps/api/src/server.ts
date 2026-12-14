@@ -44,6 +44,8 @@ import { problemReportRouter } from "./routes/problemReport.js";
 import { workBoardRouter } from "./routes/workBoard.js";
 import { aiRouter } from "./routes/ai.js";
 import { searchRouter } from "./routes/search.js";
+import { documentInboxRouter } from "./routes/documentInbox.js";
+import { voiceRouter } from "./routes/voice.js";
 import { runMigrations, getDb } from "./db.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { apiLimiter, smokePdfLimiter } from "./middleware/rateLimiter.js";
@@ -227,6 +229,8 @@ app.use("/api/v1", problemReportRouter);
 app.use("/api/v1", workBoardRouter);
 app.use("/api/v1", aiRouter);
 app.use("/api/v1", searchRouter);
+app.use("/api/v1", documentInboxRouter);
+app.use("/api/v1", voiceRouter);
 
 app.use(errorHandler);
 

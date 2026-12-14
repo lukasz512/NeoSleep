@@ -7,7 +7,10 @@ import { MAX_AI_QUESTION_CHARS } from "../composables/useAiChat";
 import { useAiConversation } from "../composables/useAiConversation";
 import { canUseAi } from "../composables/canUseAi";
 import { useGlobalSearch, SEARCH_MIN_CHARS, type PatientHit, type PractitionerHit, type SearchHit } from "../composables/useGlobalSearch";
+import { useNotifications } from "../composables/useNotifications";
 import { useLibrary } from "../composables/useLibrary";
+import { useDocumentInbox, canUseInbox, INBOX_ACCEPT } from "../composables/useDocumentInbox";
+import { useVoiceInput } from "../composables/useVoiceInput";
 import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
 import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
 import { practitionerSpecialtyIcon } from "../utils/hcpLabels";
@@ -28,6 +31,9 @@ const { visibleNavItems } = useVisibleNavRoutes();
 const search = useGlobalSearch();
 const ai = useAiConversation();
 const recents = useSearchRecents();
+const inbox = useDocumentInbox();
+const voice = useVoiceInput();
+const notifications = useNotifications();
 
 /** NEO-309: the empty palette keeps only this many page shortcuts under the recents. */
 const SHORTCUT_COUNT = 3;
@@ -39,6 +45,8 @@ const COUNTER_FROM = 400;
 
 const role = computed(() => rolePreviewStore.previewRole ?? authStore.user?.role);
 const aiAllowed = computed(() => canUseAi(role.value));
+const inboxAllowed = computed(() => canUseInbox(role.value));
+const fileEl = ref<HTMLInputElement | null>(null);
 
 const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform ?? "");
 const aiMode = ref(false);
@@ -260,6 +268,8 @@ watch(
     if (open) {
       keyboardNav.value = false;
       isPhone.value = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
+      if (inboxAllowed.value) void inbox.loadWaiting();
+      void voice.loadStatus();
       await nextTick();
       inputEl.value?.focus();
     } else {
@@ -274,6 +284,42 @@ watch(
 
 function close(): void {
   emit("update:open", false);
+}
+
+/** CORE-484: the microphone fills the search box with the transcript; denial leaves typing intact. */
+async function onMic(): Promise<void> {
+  if (voice.state.value === "listening") {
+    const text = await voice.stop();
+    if (text) search.term.value = text;
+    return;
+  }
+  await voice.start();
+}
+
+/** CORE-484: the "+" button picks a file; it goes through the same path as a drop. */
+function onFilePicked(e: Event): void {
+  const input = e.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  input.value = "";
+  void inbox.stage(files);
+}
+
+async function onInboxAttach(patientId: string): Promise<void> {
+  const ok = await inbox.attach(patientId);
+  if (ok) notifications.show(t("search.inbox.attached"), "success", "search.inbox.attached");
+  else notifications.show(t("search.inbox.attachFailed"), "error", "search.inbox.attachFailed");
+}
+
+/** Create patient reuses the patient form: it opens with the name from the file and attaches the file after saving. */
+function onInboxCreate(): void {
+  const id = inbox.documentId.value;
+  if (!id) return;
+  const name = inbox.proposals.value?.suggestedName ?? "";
+  void goTo({ name: "patients", query: { new: "1", inbox: id, ...(name ? { name } : {}) } });
+}
+
+function expiryDate(iso: string): string {
+  return new Date(iso).toLocaleDateString();
 }
 
 /** NEO-309: the X clears what was typed first and closes only when the input is already empty. */
@@ -436,6 +482,24 @@ function onDragEnd(e: PointerEvent): void {
                 :placeholder="t('search.placeholder')"
                 @keydown="onInputKeydown"
               />
+              <template v-if="inboxAllowed">
+                <input ref="fileEl" type="file" class="gs-file" data-testid="gs-file" tabindex="-1" :accept="INBOX_ACCEPT" @change="onFilePicked" />
+                <button type="button" class="gs-close gs-add" data-testid="gs-add" :aria-label="t('search.inbox.add')" @click="fileEl?.click()">
+                  <AppIcon name="plus" aria-hidden="true" />
+                </button>
+              </template>
+              <button
+                v-if="voice.enabled.value"
+                type="button"
+                class="gs-close gs-add"
+                :class="{ 'gs-mic--on': voice.state.value === 'listening' }"
+                data-testid="gs-mic"
+                :aria-pressed="voice.state.value === 'listening'"
+                :aria-label="t(voice.state.value === 'listening' ? 'search.voice.stop' : 'search.voice.start')"
+                @click="onMic"
+              >
+                <AppIcon name="mic" aria-hidden="true" />
+              </button>
               <kbd class="gs-shortcut" data-testid="gs-shortcut" aria-hidden="true">{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
               <button
                 type="button"
@@ -451,6 +515,49 @@ function onDragEnd(e: PointerEvent): void {
             <div class="gs-body" data-testid="gs-body" :style="bodyStyle">
              <div class="gs-body-scroll">
               <div ref="bodyContentEl" class="gs-body-content">
+            <p v-if="voice.state.value === 'denied' || voice.state.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-voice-error">{{ t(`search.voice.${voice.state.value}`) }}</p>
+            <section v-if="inboxAllowed && inbox.phase.value !== 'idle'" class="gs-inbox" data-testid="gs-inbox">
+              <div class="gs-group" role="presentation">
+                <span>{{ inbox.phase.value === "uploading" ? t("search.inbox.reading", { name: inbox.filename.value }) : t("search.inbox.proposals", { name: inbox.filename.value }) }}</span>
+              </div>
+              <p v-if="inbox.phase.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-inbox-error">{{ t("search.inbox.error") }}</p>
+              <template v-if="inbox.proposals.value">
+                <p v-if="!inbox.proposals.value.candidates.length" class="gs-status" data-testid="gs-inbox-nomatch">{{ t("search.inbox.noMatch") }}</p>
+                <p v-else-if="!inbox.proposals.value.leaderId" class="gs-status" data-testid="gs-inbox-pick">{{ t("search.inbox.pickPatient") }}</p>
+                <button
+                  v-for="c in inbox.proposals.value.candidates"
+                  :key="c.id"
+                  type="button"
+                  class="gs-option gs-inbox-btn"
+                  :disabled="inbox.busy.value"
+                  data-testid="gs-inbox-attach"
+                  @click="onInboxAttach(c.id)"
+                >
+                  <span class="gs-option-tile"><AppIcon name="nav-patients" class="gs-option-icon" aria-hidden="true" /></span>
+                  <span class="gs-option-label">{{ t("search.inbox.attachTo", { name: c.label }) }}</span>
+                </button>
+                <button type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-create" @click="onInboxCreate">
+                  <span class="gs-option-tile"><AppIcon name="plus" class="gs-option-icon" aria-hidden="true" /></span>
+                  <span class="gs-option-label">
+                    {{ inbox.proposals.value.suggestedName ? t("search.inbox.createPatient", { name: inbox.proposals.value.suggestedName }) : t("search.inbox.createPatientBlank") }}
+                  </span>
+                </button>
+              </template>
+              <button v-if="inbox.documentId.value" type="button" class="gs-option gs-inbox-btn" :disabled="inbox.busy.value" data-testid="gs-inbox-dismiss" @click="inbox.dismiss()">
+                <span class="gs-option-tile"><AppIcon name="trash" class="gs-option-icon" aria-hidden="true" /></span>
+                <span class="gs-option-label">{{ t("search.inbox.dismiss") }}</span>
+              </button>
+              <p class="gs-status" data-testid="gs-inbox-later">{{ t("search.inbox.laterHint") }}</p>
+            </section>
+            <p v-else-if="inboxAllowed && inbox.rejected.value" class="gs-status gs-status--error" role="alert" data-testid="gs-inbox-rejected">{{ t(`search.inbox.rejected.${inbox.rejected.value}`) }}</p>
+            <section v-else-if="inboxAllowed && inbox.waiting.value.length && !searching" class="gs-inbox" data-testid="gs-inbox-waiting">
+              <div class="gs-group" role="presentation"><span>{{ t("search.inbox.waiting.title") }}</span></div>
+              <button v-for="w in inbox.waiting.value" :key="w.id" type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-waiting-item" :aria-label="t('search.inbox.waiting.open', { name: w.filename })" @click="inbox.openProposals(w.id)">
+                <span class="gs-option-tile"><AppIcon name="file" class="gs-option-icon" aria-hidden="true" /></span>
+                <span class="gs-option-label">{{ w.filename }}</span>
+                <span class="gs-option-sub">{{ t("search.inbox.waiting.until", { date: expiryDate(w.expiresAt) }) }}</span>
+              </button>
+            </section>
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
               <TransitionGroup name="gs-row">
               <template v-for="section in sections" :key="section.group">
@@ -778,6 +885,27 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
   opacity: 0.7;
 }
+.gs-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.gs-inbox-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+[data-testid="gs-inbox-dismiss"] {
+  color: rgb(var(--v-theme-error, 179 38 30));
+}
+.gs-inbox-btn:hover:not(:disabled) {
+  background: rgb(var(--v-theme-on-surface) / 0.06);
+}
 .gs-field-icon {
   flex: none;
   width: 20px;
@@ -806,6 +934,9 @@ function onDragEnd(e: PointerEvent): void {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+.gs-mic--on {
+  color: var(--v-theme-error, #b3261e);
 }
 .gs-close:focus-visible,
 .gs-send:focus-visible {
