@@ -29,5 +29,12 @@ CI="check CI once a PR exists"
 if [ -n "$SHA" ] && CI_AUTOFIX_FILE="${ROOT:-.}/.claude/ci-autofix.json" on_ci_branch "$BRANCH"; then
   CI="start the CI wait now, once, in the background (run_in_background): node infrastructure/scripts/ci-wait.mjs --branch ${BRANCH} --sha ${SHA} — you are re-invoked when it exits; never poll gh run / ci-status yourself and never start a second wait for the same commit"
 fi
+# CORE-497: after a CI fix the handover already exists; only the CI wait is left, so say just that.
+KEY="$(printf '%s' "$BRANCH" | grep -oiE '(core|neo)-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')"
+if [ -n "$KEY" ] && [ -f "${ROOT:-.}/.claude/local/artifacts/${KEY}.json" ] && jq -e '.indexed // .artifactUrl // .url' "${ROOT:-.}/.claude/local/artifacts/${KEY}.json" >/dev/null 2>&1; then
+  MSG="Pushed a follow-up commit for ${KEY}; the handover already exists. Only this is left: ${CI}. When CI is green, tell Łukasz in one line; do not redo the Artifact unless the change itself changed."
+  jq -n --arg ctx "$MSG" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $ctx}}'
+  exit 0
+fi
 MSG="Pushed. Finish this ticket in this order, then stop: (0) ${CI}; (1) ${HANDOVER}; the PR link goes to Łukasz only once CI is green, and it is ALWAYS the one printed by build.mjs (render, or for a change with no Artifact: node .claude/skills/ship-artifact/build.mjs pr-url --title \"<title without the ticket key>\" --summary \"<2 sentences: what and why>\" --kind <bug|feature|refactor|docs|infra>), never a hand-built compare URL, because CI's pr-description check fails a body without a filled ## Summary; (2) write the handoff to .claude/local/handoff/<ticket>.md (≤30 lines: ticket, branch, done, left, links); (3) end the final reply with one line for Łukasz: \"Ticket done → /clear; the next ticket starts in a new session from the handoff.\""
 jq -n --arg ctx "$MSG" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $ctx}}'
