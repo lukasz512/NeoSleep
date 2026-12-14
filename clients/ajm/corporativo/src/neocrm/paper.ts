@@ -31,6 +31,8 @@ export type PaperOptions = {
   over(on: boolean): void;
   /** the plane is on the demo button */
   land(on: boolean): void;
+  /** one of the three hits landed: 0 the stamp, 1 the kick, 2 the plane's landing (sound and touch, sound.ts) */
+  hit(i: number): void;
   /** no canvas or no WebGL after all: the caller falls back to the flat object */
   fail(): void;
 };
@@ -537,7 +539,10 @@ export function startPaper(o: PaperOptions): () => void {
       x += beat.x * size * layout.fan.dir;
       lift += beat.lift * size;
     }
-    if (hitFired >= 0) confettiAt(x, y);
+    if (hitFired >= 0) {
+      confettiAt(x, y);
+      o.hit(hitFired);
+    }
     // the page shakes on a hit; a phone and reduced motion get none
     const sk = shake(now - shakeAt, wide && !reduce ? 1 : 0);
     o.root.style.translate = sk.x || sk.y ? `${sk.x.toFixed(1)}px ${sk.y.toFixed(1)}px` : "";
@@ -591,6 +596,7 @@ export function startPaper(o: PaperOptions): () => void {
         burst(layout.landX, layout.landY, 7);
         confettiAt(layout.landX, layout.landY);
         shakeAt = now;
+        o.hit(2);
       }
     }
 

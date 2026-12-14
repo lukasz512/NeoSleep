@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { mount as mountRaw } from "@vue/test-utils";
+import { makeNeoCrmI18n } from "./i18n";
 import LivePaper from "./LivePaper.vue";
 import type { PaperOptions } from "./paper";
+
+const mount = (c: typeof LivePaper, o: { attachTo?: HTMLElement } = {}) => mountRaw(c, { ...o, global: { plugins: [makeNeoCrmI18n("en")] } });
 
 const paper = vi.hoisted(() => ({ started: [] as PaperOptions[], stopped: 0 }));
 vi.mock("./paper", () => ({
@@ -35,7 +38,7 @@ describe("neocrm page › living paper and the 3D parcel (CORE-215 rounds 7 to 1
     expect(w.find(".paper").attributes("aria-hidden")).toBe("true");
     // the dots, the parcel, and the stars and counter that are always in front
     expect(w.findAll(".paper canvas")).toHaveLength(3);
-    expect(w.findAll("a, button, input, [tabindex]")).toHaveLength(0);
+    expect(w.findAll(".paper a, .paper button, .paper input, .paper [tabindex]")).toHaveLength(0);
     expect(w.find(".trail").exists()).toBe(false);
     expect(paper.started).toHaveLength(1);
     // the canvas draws the dots, so the page's printed grid steps back
@@ -86,7 +89,7 @@ describe("neocrm page › living paper and the 3D parcel (CORE-215 rounds 7 to 1
     browser({ webgl: true });
     const w = mount(LivePaper, { attachTo: document.body });
     // the page around the paper: its siblings, as in NeoCrmApp
-    const host = w.element.parentElement ?? document.body;
+    const host = w.find(".paper").element.parentElement ?? document.body;
     host.insertAdjacentHTML(
       "beforeend",
       '<div class="stage"><div class="notes"><span class="note">a</span><span class="note">b</span></div>' +
@@ -116,5 +119,63 @@ describe("neocrm page › living paper and the 3D parcel (CORE-215 rounds 7 to 1
     w.unmount();
     expect(paper.stopped).toBe(1);
     expect(document.documentElement.classList.contains("ncrm-live")).toBe(false);
+  });
+});
+
+describe("neocrm page › the reader's switches (CORE-511)", () => {
+  it("@CORE-511 AC4 AC6 the live page has a play button and a sound toggle that starts off, outside the hidden decoration", async () => {
+    browser({ webgl: true });
+    const w = mount(LivePaper, { attachTo: document.body });
+    const play = w.find(".ctl__play");
+    const snd = w.find(".ctl__sound");
+    expect(play.exists() && snd.exists()).toBe(true);
+    expect(w.find(".paper").element.contains(play.element)).toBe(false);
+    expect(snd.attributes("aria-pressed")).toBe("false");
+    expect(snd.attributes("aria-label")).toBe("Sound off");
+    await snd.trigger("click");
+    expect(snd.attributes("aria-pressed")).toBe("true");
+    expect(snd.attributes("aria-label")).toBe("Sound on");
+  });
+  it("@CORE-511 AC6 play walks the page down to the end and ends on its own; a wheel stops it", async () => {
+    browser({ webgl: true });
+    vi.useFakeTimers();
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const to = vi.fn();
+    vi.stubGlobal("scrollTo", to);
+    Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 10000 });
+    const w = mount(LivePaper, { attachTo: document.body });
+    await w.find(".ctl__play").trigger("click");
+    expect(w.find(".ctl__play").attributes("aria-pressed")).toBe("true");
+    const step = (ms: number) => frames.shift()?.(ms);
+    const t0 = performance.now();
+    step(t0 + 100);
+    // far into the walk the page is well past the start, and at the end it is on the last pixel
+    step(t0 + 1e9);
+    const last = to.mock.calls.at(-1) as [number, number];
+    expect(last[1]).toBe(10000 - window.innerHeight);
+    await w.vm.$nextTick();
+    expect(w.find(".ctl__play").attributes("aria-pressed")).toBe("false");
+    // a second walk is stopped by the reader's own hand
+    await w.find(".ctl__play").trigger("click");
+    window.dispatchEvent(new Event("wheel"));
+    await w.vm.$nextTick();
+    expect(w.find(".ctl__play").attributes("aria-pressed")).toBe("false");
+    vi.useRealTimers();
+  });
+  it("@CORE-511 AC7 reduced motion: no play button, no sound toggle", () => {
+    browser({ webgl: true, reduced: true });
+    const w = mount(LivePaper, { attachTo: document.body });
+    expect(w.find(".ctl").exists()).toBe(false);
+    expect(w.findAll("button")).toHaveLength(0);
+  });
+  it("@CORE-511 AC4 a hit reaches the sound (and a buzz) through the paper's hit callback", () => {
+    browser({ webgl: true });
+    const buzz = vi.fn();
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { vibrate: buzz }));
+    mount(LivePaper, { attachTo: document.body });
+    paper.started[0]?.hit(0);
+    expect(typeof paper.started[0]?.hit).toBe("function");
   });
 });

@@ -10,13 +10,24 @@
     <canvas ref="gl" class="paper__gl"></canvas>
     <canvas ref="fx" class="paper__fx"></canvas>
   </div>
+  <!-- the reader's two switches: they sit outside the decoration, which is hidden from screen readers -->
+  <div v-if="mode === 'live'" class="ctl">
+    <button type="button" class="ctl__btn ctl__play" :aria-pressed="playing" @click="play">
+      {{ playing ? t("motion.stop") : t("motion.play") }}
+    </button>
+    <button type="button" class="ctl__btn ctl__sound" :aria-pressed="soundOn" :aria-label="soundOn ? t('motion.soundOn') : t('motion.soundOff')" @click="soundOn = sound.toggle()">
+      {{ soundOn ? "♪" : "♪̸" }}
+    </button>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import ScrollTrail from "./ScrollTrail.vue";
 import { startPaper } from "./paper";
-import { trailMode } from "./trail";
+import { useI18n } from "vue-i18n";
+import { playDuration, playScroll, trailMode } from "./trail";
+import { makeSound } from "./sound";
 
 const emit = defineEmits<{ land: [on: boolean] }>();
 
@@ -33,6 +44,39 @@ const dots = ref<HTMLCanvasElement | null>(null);
 const gl = ref<HTMLCanvasElement | null>(null);
 const fx = ref<HTMLCanvasElement | null>(null);
 const over = ref(false);
+const { t } = useI18n();
+const sound = makeSound();
+const soundOn = ref(false);
+const playing = ref(false);
+let stopPlay = () => {};
+
+/** Walks the whole page top to bottom on a clock, so it ends on the demo button; any hand on the page stops it (CORE-511 AC6). */
+function play() {
+  if (playing.value) {
+    stopPlay();
+    return;
+  }
+  const to = document.documentElement.scrollHeight - window.innerHeight;
+  const ms = playDuration(to);
+  const t0 = performance.now();
+  let raf = 0;
+  const halt = () => {
+    cancelAnimationFrame(raf);
+    for (const e of ["wheel", "touchstart", "keydown"]) window.removeEventListener(e, halt);
+    playing.value = false;
+    stopPlay = () => {};
+  };
+  const tick = (now: number) => {
+    window.scrollTo(0, playScroll(now - t0, 0, to, ms));
+    if (now - t0 >= ms) halt();
+    else raf = requestAnimationFrame(tick);
+  };
+  stopPlay = halt;
+  playing.value = true;
+  for (const e of ["wheel", "touchstart", "keydown"]) window.addEventListener(e, halt, { passive: true });
+  window.scrollTo(0, 0);
+  raf = requestAnimationFrame(tick);
+}
 let stop = () => {};
 
 /** The hero note the parcel's story starts from: a loose note, or the day's last visit once the day is tidy (round 11). */
@@ -77,11 +121,13 @@ onMounted(() => {
     launch: "#onboarding",
     step: () => step(root),
     over: (on) => (over.value = on),
+    hit: (i) => sound.hit(i),
     land: (on) => emit("land", on),
     fail: flat,
   });
 });
 onBeforeUnmount(() => {
+  stopPlay();
   stop();
   document.documentElement.classList.remove(LIVE);
 });
@@ -110,5 +156,33 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+.ctl {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 7;
+  display: flex;
+  gap: 8px;
+}
+.ctl__btn {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ncrm-glass-edge);
+  border-radius: 20px;
+  background: var(--ncrm-glass);
+  color: var(--ncrm-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+.ctl__btn[aria-pressed="true"] {
+  border-color: currentcolor;
+}
+.ctl__btn:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
 }
 </style>

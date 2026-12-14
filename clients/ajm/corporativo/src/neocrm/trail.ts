@@ -154,7 +154,7 @@ export const MOTION: ReadonlyArray<{ name: string; from: number; to: number }> =
 /** The longest run of the story (g, from the box's arrival to the end) with no motion in it. */
 export function longestStill(): number {
   const sorted = [...MOTION].sort((a, b) => a.from - b.from);
-  let reach = STORY.boxIn[0];
+  let reach: number = STORY.boxIn[0];
   let worst = 0;
   for (const m of sorted) {
     worst = Math.max(worst, m.from - reach);
@@ -384,4 +384,17 @@ export function star(age: number, i: number, n: number): { x: number; y: number;
     scale: 0.7 + 0.3 * ((i * 5) % 3) * 0.5 + 0.4 * Math.sin(Math.PI * clamp(age / 0.9)),
     alpha: clamp((0.9 - age) / 0.4),
   };
+}
+
+// ---- the play button (CORE-511 AC6) ----
+
+/** The play button walks the page from `from` to `to` (px) in `ms`: eased at both ends, never overshooting. */
+export function playScroll(elapsed: number, from: number, to: number, ms: number): number {
+  const t = clamp(ms > 0 ? elapsed / ms : 1);
+  return from + (to - from) * t * t * (3 - 2 * t);
+}
+
+/** How long the whole journey takes: about 300 px a second, between 20 and 60 s. */
+export function playDuration(distance: number): number {
+  return clamp(Math.abs(distance) / 0.3, 20000, 60000);
 }
