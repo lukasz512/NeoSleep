@@ -95,6 +95,19 @@ export interface SignedUpload {
  * scan files): Cloud Run caps a request at 32 MiB, a full-arch STL is often
  * bigger, so the bytes never pass through the API.
  */
+/** Size in bytes of a stored object, or null when it is not there. */
+export async function statPartnerDocument(path: string): Promise<{ size: number } | null> {
+  const client = getSupabase();
+  const slash = path.lastIndexOf("/");
+  const folder = slash < 0 ? "" : path.slice(0, slash);
+  const name = path.slice(slash + 1);
+  const { data, error } = await client.storage.from(SUPABASE_DOCUMENTS_BUCKET).list(folder, { search: name, limit: 10 });
+  if (error) throw new PartnerServiceError("supabase-storage", `stat failed: ${error.message}`, error);
+  const hit = data?.find((o) => o.name === name);
+  const size = (hit?.metadata as { size?: number } | null | undefined)?.size;
+  return hit ? { size: typeof size === "number" ? size : 0 } : null;
+}
+
 export async function createPartnerDocumentUploadUrl(path: string): Promise<SignedUpload> {
   const client = getSupabase();
   const { data, error } = await client.storage.from(SUPABASE_DOCUMENTS_BUCKET).createSignedUploadUrl(path);
