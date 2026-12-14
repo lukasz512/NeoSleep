@@ -86,6 +86,12 @@ const ICONS = {
     paths: `<line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />`,
   },
+  "mic": {
+    strokeWidth: 2,
+    paths: `<rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0" />
+            <line x1="12" y1="18" x2="12" y2="21" />`,
+  },
   "minus": {
     strokeWidth: 2,
     paths: `<line x1="5" y1="12" x2="19" y2="12" />`,

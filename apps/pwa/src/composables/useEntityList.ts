@@ -1,4 +1,4 @@
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { getPrefsIdentity } from "@prefs";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -297,8 +297,19 @@ export function useEntityList(opts: EntityListOptions) {
     return `${authStore.user?.id ?? ""}|${rolePreview.previewRole ?? ""}|${params.toString()}`;
   }
 
+  let loadSeq = 0;
+  /** True once a first fetch has started, and who it was for ("" = user not known yet). */
+  let started = false;
+  let loadedFor = "";
+
   /** `quiet`: refresh rows already on screen (from the last-shown snapshot) without dimming them. */
   async function loadData({ quiet = false }: { quiet?: boolean } = {}) {
+    // CORE-492: only the newest request may write the list; a slower, older answer (for example the
+    // fetch made with default filters before the user was known) is dropped.
+    const seq = ++loadSeq;
+    started = true;
+    const id = getPrefsIdentity();
+    loadedFor = id ? `${id.tenant}:${id.userId}` : "";
     if (!quiet) loading.value = true;
     loadError.value = "";
     loadFailure.value = null;
@@ -312,8 +323,10 @@ export function useEntityList(opts: EntityListOptions) {
       const res = await apiFetch(`${opts.apiEndpoint}?${params.toString()}`, {
         errorMessageKey: opts.i18n.errorLoad,
       });
+      if (seq !== loadSeq) return;
       if (res.ok) {
         const data = await readJson<{ items: Record<string, unknown>[]; total: number }>(res, { path: opts.apiEndpoint });
+        if (seq !== loadSeq) return;
         items.value = data.items;
         total.value = data.total;
         isOffline.value = false;
@@ -337,6 +350,7 @@ export function useEntityList(opts: EntityListOptions) {
         }
       }
     } catch (err) {
+      if (seq !== loadSeq) return;
       // Only a request that never reached the server (offline, DNS, timeout) may
       // fall back to cached data — ADR-013. A bad response body or a bug is not
       // "offline": show the real error instead of stale data. (Offline is still
@@ -362,8 +376,10 @@ export function useEntityList(opts: EntityListOptions) {
         }
       }
     } finally {
-      loading.value = false;
-      hasCompletedInitialLoad.value = true;
+      if (seq === loadSeq) {
+        loading.value = false;
+        hasCompletedInitialLoad.value = true;
+      }
     }
   }
 
@@ -413,25 +429,22 @@ export function useEntityList(opts: EntityListOptions) {
 
   // CORE-436: on a page reload the list can mount before the signed-in user is known, so its first
   // fetch ran with default filters. Once the user is known their saved filters/sort/page size are
-  // restored into the refs (by useFilters / useListTableState, a tick or two later); fetch again
-  // so the rows match the filters the toolbar shows.
-  let mounted = false;
+  // restored into the refs by useFilters / useListTableState (pre-flush watchers); this post-flush
+  // watcher runs after all of them, so it fetches again with what the toolbar shows.
   watch(
     () => {
       const id = getPrefsIdentity();
       return id ? `${id.tenant}:${id.userId}` : "";
     },
-    async (key, prev) => {
-      if (!mounted || !key || key === prev) return;
-      await nextTick();
-      await nextTick();
+    (key) => {
+      if (!started || !key || key === loadedFor) return;
       tableOptions.value.page = 1;
       void loadData();
     },
+    { flush: "post" },
   );
 
   onMounted(() => {
-    mounted = true;
     void loadData({ quiet: restored });
     window.addEventListener("entity-list-refresh", onRefresh);
   });

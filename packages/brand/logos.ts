@@ -14,3 +14,6 @@ export const BRAND_PWA_BADGE_DARK_URL = "/brand/logos/pwa/pwa-badge-dark.png";
 
 /** Faint medical photo layered behind the auth screen's animated gradient (see PublicLayout.vue). */
 export const BRAND_AUTH_BACKGROUND_URL = "/brand/logos/auth/auth-bg.webp";
+
+/** DOM id of the one persistent logo the boot splash paints and @neo/ui then moves (CORE-498). */
+export const FLYING_LOGO_ID = "neo-flying-logo";

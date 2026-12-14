@@ -28,11 +28,9 @@ describe("pwaBranding (CORE-178)", () => {
     });
   });
 
-  it("keeps the label under the icon free of the version, which iOS freezes at install", () => {
-    expect(pwaBranding({ channel: "dev", version: "1.1.0", build: 142 }).shortName).not.toContain("1.1.0");
-  });
-
-  it("drops the build number when CI did not set one", () => {
+  it("puts version.build in the dev name so the installed app says which build it is (NEO-328)", () => {
+    expect(pwaBranding({ channel: "dev", version: "1.1.0", build: 142 }).name).toBe("NeoSleep DEV 1.1.0.142");
+    expect(pwaBranding({ channel: "dev", version: "1.1.0", build: 142 }).shortName).toBe("NeoSleep DEV");
     expect(pwaBranding({ channel: "dev", version: "1.1.0", build: undefined }).name).toBe("NeoSleep DEV 1.1.0");
   });
 });

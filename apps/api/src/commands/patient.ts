@@ -15,6 +15,7 @@ import { assertTerritoryAccessByTerritoryId } from "../middleware/requireScope.j
 import { assertCanSeePatient, practitionerIdForWrite } from "../queries/entityAccess.js";
 import { ConvertLeadCommand } from "./lead.js";
 import { addCareTeamMember } from "./careTeam.js";
+import { notifyPatientEvent } from "../notifications/patientEvents.js";
 
 /**
  * COMMANDS — Patient domain.
@@ -160,6 +161,8 @@ export async function CreatePatientCommand(
     entity_after: { id: patient.id, status: patient.status, region: patient.region },
     request_id:   ctx.requestId,
   });
+
+  if (practitionerId) await notifyPatientEvent(ctx, "patient_assigned", { patientId: patient.id, entityId: patient.id });
 
   const leadId = input.lead_id?.trim();
   if (leadId) {
@@ -309,6 +312,9 @@ export async function UpdatePatientCommand(
   if (practitionerId && before.practitioner_id) {
     await addCareTeamMember(ctx, { patientId: id, practitionerId: before.practitioner_id, source: "former_primary" });
   }
+
+  // NEO-326: the (new) primary doctor, admins and the region's managers hear about the assignment.
+  if (practitionerId) await notifyPatientEvent(ctx, "patient_assigned", { patientId: id, entityId: id });
 
   return after;
 }

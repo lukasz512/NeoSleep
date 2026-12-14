@@ -24,6 +24,7 @@ export * from "./signatureHandoff.js";
 export * from "./partnerSignatories.js";
 export * from "./consent.js";
 export * from "./fileAttachment.js";
+export * from "./documentInbox.js";
 export * from "./note.js";
 export * from "./sleepStudy.js";
 export * from "./appointment.js";

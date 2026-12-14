@@ -20,6 +20,7 @@ export { default as MobileBottomNavBar } from "./components/MobileBottomNavBar.v
 export { default as MobileBottomNavItem } from "./components/MobileBottomNavItem.vue";
 export { default as MobileNavPanel, type MobileNavPanelItem } from "./components/MobileNavPanel.vue";
 export { default as AuthOrbs } from "./components/AuthOrbs.vue";
+export { hasFlyingLogo, flyLogoTo, whenLogoSettled, removeLogo, fadeOutLogo, logoAloneDelay, LOGO_FLIGHT_ATTR } from "./composables/flyingLogo";
 export { AUTH_BACKDROP_KEY, type AuthBackdrop } from "./composables/authBackdrop";
 export { useAppVersionLabel, useAppVersionParts, type AppVersionParts } from "./composables/useAppVersionLabel";
 export { default as AppStateView } from "./components/AppStateView.vue";
