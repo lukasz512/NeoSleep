@@ -88,6 +88,17 @@ async function drag(page: Page, fromFrac: number, toFrac: number): Promise<void>
   await page.mouse.up();
 }
 
+/**
+ * The counter already reads 01 while the PDF is still loading, and the presenter ignores keys and
+ * drags until it is ready (CORE-496). The loading/error line is gone only once the deck is ready.
+ */
+async function presenterReady(page: Page): Promise<void> {
+  await expect(page.getByTestId("presenter-counter")).toContainText("01", { timeout: 30_000 });
+  await expect(page.getByTestId("presenter-stage").locator(".presenter__status")).toHaveCount(0, {
+    timeout: 30_000,
+  });
+}
+
 const title = `Deck ${Date.now()}`;
 
 test("@CORE-440 AC1 @CORE-440 AC2 @CORE-440 AC3 admin presents, rates by dragging, closes and the summary survives a reload", async ({
@@ -99,7 +110,7 @@ test("@CORE-440 AC1 @CORE-440 AC2 @CORE-440 AC3 admin presents, rates by draggin
   await createDeck(page, title, token);
   await page.goto("/presentations");
   await card(page, title).getByTestId("presentation-present").click();
-  await expect(page.getByTestId("presenter-counter")).toContainText("01", { timeout: 30_000 });
+  await presenterReady(page);
 
   // Page 1: release at the very top = 10. Nothing is drawn for the doctor to see.
   await drag(page, 0.7, 0.01);
@@ -140,7 +151,7 @@ test("@CORE-440 AC4 the footer dot opens quick config, skipping a page changes w
   await serveDeck(page, 3);
   await page.goto("/presentations");
   await card(page, title).getByTestId("presentation-present").click();
-  await expect(page.getByTestId("presenter-counter")).toContainText("01", { timeout: 30_000 });
+  await presenterReady(page);
 
   await page.getByTestId("presenter-dot").click();
   await expect(page.getByTestId("presenter-config")).toBeVisible();
