@@ -4,6 +4,7 @@
 // The rules are in trail.ts; this file only reads the page and draws.
 // Decoration only: the canvases ignore the pointer and are hidden from screen readers (LivePaper.vue).
 import { FLIGHT_MS, IMPACT_FROM, IMPACT_MS, ROUTE_WIDE, STORY, clamp, eventLift, eventX, glide, impactG, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
+import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, hitBetween, shake } from "./effects";
 import type { Plan } from "./trail";
 import type { Layout, Parcel3d, Shadow } from "./parcel3d";
 
@@ -174,6 +175,13 @@ export function startPaper(o: PaperOptions): () => void {
     if (ripples.length > 16) ripples.shift();
   }
   const bursts: Burst[] = [];
+  // confetti on the three hits (stamp, kick, landing), in page coordinates; fewer pieces on a phone
+  const confettiBursts: Array<{ x: number; y: number; t0: number; n: number }> = [];
+  function confettiAt(x: number, y: number) {
+    confettiBursts.push({ x, y, t0: performance.now(), n: wide ? 28 : 12 });
+    if (confettiBursts.length > 3) confettiBursts.shift();
+  }
+  let shakeAt = -1e9;
   function burst(x: number, y: number, n: number, label = "", held = false) {
     bursts.push({ x, y, t0: performance.now(), n, label, held });
     if (bursts.length > 8) bursts.shift();
@@ -324,10 +332,26 @@ export function startPaper(o: PaperOptions): () => void {
   function drawFx(c: CanvasRenderingContext2D, now: number, top: number, wind: Wind) {
     const { width, height, size } = layout;
     if (fxUsed) c.clearRect(0, 0, width, height);
-    fxUsed = bursts.length > 0 || wind.power > 0.02;
+    fxUsed = bursts.length > 0 || confettiBursts.length > 0 || wind.power > 0.02;
     if (!fxUsed) return;
     c.lineJoin = "round";
     c.lineCap = "round";
+    const palette = [colors.warm, colors.primary, colors.strong, colors.ink];
+    for (const cb of confettiBursts) {
+      const age = now - cb.t0;
+      for (let i = 0; i < cb.n; i++) {
+        const p = confetti(age, i, cb.n, size);
+        if (p.alpha <= 0) continue;
+        c.save();
+        c.translate(cb.x + p.x, cb.y - top + p.y);
+        c.rotate(p.rot);
+        c.globalAlpha = p.alpha;
+        c.fillStyle = palette[p.color] ?? colors.warm;
+        c.fillRect(-size * 0.05, -size * 0.025, size * 0.1, size * 0.05);
+        c.restore();
+      }
+    }
+    c.globalAlpha = 1;
     for (const b of bursts) {
       const age = (now - b.t0) / 1000;
       const by = b.held ? b.y : b.y - top;
@@ -410,6 +434,8 @@ export function startPaper(o: PaperOptions): () => void {
   let prevG = 0;
   /** when the clocked impact started; null before it, -Infinity once it has played */
   let impactAt: number | null = null;
+  let impactPrev = 0;
+  let hitDone = 0;
   let prevYs = 0;
   let wave = 0;
   let sway = 0;
@@ -461,6 +487,10 @@ export function startPaper(o: PaperOptions): () => void {
       const b = bursts[i];
       if (b && (now - b.t0) / 1000 >= 1.4) bursts.splice(i, 1);
     }
+    for (let i = confettiBursts.length - 1; i >= 0; i--) {
+      const b = confettiBursts[i];
+      if (b && now - b.t0 >= CONFETTI_MS) confettiBursts.splice(i, 1);
+    }
 
     // the parcel keeps its height in the window exactly; its packing and what the page's events do to it are eased
     const ys = lerp(start, end, fs);
@@ -468,7 +498,23 @@ export function startPaper(o: PaperOptions): () => void {
     // the impact is started by the scroll and then plays on a clock, however fast the reader scrolls on
     if (gScroll < IMPACT_FROM) impactAt = null;
     else if (impactAt === null && !finished && prevG < IMPACT_FROM + 0.001) impactAt = now;
-    const impactMs = impactAt === null ? null : now - impactAt;
+    let hitFired = -1;
+    let impactMs = impactAt === null ? null : now - impactAt;
+    // hit-stop: when a blow lands the clock stands still for a moment
+    if (impactMs !== null && impactAt !== null && Number.isFinite(impactAt) && !reduce) {
+      const hit = hitBetween(impactPrev, impactMs);
+      if (hit >= hitDone) {
+        hitDone = hit + 1;
+        impactAt += HIT_STOP_MS;
+        impactMs -= HIT_STOP_MS;
+        shakeAt = now;
+        hitFired = hit;
+      }
+      impactPrev = impactMs;
+    } else if (impactMs === null) {
+      impactPrev = 0;
+      hitDone = 0;
+    }
     const g = impactG(gScroll, impactMs);
     if (impactMs !== null && impactMs >= IMPACT_MS) impactAt = -Infinity;
     let x = eventX(ys, route);
@@ -484,6 +530,10 @@ export function startPaper(o: PaperOptions): () => void {
       }
     });
     lift += thump * size * 0.55;
+    if (hitFired >= 0) confettiAt(x, y);
+    // the page shakes on a hit; a phone and reduced motion get none
+    const sk = shake(now - shakeAt, wide && !reduce ? 1 : 0);
+    o.root.style.translate = sk.x || sk.y ? `${sk.x.toFixed(1)}px ${sk.y.toFixed(1)}px` : "";
     {
       // scroll speed shoves it against the way it is going, the pointer pushes it aside, a spring brings it home
       const k = dt / 16;
@@ -532,6 +582,8 @@ export function startPaper(o: PaperOptions): () => void {
       if (landed) {
         ripple(layout.landX, layout.landY, 7, 240, 1.3);
         burst(layout.landX, layout.landY, 7);
+        confettiAt(layout.landX, layout.landY);
+        shakeAt = now;
       }
     }
 
@@ -619,6 +671,9 @@ export function startPaper(o: PaperOptions): () => void {
       Math.abs(sway) > 0.002 ||
       ripples.length > 0 ||
       bursts.length > 0 ||
+      confettiBursts.length > 0 ||
+      impactMs !== null && impactMs < IMPACT_MS ||
+      now - shakeAt < SHAKE_MS ||
       fxUsed ||
       gust > 0.02 ||
       Math.abs(ptr.target - ptr.on) > 0.01 ||

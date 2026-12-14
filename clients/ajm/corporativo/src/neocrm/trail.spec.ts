@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, hitBetween, shake } from "./effects";
 import {
   FLIGHT_MS,
   IMPACT_FROM,
@@ -294,5 +295,27 @@ describe("neocrm page › the impact plays on a clock (CORE-511)", () => {
     // before the impact, or with no clock running, nothing changes
     expect(impactG(0.5, null)).toBe(0.5);
     expect(impactG(0.95, null)).toBe(0.95);
+  });
+});
+
+describe("neocrm page › hits have weight (CORE-511)", () => {
+  it("@CORE-511 AC3 a hit is found once on the impact clock, and freezes it for at most 120 ms", () => {
+    expect(hitBetween(1100, 1210)).toBe(0);
+    expect(hitBetween(1210, 1300)).toBe(-1);
+    expect(hitBetween(2000, 2100)).toBe(1);
+    expect(HIT_STOP_MS).toBeGreaterThan(0);
+    expect(HIT_STOP_MS).toBeLessThanOrEqual(120);
+  });
+  it("@CORE-511 AC3 the shake fades to nothing, and a phone (power 0) gets none", () => {
+    expect(Math.hypot(shake(40, 1).x, shake(40, 1).y)).toBeGreaterThan(0.5);
+    expect(shake(SHAKE_MS, 1)).toEqual({ x: 0, y: 0 });
+    expect(shake(40, 0)).toEqual({ x: 0, y: 0 });
+  });
+  it("@CORE-511 AC3 confetti flies out, spins and fades before it ends", () => {
+    const a = confetti(100, 3, 24, 40);
+    const b = confetti(900, 3, 24, 40);
+    expect(Math.hypot(b.x, b.y)).toBeGreaterThan(Math.hypot(a.x, a.y) * 0.5);
+    expect(b.rot).not.toBe(a.rot);
+    expect(confetti(CONFETTI_MS, 3, 24, 40).alpha).toBe(0);
   });
 });
