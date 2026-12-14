@@ -90,7 +90,7 @@ async function drag(page: Page, fromFrac: number, toFrac: number): Promise<void>
 
 const title = `Deck ${Date.now()}`;
 
-test("@CORE-440 AC1 @CORE-440 AC2 @CORE-440 AC3 admin presents, rates by dragging, closes and the summary survives a reload", async ({
+test("@CORE-440 AC1 @CORE-440 AC2 @CORE-440 AC3 @CORE-494 AC2 admin presents, rates by dragging, closes and the summary survives a reload", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -100,6 +100,8 @@ test("@CORE-440 AC1 @CORE-440 AC2 @CORE-440 AC3 admin presents, rates by draggin
   await page.goto("/presentations");
   await card(page, title).getByTestId("presentation-present").click();
   await expect(page.getByTestId("presenter-counter")).toContainText("01", { timeout: 30_000 });
+  // The counter shows while the PDF is still loading and keys are ignored until it is ready (CORE-494).
+  await expect(page.locator(".presenter__status")).toHaveCount(0, { timeout: 30_000 });
 
   // Page 1: release at the very top = 10. Nothing is drawn for the doctor to see.
   await drag(page, 0.7, 0.01);
@@ -141,6 +143,8 @@ test("@CORE-440 AC4 the footer dot opens quick config, skipping a page changes w
   await page.goto("/presentations");
   await card(page, title).getByTestId("presentation-present").click();
   await expect(page.getByTestId("presenter-counter")).toContainText("01", { timeout: 30_000 });
+  // The counter shows while the PDF is still loading and keys are ignored until it is ready (CORE-494).
+  await expect(page.locator(".presenter__status")).toHaveCount(0, { timeout: 30_000 });
 
   await page.getByTestId("presenter-dot").click();
   await expect(page.getByTestId("presenter-config")).toBeVisible();
