@@ -501,6 +501,7 @@ const enterFailsafe = setTimeout(() => {
   });
   // A sign-in already leaving must not have its card replayed.
   if (exitStarted) return;
+  void authChromeRef.value?.flyLogoHome();
   void authCardRef.value?.playEnter();
   void authChromeRef.value?.playEnter();
   badgeVisible.value = true;
@@ -511,6 +512,7 @@ onMounted(async () => {
   if (prefersReducedMotion) {
     // Both resolve instantly under reduced motion — still needed, since
     // autoPlay=false means nothing else ever makes the card/logo visible.
+    void authChromeRef.value?.flyLogoHome();
     await authCardRef.value?.playEnter();
     await authChromeRef.value?.playEnter();
     enterFinished = true;
@@ -520,6 +522,7 @@ onMounted(async () => {
   enterStage = "backdrop";
   await backdrop?.whenEntered();
   enterStage = "card";
+  void authChromeRef.value?.flyLogoHome();
   await authCardRef.value?.playEnter();
   enterStage = "chrome";
   await authChromeRef.value?.playEnter();

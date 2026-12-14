@@ -1,0 +1,106 @@
+/**
+ * CORE-498: one logo that never leaves the screen. The static boot splash
+ * (apps/pwa/src/boot/splash.ts) paints `#neo-flying-logo`; from then on this
+ * module only moves it: splash centre -> login logo spot -> step back and
+ * settle while signing in -> the app bar. Every function is a no-op when the
+ * element is absent (no splash, or already released), so callers never branch.
+ */
+import { FLYING_LOGO_ID } from "@brand/logos";
+export { FLYING_LOGO_ID };
+/** The element's own box; moving and resizing is a transform of it. */
+const BASE_WIDTH = 536;
+const BASE_HEIGHT = 90;
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** Set on <html> while the app bar's own logo waits for the flying one to land. */
+export const LOGO_FLIGHT_ATTR = "data-logo-flight";
+
+export interface LogoBox {
+  left: number;
+  top: number;
+  width: number;
+}
+
+let controlled = false;
+let settledAt = 0;
+
+function node(): HTMLElement | null {
+  return typeof document === "undefined" ? null : document.getElementById(FLYING_LOGO_ID);
+}
+
+export function hasFlyingLogo(): boolean {
+  return node() !== null;
+}
+
+function transformFor(box: LogoBox): string {
+  return `translate(${box.left}px, ${box.top}px) scale(${box.width / BASE_WIDTH})`;
+}
+
+/** Freezes the splash's CSS-placed state into an explicit transform so it can transition from there. */
+function takeOver(el: HTMLElement): void {
+  if (controlled) return;
+  controlled = true;
+  const rect = el.getBoundingClientRect();
+  el.style.opacity = getComputedStyle(el).opacity;
+  el.style.animation = "none";
+  el.style.transition = "none";
+  el.style.transform = transformFor({ left: rect.left, top: rect.top, width: rect.width });
+  void el.offsetWidth;
+}
+
+export function boxOf(target: Element): LogoBox {
+  const rect = target.getBoundingClientRect();
+  return { left: rect.left, top: rect.top, width: rect.width };
+}
+
+/** A logo of the given width centred horizontally, its vertical centre at `yFraction` of the viewport. */
+export function centeredBox(width: number, yFraction: number): LogoBox {
+  const height = (width * BASE_HEIGHT) / BASE_WIDTH;
+  return { left: (window.innerWidth - width) / 2, top: window.innerHeight * yFraction - height / 2, width };
+}
+
+/**
+ * Moves the logo to `target` (an element's box, or a plain box). `surface`
+ * crossfades the wordmark colour for a light/dark surface instead of the teal
+ * auth backdrop. Resolves when the move has finished.
+ */
+export function flyLogoTo(target: Element | LogoBox, opts: { ms?: number; surface?: boolean } = {}): Promise<void> {
+  const el = node();
+  if (!el) return Promise.resolve();
+  takeOver(el);
+  const box = target instanceof Element ? boxOf(target) : target;
+  const ms = opts.ms ?? 900;
+  el.style.transition = `transform ${ms}ms ${EASE}`;
+  el.style.transform = transformFor(box);
+  if (opts.surface === true) el.setAttribute("data-surface", "1");
+  if (opts.surface === false) el.removeAttribute("data-surface");
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/** Records that the logo has just come to rest mid-screen (see whenLogoSettled). */
+export function markLogoSettling(): void {
+  settledAt = Date.now();
+}
+
+/** Resolves once the logo has rested mid-screen for at least `ms` (immediately if it never did). */
+export function whenLogoSettled(ms: number): Promise<void> {
+  const left = settledAt === 0 ? 0 : Math.max(0, settledAt + ms - Date.now());
+  return left === 0 ? Promise.resolve() : new Promise((resolve) => window.setTimeout(resolve, left));
+}
+
+/** The logo has landed on a real one: drop it in the same frame the real logo shows. */
+export function removeLogo(): void {
+  node()?.remove();
+  document.documentElement.removeAttribute(LOGO_FLIGHT_ATTR);
+  controlled = false;
+  settledAt = 0;
+}
+
+/** Nobody claims the logo on this screen (a page without the auth or app chrome): fade it out. */
+export function fadeOutLogo(): void {
+  const el = node();
+  if (!el) return;
+  takeOver(el);
+  el.style.transition = "opacity 0.4s ease";
+  el.style.opacity = "0";
+  window.setTimeout(removeLogo, 450);
+}
