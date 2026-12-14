@@ -3,7 +3,7 @@ import { pwaBranding } from "./pwaBranding";
 
 describe("pwaBranding (CORE-178)", () => {
   it("leaves prod exactly as it was", () => {
-    expect(pwaBranding({ channel: "prod", version: "1.1.0", build: 142 })).toEqual({
+    expect(pwaBranding({ channel: "prod" })).toEqual({
       name: "NeoSleep",
       shortName: "NeoSleep",
       icon192: "/icon-192.png",
@@ -14,12 +14,12 @@ describe("pwaBranding (CORE-178)", () => {
   });
 
   it("treats a local build like prod", () => {
-    expect(pwaBranding({ channel: undefined, version: "1.1.0", build: undefined }).name).toBe("NeoSleep");
+    expect(pwaBranding({ channel: undefined }).name).toBe("NeoSleep");
   });
 
   it("gives dev the badged icons, a DEV label and the full version in the name", () => {
-    expect(pwaBranding({ channel: "dev", version: "1.1.0", build: 142 })).toEqual({
-      name: "NeoSleep DEV 1.1.0.142",
+    expect(pwaBranding({ channel: "dev" })).toEqual({
+      name: "NeoSleep DEV",
       shortName: "NeoSleep DEV",
       icon192: "/icon-dev-192.png",
       icon512: "/icon-dev-512.png",
@@ -28,11 +28,7 @@ describe("pwaBranding (CORE-178)", () => {
     });
   });
 
-  it("keeps the label under the icon free of the version, which iOS freezes at install", () => {
-    expect(pwaBranding({ channel: "dev", version: "1.1.0", build: 142 }).shortName).not.toContain("1.1.0");
-  });
-
-  it("drops the build number when CI did not set one", () => {
-    expect(pwaBranding({ channel: "dev", version: "1.1.0", build: undefined }).name).toBe("NeoSleep DEV 1.1.0");
+  it("keeps the same name on every build, so Chrome never shows a name-update dialog (NEO-327)", () => {
+    expect(pwaBranding({ channel: "dev" }).name).toBe("NeoSleep DEV");
   });
 });
