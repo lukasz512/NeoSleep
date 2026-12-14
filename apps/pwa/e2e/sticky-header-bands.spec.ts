@@ -29,6 +29,9 @@ test("@CORE-444 AC1 a list's table header cells are glass (blur, translucent fil
 test("@CORE-444 AC2 the record toolbar has no opaque fill at rest", async ({ page }) => {
   await openPatients(page);
   await page.locator(".app-entity-list__table tbody tr").first().click();
+  await page.waitForURL(/\/patients\/[^/]+/);
+  // The record toolbar exists on phones only (ItemDetailLayout phoneToolbar).
+  await page.setViewportSize({ width: 390, height: 844 });
   const bar = page.locator(".record-toolbar-bg").first();
   await expect(bar).toBeAttached({ timeout: 20_000 });
   const bg = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
