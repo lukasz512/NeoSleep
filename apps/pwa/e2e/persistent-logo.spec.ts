@@ -52,7 +52,7 @@ test.describe("persistent logo", () => {
     });
     await page.goto("/login");
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(4500);
     await page.getByLabel("Email", { exact: true }).fill(E2E_EMAIL);
     await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await page.getByRole("button", { name: "Sign in" }).click();
@@ -63,7 +63,7 @@ test.describe("persistent logo", () => {
     const start = frames[0];
     const firstMove = frames.find((f) => Math.abs(f.top - start.top) > 2);
     expect(firstMove, "the logo moves up when the card appears").toBeDefined();
-    expect(firstMove!.t).toBeGreaterThanOrEqual(2300);
+    expect(firstMove!.t).toBeGreaterThanOrEqual(3200);
 
     const bar = await page.locator(".layout-app__bar-logo-link > *").evaluate((el) => {
       const r = el.getBoundingClientRect();

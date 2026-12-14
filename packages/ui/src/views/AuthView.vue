@@ -489,8 +489,8 @@ function wait(ms: number): Promise<void> {
 // card anyway and report which step was stuck — a hang throws nothing, so it
 // would otherwise never reach the error log.
 const ENTER_FAILSAFE_MS = 6000;
-// Page-start time by which the splash logo has faded in and had a beat on its own.
-const LOGO_ALONE_MS = 2400;
+// Page-start time by which the splash logo has faded in (1 s + 0.8 s) and had 1.5 s on its own.
+const LOGO_ALONE_MS = 3300;
 let enterStage = "mounted";
 // CORE-349: the exit sequence hides the badge again, so "badge hidden" alone can't
 // tell a stuck entrance from a sign-in that already started leaving.
