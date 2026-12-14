@@ -3,7 +3,7 @@
 // (parcel3d.ts, loaded on demand), and on a third the stars, the handwritten count and the fan's wind.
 // The rules are in trail.ts; this file only reads the page and draws.
 // Decoration only: the canvases ignore the pointer and are hidden from screen readers (LivePaper.vue).
-import { FLIGHT_MS, IMPACT_FROM, IMPACT_MS, ROUTE_WIDE, STORY, clamp, eventLift, eventX, glide, impactG, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
+import { FLIGHT_MS, IMPACT_FROM, IMPACT_MS, ROUTE_WIDE, STORY, beatMotion, clamp, eventLift, eventX, fractionAt, glide, impactG, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
 import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, hitBetween, shake } from "./effects";
 import type { Plan } from "./trail";
 import type { Layout, Parcel3d, Shadow } from "./parcel3d";
@@ -530,6 +530,13 @@ export function startPaper(o: PaperOptions): () => void {
       }
     });
     lift += thump * size * 0.55;
+    // the beats between the events: the parcel leans towards the fan, the tape pulls, the string wobbles, wind after the seal
+    if (!reduce) {
+      const sealedF = fractionAt(STORY.sealed, layout.anchors);
+      const beat = beatMotion(g, finished ? 1 : clamp((fs - sealedF) / Math.max(0.01, 1 - sealedF)));
+      x += beat.x * size * layout.fan.dir;
+      lift += beat.lift * size;
+    }
     if (hitFired >= 0) confettiAt(x, y);
     // the page shakes on a hit; a phone and reduced motion get none
     const sk = shake(now - shakeAt, wide && !reduce ? 1 : 0);

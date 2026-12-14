@@ -4,10 +4,12 @@ import {
   FLIGHT_MS,
   IMPACT_FROM,
   IMPACT_MS,
+  MOTION,
   ROUTE_WIDE,
   STORY,
   anchors,
   arc,
+  beatMotion,
   collected,
   eventLift,
   eventX,
@@ -17,6 +19,7 @@ import {
   impactSt,
   launchAt,
   launchStep,
+  longestStill,
   packAt,
   paperStrength,
   parcelSize,
@@ -317,5 +320,23 @@ describe("neocrm page › hits have weight (CORE-511)", () => {
     expect(Math.hypot(b.x, b.y)).toBeGreaterThan(Math.hypot(a.x, a.y) * 0.5);
     expect(b.rot).not.toBe(a.rot);
     expect(confetti(CONFETTI_MS, 3, 24, 40).alpha).toBe(0);
+  });
+});
+
+describe("neocrm page › no dead stretch in the story (CORE-511)", () => {
+  it("@CORE-511 AC2 no stretch of the story longer than 0.04 has neither an event nor motion", () => {
+    expect(longestStill()).toBeLessThanOrEqual(0.04 + 1e-9);
+    // the three stretches that used to be empty each have a beat now
+    const covered = (g: number) => MOTION.some((m) => g >= m.from && g <= m.to);
+    for (const g of [0.24, 0.46, 0.55, 0.9]) expect(covered(g)).toBe(true);
+  });
+  it("@CORE-511 AC2 the in-between beats really move the parcel, and end where they began", () => {
+    expect(beatMotion(0.22, 0).x).toBeGreaterThan(0.1);
+    expect(beatMotion(0.56, 0).lift).toBeGreaterThan(0.1);
+    expect(Math.abs(beatMotion(0.17, 0).x)).toBeLessThan(1e-9);
+    expect(Math.abs(beatMotion(0.9, 0.15).x) + beatMotion(0.9, 0.15).lift).toBeGreaterThan(0.05);
+    expect(beatMotion(0.9, 0).x).toBeCloseTo(0, 9);
+    expect(beatMotion(0.9, 0).lift).toBeCloseTo(0, 9);
+    expect(Math.abs(beatMotion(0.9, 1).x)).toBeLessThan(1e-9);
   });
 });

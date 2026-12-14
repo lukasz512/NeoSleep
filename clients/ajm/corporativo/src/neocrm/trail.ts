@@ -135,6 +135,49 @@ export function impactG(g: number, ms: number | null): number {
   return IMPACT_FROM + (IMPACT_TO - IMPACT_FROM) * impactSt(ms);
 }
 
+// ---- no dead stretch in the story (CORE-511 AC2) ----
+
+/** Every stretch of the story (g) where something happens; the new ones carry the motion between the old events. */
+export const MOTION: ReadonlyArray<{ name: string; from: number; to: number }> = [
+  { name: "boxIn", from: STORY.boxIn[0], to: STORY.boxIn[1] },
+  ...STORY.pickups.map((at, i) => ({ name: `pickup${i}`, from: at, to: at + 0.05 })),
+  { name: "lean", from: 0.17, to: 0.27 },
+  { name: "gust", from: STORY.gust[0], to: STORY.gust[1] },
+  { name: "windDown", from: STORY.gust[1], to: 0.39 },
+  { name: "tapePull", from: 0.5, to: 0.62 },
+  { name: "string", from: 0.62, to: 0.72 },
+  { name: "settle", from: 0.72, to: IMPACT_FROM },
+  { name: "impact", from: IMPACT_FROM, to: STORY.sealed },
+  { name: "wind", from: STORY.sealed, to: 1 },
+];
+
+/** The longest run of the story (g, from the box's arrival to the end) with no motion in it. */
+export function longestStill(): number {
+  const sorted = [...MOTION].sort((a, b) => a.from - b.from);
+  let reach = STORY.boxIn[0];
+  let worst = 0;
+  for (const m of sorted) {
+    worst = Math.max(worst, m.from - reach);
+    reach = Math.max(reach, m.to);
+  }
+  return Math.max(worst, 1 - reach);
+}
+
+/**
+ * What the new in-between beats do to the parcel, in parcel sizes: sideways (`x`, positive towards the fan) and up (`lift`).
+ * `tail` is how far the parcel is down the run after sealing (0..1).
+ */
+export function beatMotion(g: number, tail: number): { x: number; lift: number } {
+  const u = (a: number, b: number) => clamp((g - a) / (b - a));
+  const lean = Math.sin(Math.PI * u(0.17, 0.27));
+  const pull = Math.sin(Math.PI * u(0.5, 0.62));
+  const wobble = Math.sin(Math.PI * u(0.62, 0.72)) * Math.sin(u(0.62, 0.72) * Math.PI * 3);
+  const settle = Math.abs(Math.sin(u(0.72, IMPACT_FROM) * Math.PI * 2));
+  const t = clamp(tail);
+  const gusts = Math.sin(Math.PI * t) * Math.sin(t * Math.PI * 4);
+  return { x: 0.3 * lean + 0.14 * wobble + 0.22 * gusts, lift: 0.22 * pull + 0.1 * Math.sin(Math.PI * u(STORY.gust[1], 0.39)) + 0.1 * settle * (g < IMPACT_FROM ? 1 : 0) + 0.1 * Math.abs(gusts) };
+}
+
 /** How many notes are in the box at `g` of the story. */
 export function collected(g: number): number {
   return STORY.pickups.filter((at) => g >= at).length;
