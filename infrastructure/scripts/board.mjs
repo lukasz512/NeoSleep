@@ -35,7 +35,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHECKLIST, evaluate, gitFacts, itemFacts, markerFacts } from "./done-gate.mjs";
+import { CHECKLIST, evaluate, freezeFacts, gateGitFacts, itemFacts, markerFacts } from "./done-gate.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const CONFIG_FILE = join(ROOT, ".claude/local/board.json");
@@ -234,7 +234,7 @@ function need(value, what) {
 }
 
 /** Facts only this checkout knows (git history, the ship marker); the board's own come from the item. */
-const localGateFacts = (ticket) => ({ ...markerFacts(ticket), ...gitFacts("dev") });
+const localGateFacts = (ticket) => ({ ...markerFacts(ticket), ...gateGitFacts(ticket, "dev") });
 
 export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log = console.log, now = Date.now(), gateFacts = localGateFacts } = {}) {
   const [command, ...rest] = argv;
@@ -296,6 +296,14 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       }
       const { item } = await call(config, "PATCH", `/items/${need(key, "the ticket key")}`, patch, fetchImpl);
       log(`${item.key} → ${item.status}`);
+      // CORE-497: freeze the diff facts now; after the merge origin/dev..HEAD is empty.
+      if (item.status === "needs_review") {
+        try {
+          if (freezeFacts(item.key)) log(`${item.key}: diff facts frozen for the Definition-of-Done gate`);
+        } catch (err) {
+          log(`${item.key}: could not freeze diff facts (${err.message})`);
+        }
+      }
       return item;
     }
     case "close": {
