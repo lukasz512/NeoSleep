@@ -28,7 +28,8 @@ export async function isUserLinkedToPractitioner(
 
 /**
  * NEO-310: may this existing user be given the doctor role? It needs a
- * practitioner record on the same identity (CORE-173) and the partner
+ * ACTIVE practitioner record (not inactive, data consent not withdrawn,
+ * NEO-314) on the same identity (CORE-173) and the partner
  * agreement the doctor signed in the invite flow (ADR-014, GDPR) on file.
  */
 export async function getDoctorRoleEligibility(
@@ -38,7 +39,8 @@ export async function getDoctorRoleEligibility(
   try {
     const { rows } = await client.query<{ has_practitioner: boolean; has_agreement: boolean }>(
       `SELECT EXISTS (
-                SELECT 1 FROM users u JOIN practitioner p ON p.identity_id = u.identity_id WHERE u.id = $1
+                SELECT 1 FROM users u JOIN practitioner p ON p.identity_id = u.identity_id
+                 WHERE u.id = $1 AND p.status = 'active' AND p.data_consent_withdrawn_at IS NULL
               ) AS has_practitioner,
               EXISTS (
                 SELECT 1 FROM file_attachment f

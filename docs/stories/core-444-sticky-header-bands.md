@@ -9,9 +9,9 @@
 The sheet (`.layout-main__inner`) is translucent glass since CORE-432. The sticky list-table header row (`--pwa-sheet`) and the record toolbar background were still opaque surface colour, so they showed as a lighter band. The page title row was already fixed by NEO-311.
 
 ### Decisions
-1. The list table header cells have no fill. Rows scrolling under them show through (accepted over a visible band).
+1. The list table header cells use the glass tokens (CORE-456), never the opaque sheet colour.
 2. The record toolbar background is clear at rest and fades in with `--rh-rule` once the record header has docked.
 
 ### Acceptance Criteria
-- [ ] AC1: A list table's header cells have a transparent background on the glass sheet.
+- [ ] AC1: A list table's header cells are translucent glass, not an opaque slab.
 - [ ] AC2: The record toolbar background is clear at rest and only gains a surface as the header docks.

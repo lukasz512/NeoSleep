@@ -182,7 +182,7 @@ describe("FindSpecialistView — error handling (NEO-81)", () => {
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("web.FindSpecialistView.loadMap"), expect.any(Error));
   });
 
-  it("an unreachable API says to check the connection and logs it, after the retries", async () => {
+  it("an unreachable API says the service is unavailable (browser online, CORE-435) and logs it, after the retries", async () => {
     loadGoogleMaps.mockRejectedValue(new Error("no key"));
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
@@ -190,7 +190,7 @@ describe("FindSpecialistView — error handling (NEO-81)", () => {
     await runRetries();
 
     expect(fetchMock).toHaveBeenCalledTimes(3); // first try + 2 retries
-    expect(wrapper.text()).toContain(en["common.error.network.title"]);
+    expect(wrapper.text()).toContain(en["common.error.unavailable.title"]);
     expect(wrapper.text()).toContain(en["website.findSpecialist.retry"]);
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining("web.FindSpecialistView.fetchSpecialists"),

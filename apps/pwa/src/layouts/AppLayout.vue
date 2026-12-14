@@ -122,6 +122,7 @@
             @change-password="router.push({ name: 'change-password', query: { from: CHANGE_PASSWORD_FROM_MENU } })"
             @report-problem="openReportProblem({ where: String(route.name ?? '') })"
             @my-reports="router.push({ name: 'my-reports' })"
+            @open-theme="router.push({ name: 'theme' })"
             @logout="onLogout"
             @close="menuOpen = false"
           />
@@ -816,7 +817,7 @@ const moduleIcon = computed(() => {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--glass-sheet-rim), var(--glass-shadow);
+  box-shadow: var(--glass-sheet-rim), var(--glass-sheet-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
   position: relative;

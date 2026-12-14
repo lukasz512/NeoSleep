@@ -96,6 +96,8 @@ export const routes: RouteRecordRaw[] = [
   // Admin: reports from users (tenant admin) and grouped production errors (platform admin, second tab).
   // Every signed-in user: their own reports and what happened to them. Opened from the user menu, not the nav.
   { path: "/my-reports", name: "my-reports", component: () => import("../views/MyReportsView.vue"), meta: { layout: "app", requiresAuth: true, hidden: true } },
+  // Admin: try the tenant's primary/secondary colors (CORE-449). Opened from the user menu, not the nav.
+  { path: "/theme", name: "theme", component: () => import("../views/ThemeStudioView.vue"), meta: { layout: "app", requiresAuth: true, hidden: true, roles: ["admin"] } },
   { path: "/issues", name: "issues", component: () => import("../views/IssuesView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "support"] } },
   // Platform work board (CORE-177): every team's tickets, platform admins only (`platformOnly` hides the nav
   // entry from tenant admins; the API answers them 403 anyway).

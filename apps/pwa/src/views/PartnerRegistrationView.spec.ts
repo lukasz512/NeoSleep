@@ -100,10 +100,11 @@ describe("PartnerRegistrationView — invite validation", () => {
     expect(wrapper.text()).not.toContain(en["common.error.server.title"]);
   });
 
-  it("a dropped connection while validating says so, not 'invalid link'", async () => {
+  // CORE-435: online browser + unanswered request = our outage, said calmly; still not 'invalid link'.
+  it("an unanswered request while validating says the service is unavailable, not 'invalid link'", async () => {
     apiFetch.mockRejectedValueOnce(new ApiError({ kind: "network", message: "Failed to fetch" }));
     const { wrapper } = await mountPartnerRegistrationView();
-    expect(wrapper.text()).toContain(en["common.error.network.title"]);
+    expect(wrapper.text()).toContain(en["common.error.unavailable.title"]);
     expect(wrapper.text()).not.toContain(en["user.partnerRegistration.invalidTitle"]);
   });
 

@@ -5,10 +5,10 @@ import path from "node:path";
 const read = (rel: string) => readFileSync(path.resolve(__dirname, rel), "utf8");
 
 describe("sticky headers on the glass sheet", () => {
-  it("@CORE-444 AC1 list table header cells have no opaque fill", () => {
+  it("@CORE-444 AC1 list table header cells use the glass tokens, not the opaque sheet colour", () => {
     const css = read("../components/AppEntityList.css");
     const rule = css.match(/> thead > tr > th\) \{[^}]*\}/)?.[0] ?? "";
-    expect(rule).toMatch(/background:\s*transparent/);
+    expect(rule).toMatch(/background:\s*var\(--glass-surface\)/);
     expect(rule).not.toMatch(/--pwa-sheet\)/);
   });
 

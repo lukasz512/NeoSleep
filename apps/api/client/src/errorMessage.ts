@@ -12,6 +12,7 @@ import { isApiError } from "./errors";
 
 export type ErrorMessageClass =
   | "network"
+  | "unavailable"
   | "timeout"
   | "server"
   | "notFound"
@@ -35,11 +36,21 @@ export function shortRequestId(id: string | null | undefined): string | null {
   return head.slice(0, 12) || null;
 }
 
+function isBrowserOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+/** Shown with the "unavailable" message, so a screenshot tells Łukasz it is the API (CORE-435). */
+export const API_UNREACHABLE_CODE = "API-UNREACHABLE";
+
 export function errorClassOf(err: unknown): ErrorMessageClass {
   if (!isApiError(err)) return "unexpected";
   switch (err.kind) {
     case "network":
-      return "network";
+      // CORE-435: an edge 503 (e.g. Cloud Run with billing off) carries no CORS headers, so the
+      // browser reports it as a plain network error. When the browser itself is online the
+      // fault is on our side, not the user's connection.
+      return isBrowserOffline() ? "network" : "unavailable";
     case "timeout":
       return "timeout";
     case "rate_limited":
@@ -66,6 +77,9 @@ export function errorMessageKeys(err: unknown): ErrorMessageKeys {
   if (special) {
     return { cls, title: `common.error.${special}.title`, body: `common.error.${special}.body`, reference: null };
   }
+  if (cls === "unavailable") {
+    return { cls, title: "common.error.unavailable.title", body: "common.error.unavailable.body", reference: API_UNREACHABLE_CODE };
+  }
   const withReference = cls === "server" || cls === "unexpected";
   return {
     cls,
@@ -82,7 +96,7 @@ export function errorMessageKeys(err: unknown): ErrorMessageKeys {
  */
 export function errorBodyKeyOr(err: unknown, fallbackKey: string): string {
   const cls = errorClassOf(err);
-  if (cls === "network" || cls === "timeout" || cls === "server" || cls === "rateLimited") {
+  if (cls === "network" || cls === "unavailable" || cls === "timeout" || cls === "server" || cls === "rateLimited") {
     return `common.error.${cls}.body`;
   }
   return fallbackKey;

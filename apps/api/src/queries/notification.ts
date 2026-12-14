@@ -5,7 +5,7 @@ import {
   getUnreadNotificationCount,
   type NotificationListRow,
 } from "../db.js";
-import { resolveNotificationActions, resolveNotificationLink, type NotificationAction } from "../notifications/catalog.js";
+import { resolveNotificationActions, resolveNotificationLink, resolveNotificationResolution, type NotificationAction, type NotificationResolution } from "../notifications/catalog.js";
 
 /**
  * QUERIES — Notification Center domain (ADR-012).
@@ -32,10 +32,17 @@ export interface NotificationDto {
   subject_at: string | null;
   /** Quick actions, only on events that need someone to act (CORE-4 D2). */
   actions: NotificationAction[];
+  /** Set when the visit's live state closed the event (CORE-437): no actions then. */
+  resolution: NotificationResolution | null;
 }
 
 function toDto(n: NotificationListRow): NotificationDto {
   const actionUrl = resolveNotificationLink(n.type, n.entity_id ?? null, n.action_url ?? null);
+  const resolution = resolveNotificationResolution(n.type, {
+    status: n.subject_status ?? null,
+    patientResponse: n.subject_response ?? null,
+    startAt: n.subject_at ? new Date(n.subject_at) : null,
+  });
   return {
     id:          n.id,
     type:        n.type,
@@ -49,7 +56,8 @@ function toDto(n: NotificationListRow): NotificationDto {
     group_count: n.group_count ?? 1,
     subject_name: n.subject_name ?? null,
     subject_at:  n.subject_at instanceof Date ? n.subject_at.toISOString() : (n.subject_at ?? null),
-    actions:     resolveNotificationActions(n.type, { phone: n.subject_phone, actionUrl }),
+    actions:     resolution ? [] : resolveNotificationActions(n.type, { phone: n.subject_phone, actionUrl }),
+    resolution,
   };
 }
 

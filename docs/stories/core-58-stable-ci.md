@@ -17,7 +17,7 @@
 
 ### Acceptance Criteria
 - [ ] A nightly flake hunt runs the WebKit e2e suite 3 times with no retries on ubuntu-24.04 and on ubuntu-latest; the summary lists the failure rate per test and engine for each image.
-- [ ] A push to a work branch that changes e2e spec files runs only those files, 20 times, on all three engines; with no spec file changed, the whole suite twice on WebKit.
+- [ ] A push to a work branch that changes e2e spec files runs only those files, 20 times, on all three engines; with no spec file changed, the whole suite twice on WebKit. (Superseded by CORE-450: a plain push starts no hunt; the `ready` label or `pnpm hunt` does, 10× WebKit then 3× chromium and firefox.)
 - [ ] The ubuntu-latest leg is a measurement: it never turns the run red.
 - [ ] Manual inputs that are not spec paths, a count from 1 to 50 or known engines are refused.
 - [ ] A nightly CI health run counts green runs in a row on dev (cancelled runs neither count nor break the streak) and writes the numbers to its summary.

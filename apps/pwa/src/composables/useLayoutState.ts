@@ -7,6 +7,7 @@ import { useThemeStore, useGlassStore, type ThemePreference } from "@stores";
 import { SIDEBAR_DEFAULT_COLLAPSED, SIDEBAR_COLLAPSE_ENABLED, MOBILE_BREAKPOINT } from "../config/layout";
 import { getUserSettings, setUserSettings } from "../utils/user-settings";
 import { getInitials } from "../utils/initials";
+import { applyTenantTheme } from "../utils/applyTenantTheme";
 import { lightTheme, darkTheme } from "../plugins/vuetify";
 import { useAuthStore } from "../stores/auth";
 import { useConfigStore } from "../stores/config";
@@ -121,6 +122,7 @@ export function useLayoutState() {
     }
     const [cfg] = await Promise.all([configStore.load(), configStore.loadOptions(), configStore.loadI18nOverrides()]);
     configStore.applyToDom(cfg);
+    applyTenantTheme(vuetifyTheme, cfg.theme);
     // configStore.load() already feeds cfg.color_scheme into the theme store's
     // tenant-default tier — no setTheme() call here. Calling it would override
     // the user's own explicit choice on every mount, so a personal theme

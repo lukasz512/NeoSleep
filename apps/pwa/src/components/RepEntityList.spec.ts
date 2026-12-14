@@ -293,11 +293,13 @@ describe("AppEntityList", () => {
       expect(text).not.toContain(en["app.errorState.title"]);
     });
 
-    it("a request that never reached the server says to check the connection", async () => {
+    // CORE-435: while the browser is online, an unanswered request is our outage, not the user's connection.
+    it("a request that never reached the server says the service is unavailable, with a code", async () => {
       const wrapper = await mountEntityList({ fetchImpl: () => Promise.reject(new TypeError("Failed to fetch")) });
       const text = wrapper.find(".app-entity-list__error-wrap").text();
-      expect(text).toContain(en["common.error.network.title"]);
-      expect(text).toContain(en["common.error.network.body"]);
+      expect(text).toContain(en["common.error.unavailable.title"]);
+      expect(text).toContain("API-UNREACHABLE");
+      expect(text).not.toContain(en["common.error.network.body"]);
     });
 
     it("a 200 that isn't JSON (e.g. index.html) is a server-side problem, not 'offline'", async () => {
@@ -565,7 +567,7 @@ describe("AppEntityList", () => {
     // NEO-85 "record stack": rows are ruled lines on the content sheet, the
     // same line on desktop and phone, in a tint of the (tenant) primary.
     it("table rows and mobile feed cards are the same ruled --pwa-rule line, with no box of their own", () => {
-      expect(css).toMatch(/tbody > tr > td\)\s*{[^}]*background:\s*transparent[^}]*box-shadow:\s*inset 0 -1px 0 var\(--pwa-rule\)/);
+      expect(css).toMatch(/tbody > tr > td\)\s*{[^}]*background:\s*transparent[^}]*linear-gradient\(var\(--pwa-rule\), var\(--pwa-rule\)\)/);
       expect(css).toMatch(/border-spacing:\s*0;/);
       expect(css).toMatch(
         /\.app-entity-list__card\s*{[^}]*border-radius:\s*0[^}]*background:\s*transparent[^}]*box-shadow:\s*inset 0 -1px 0 var\(--pwa-rule\)/,
@@ -573,7 +575,7 @@ describe("AppEntityList", () => {
     });
 
     it("the column header is in the brand colour on a stronger rule", () => {
-      expect(css).toMatch(/thead > tr > th\)\s*{[^}]*box-shadow:\s*inset 0 -1\.5px 0 var\(--pwa-rule-strong\)[^}]*color:\s*var\(--pwa-primary\)/);
+      expect(css).toMatch(/thead > tr > th\)\s*{[^}]*linear-gradient\(var\(--pwa-rule-strong\), var\(--pwa-rule-strong\)\)[^}]*color:\s*var\(--pwa-primary\)/);
     });
 
     // CORE-136: the list search wears the Doctor Panel search look.

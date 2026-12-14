@@ -577,7 +577,7 @@ function onDragEnd(e: PointerEvent): void {
   border-radius: 22px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.12);
   transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -592,7 +592,7 @@ function onDragEnd(e: PointerEvent): void {
   overflow: hidden;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.08);
 }
 /* On arrival the whole border lights up in one soft rainbow that turns once around, with a
    blurred glow just inside the edge, then both fade out: the iOS Apple Intelligence look
@@ -722,10 +722,10 @@ function onDragEnd(e: PointerEvent): void {
   animation: gs-halo 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
 }
 @keyframes gs-halo {
-  0% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 0 0 rgb(106 125 255 / 0); }
-  30% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 22px 2px rgb(106 125 255 / 0.55), 0 0 56px 6px rgb(255 122 200 / 0.3); }
-  60% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 26px 2px rgb(255 180 106 / 0.4), 0 0 60px 6px rgb(182 108 255 / 0.28); }
-  100% { box-shadow: 0 24px 64px rgb(0 0 0 / 0.24), 0 0 0 0 rgb(106 125 255 / 0); }
+  0% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 0 0 rgb(106 125 255 / 0); }
+  30% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 22px 2px rgb(106 125 255 / 0.55), 0 0 56px 6px rgb(255 122 200 / 0.3); }
+  60% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 26px 2px rgb(255 180 106 / 0.4), 0 0 60px 6px rgb(182 108 255 / 0.28); }
+  100% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 0 0 rgb(106 125 255 / 0); }
 }
 .gs-grabber {
   align-self: stretch;
@@ -820,7 +820,7 @@ function onDragEnd(e: PointerEvent): void {
   min-height: 0;
   overflow: hidden;
   max-height: calc(min(480px, 100dvh - 18dvh - 32px) - 24px - 52px - 8px);
-  transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: height 440ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 .gs-root--phone .gs-body {
   flex: 1;
@@ -832,6 +832,10 @@ function onDragEnd(e: PointerEvent): void {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.gs-body-content {
+  /* Room for the rounded rows and the active ring, so the scroller never clips their corners. */
+  padding: 2px;
 }
 .gs-list {
   overflow: visible;
@@ -881,7 +885,7 @@ function onDragEnd(e: PointerEvent): void {
   border-radius: 16px;
   cursor: pointer;
   animation: gs-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 28ms);
+  animation-delay: calc(200ms + var(--i, 0) * 28ms);
 }
 .gs-option--active {
   background: rgb(var(--v-theme-on-surface) / 0.06);

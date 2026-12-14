@@ -131,6 +131,18 @@
     </div>
 
     <button
+      v-if="accountActions && role === 'admin'"
+      type="button"
+      class="user-menu__row"
+      data-motion="row"
+      data-testid="user-menu-app-theme"
+      @click="$emit('open-theme'); $emit('close')"
+    >
+      <AppIcon name="circle-half" class="user-menu__action-icon" />
+      {{ t('user.settings.appTheme') }}
+    </button>
+
+    <button
       v-if="accountActions"
       type="button"
       class="user-menu__row"
@@ -229,6 +241,7 @@ const emit = defineEmits<{
   "change-password": [];
   "report-problem": [];
   "my-reports": [];
+  "open-theme": [];
   logout: [];
   close: [];
 }>();

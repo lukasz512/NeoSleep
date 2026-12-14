@@ -32,6 +32,20 @@ export interface AppConfig {
    * its own; the PWA checks every icon name against its own allowlist.
    */
   user_role_badges: Record<string, string>;
+  /**
+   * Admin-chosen look (CORE-449), app_config.metadata.theme. null = the app's own
+   * teal. Kept apart from primary_color & co on purpose: those columns fall back to a
+   * generic blue when blank, which must never repaint a tenant that chose nothing.
+   */
+  theme: TenantTheme | null;
+}
+
+export interface TenantTheme {
+  primary: string;
+  secondary: string;
+  radius: number;
+  intensity: number;
+  preset: string | null;
 }
 
 export type AppConfigUpdate = Partial<
@@ -76,6 +90,7 @@ const DEFAULT_APP_CONFIG: AppConfig = {
   pwa_theme_color: null,
   integrations: {},
   user_role_badges: {},
+  theme: null,
 };
 
 /** Keeps only string values of a jsonb object — anything else becomes {}. */
@@ -96,6 +111,48 @@ export async function getTenantName(client: PoolClient): Promise<string> {
   }
 }
 
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Returns the stored theme only when every field is valid; anything else reads as "no custom theme". */
+export function parseTheme(value: unknown): TenantTheme | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.primary !== "string" || !HEX.test(v.primary)) return null;
+  if (typeof v.secondary !== "string" || !HEX.test(v.secondary)) return null;
+  if (typeof v.radius !== "number" || !Number.isInteger(v.radius) || v.radius < 0 || v.radius > 24) return null;
+  if (typeof v.intensity !== "number" || !Number.isInteger(v.intensity) || v.intensity < 40 || v.intensity > 100) return null;
+  return {
+    primary: v.primary.toLowerCase(),
+    secondary: v.secondary.toLowerCase(),
+    radius: v.radius,
+    intensity: v.intensity,
+    preset: typeof v.preset === "string" && /^[a-z]{1,20}$/.test(v.preset) ? v.preset : null,
+  };
+}
+
+/** Saves the tenant theme, or removes it (null) so the app returns to its own teal. */
+export async function setTenantTheme(theme: TenantTheme | null): Promise<void> {
+  try {
+    await withTenant(tenantSlugFromHost(""), async (client) => {
+      const json = theme ? JSON.stringify(theme) : null;
+      const updated = await client.query(
+        `UPDATE app_config
+            SET metadata = CASE WHEN $1::jsonb IS NULL THEN COALESCE(metadata, '{}'::jsonb) - 'theme'
+                                ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('theme', $1::jsonb) END,
+                updated_at = now()
+          WHERE id = (SELECT id FROM app_config LIMIT 1)`,
+        [json],
+      );
+      if (updated.rowCount === 0 && json) {
+        await client.query(`INSERT INTO app_config (metadata) VALUES (jsonb_build_object('theme', $1::jsonb))`, [json]);
+      }
+    });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new DatabaseError("setTenantTheme", err);
+  }
+}
+
 export async function getAppConfig(): Promise<AppConfig> {
   try {
     const result = await withTenant(tenantSlugFromHost(""), (client) =>
@@ -105,6 +162,7 @@ export async function getAppConfig(): Promise<AppConfig> {
               font_family, pwa_theme_color,
               COALESCE(integrations, '{}') AS integrations,
               COALESCE(metadata->'userRoleBadges', '{}') AS user_role_badges,
+              metadata->'theme' AS theme,
               COALESCE(NULLIF(tenant_name, ''), $1) AS tenant_name,
               COALESCE(surface_color, $2) AS surface_color,
               COALESCE(surface_color_dark, $3) AS surface_color_dark,
@@ -137,6 +195,7 @@ export async function getAppConfig(): Promise<AppConfig> {
       pwa_theme_color:      row.pwa_theme_color      ?? null,
       integrations:         (row.integrations as Record<string, unknown>) ?? {},
       user_role_badges:     stringRecord(row.user_role_badges),
+      theme:                parseTheme(row.theme),
     };
   } catch (err) {
     if (err instanceof AppError) throw err;

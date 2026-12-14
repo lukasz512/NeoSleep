@@ -4,12 +4,15 @@
 #   - we know when the CI test job can leave the ubuntu-24.04 pin (CORE-208, CORE-242).
 #
 # - Nightly on dev: the whole suite on WebKit, 3× (WebKit is the engine that differs
-#   between the images).
-# - Push to a work branch that touches apps/pwa/e2e/ or the Playwright config: the spec
-#   files changed vs dev, 20× on all three engines (whole suite on WebKit 2× when no
-#   spec file changed).
+#   between the images). On Sunday the deep audit instead: 20× on all three engines (CORE-450).
+# - A branch that is ready (CORE-450): the `ready` label on its PR, or `pnpm hunt` from the
+#   session at handover. The spec files changed vs dev, 10× WebKit then 3× chromium and
+#   firefox. A plain push starts NO hunt: a red work-in-progress test is a test bug and plain
+#   CI catches it.
 # - Manual (Actions → e2e flake hunt → Run workflow): any spec list, repeat count, engines.
 #
+# Verdict (flake-report.mjs --gate): a test that failed on EVERY run is a broken test and turns
+# the run red; one that failed on only some runs is a flake, listed in the summary, never red.
 # The ubuntu-latest leg never fails the run: it is a measurement. ci-health.yml reads it
 # every night and tells CORE-242 once it has been green 3 nights in a row.
 # A flaky test only shows up under CI load; a fast laptop passes, so this runs here.
@@ -18,18 +21,18 @@
 name: e2e flake hunt
 
 on:
-  # push, not pull_request: branches are pushed well before Łukasz opens the PR.
-  push:
-    branches-ignore: [dev, prod]
-    paths:
-      - "apps/pwa/e2e/**"
-      - "apps/pwa/playwright.config.ts"
-      - ".github/workflows/e2e-flake-hunt.yml"
+  # The `ready` label starts the hunt (CORE-450). Any other label, and any plain push, plans nothing.
+  pull_request:
+    types: [labeled]
   # 03:00 UTC = 21:00 in Mexico City, 5 h before the nightly CI run.
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
+      ready:
+        description: "Ready run: hunt this branch's changed specs vs dev (what pnpm hunt sets; ignores the three inputs below)"
+        required: false
+        default: "false"
       specs:
         description: "Spec files, space separated, e.g. e2e/auth.spec.ts (empty = whole suite)"
         required: false
@@ -47,12 +50,45 @@ permissions:
   contents: read
 
 concurrency:
-  group: e2e-flake-hunt-${{ github.ref }}
+  # The label is in the key so that adding an unrelated label cannot cancel a running hunt.
+  group: e2e-flake-hunt-${{ github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    outputs:
+      skip: ${{ steps.plan.outputs.skip }}
+      specs: ${{ steps.plan.outputs.specs }}
+      repeat: ${{ steps.plan.outputs.repeat }}
+      browsers: ${{ steps.plan.outputs.browsers }}
+      repeat2: ${{ steps.plan.outputs.repeat2 }}
+      browsers2: ${{ steps.plan.outputs.browsers2 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # flake-hunt-plan.mjs diffs a ready branch against origin/dev
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+      - name: Pick specs, repeat count and engines
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          INPUT_READY: ${{ github.event.inputs.ready }}
+          INPUT_SPECS: ${{ github.event.inputs.specs }}
+          INPUT_REPEAT: ${{ github.event.inputs.repeat }}
+          INPUT_BROWSERS: ${{ github.event.inputs.browsers }}
+        shell: bash # with pipefail: refused inputs stop the run here
+        run: node infrastructure/scripts/flake-hunt-plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
   hunt:
     name: hunt (${{ matrix.image }})
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -82,17 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # flake-hunt-plan.mjs diffs a work branch against origin/dev
-
-      - name: Pick specs, repeat count and engines
-        id: plan
-        env:
-          EVENT: ${{ github.event_name }}
-          INPUT_SPECS: ${{ github.event.inputs.specs }}
-          INPUT_REPEAT: ${{ github.event.inputs.repeat }}
-          INPUT_BROWSERS: ${{ github.event.inputs.browsers }}
-        shell: bash # with pipefail: refused inputs stop the run here
-        run: node infrastructure/scripts/flake-hunt-plan.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -110,7 +136,7 @@ jobs:
 
       - name: Install Playwright browsers
         env:
-          BROWSERS: ${{ steps.plan.outputs.browsers }}
+          BROWSERS: ${{ needs.plan.outputs.browsers }} ${{ needs.plan.outputs.browsers2 }}
         # chromium always: e2e/global-setup.ts signs in with it, whatever engines the run tests.
         run: pnpm --filter @neo/pwa exec playwright install --with-deps chromium $BROWSERS
 
@@ -122,19 +148,32 @@ jobs:
           SESSION_SECRET=${SESSION_SECRET}
           EOF
 
-      - name: Run ${{ steps.plan.outputs.repeat }}× with no retries
+      # The run steps never fail the job themselves: the verdict is the report step below, which
+      # blocks only on a test that failed on every run (a flake is reported, not blocking).
+      - name: Run ${{ needs.plan.outputs.repeat }}× with no retries
+        continue-on-error: true
         env:
-          BROWSERS: ${{ steps.plan.outputs.browsers }}
-          SPECS: ${{ steps.plan.outputs.specs }}
-          REPEAT: ${{ steps.plan.outputs.repeat }}
+          BROWSERS: ${{ needs.plan.outputs.browsers }}
+          SPECS: ${{ needs.plan.outputs.specs }}
+          REPEAT: ${{ needs.plan.outputs.repeat }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: flake-hunt.json
         run: pnpm --filter @neo/pwa test:e2e --repeat-each="$REPEAT" --retries=0 --reporter=github,json $(for b in $BROWSERS; do printf -- '--project=%s ' "$b"; done) $SPECS
 
-      - name: Failure rate per test
+      - name: Run ${{ needs.plan.outputs.repeat2 }}× on the second leg
+        if: needs.plan.outputs.repeat2 != '0'
+        continue-on-error: true
+        env:
+          BROWSERS: ${{ needs.plan.outputs.browsers2 }}
+          SPECS: ${{ needs.plan.outputs.specs }}
+          REPEAT: ${{ needs.plan.outputs.repeat2 }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: flake-hunt-2.json
+        run: pnpm --filter @neo/pwa test:e2e --repeat-each="$REPEAT" --retries=0 --reporter=github,json $(for b in $BROWSERS; do printf -- '--project=%s ' "$b"; done) $SPECS
+
+      - name: Failure rate per test (the verdict)
         if: always()
         env:
           IMAGE: ${{ matrix.image }}
-        run: node infrastructure/scripts/flake-report.mjs apps/pwa/flake-hunt.json "$IMAGE (${ImageOS:-?})" >> "$GITHUB_STEP_SUMMARY"
+        run: node infrastructure/scripts/flake-report.mjs --gate --image "$IMAGE (${ImageOS:-?})" apps/pwa/flake-hunt.json apps/pwa/flake-hunt-2.json >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: failure()
