@@ -177,7 +177,7 @@ const flyingLogoCss = `
   transform-origin: 0 0;
   transform: translate(calc(50vw - 143px), calc(36vh - 24px)) scale(0.5336);
   --fl-white: 1; --fl-ink: 0;
-  animation: fl-in 1.2s ease-out 0.35s both;
+  animation: fl-in 0.8s ease-out 1s both;
 }
 #${FLYING_LOGO_ID} img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.7s ease; }
 #${FLYING_LOGO_ID} .fl-white { opacity: var(--fl-white); }
