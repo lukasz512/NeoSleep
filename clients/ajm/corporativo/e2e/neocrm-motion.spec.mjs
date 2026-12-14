@@ -1,6 +1,6 @@
 // Real-browser check of CORE-511 (AC4, AC6, AC7) against a running dev server:
 //   pnpm exec vite --port 5190   (in clients/ajm/corporativo)
-//   node e2e/neocrm-motion.e2e.mjs [outDir]
+//   node e2e/neocrm-motion.spec.mjs [outDir]
 // Playwright comes from apps/pwa's install. Exits 1 on the first failed expectation.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -24,16 +24,16 @@ const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=sw
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await page.goto(URL_);
   await page.waitForSelector(".ctl", { timeout: 15000 });
-  check("AC6 play button is there", await page.locator(".ctl__play").isVisible());
-  check("AC4 sound starts off", (await page.locator(".ctl__sound").getAttribute("aria-pressed")) === "false");
+  check("@CORE-511 AC6 play button is there", await page.locator(".ctl__play").isVisible());
+  check("@CORE-511 AC4 sound starts off", (await page.locator(".ctl__sound").getAttribute("aria-pressed")) === "false");
   await page.locator(".ctl__sound").click();
-  check("AC4 toggle turns sound on", (await page.locator(".ctl__sound").getAttribute("aria-pressed")) === "true");
+  check("@CORE-511 AC4 toggle turns sound on", (await page.locator(".ctl__sound").getAttribute("aria-pressed")) === "true");
   await page.screenshot({ path: `${out}/controls-desktop.png` });
   const y0 = await page.evaluate(() => window.scrollY);
   await page.locator(".ctl__play").click();
   await page.waitForTimeout(5000);
   const y1 = await page.evaluate(() => window.scrollY);
-  check("AC6 play scrolls the page by itself", y1 > y0 + 20);
+  check("@CORE-511 AC6 play scrolls the page by itself", y1 > y0 + 20);
   await page.mouse.move(640, 400);
   await page.mouse.wheel(0, 50);
   await page.waitForFunction(() => document.querySelector(".ctl__play")?.getAttribute("aria-pressed") === "false", null, { timeout: 4000 }).catch(() => {});
@@ -56,7 +56,7 @@ const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=sw
   const page = await ctx.newPage();
   await page.goto(URL_);
   await page.waitForSelector(".ctl", { timeout: 15000 });
-  check("AC5 phone has the play button", await page.locator(".ctl__play").isVisible());
+  check("@CORE-511 AC5 phone has the play button", await page.locator(".ctl__play").isVisible());
   await page.screenshot({ path: `${out}/controls-phone.png` });
   await ctx.close();
 }
@@ -67,8 +67,8 @@ const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=sw
   const page = await ctx.newPage();
   await page.goto(URL_);
   await page.waitForTimeout(2500);
-  check("AC7 reduced motion: no play button", (await page.locator(".ctl__play").count()) === 0);
-  check("AC7 reduced motion: no sound toggle", (await page.locator(".ctl__sound").count()) === 0);
+  check("@CORE-511 AC7 reduced motion: no play button", (await page.locator(".ctl__play").count()) === 0);
+  check("@CORE-511 AC7 reduced motion: no sound toggle", (await page.locator(".ctl__sound").count()) === 0);
   await ctx.close();
 }
 
