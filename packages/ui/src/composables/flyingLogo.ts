@@ -104,3 +104,14 @@ export function fadeOutLogo(): void {
   el.style.opacity = "0";
   window.setTimeout(removeLogo, 450);
 }
+
+/**
+ * How much longer to wait so the logo has been on screen for at least `visibleMs`
+ * since the page started (0 when it already has, or when there is no logo).
+ * The splash logo fades in over ~1.5 s; the login card waits for this so the
+ * logo is seen alone in the centre first (CORE-510).
+ */
+export function logoAloneDelay(visibleMs: number): number {
+  if (!node()) return 0;
+  return Math.max(0, Math.round(visibleMs - performance.now()));
+}

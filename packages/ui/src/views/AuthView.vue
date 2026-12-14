@@ -291,6 +291,7 @@ import { PASSWORD_CHANGED_NOTICE } from "../composables/useChangePasswordFlow";
 import { createUseResetPasswordFlow } from "../composables/useResetPasswordFlow";
 import { useMagneticPointer } from "../composables/useMagneticPointer";
 import { AUTH_BACKDROP_KEY } from "../composables/authBackdrop";
+import { logoAloneDelay } from "../composables/flyingLogo";
 import { reportCaught, type ApiFetchOptions } from "@api";
 import { useThemeStore, type AuthTokenStorage } from "@stores";
 import { useAppVersionLabel } from "../composables/useAppVersionLabel";
@@ -488,6 +489,8 @@ function wait(ms: number): Promise<void> {
 // card anyway and report which step was stuck — a hang throws nothing, so it
 // would otherwise never reach the error log.
 const ENTER_FAILSAFE_MS = 6000;
+// Page-start time by which the splash logo has faded in and had a beat on its own.
+const LOGO_ALONE_MS = 2400;
 let enterStage = "mounted";
 // CORE-349: the exit sequence hides the badge again, so "badge hidden" alone can't
 // tell a stuck entrance from a sign-in that already started leaving.
@@ -521,6 +524,9 @@ onMounted(async () => {
   }
   enterStage = "backdrop";
   await backdrop?.whenEntered();
+  enterStage = "logo";
+  // CORE-510: let the splash logo be seen alone in the centre before the card rises.
+  await wait(logoAloneDelay(LOGO_ALONE_MS));
   enterStage = "card";
   void authChromeRef.value?.flyLogoHome();
   await authCardRef.value?.playEnter();

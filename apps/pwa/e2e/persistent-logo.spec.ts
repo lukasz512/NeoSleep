@@ -34,4 +34,43 @@ test.describe("persistent logo", () => {
     await expect(page.locator(".layout-app__bar-logo-link")).toBeVisible();
     await expect(page.locator(".layout-app__bar-logo-link")).toHaveCSS("visibility", "visible");
   });
+
+  test("@CORE-510 AC1 @CORE-510 AC2 the logo is alone before the card, and lands on the bar logo without a hop", async ({ page }) => {
+    await page.addInitScript(() => {
+      type Frame = { t: number; top: number; left: number };
+      const w = window as unknown as { __logoFrames: Frame[] };
+      w.__logoFrames = [];
+      const tick = () => {
+        const el = document.getElementById("neo-flying-logo");
+        if (el) {
+          const r = el.getBoundingClientRect();
+          w.__logoFrames.push({ t: performance.now(), top: r.top, left: r.left });
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.goto("/login");
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(3500);
+    await page.getByLabel("Email", { exact: true }).fill(E2E_EMAIL);
+    await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/leads");
+    await expect(page.locator("#neo-flying-logo")).toHaveCount(0, { timeout: 15_000 });
+
+    const frames = await page.evaluate(() => (window as unknown as { __logoFrames: { t: number; top: number; left: number }[] }).__logoFrames);
+    const start = frames[0];
+    const firstMove = frames.find((f) => Math.abs(f.top - start.top) > 2);
+    expect(firstMove, "the logo moves up when the card appears").toBeDefined();
+    expect(firstMove!.t).toBeGreaterThanOrEqual(2300);
+
+    const bar = await page.locator(".layout-app__bar-logo-link > *").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, left: r.left };
+    });
+    const last = frames[frames.length - 1];
+    expect(Math.abs(last.top - bar.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(last.left - bar.left)).toBeLessThanOrEqual(1);
+  });
 });
