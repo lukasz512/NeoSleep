@@ -31,7 +31,8 @@ if [ -n "$SHA" ] && CI_AUTOFIX_FILE="${ROOT:-.}/.claude/ci-autofix.json" on_ci_b
 fi
 # CORE-497: after a CI fix the handover already exists; only the CI wait is left, so say just that.
 KEY="$(printf '%s' "$BRANCH" | grep -oiE '(core|neo)-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')"
-if [ -n "$KEY" ] && [ -f "${ROOT:-.}/.claude/local/artifacts/${KEY}.json" ] && jq -e '.indexed // .artifactUrl // .url' "${ROOT:-.}/.claude/local/artifacts/${KEY}.json" >/dev/null 2>&1; then
+MARKER_DIR="${POST_PUSH_ARTIFACTS_DIR:-${ROOT:-.}/.claude/local/artifacts}"
+if [ -n "$KEY" ] && [ -f "$MARKER_DIR/${KEY}.json" ] && jq -e '.indexed // .artifactUrl // .url' "$MARKER_DIR/${KEY}.json" >/dev/null 2>&1; then
   MSG="Pushed a follow-up commit for ${KEY}; the handover already exists. Only this is left: ${CI}. When CI is green, tell Łukasz in one line; do not redo the Artifact unless the change itself changed."
   jq -n --arg ctx "$MSG" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $ctx}}'
   exit 0
