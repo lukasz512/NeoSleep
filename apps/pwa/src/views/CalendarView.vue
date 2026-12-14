@@ -139,7 +139,7 @@
           :model-value="calendarType"
           :options="viewOptions"
           :fit="!phone"
-          @update:model-value="(v: string) => navigate(v as CalendarViewType, calendarValue)"
+          @update:model-value="(v: string) => pickView(v as CalendarViewType)"
         />
         <!-- CORE-153: on wide screens "+" sits in the page header, where the lists keep theirs. -->
         <Teleport :to="pageHeader.to" defer :disabled="headerAddOff">
@@ -262,9 +262,19 @@ const isViewType = (v: string): v is CalendarViewType => VIEWS.some((x) => x ===
 const calendarType = ref<CalendarViewType>(
   isViewType(savedType.value) ? savedType.value : !smAndUp.value ? "month" : isDoctor.value ? "day" : "week",
 );
-watch(calendarType, (v) => (savedType.value = v));
+// Only the user's own pick is saved: a drill-down (a click on a day in the month grid) is not a choice of view.
+let pickedHere = false;
+function pickView(v: CalendarViewType) {
+  pickedHere = v !== savedType.value;
+  savedType.value = v;
+  navigate(v, calendarValue.value);
+}
 // The signed-in user can become known after this view mounted (page reload): take their saved view then.
 watch(savedType, (v) => {
+  if (pickedHere) {
+    pickedHere = false;
+    return;
+  }
   if (isViewType(v) && v !== calendarType.value) calendarType.value = v;
 });
 const calendarValue = ref(startOfDay(new Date()));

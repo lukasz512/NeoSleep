@@ -43,3 +43,17 @@ test("@CORE-492 AC3 the calendar kinds unticked by the user stay unticked after 
   await expect(page.getByTestId("calendar-filter-encounter")).not.toBeChecked();
   await expect(page.getByTestId("calendar-filter-appointment")).toBeChecked();
 });
+
+test("@CORE-508 AC1 opening a day from the month grid keeps Month as the remembered view", async ({ page }) => {
+  await login(page);
+  await page.goto("/calendar");
+  await page.getByTestId("calendar-view-month").click({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.endsWith(":view:calendar:type") && v.includes("month")))).toBe(true);
+
+  await page.getByTestId("calendar-day").first().click();
+  await page.getByTestId("calendar-list-open-day").click();
+  await expect(page.locator(".cal__body--day")).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator(".cal__body--month")).toBeVisible({ timeout: 20_000 });
+});
