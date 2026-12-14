@@ -1,7 +1,10 @@
 /**
  * Installed-app name and icons per release channel (CORE-178). A dev install
  * must not look like prod on the home screen: it gets the orange DEV icons
- * (scripts/generate-pwa-icons.mjs) and its full name carries the version.
+ * (scripts/generate-pwa-icons.mjs). The name carries NO version or build
+ * number: Chrome shows a "Review name update" dialog whenever the manifest
+ * name changes, and a stale cached manifest made it look like a downgrade on
+ * nearly every deploy (NEO-327). The version lives in the app bar badge.
  * The label under the icon stays short and version-free — it fits ~12
  * characters, and iOS copies it once at "Add to Home Screen", so a version
  * there would go stale; the always-current version sits in the app bar badge.
@@ -9,9 +12,6 @@
 export interface PwaBrandingInput {
   /** VITE_APP_CHANNEL as CI sets it; anything but "dev" brands as prod. */
   channel: string | undefined;
-  version: string;
-  /** VITE_APP_BUILD as CI sets it; absent outside CI. */
-  build: number | string | undefined;
 }
 
 export interface PwaBranding {
@@ -25,7 +25,7 @@ export interface PwaBranding {
 
 const APP_NAME = "NeoSleep";
 
-export function pwaBranding({ channel, version, build }: PwaBrandingInput): PwaBranding {
+export function pwaBranding({ channel }: PwaBrandingInput): PwaBranding {
   if (channel !== "dev") {
     return {
       name: APP_NAME,
@@ -36,9 +36,8 @@ export function pwaBranding({ channel, version, build }: PwaBrandingInput): PwaB
       appleTouchIcon: "/apple-touch-icon.png",
     };
   }
-  const fullVersion = build === undefined || build === "" ? version : `${version}.${build}`;
   return {
-    name: `${APP_NAME} DEV ${fullVersion}`,
+    name: `${APP_NAME} DEV`,
     shortName: `${APP_NAME} DEV`,
     icon192: "/icon-dev-192.png",
     icon512: "/icon-dev-512.png",
