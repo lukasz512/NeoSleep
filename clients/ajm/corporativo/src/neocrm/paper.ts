@@ -3,7 +3,7 @@
 // (parcel3d.ts, loaded on demand), and on a third the stars, the handwritten count and the fan's wind.
 // The rules are in trail.ts; this file only reads the page and draws.
 // Decoration only: the canvases ignore the pointer and are hidden from screen readers (LivePaper.vue).
-import { FLIGHT_MS, ROUTE_WIDE, STORY, clamp, eventLift, eventX, glide, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
+import { FLIGHT_MS, IMPACT_FROM, IMPACT_MS, ROUTE_WIDE, STORY, clamp, eventLift, eventX, glide, impactG, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
 import type { Plan } from "./trail";
 import type { Layout, Parcel3d, Shadow } from "./parcel3d";
 
@@ -408,6 +408,8 @@ export function startPaper(o: PaperOptions): () => void {
   let lastTop = window.scrollY;
   let fs = -1;
   let prevG = 0;
+  /** when the clocked impact started; null before it, -Infinity once it has played */
+  let impactAt: number | null = null;
   let prevYs = 0;
   let wave = 0;
   let sway = 0;
@@ -462,7 +464,13 @@ export function startPaper(o: PaperOptions): () => void {
 
     // the parcel keeps its height in the window exactly; its packing and what the page's events do to it are eased
     const ys = lerp(start, end, fs);
-    const g = finished ? STORY.sealed + 0.14 : packAt(fs, layout.anchors);
+    const gScroll = finished ? STORY.sealed + 0.14 : packAt(fs, layout.anchors);
+    // the impact is started by the scroll and then plays on a clock, however fast the reader scrolls on
+    if (gScroll < IMPACT_FROM) impactAt = null;
+    else if (impactAt === null && !finished && prevG < IMPACT_FROM + 0.001) impactAt = now;
+    const impactMs = impactAt === null ? null : now - impactAt;
+    const g = impactG(gScroll, impactMs);
+    if (impactMs !== null && impactMs >= IMPACT_MS) impactAt = -Infinity;
     let x = eventX(ys, route);
     let y = lerp(start, end, f);
     let lift = eventLift(ys, route);

@@ -102,6 +102,39 @@ export const STORY = {
   sealed: 0.86,
 } as const;
 
+// ---- the impact runs on a clock (CORE-511) ----
+
+/** The story point where the stamp comes down, and where the parcel is sealed: the impact lives between them. */
+export const IMPACT_FROM = 0.8;
+export const IMPACT_TO = STORY.sealed;
+/** Time (ms) against how far through its window (0..1) the stamp and kick are: press 1.2 s, kick 0.8 s, then the bubble fades. */
+const IMPACT_KNOTS: ReadonlyArray<readonly [number, number]> = [
+  [0, 0],
+  [1200, 0.48],
+  [1300, 0.5],
+  [2100, 0.64],
+  [2900, 1],
+];
+export const IMPACT_MS = 2900;
+
+/** How far through the stamp window (0..1) the impact is `ms` after it started. */
+export function impactSt(ms: number): number {
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  if (ms >= IMPACT_MS) return 1;
+  for (let i = 1; i < IMPACT_KNOTS.length; i++) {
+    const [t0, v0] = IMPACT_KNOTS[i - 1] ?? [0, 0];
+    const [t1, v1] = IMPACT_KNOTS[i] ?? [IMPACT_MS, 1];
+    if (ms <= t1) return v0 + ((v1 - v0) * (ms - t0)) / (t1 - t0);
+  }
+  return 1;
+}
+
+/** The story point to show: while the impact clock runs it decides, whatever the scroll says; afterwards the scroll does again. */
+export function impactG(g: number, ms: number | null): number {
+  if (ms === null || ms >= IMPACT_MS) return g;
+  return IMPACT_FROM + (IMPACT_TO - IMPACT_FROM) * impactSt(ms);
+}
+
 /** How many notes are in the box at `g` of the story. */
 export function collected(g: number): number {
   return STORY.pickups.filter((at) => g >= at).length;

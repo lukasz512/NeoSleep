@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   FLIGHT_MS,
+  IMPACT_FROM,
+  IMPACT_MS,
   ROUTE_WIDE,
   STORY,
   anchors,
@@ -10,6 +12,8 @@ import {
   eventX,
   fractionAt,
   glide,
+  impactG,
+  impactSt,
   launchAt,
   launchStep,
   packAt,
@@ -264,5 +268,31 @@ describe("neocrm page › the route comes from the page (CORE-215 round 11)", ()
       expect(end - launchTop).toBeCloseTo(height * 0.55);
     }
     expect(launchAt(100, 0, 800)).toBe(0.97);
+  });
+});
+
+describe("neocrm page › the impact plays on a clock (CORE-511)", () => {
+  it("@CORE-511 AC1 the stamp press takes 1.2 s and the kick 0.8 s, nothing is left to scroll speed", () => {
+    expect(impactSt(0)).toBe(0);
+    // the press ends at 0.48 of the stamp's window after 1.2 s
+    expect(impactSt(1200)).toBeCloseTo(0.48, 5);
+    // the kick swings from 0.5 to 0.64 and takes 0.8 s
+    expect(impactSt(1300)).toBeCloseTo(0.5, 5);
+    expect(impactSt(2100)).toBeCloseTo(0.64, 5);
+    expect(impactSt(IMPACT_MS)).toBe(1);
+    expect(impactSt(IMPACT_MS * 4)).toBe(1);
+    expect(impactSt(-50)).toBe(0);
+  });
+
+  it("@CORE-511 AC1 the clock, not the scroll, decides where the story is while the impact plays", () => {
+    // the reader has already flown to the end, the story still sits at the start of the impact
+    expect(impactG(0.95, 0)).toBeCloseTo(IMPACT_FROM, 5);
+    // halfway through the press
+    expect(impactG(0.95, 600)).toBeCloseTo(IMPACT_FROM + 0.06 * impactSt(600), 5);
+    // when the clock is done the scroll takes over again
+    expect(impactG(0.95, IMPACT_MS)).toBe(0.95);
+    // before the impact, or with no clock running, nothing changes
+    expect(impactG(0.5, null)).toBe(0.5);
+    expect(impactG(0.95, null)).toBe(0.95);
   });
 });
