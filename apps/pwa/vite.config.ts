@@ -137,6 +137,8 @@ process.env.VITE_APP_VERSION = pkg.version;
 // Installed-app name + icons: the dev deploy looks different from prod (CORE-178).
 const branding: PwaBranding = pwaBranding({
   channel: process.env.VITE_APP_CHANNEL,
+  version: pkg.version,
+  build: process.env.VITE_APP_BUILD,
 });
 // Every public Vuetify component entry (vuetify/components/VBtn, …), read
 // from the package's own components/index.js re-export list rather than a
