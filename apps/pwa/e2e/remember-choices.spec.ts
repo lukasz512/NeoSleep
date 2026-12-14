@@ -50,9 +50,12 @@ test("@CORE-508 AC1 opening a day from the month grid keeps Month as the remembe
   await page.getByTestId("calendar-view-month").click({ timeout: 20_000 });
   await expect.poll(() => page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.endsWith(":view:calendar:type") && v.includes("month")))).toBe(true);
 
-  await page.getByTestId("calendar-day").first().click();
-  await page.getByTestId("calendar-list-open-day").click();
-  await expect(page.locator(".cal__body--day")).toBeVisible();
+  // The day popover re-renders while the month's items load: retry the whole open-a-day step.
+  await expect(async () => {
+    await page.getByTestId("calendar-day").nth(10).click();
+    await page.getByTestId("calendar-list-open-day").click({ timeout: 3_000 });
+    await expect(page.locator(".cal__body--day")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
 
   await page.reload();
   await expect(page.locator(".cal__body--month")).toBeVisible({ timeout: 20_000 });
