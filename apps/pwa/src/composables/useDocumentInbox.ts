@@ -1,25 +1,27 @@
 /**
- * CORE-484: the file inbox behind the global search. A dropped or picked file becomes a
- * `document_inbox` row (private storage, 7 days), the API proposes patients from the file
- * NAME only, and a person approves every action. Module-level state so the drop zone in
- * GlobalSearch.vue and the palette share one file.
+ * CORE-484 / CORE-512: the document inbox. A dropped or picked file becomes a `document_inbox`
+ * row (private storage, 7 days). The API proposes patients from the file NAME only, the person
+ * can also search a patient by hand, and nothing is attached without their approval.
+ * Module-level state so the drop zone (GlobalSearch.vue), the palette shortcut and the Inbox
+ * view share one waiting list.
  */
-import { computed, ref } from "vue";
+import { ref } from "vue";
 import { apiFetch } from "./useApi";
 import { filesFromTransfer } from "./useWorkAttachments";
 import { putScanFile } from "../utils/scanUpload";
 
 /** Mirrors the API (queries/documentInboxMatch.ts); the API checks again. */
 export const INBOX_MAX_BYTES = 10 * 1024 * 1024;
+export const INBOX_MAX_FILES = 5;
 export const INBOX_ACCEPT = "application/pdf,image/jpeg,image/png,image/heic";
 const INBOX_TYPES = new Set(INBOX_ACCEPT.split(","));
 
-/** Same roles as the API guard (requireStudyRole): reps get no "+", no drop zone and no pending list. */
+/** Same roles as the API guard (requireStudyRole): reps get no inbox, no drop zone and no pending line. */
 export function canUseInbox(role: string | undefined): boolean {
   return role === "admin" || role === "doctor" || role === "manager";
 }
 
-export type InboxRejection = "type" | "size";
+export type InboxRejection = "type" | "size" | "count";
 
 export function inboxRejection(file: File): InboxRejection | null {
   if (!INBOX_TYPES.has(file.type)) return "type";
@@ -47,14 +49,16 @@ export interface InboxWaiting {
   expiresAt: string;
 }
 
-export type InboxPhase = "idle" | "uploading" | "ready" | "error";
+export interface InboxPatientHit {
+  id: string;
+  label: string;
+  birthDate: string | null;
+}
 
-const phase = ref<InboxPhase>("idle");
-const documentId = ref<string | null>(null);
-const filename = ref("");
-const proposals = ref<InboxProposals | null>(null);
-const rejected = ref<InboxRejection | null>(null);
 const waiting = ref<InboxWaiting[]>([]);
+const rejected = ref<InboxRejection | null>(null);
+const uploading = ref(0);
+const failed = ref(false);
 const busy = ref(false);
 
 async function json<T>(path: string, init?: RequestInit): Promise<T | null> {
@@ -72,108 +76,115 @@ async function loadWaiting(): Promise<void> {
   }
 }
 
-/** Takes the first acceptable file: registers it, uploads straight to storage, loads the proposals. */
-async function stage(files: readonly File[]): Promise<void> {
-  const file = files[0];
-  if (!file) return;
-  rejected.value = inboxRejection(file);
-  if (rejected.value) return;
-  phase.value = "uploading";
-  filename.value = file.name;
-  proposals.value = null;
-  documentId.value = null;
+async function uploadOne(file: File): Promise<boolean> {
   try {
     const created = await json<{ id: string; upload: { signedUrl: string } }>("/api/v1/document-inbox", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ filename: file.name, mimeType: file.type, sizeBytes: file.size }),
     });
-    if (!created) throw new Error("register failed");
+    if (!created) return false;
     await putScanFile(created.upload.signedUrl, file, () => undefined);
     const confirmed = await apiFetch(`/api/v1/document-inbox/${created.id}/uploaded`, { method: "POST" });
-    if (!confirmed.ok) throw new Error("confirm failed");
-    documentId.value = created.id;
-    await openProposals(created.id);
-    void loadWaiting();
+    return confirmed.ok;
   } catch {
-    phase.value = "error";
+    return false;
   }
 }
 
-async function openProposals(id: string): Promise<void> {
-  const p = await json<InboxProposals>(`/api/v1/document-inbox/${id}/proposals`);
-  if (!p) {
-    phase.value = "error";
-    return;
+/**
+ * Registers and uploads every acceptable file. A file of the wrong type or size, or more than
+ * INBOX_MAX_FILES at once, is refused with a message and never reaches the API.
+ * Resolves to how many files were stored.
+ */
+async function stageFiles(files: readonly File[]): Promise<number> {
+  rejected.value = null;
+  failed.value = false;
+  if (!files.length) return 0;
+  if (files.length > INBOX_MAX_FILES) {
+    rejected.value = "count";
+    return 0;
   }
-  documentId.value = id;
-  filename.value = p.filename;
-  proposals.value = p;
-  phase.value = "ready";
+  const refusal = files.map(inboxRejection).find((r) => r !== null) ?? null;
+  if (refusal) {
+    rejected.value = refusal;
+    return 0;
+  }
+  uploading.value = files.length;
+  let stored = 0;
+  try {
+    for (const file of files) {
+      if (await uploadOne(file)) stored += 1;
+      else failed.value = true;
+      uploading.value -= 1;
+    }
+  } finally {
+    uploading.value = 0;
+    await loadWaiting();
+  }
+  return stored;
 }
 
-async function attach(patientId: string): Promise<boolean> {
-  if (!documentId.value) return false;
+/** Drop handler for the whole window: the files go to the inbox, the caller decides what to show. */
+async function stageFromDrop(data: DataTransfer | null): Promise<number> {
+  return stageFiles(filesFromTransfer(data));
+}
+
+function getProposals(id: string): Promise<InboxProposals | null> {
+  return json<InboxProposals>(`/api/v1/document-inbox/${id}/proposals`);
+}
+
+async function searchPatients(q: string, birthDate?: string): Promise<InboxPatientHit[]> {
+  const qs = new URLSearchParams({ q });
+  if (birthDate) qs.set("birthDate", birthDate);
+  return (await json<InboxPatientHit[]>(`/api/v1/document-inbox/patient-search?${qs.toString()}`)) ?? [];
+}
+
+async function attach(id: string, patientId: string): Promise<boolean> {
   busy.value = true;
   try {
-    const res = await apiFetch(`/api/v1/document-inbox/${documentId.value}/attach`, {
+    const res = await apiFetch(`/api/v1/document-inbox/${id}/attach`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ patientId }),
     });
-    if (res.ok) {
-      reset();
-      void loadWaiting();
-    }
+    if (res.ok) await loadWaiting();
     return res.ok;
   } finally {
     busy.value = false;
   }
 }
 
-/** Dismiss deletes the file for good (the explicit "no"); closing the palette only hides the panel. */
-async function dismiss(id: string | null = documentId.value): Promise<void> {
-  if (!id) return;
+/** Dismiss deletes the file for good (the explicit "no"). */
+async function dismiss(id: string): Promise<boolean> {
   busy.value = true;
   try {
     const res = await apiFetch(`/api/v1/document-inbox/${id}`, { method: "DELETE" });
-    if (res.ok && id === documentId.value) reset();
     await loadWaiting();
+    return res.ok;
   } finally {
     busy.value = false;
   }
 }
 
-function reset(): void {
-  phase.value = "idle";
-  documentId.value = null;
-  filename.value = "";
-  proposals.value = null;
-}
-
-/** Drop handler for the whole window: a file opens the search with its proposals. */
-async function stageFromDrop(data: DataTransfer | null): Promise<void> {
-  const files = filesFromTransfer(data);
-  if (!files.length) return;
-  await stage(files);
-}
-
 export function useDocumentInbox() {
   return {
-    phase,
-    documentId,
-    filename,
-    proposals,
-    rejected,
     waiting,
+    rejected,
+    uploading,
+    failed,
     busy,
-    active: computed(() => phase.value !== "idle"),
-    stage,
+    stageFiles,
     stageFromDrop,
     loadWaiting,
-    openProposals,
+    getProposals,
+    searchPatients,
     attach,
     dismiss,
-    reset,
   };
+}
+
+/** Whole days from now until `iso`, never negative. */
+export function daysUntil(iso: string, now: number = Date.now()): number {
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - now) / 86_400_000));
 }

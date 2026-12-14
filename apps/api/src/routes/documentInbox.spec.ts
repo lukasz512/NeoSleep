@@ -211,6 +211,30 @@ describe("document inbox", () => {
     expect(ok.status).toBe(200);
   });
 
+  it("@CORE-512 AC3 manual search finds a patient by name, narrows by birth date and stays in the caller's scope", async () => {
+    await withTenant(TENANT_SLUG, async (client) => {
+      await client.query("UPDATE identities SET date_of_birth = '1971-03-04' WHERE id = (SELECT identity_id FROM patient WHERE id = $1)", [anaId]);
+      await client.query("UPDATE identities SET date_of_birth = '1964-09-12' WHERE id = (SELECT identity_id FROM patient WHERE id = $1)", [bethId]);
+    });
+    const search = (who: Account, qs: string) => request(app).get(`/api/v1/document-inbox/patient-search?${qs}`).set("Authorization", who.auth);
+
+    const both = await search(admin, `q=Smith${LETTERS}`);
+    expect(both.status).toBe(200);
+    expect(both.body.map((h: { id: string }) => h.id).sort()).toEqual([anaId, bethId].sort());
+    expect(both.body.find((h: { id: string }) => h.id === anaId)).toMatchObject({ birthDate: "1971-03-04" });
+
+    const narrowed = await search(admin, `q=Smith${LETTERS}&birthDate=1964-09-12`);
+    expect(narrowed.body.map((h: { id: string }) => h.id)).toEqual([bethId]);
+
+    expect((await search(admin, "q=a")).body).toEqual([]);
+
+    expect((await search(doctor, `q=Foreign${LETTERS}`)).body).toEqual([]);
+    expect((await search(doctor, `q=Own${LETTERS}`)).body.map((h: { id: string }) => h.id)).toEqual([doctorsPatientId]);
+
+    expect((await search(rep, `q=Smith${LETTERS}`)).status).toBe(403);
+    expect((await request(app).get("/api/v1/document-inbox/patient-search?q=Smith")).status).toBe(401);
+  });
+
   it("@CORE-484 AC11 no external AI: proposals are built without any outgoing request", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
     const id = await register(admin, `NoAi_Smith${LETTERS}.pdf`);
