@@ -39,6 +39,8 @@ packages/*/tsconfig.tsbuildinfo
 *.pem
 *.key
 *.crt
+# Public CA certificates the API image trusts (NEO-321): not secrets
+!apps/api/certs/*.pem
 *.p12
 *.pfx
 secrets/
