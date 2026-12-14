@@ -1,0 +1,288 @@
+<title>Prezenter slajdów HTML</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: toolbar on top, 16:9 stage left, values + notes panel right. Show = stage fills screen. Speaker = current + next + notes + timer. */
+:root{--bg:#EEF3F2;--fg:#10211F;--mut:#5A6E6B;--card:#FFFFFF;--line:#D5E0DE;--teal:#0B6B62;--teal2:#17B5A5;--amber:#F5C542;--ink:#0A1F24;--ink2:#123239;--on:#EAF6F4;--on2:#9CC2BD;
+--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0C1A1B;--fg:#E6F1EF;--mut:#8FAAA6;--card:#12272A;--line:#23403F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0C1A1B;--fg:#E6F1EF;--mut:#8FAAA6;--card:#12272A;--line:#23403F;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+button,input,textarea{font:inherit;color:inherit}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.bar h1{font:700 20px var(--head);margin:0 auto 0 0}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--teal2)}
+.btn.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.btn kbd{font:600 11px var(--body);opacity:.65;margin-left:6px;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
+.fit{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:var(--ink)}
+.canvas{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.panel h2{font:700 13px var(--head);letter-spacing:.06em;text-transform:uppercase;margin:0;color:var(--mut)}
+.panel label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.panel input[type=text],.panel input[type=number],.panel textarea{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 8px;width:100%}
+.panel textarea{min-height:92px;resize:vertical}
+.hint{font-size:13px;color:var(--mut);margin:0}
+.nav{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--mut)}
+/* ===== slides ===== */
+#deck{display:none}
+section{position:absolute;inset:0;width:1920px;height:1080px;padding:128px;background:var(--ink);color:var(--on);font-family:var(--body);overflow:hidden;display:none;flex-direction:column}
+section.cur{display:flex}
+section aside{display:none}
+section h1{font:700 104px/1.05 var(--head);margin:0;letter-spacing:-.02em}
+section h2{font:700 68px/1.1 var(--head);margin:0;letter-spacing:-.01em}
+section h3{font:700 36px/1.2 var(--head);margin:0}
+section p{margin:0}
+.eyebrow{font:600 26px var(--head);letter-spacing:.16em;text-transform:uppercase;color:var(--teal2)}
+.lead{font-size:36px;color:var(--on2);max-width:1200px}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;pointer-events:none}
+.orb.a{width:760px;height:760px;background:var(--teal);right:-160px;top:-200px}
+.orb.b{width:560px;height:560px;background:#1B5C8A;left:-140px;bottom:-220px;opacity:.4}
+.spacer{flex:1}
+[contenteditable=true]{outline:2px dashed rgba(245,197,66,.7);outline-offset:6px;cursor:text}
+.editing [data-edit]{outline:2px dashed rgba(245,197,66,.55);outline-offset:6px}
+/* arrival animations: plain rule = finished look, `.play` replays them */
+.play .rise{animation:rise .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+.play .fade{animation:fade 1s ease both;animation-delay:var(--d,0s)}
+.play .word{display:inline-block;animation:rise .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--d,0s)}
+.play .mark::after{animation:draw 1s .2s ease-out both;animation-delay:var(--d,1.6s)}
+@keyframes rise{from{opacity:0;transform:translateY(60px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes draw{from{transform:scaleX(0)}}
+.word{display:inline-block;margin-right:.22em;white-space:nowrap}
+.mark{position:relative}
+.mark::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:22px;background:rgba(245,197,66,.55);z-index:-1;transform-origin:0 50%;border-radius:4px}
+.who{font-size:30px;color:var(--on2)}
+/* stat slide */
+.stat{display:flex;gap:120px;align-items:center;flex:1}
+.ringwrap{position:relative;width:520px;height:520px;flex:none}
+.ringwrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringwrap circle{fill:none;stroke-width:34;stroke-linecap:round}
+.trk{stroke:rgba(255,255,255,.1)}
+.prg{stroke:url(#rg);stroke-dasharray:1005;stroke-dashoffset:calc(1005 - 1005 * var(--pct) / 100);transition:stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1)}
+.play .prg{animation:ring 1.6s .3s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ring{from{stroke-dashoffset:1005}}
+.big{position:absolute;inset:0;display:grid;place-items:center;font:700 150px var(--head)}
+.big small{font-size:70px;opacity:.7}
+.feat{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:30px;font-size:44px}
+.feat li{display:flex;gap:22px;align-items:center}
+.feat li::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--teal2);flex:none}
+.fragment{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}
+.fragment.visible{opacity:1;transform:none}
+/* bars slide */
+.bars{display:flex;flex-direction:column;gap:34px;margin-top:60px}
+.brow{display:grid;grid-template-columns:420px 1fr 150px;gap:28px;align-items:center;font-size:36px}
+.track{height:54px;border-radius:12px;background:rgba(255,255,255,.08);overflow:hidden}
+.fill{height:100%;width:calc(var(--v) * 1%);background:linear-gradient(90deg,var(--teal),var(--teal2));border-radius:12px;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.play .fill{animation:grow 1.4s .4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes grow{from{width:0}}
+.val{font:700 52px var(--head);text-align:right}
+/* ===== modes ===== */
+body.show,body.speaker{padding:0;background:#000;overflow:hidden}
+body.show .bar,body.show .side,body.show .nav,body.show .below,body.speaker .bar,body.speaker .below{display:none}
+body.show .work{display:block}
+body.show .fit{position:fixed;inset:0;aspect-ratio:auto;border-radius:0;z-index:50;background:#000}
+body.speaker .work{position:fixed;inset:0;z-index:50;background:#0B1416;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:20px;padding:20px}
+body.speaker .fit{grid-row:1/3;aspect-ratio:auto;height:auto;align-self:center;aspect-ratio:16/9}
+body.speaker .side{display:none}
+.spk{display:none}
+body.speaker .spk{display:flex;flex-direction:column;gap:14px;color:#E6F1EF;min-width:0;min-height:0}
+.spk .top{display:flex;justify-content:space-between;align-items:baseline;font:600 22px var(--head)}
+.spk .timer{font:700 52px var(--head);font-variant-numeric:tabular-nums;color:var(--amber)}
+.spk .nextwrap{position:relative;width:100%;aspect-ratio:16/9;max-width:420px;border-radius:8px;overflow:hidden;background:#0A1F24;border:1px solid #23403F}
+.spk .lbl{font:600 12px var(--head);letter-spacing:.14em;text-transform:uppercase;color:#8FAAA6}
+.spk .notes{flex:1;overflow:auto;font-size:clamp(20px,2.2vw,34px);line-height:1.45;white-space:pre-wrap}
+.spk .hints{font-size:13px;color:#8FAAA6}
+body.show .hud{display:flex}
+.hud{display:none;position:fixed;right:20px;bottom:16px;z-index:60;gap:6px;opacity:.0;transition:opacity .3s}
+body.show:hover .hud{opacity:.9}
+.hud button{background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:4px 10px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.play *{animation:none!important}}
+</style>
+
+<div class="bar">
+  <h1>Prezenter slajdów HTML · demo</h1>
+  <button class="btn" id="bEdit">Edycja <kbd>E</kbd></button>
+  <button class="btn" id="bShow">Pokaz pełny ekran <kbd>F</kbd></button>
+  <button class="btn" id="bSpk">Pełny ekran z notatkami <kbd>S</kbd></button>
+</div>
+
+<div class="work">
+  <div>
+    <div class="fit" id="fit"><div class="canvas" id="canvas"></div></div>
+    <div class="nav"><button class="btn" id="bPrev">←</button><button class="btn" id="bNext">→</button><span id="pos"></span><span>· strzałki / spacja: kolejny krok animacji lub slajd</span></div>
+  </div>
+  <div class="side">
+    <div class="panel">
+      <h2>Wartości (zmień i patrz)</h2>
+      <label>Poprawa u pacjentów, %<input type="range" id="vPct" min="0" max="100" value="80"></label>
+      <label>Pacjenci zdiagnozowani w domu, %<input type="number" id="vA" min="0" max="100" value="92"></label>
+      <label>Wyniki w kilka sesji, %<input type="number" id="vB" min="0" max="100" value="74"></label>
+      <label>Lekarze rekomendujący, %<input type="number" id="vC" min="0" max="100" value="61"></label>
+      <label>Prezenter<input type="text" id="vWho" value="Alfred Jan · Łukasz Ostrowski"></label>
+      <p class="hint">W trybie Edycja klikasz napisy na slajdzie i poprawiasz je bezpośrednio.</p>
+    </div>
+    <div class="panel">
+      <h2>Notatki mówcy, ten slajd</h2>
+      <textarea id="vNotes"></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="spk" id="spk">
+  <div class="top"><span id="spkPos"></span><span class="timer" id="timer">00:00</span></div>
+  <div class="lbl">Następny slajd</div>
+  <div class="nextwrap" id="nextwrap"><div class="canvas" id="nextcanvas"></div></div>
+  <div class="lbl">Notatki</div>
+  <div class="notes" id="spkNotes"></div>
+  <div class="hints">→ / spacja dalej · ← wstecz · T zeruje czas · Esc wyjście</div>
+</div>
+<div class="hud"><button id="hPrev">←</button><button id="hNext">→</button><button id="hEsc">Esc</button></div>
+
+<div id="deck">
+<section id="s1">
+  <div class="orb a"></div><div class="orb b"></div>
+  <p class="eyebrow rise" style="--d:.2s">Prezentacja</p>
+  <div class="spacer"></div>
+  <h1 data-edit><span class="word" style="--d:.5s">Medycyna</span><span class="word" style="--d:.62s">snu,</span><span class="word" style="--d:.74s">technologia</span><span class="word" style="--d:.86s">i</span><span class="word" style="--d:.98s">platformy</span><span class="word" style="--d:1.1s">dla</span><span class="word" style="--d:1.22s">sektora</span><span class="word mark" style="--d:2s">zdrowia</span></h1>
+  <div class="spacer"></div>
+  <p class="who fade" style="--d:1.8s" data-edit data-bind="who">Alfred Jan · Łukasz Ostrowski</p>
+  <aside>Otwarcie, 30 sekund. Kim jesteśmy i o czym będzie rozmowa: cztery punkty. Nie czytać z ekranu.</aside>
+</section>
+<section id="s2">
+  <div class="orb a"></div>
+  <p class="eyebrow rise">02 · NeoSleep · Co to jest</p>
+  <h2 class="rise" style="--d:.15s;max-width:1400px;margin-top:20px" data-edit>Sieć lekarzy leczy bezdech senny i chrapanie</h2>
+  <div class="stat">
+    <div class="ringwrap fade" style="--d:.3s">
+      <svg viewBox="0 0 380 380"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B6B62"/><stop offset="1" stop-color="#17B5A5"/></linearGradient></defs><circle class="trk" cx="190" cy="190" r="160" style="stroke-width:30"/><circle class="prg" cx="190" cy="190" r="160" style="stroke-width:30;stroke-dasharray:1005"/></svg>
+      <div class="big"><span><span data-bind="pct" data-count>80</span><small>%</small></span></div>
+    </div>
+    <div>
+      <p class="lead" style="margin-bottom:36px" data-edit>poprawy u naszych pacjentów</p>
+      <ul class="feat">
+        <li class="fragment" data-edit>Lepsze natlenienie w nocy</li>
+        <li class="fragment" data-edit>Chrapanie znika</li>
+        <li class="fragment" data-edit>Prawdziwy odpoczynek i jasność umysłu</li>
+      </ul>
+    </div>
+  </div>
+  <aside>Pierwszy klik: lepsze natlenienie. Drugi: chrapanie. Trzeci: efekt w pracy. Kto śpi dobrze, ten lepiej pracuje. Liczbę 80% można zmienić w panelu przed pokazem.</aside>
+</section>
+<section id="s3">
+  <div class="orb a"></div><div class="orb b"></div>
+  <p class="eyebrow rise">02 · NeoSleep · Wyniki</p>
+  <h2 class="rise" style="--d:.15s;max-width:1500px;margin-top:20px" data-edit>Pacjent diagnozuje się we własnym łóżku</h2>
+  <div class="bars">
+    <div class="brow fragment"><span data-edit>Diagnoza w domu</span><div class="track"><div class="fill" data-fill="vA"></div></div><span class="val"><span data-bind="vA">92</span>%</span></div>
+    <div class="brow fragment"><span data-edit>Wynik w kilka sesji</span><div class="track"><div class="fill" data-fill="vB"></div></div><span class="val"><span data-bind="vB">74</span>%</span></div>
+    <div class="brow fragment"><span data-edit>Lekarze polecają</span><div class="track"><div class="fill" data-fill="vC"></div></div><span class="val"><span data-bind="vC">61</span>%</span></div>
+  </div>
+  <div class="spacer"></div>
+  <p class="who fade" style="--d:1s">Dane przykładowe, do podmiany przed pokazem.</p>
+  <aside>Każdy pasek pojawia się osobnym kliknięciem. Liczby są przykładowe. Przed spotkaniem wpisz prawdziwe wartości w panelu i pasek sam zmieni długość.</aside>
+</section>
+<section id="s4">
+  <div class="orb a"></div>
+  <div class="spacer"></div>
+  <h1 class="rise" data-edit>Dziękujemy</h1>
+  <p class="lead rise" style="--d:.3s;margin-top:28px" data-edit>Zaczynamy rozmowę, bez oferty.</p>
+  <p class="who fade" style="--d:.8s;margin-top:60px" data-bind="who">Alfred Jan · Łukasz Ostrowski</p>
+  <div class="spacer"></div>
+  <aside>Spokojne zamknięcie. Zapytać, co z tego jest dla nich najbardziej użyteczne.</aside>
+</section>
+</div>
+
+<div class="below"></div>
+
+<script>
+(function(){
+var deck=document.getElementById('deck'),slides=[].slice.call(deck.children),
+ canvas=document.getElementById('canvas'),fit=document.getElementById('fit'),
+ nextcanvas=document.getElementById('nextcanvas'),nextwrap=document.getElementById('nextwrap'),
+ body=document.body,i=0,steps=slides.map(function(){return 0}),editing=false,t0=Date.now(),tick=null;
+var V={pct:80,vA:92,vB:74,vC:61,who:'Alfred Jan · Łukasz Ostrowski'};
+slides.forEach(function(s){canvas.appendChild(s)});
+function frag(s){return [].slice.call(s.querySelectorAll('.fragment'))}
+function apply(){
+  slides.forEach(function(s){
+    s.style.setProperty('--pct',V.pct);
+    [].forEach.call(s.querySelectorAll('[data-bind]'),function(e){var k=e.getAttribute('data-bind');if(document.activeElement!==e)e.textContent=V[k]});
+    [].forEach.call(s.querySelectorAll('[data-fill]'),function(e){e.style.setProperty('--v',V[e.getAttribute('data-fill')])});
+  });
+}
+function applySteps(){var s=slides[i];frag(s).forEach(function(f,n){f.classList.toggle('visible',n<steps[i])})}
+function countUp(s){
+  var e=s.querySelector('[data-count]');if(!e)return;var to=V.pct,st=performance.now();
+  (function f(t){var p=Math.min(1,(t-st-300)/1500);if(p<0){requestAnimationFrame(f);return}e.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)})(st);
+}
+function play(s){s.classList.remove('play');void s.offsetWidth;s.classList.add('play');countUp(s)}
+function go(n,keepSteps){
+  i=Math.max(0,Math.min(slides.length-1,n));
+  slides.forEach(function(s,k){s.classList.toggle('cur',k===i)});
+  if(!keepSteps)steps[i]=Math.min(steps[i],frag(slides[i]).length);
+  apply();applySteps();play(slides[i]);editable();render();
+}
+function next(){var s=slides[i];if(steps[i]<frag(s).length){steps[i]++;applySteps();render()}else if(i<slides.length-1){go(i+1,true)}}
+function prev(){if(steps[i]>0){steps[i]--;applySteps();render()}else if(i>0){go(i-1,true)}}
+function notesOf(s){var a=s.querySelector('aside');return a?a.textContent:''}
+function render(){
+  document.getElementById('pos').textContent='Slajd '+(i+1)+' / '+slides.length;
+  document.getElementById('spkPos').textContent='Slajd '+(i+1)+' / '+slides.length;
+  var n=notesOf(slides[i]);document.getElementById('spkNotes').textContent=n;
+  var vn=document.getElementById('vNotes');if(document.activeElement!==vn)vn.value=n;
+  nextcanvas.innerHTML='';
+  if(i<slides.length-1){var c=slides[i+1].cloneNode(true);c.classList.add('cur','play');c.style.setProperty('--pct',V.pct);
+    [].forEach.call(c.querySelectorAll('.fragment'),function(f){f.classList.add('visible')});nextcanvas.appendChild(c)}
+  scale();
+}
+function scale(){
+  var w=fit.clientWidth;canvas.style.transform='scale('+(w/1920)+')';
+  var nw=nextwrap.clientWidth;if(nw)nextcanvas.style.transform='scale('+(nw/1920)+')';
+}
+function editable(){
+  [].forEach.call(canvas.querySelectorAll('[data-edit]'),function(e){e.contentEditable=editing?'true':'false'});
+  if(!editing)[].forEach.call(canvas.querySelectorAll('[contenteditable]'),function(e){e.removeAttribute('contenteditable')});
+}
+function setMode(m){
+  body.classList.remove('show','speaker');
+  if(m){body.classList.add(m);editing=false;document.getElementById('bEdit').classList.remove('on');editable();
+    if(window.parent===window){var d=document.documentElement;if(d.requestFullscreen&&!document.fullscreenElement){try{d.requestFullscreen().catch(function(){})}catch(e){}}}
+    if(m==='speaker'){t0=Date.now();clearInterval(tick);tick=setInterval(timer,500)}
+  }else{clearInterval(tick);if(window.parent===window&&document.fullscreenElement&&document.exitFullscreen){try{document.exitFullscreen()}catch(e){}}}
+  if(window.parent!==window)window.parent.postMessage({deckMode:m||null},'*');
+  document.getElementById('bShow').classList.toggle('on',m==='show');document.getElementById('bSpk').classList.toggle('on',m==='speaker');
+  setTimeout(scale,50);setTimeout(scale,300);
+}
+function timer(){var s=Math.floor((Date.now()-t0)/1000);document.getElementById('timer').textContent=('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2)}
+function toggleEdit(){if(body.classList.contains('show')||body.classList.contains('speaker'))return;editing=!editing;body.classList.toggle('editing',editing);document.getElementById('bEdit').classList.toggle('on',editing);editable()}
+document.getElementById('bEdit').onclick=toggleEdit;
+document.getElementById('bShow').onclick=function(){setMode(body.classList.contains('show')?null:'show')};
+document.getElementById('bSpk').onclick=function(){setMode(body.classList.contains('speaker')?null:'speaker')};
+document.getElementById('bNext').onclick=next;document.getElementById('bPrev').onclick=prev;
+document.getElementById('hNext').onclick=next;document.getElementById('hPrev').onclick=prev;document.getElementById('hEsc').onclick=function(){setMode(null)};
+document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&(body.classList.contains('show')||body.classList.contains('speaker')))setMode(null)});
+function typing(t){return t&&(t.isContentEditable||/^(INPUT|TEXTAREA)$/.test(t.tagName))}
+document.addEventListener('keydown',function(e){
+  if(typing(e.target)){if(e.key==='Escape')e.target.blur();return}
+  var k=e.key;
+  if(k==='ArrowRight'||k===' '||k==='PageDown'){e.preventDefault();next()}
+  else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();prev()}
+  else if(k==='f'||k==='F'){document.getElementById('bShow').click()}
+  else if(k==='s'||k==='S'){document.getElementById('bSpk').click()}
+  else if(k==='e'||k==='E'){toggleEdit()}
+  else if(k==='t'||k==='T'){t0=Date.now()}
+  else if(k==='Escape'){setMode(null)}
+});
+function bind(id,key,num){document.getElementById(id).addEventListener('input',function(){V[key]=num?+this.value:this.value;apply();if(key==='pct'){var e=slides[i].querySelector('[data-count]');if(e)e.textContent=V.pct}render()})}
+bind('vPct','pct',1);bind('vA','vA',1);bind('vB','vB',1);bind('vC','vC',1);bind('vWho','who',0);
+document.getElementById('vNotes').addEventListener('input',function(){var s=slides[i],a=s.querySelector('aside');if(!a){a=document.createElement('aside');s.appendChild(a)}a.textContent=this.value;document.getElementById('spkNotes').textContent=this.value});
+canvas.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-bind');if(k==='who'){V.who=e.target.textContent;document.getElementById('vWho').value=V.who;slides.forEach(function(s){[].forEach.call(s.querySelectorAll('[data-bind=who]'),function(x){if(x!==e.target)x.textContent=V.who})})}});
+new ResizeObserver(scale).observe(fit);window.addEventListener('resize',scale);
+go(0);
+})();
+</script>
