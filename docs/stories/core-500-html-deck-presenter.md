@@ -26,15 +26,18 @@
 ### Acceptance Criteria (each one becomes a tagged test, @CORE-500 ACn)
 - [ ] AC1 Admin opens an HTML deck, steps through slides and fragments with keys or taps, CSS animations play, and the time per slide is counted.
 - [ ] AC2 F opens the audience show fullscreen; S opens speaker mode with notes, next slide and timer.
-- [ ] AC3 Speaker window and audience window stay in sync, and a phone opened from a QR code can advance and go back.
-- [ ] AC4 Admin edits slide HTML and editable values in the app; the change shows in the presenter after save and survives a reload.
-- [ ] AC5 Admin imports the Artifact Slides deck; slides and images arrive and render.
-- [ ] AC6 Admin exports a deck to PDF.
-- [ ] AC7 Script or external URLs in slide HTML are stripped; a non-admin gets 403 and no entry.
-- [ ] AC8 The MX deck is seeded in the tenant schema and tenants cannot read each other's decks (real DB).
+- [ ] AC7: Script or external URLs in slide HTML are stripped; a non-admin gets 403 and no entry.
+### Follow-up slices (own tickets, own stories)
+- AC3 Speaker window and audience window stay in sync, and a phone opened from a QR code can advance and go back.
+- AC4 Admin edits slide HTML and editable values in the app; the change shows in the presenter after save and survives a reload.
+- AC5 Admin imports the Artifact Slides deck; slides and images arrive and render.
+- AC6 Admin exports a deck to PDF.
+- AC8 The MX deck is seeded in the tenant schema and tenants cannot read each other's decks (real DB).
+
 
 ### Open Questions
 - none (D1 to D3 decided 2026-12-14)
 
 ### Hand-off
+This ticket is the renderer slice (AC1, AC2, AC7); the rest follow in their own tickets.
 → `/dev feat html-deck-presenter` (this ticket), sliced: model (CORE-441) → renderer → editor → import/export → sync/remote.
