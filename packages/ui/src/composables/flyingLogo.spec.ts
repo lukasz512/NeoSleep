@@ -1,0 +1,92 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FLYING_LOGO_ID,
+  LOGO_FLIGHT_ATTR,
+  centeredBox,
+  fadeOutLogo,
+  flyLogoTo,
+  hasFlyingLogo,
+  removeLogo,
+  whenLogoSettled,
+  markLogoSettling,
+} from "./flyingLogo";
+
+function mountLogo(): HTMLElement {
+  const el = document.createElement("div");
+  el.id = FLYING_LOGO_ID;
+  el.getBoundingClientRect = () => ({ left: 100, top: 200, width: 286, height: 48 }) as DOMRect;
+  document.body.appendChild(el);
+  return el;
+}
+
+describe("flying logo (CORE-498)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    removeLogo();
+    document.body.innerHTML = "";
+    vi.useRealTimers();
+  });
+
+  it("@CORE-498 AC2 moves to an element's box and resolves after the duration", async () => {
+    const el = mountLogo();
+    const target = document.createElement("div");
+    target.getBoundingClientRect = () => ({ left: 20, top: 8, width: 134 }) as DOMRect;
+    const done = vi.fn();
+    void flyLogoTo(target, { ms: 500 }).then(done);
+    expect(el.style.transform).toBe("translate(20px, 8px) scale(0.25)");
+    expect(el.style.transition).toContain("500ms");
+    await vi.advanceTimersByTimeAsync(499);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it("@CORE-498 AC2 a plain box works, and surface flips the wordmark colour", () => {
+    const el = mountLogo();
+    void flyLogoTo({ left: 0, top: 0, width: 536 }, { ms: 1, surface: true });
+    expect(el.style.transform).toBe("translate(0px, 0px) scale(1)");
+    expect(el.hasAttribute("data-surface")).toBe(true);
+    void flyLogoTo({ left: 0, top: 0, width: 536 }, { ms: 1, surface: false });
+    expect(el.hasAttribute("data-surface")).toBe(false);
+  });
+
+  it("@CORE-498 AC2 a centred box keeps the wordmark's aspect ratio", () => {
+    Object.assign(window, { innerWidth: 400, innerHeight: 800 });
+    const box = centeredBox(268, 0.5);
+    expect(box.left).toBe(66);
+    expect(box.top).toBeCloseTo(400 - (268 * 90) / 536 / 2, 5);
+  });
+
+  it("@CORE-498 AC3 removeLogo drops the element and the app bar's hold", () => {
+    mountLogo();
+    document.documentElement.setAttribute(LOGO_FLIGHT_ATTR, "1");
+    removeLogo();
+    expect(hasFlyingLogo()).toBe(false);
+    expect(document.documentElement.hasAttribute(LOGO_FLIGHT_ATTR)).toBe(false);
+  });
+
+  it("@CORE-498 AC3 every call is a no-op without the element", async () => {
+    expect(hasFlyingLogo()).toBe(false);
+    await expect(flyLogoTo({ left: 0, top: 0, width: 10 })).resolves.toBeUndefined();
+    expect(() => fadeOutLogo()).not.toThrow();
+    await expect(whenLogoSettled(1000)).resolves.toBeUndefined();
+  });
+
+  it("@CORE-498 AC3 a page with no logo spot fades the logo out, then drops it", async () => {
+    const el = mountLogo();
+    fadeOutLogo();
+    expect(el.style.opacity).toBe("0");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(hasFlyingLogo()).toBe(false);
+  });
+
+  it("@CORE-498 AC4 the bar landing waits until the logo has rested mid-screen", async () => {
+    markLogoSettling();
+    const done = vi.fn();
+    void whenLogoSettled(1300).then(done);
+    await vi.advanceTimersByTimeAsync(1299);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
+  });
+});

@@ -16,7 +16,7 @@ test.describe("boot splash wait", () => {
     await page.goto("/login", { waitUntil: "commit" });
 
     const splash = page.locator("#boot-splash");
-    await expect(splash.locator(".boot-splash__logo:visible")).toBeVisible();
+    await expect(page.locator("#neo-flying-logo")).toBeVisible();
     await expect(splash.locator(".boot-splash__status")).toHaveText(/^Loading is taking longer than usual\.{3}$/, { timeout: 6000 });
 
     await expect(page.getByLabel("Email", { exact: true })).toBeVisible({ timeout: 30_000 });

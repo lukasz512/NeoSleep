@@ -40,7 +40,7 @@ describe("boot splash wait feedback (CORE-477)", () => {
     const html = injectBootSplash(BUILT, { copy: COPY });
     expect(html).toContain('src="/brand/logos/logo/logo_light.svg"');
     expect(html).toContain('src="/brand/logos/logo/logo_dark.svg"');
-    expect(html.indexOf('<img class="boot-splash__logo')).toBeGreaterThan(html.indexOf(`<div id="${BOOT_SPLASH_ID}"`));
+    expect(html).toContain('<div id="neo-flying-logo"');
   });
 
   it("@CORE-477 AC2 stages the wait: quiet, slow at 4 s, almost at 12 s, retry at 20 s", async () => {
@@ -101,6 +101,6 @@ describe("boot splash wait feedback (CORE-477)", () => {
     document.getElementById(BOOT_SPLASH_ID)!.remove();
     await vi.advanceTimersByTimeAsync(25000);
     expect(detached.textContent).toBe("");
-    expect(injectBootSplash(BUILT, { copy: COPY })).toMatch(/prefers-reduced-motion: reduce\) \{ \.boot-splash__brand/);
+    expect(injectBootSplash(BUILT, { copy: COPY })).toMatch(/prefers-reduced-motion: reduce\) \{ \.boot-splash__status > span/);
   });
 });

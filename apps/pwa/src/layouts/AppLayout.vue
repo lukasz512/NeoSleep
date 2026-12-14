@@ -256,7 +256,7 @@ import { useBarLogoFit } from "../composables/useBarLogoFit";
 import { useThemeColorMeta } from "../composables/useThemeColorMeta";
 import { MENU_AVATAR_SIZE } from "../composables/useGlassPopoverMotion";
 import { useI18n } from "vue-i18n";
-import { AppShell, useAppVersionParts, CHANGE_PASSWORD_FROM_MENU } from "@ui";
+import { AppShell, useAppVersionParts, CHANGE_PASSWORD_FROM_MENU, hasFlyingLogo, flyLogoTo, whenLogoSettled, removeLogo, LOGO_FLIGHT_ATTR } from "@ui";
 import { useLayoutState } from "../composables/useLayoutState";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import {
@@ -357,6 +357,21 @@ onAppReady(() => void loadPartnerResources(locale.value));
 // "My reports" in the account menu shows only once the user has sent one (CORE-158).
 onAppReady(() => void loadHasReports());
 onMounted(markAppReady);
+
+// CORE-498: the one logo from the splash and the login lands in the bar here.
+// The bar's own logo stays hidden (see the unscoped style below) until the
+// flying one sits exactly on it, then the flying one is dropped in that frame.
+const LOGO_LAND_MS = 1000;
+const LOGO_REST_MS = 1300;
+onMounted(async () => {
+  if (!hasFlyingLogo()) return;
+  document.documentElement.setAttribute(LOGO_FLIGHT_ATTR, "1");
+  await whenLogoSettled(LOGO_REST_MS);
+  const target = document.querySelector(".layout-app__bar-logo-link > *");
+  if (!target || target.getBoundingClientRect().width === 0) return removeLogo();
+  await flyLogoTo(target, { ms: LOGO_LAND_MS, surface: true });
+  removeLogo();
+});
 
 const menuOpen = ref(false);
 const appVersion = useAppVersionParts();
@@ -880,5 +895,12 @@ const moduleIcon = computed(() => {
   border-radius: 4px;
   color: rgb(var(--v-theme-warning));
   background: rgba(var(--v-theme-warning), 0.14);
+}
+</style>
+
+<style>
+/* CORE-498: while the flying logo is on its way, the bar's own logo waits. */
+:root[data-logo-flight] .layout-app__bar-logo-link {
+  visibility: hidden;
 }
 </style>
