@@ -189,14 +189,15 @@ function vueFiles(dir: string): string[] {
 }
 
 /**
- * The only files allowed a raw <VDialog>: the two shells, plus two
+ * The only files allowed a raw <VDialog>: the two shells, plus three
  * full-screen viewers with their own chrome and their own scroller
- * (a slide deck and a legal-document reader) — neither is a form.
+ * (a slide deck, the slide presenter and a legal-document reader), none a form.
  */
 const RAW_VDIALOG_ALLOWED = new Set([
   "components/AppFormDialog.vue",
   "components/AppConfirmDialog.vue",
   "components/PresentationViewer.vue",
+  "components/PresentationPresenter.vue",
   "components/partner/PartnerDocumentDialog.vue",
 ]);
 

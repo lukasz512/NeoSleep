@@ -158,8 +158,42 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     expect(vt).toMatch(/::view-transition-group\(pwa-page\)\s*\{[^}]*var\(--glass-surface\)/);
   });
 
-  it("@CORE-420 AC2 uses the approved demo's rim and sheen (a 1px top highlight, a 45% sheen), not a thick white frame", () => {
-    expect(token(light, "glass-rim")).toBe("inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.25)");
-    expect(token(light, "glass-sheen")).toContain("rgb(255 255 255 / 0) 45%");
+  it("@CORE-420 AC2 keeps the sheen a light diagonal fade (the rim moved to corner light in CORE-456)", () => {
+    expect(token(light, "glass-sheen")).toContain("rgb(255 255 255 / 0) 40%");
+  });
+
+  it("@CORE-456 AC1 the sheet shadow stays inside the 12px desk margin and never reaches upward", () => {
+    for (const t of [light, dark]) {
+      const m = token(t, "glass-sheet-shadow").match(/^0 (\d+)px (\d+)px -(\d+)px/);
+      expect(m).not.toBeNull();
+      const [y, blur, spread] = [Number(m![1]), Number(m![2]), Number(m![3])];
+      expect(y + blur - spread).toBeLessThanOrEqual(12);
+      expect(blur - y - spread).toBeLessThanOrEqual(0);
+    }
+    const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf8");
+    expect(layout.match(/\.layout-main__inner\s*\{[^}]*\}/)?.[0]).toMatch(/var\(--glass-sheet-shadow\)/);
+  });
+
+  it("@CORE-456 AC2 every backdrop wash is at most 10% strong", () => {
+    for (const t of [light, dark]) {
+      const alphas = [...token(t, "glass-backdrop").matchAll(/rgb\([^)]*\/\s*([\d.]+)\)/g)].map((m) => Number(m[1]));
+      expect(alphas.length).toBe(3);
+      for (const a of alphas) expect(a).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it("@CORE-456 AC3 the rim is corner light (lit top-left, soft bottom-right), shared by sheet, cards and popovers", () => {
+    for (const t of [light, dark]) {
+      expect(token(t, "glass-corner-light")).toMatch(/^inset 1\.5px 1\.5px/);
+      expect(token(t, "glass-rim")).toContain("var(--glass-corner-light)");
+      expect(token(t, "glass-sheet-rim")).toContain("var(--glass-corner-light)");
+    }
+  });
+
+  it("@CORE-456 AC4 table header is glass and th/td rules draw in on load (reduced motion off)", () => {
+    const list = readFileSync(path.resolve(__dirname, "../components/AppEntityList.css"), "utf8");
+    expect(list).toMatch(/thead > tr > th\)\s*\{[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
+    expect(list).toMatch(/@keyframes app-entity-list-rule-draw/);
+    expect(list).toMatch(/prefers-reduced-motion: reduce\)[^}]*\{[^}]*animation:\s*none/);
   });
 });

@@ -582,9 +582,17 @@
 .app-entity-list__table-wrap :deep(.v-table > .v-table__wrapper > table > thead > tr > th) {
   /* Opaque sheet colour: the header row is sticky (fixed-header, NEO-130),
      so rows scroll underneath it and must not show through. */
-  background: var(--pwa-sheet);
+  /* CORE-456: glass header, not a painted slab: rows scrolling under it are blurred away. The rule is a drawn line (not a box-shadow) so it can animate in on load. */
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-bottom: 0;
-  box-shadow: inset 0 -1.5px 0 var(--pwa-rule-strong);
+  background-image: linear-gradient(var(--pwa-rule-strong), var(--pwa-rule-strong));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  --rule-h: 1.5px;
+  background-size: 100% 1.5px;
+  animation: app-entity-list-rule-draw 520ms var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1)) both;
   font-size: 0.65625rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -598,7 +606,24 @@
 .app-entity-list__table-wrap :deep(.v-table > .v-table__wrapper > table > tbody > tr > td) {
   background: transparent;
   border-bottom: 0;
-  box-shadow: inset 0 -1px 0 var(--pwa-rule);
+  background-image: linear-gradient(var(--pwa-rule), var(--pwa-rule));
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 1px;
+  animation: app-entity-list-rule-draw 520ms var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation-delay: calc(120ms + var(--row-i, 0) * 40ms);
+}
+
+/* CORE-456: the th/td rules draw in left to right on load, header first, then row by row. */
+@keyframes app-entity-list-rule-draw {
+  from {
+    background-size: 0% var(--rule-h, 1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-entity-list__table-wrap :deep(.v-table > .v-table__wrapper > table :is(th, td)) {
+    animation: none;
+  }
 }
 
 /* NEO-152: the table spans the whole card, edge to edge (see the bleed

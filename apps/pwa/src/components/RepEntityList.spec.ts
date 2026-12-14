@@ -567,7 +567,7 @@ describe("AppEntityList", () => {
     // NEO-85 "record stack": rows are ruled lines on the content sheet, the
     // same line on desktop and phone, in a tint of the (tenant) primary.
     it("table rows and mobile feed cards are the same ruled --pwa-rule line, with no box of their own", () => {
-      expect(css).toMatch(/tbody > tr > td\)\s*{[^}]*background:\s*transparent[^}]*box-shadow:\s*inset 0 -1px 0 var\(--pwa-rule\)/);
+      expect(css).toMatch(/tbody > tr > td\)\s*{[^}]*background:\s*transparent[^}]*linear-gradient\(var\(--pwa-rule\), var\(--pwa-rule\)\)/);
       expect(css).toMatch(/border-spacing:\s*0;/);
       expect(css).toMatch(
         /\.app-entity-list__card\s*{[^}]*border-radius:\s*0[^}]*background:\s*transparent[^}]*box-shadow:\s*inset 0 -1px 0 var\(--pwa-rule\)/,
@@ -575,7 +575,7 @@ describe("AppEntityList", () => {
     });
 
     it("the column header is in the brand colour on a stronger rule", () => {
-      expect(css).toMatch(/thead > tr > th\)\s*{[^}]*box-shadow:\s*inset 0 -1\.5px 0 var\(--pwa-rule-strong\)[^}]*color:\s*var\(--pwa-primary\)/);
+      expect(css).toMatch(/thead > tr > th\)\s*{[^}]*linear-gradient\(var\(--pwa-rule-strong\), var\(--pwa-rule-strong\)\)[^}]*color:\s*var\(--pwa-primary\)/);
     });
 
     // CORE-136: the list search wears the Doctor Panel search look.
