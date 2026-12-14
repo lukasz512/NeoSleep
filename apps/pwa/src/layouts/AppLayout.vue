@@ -256,7 +256,7 @@ import { useBarLogoFit } from "../composables/useBarLogoFit";
 import { useThemeColorMeta } from "../composables/useThemeColorMeta";
 import { MENU_AVATAR_SIZE } from "../composables/useGlassPopoverMotion";
 import { useI18n } from "vue-i18n";
-import { AppShell, useAppVersionParts, CHANGE_PASSWORD_FROM_MENU, hasFlyingLogo, flyLogoTo, whenLogoSettled, removeLogo, LOGO_FLIGHT_ATTR } from "@ui";
+import { AppShell, useAppVersionParts, CHANGE_PASSWORD_FROM_MENU, hasFlyingLogo, flyLogoTo, boxOf, markLogoLanded, whenLogoSettled, removeLogo, LOGO_FLIGHT_ATTR } from "@ui";
 import { useLayoutState } from "../composables/useLayoutState";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import {
@@ -362,7 +362,8 @@ onMounted(markAppReady);
 // The bar's own logo stays hidden (see the unscoped style below) until the
 // flying one sits exactly on it, then the flying one is dropped in that frame.
 const LOGO_LAND_MS = 1000;
-const LOGO_REST_MS = 1300;
+// A short beat in the middle once the orbs have gone, before the logo goes home.
+const LOGO_REST_MS = 300;
 const BAR_SETTLE_CAP_MS = 1800;
 /**
  * CORE-510: the app bar rises 14 px into place while it enters (AppShell). Measuring the
@@ -384,10 +385,15 @@ onMounted(async () => {
   if (!hasFlyingLogo()) return;
   document.documentElement.setAttribute(LOGO_FLIGHT_ATTR, "1");
   await whenLogoSettled(LOGO_REST_MS);
-  await whenBarSettled();
   const target = document.querySelector(".layout-app__bar-logo-link > *");
   if (!target || target.getBoundingClientRect().width === 0) return removeLogo();
-  await flyLogoTo(target, { ms: LOGO_LAND_MS, surface: true });
+  // The bar is still held back (AppShell waits for the landing) with its 14 px entrance offset;
+  // aim at where the logo will rest, then let the app appear around it.
+  const box = boxOf(target);
+  const lift = parseFloat(getComputedStyle(target.closest(".app-shell__enter") ?? target).translate.split(" ")[1] ?? "0");
+  await flyLogoTo({ ...box, top: box.top - (Number.isFinite(lift) ? lift : 0) }, { ms: LOGO_LAND_MS, surface: true });
+  markLogoLanded();
+  await whenBarSettled();
   removeLogo();
 });
 

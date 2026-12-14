@@ -476,6 +476,8 @@ const backdropExiting = ref(false);
 const appVersionLabel = useAppVersionLabel();
 const BADGE_ENTER_DELAY = 150;
 const BADGE_EXIT_DURATION = 250;
+// A short pause after the card is gone, so the logo starts moving once the card has really left.
+const CARD_GONE_BEAT_MS = 200;
 
 const prefersReducedMotion =
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -546,7 +548,10 @@ async function playExitSequence(): Promise<void> {
   }
   badgeVisible.value = false;
   await Promise.all([wait(BADGE_EXIT_DURATION), authChromeRef.value?.playExit()]);
+  // CORE-510: the card leaves first; once it is gone the logo (alone on the backdrop) is lowered to the middle.
   await authCardRef.value?.playExit();
+  await wait(CARD_GONE_BEAT_MS);
+  await authChromeRef.value?.flyLogoToCentre();
   backdropExiting.value = true;
   await backdrop?.playExit();
 }
