@@ -10,7 +10,7 @@
 // Before this, nothing wrote `reviewed`, so the Done gate could never pass. English only (CLAUDE.md).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gateGitFacts } from "./done-gate.mjs";
@@ -35,7 +35,12 @@ function main() {
   const evidence = reviewEvidence(alerts, gateGitFacts(ticket).changedFiles, sha);
   const file = join(root, ".claude/local/artifacts", `${ticket}.json`);
   mkdirSync(dirname(file), { recursive: true });
-  const marker = existsSync(file) ? JSON.parse(readFileSync(file, "utf-8")) : {};
+  let marker = {};
+  try {
+    marker = JSON.parse(readFileSync(file, "utf-8"));
+  } catch (err) {
+    if (err.code !== "ENOENT") throw err;
+  }
   writeFileSync(file, JSON.stringify({ ...marker, ...evidence }, null, 2));
   console.log(`${ticket}: reviewed, ${evidence.openAlerts} open alert(s) on files this branch touched`);
   process.exit(evidence.openAlerts === 0 ? 0 : 1);
