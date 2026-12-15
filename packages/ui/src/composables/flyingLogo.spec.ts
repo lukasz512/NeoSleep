@@ -38,6 +38,20 @@ describe("flying logo (CORE-498)", () => {
     expect(el.style.transition).toContain("500ms");
     await vi.advanceTimersByTimeAsync(499);
     expect(done).not.toHaveBeenCalled();
+    // CORE-444: resolves when the transform transition itself ends, not on a bare timer.
+    const end = new Event("transitionend");
+    Object.assign(end, { propertyName: "transform" });
+    el.dispatchEvent(end);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it("@CORE-444 resolves by the fallback timer when no transition ever ends", async () => {
+    mountLogo();
+    const done = vi.fn();
+    void flyLogoTo({ left: 1, top: 2, width: 134 }, { ms: 500 }).then(done);
+    await vi.advanceTimersByTimeAsync(1099);
+    expect(done).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(done).toHaveBeenCalled();
   });
