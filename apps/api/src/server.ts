@@ -46,7 +46,7 @@ import { aiRouter } from "./routes/ai.js";
 import { searchRouter } from "./routes/search.js";
 import { documentInboxRouter } from "./routes/documentInbox.js";
 import { voiceRouter } from "./routes/voice.js";
-import { runMigrations, getDb } from "./db.js";
+import { runMigrations, getDb, seedMxDeckForTenants } from "./db.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { apiLimiter, smokePdfLimiter } from "./middleware/rateLimiter.js";
 import { supportAllowlist } from "./middleware/supportAllowlist.js";
@@ -294,6 +294,7 @@ if (typeof process.env.VITEST === "undefined") {
   async function start() {
     await runMigrationsWithRetry();
     await ensureInitialUserPasswords(process.env.DEFAULT_TENANT_SLUG ?? "neosleep");
+    await seedMxDeckForTenants();
     // Express 5 routes listen errors (e.g. EADDRINUSE) into this callback instead of
     // throwing them as an unhandled 'error' event — without this check the process
     // would log "listening", stay alive, and serve nothing.
