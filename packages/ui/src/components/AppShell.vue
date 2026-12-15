@@ -177,9 +177,7 @@ const ENTER_TOTAL_DURATION = 1150;
 
 // CORE-510: while the logo is still flying to the app bar's corner, the app appears only
 // after it has landed there, so the logo is already home when things show up.
-// CORE-444: the cap only guards a stuck flight. 4 s was shorter than the grow-to-middle step
-// plus the flight home on a slow machine, so the app appeared while the logo was still arriving.
-const LOGO_HOLD_CAP_MS = 10_000;
+const LOGO_HOLD_CAP_MS = 4000;
 
 onMounted(async () => {
   // A frame first: the layout above marks the flight in its own mounted hook, after this one.
