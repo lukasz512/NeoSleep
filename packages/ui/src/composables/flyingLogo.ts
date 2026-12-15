@@ -10,6 +10,8 @@ export { FLYING_LOGO_ID };
 /** The element's own box; moving and resizing is a transform of it. */
 const BASE_WIDTH = 536;
 const BASE_HEIGHT = 90;
+/** How long past its nominal duration a flight may run before callers carry on regardless (CORE-528). */
+const FLIGHT_FINISH_CAP_MS = 1500;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** Set on <html> while the app bar's own logo waits for the flying one to land. */
 export const LOGO_FLIGHT_ATTR = "data-logo-flight";
@@ -75,20 +77,16 @@ export function flyLogoTo(target: Element | LogoBox, opts: { ms?: number; surfac
   el.style.transform = transformFor(box);
   if (opts.surface === true) el.setAttribute("data-surface", "1");
   if (opts.surface === false) el.removeAttribute("data-surface");
-  // CORE-529: resolve when the transition has really ended, not when `ms` has elapsed on the
-  // clock: on a busy machine the transition starts a frame or more late, and the app would
-  // appear while the logo is still a few pixels away. The timer is only the fallback.
   return new Promise((resolve) => {
-    const done = () => {
-      el.removeEventListener("transitionend", onEnd);
-      window.clearTimeout(timer);
-      resolve();
-    };
-    const onEnd = (e: TransitionEvent) => {
-      if (e.target === el && e.propertyName === "transform") done();
-    };
-    const timer = window.setTimeout(done, ms + 1500);
-    el.addEventListener("transitionend", onEnd);
+    window.setTimeout(() => {
+      // CORE-528: the timer only says the time has passed; on a loaded machine the transition starts a
+      // frame or more late. Wait for the move itself to finish (capped), so callers act on a landed logo.
+      // benign: a cancelled transition rejects `finished`, and then the logo is no longer moving
+      const settle = (a: Animation) => a.finished.catch(() => undefined); // benign: see above
+      const running = typeof el.getAnimations === "function" ? el.getAnimations().map(settle) : [];
+      if (running.length === 0) return resolve();
+      void Promise.race([Promise.all(running), new Promise((r) => window.setTimeout(r, FLIGHT_FINISH_CAP_MS))]).then(() => resolve());
+    }, ms);
   });
 }
 
