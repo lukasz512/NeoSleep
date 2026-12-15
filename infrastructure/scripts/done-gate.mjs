@@ -56,16 +56,21 @@ export function evaluate(facts) {
   return { ok: missing.length === 0, missing };
 }
 
-function git(args) {
-  return execFileSync("git", args, { encoding: "utf-8" }).trim();
+function git(args, cwd) {
+  return execFileSync("git", args, { encoding: "utf-8", cwd }).trim();
 }
 
-/** What git can tell: changed files and the commits (oldest first) since the base. */
-export function gitFacts(base = "dev") {
+/**
+ * What git can tell: changed files and the commits (oldest first) since the base.
+ * CORE-530: the file list is a three-dot diff (against the merge-base). A two-dot diff compares the
+ * two trees, so after the merge, once dev moved on, it listed everything dev gained and the frozen
+ * facts never applied.
+ */
+export function gitFacts(base = "dev", cwd = undefined) {
   const range = `origin/${base}..HEAD`;
-  const changedFiles = git(["diff", "--name-only", range]).split("\n").filter(Boolean);
-  const shas = git(["rev-list", "--reverse", range]).split("\n").filter(Boolean);
-  const commits = shas.map((sha) => ({ sha, files: git(["show", "--name-only", "--format=", sha]).split("\n").filter(Boolean) }));
+  const changedFiles = git(["diff", "--name-only", `origin/${base}...HEAD`], cwd).split("\n").filter(Boolean);
+  const shas = git(["rev-list", "--reverse", range], cwd).split("\n").filter(Boolean);
+  const commits = shas.map((sha) => ({ sha, files: git(["show", "--name-only", "--format=", sha], cwd).split("\n").filter(Boolean) }));
   return {
     changedFiles,
     newTest: changedFiles.some(isTestFile),

@@ -110,10 +110,11 @@ Only pass the flags for what you actually did.
 
 ```bash
 node infrastructure/scripts/red-on-base.mjs <TICKET>
+node infrastructure/scripts/review-evidence.mjs <TICKET>   # after /code-review and its fixes (CORE-530)
 node infrastructure/scripts/board.mjs close <TICKET>
 ```
 
-`red-on-base.mjs` runs the new tests on the old code and writes `redOnBase` itself; `ci-wait.mjs` writes `testsGreen`/`ciGreen` when CI is green; `board move … needs_review` freezes the diff facts. Never type these into the marker by hand. With only the merge missing, `board close` marks the ticket ready-to-close and the post-merge verify closes it.
+`red-on-base.mjs` runs the new tests on the old code and writes `redOnBase` itself; `review-evidence.mjs` writes `reviewed`/`openAlerts` (open code-scanning alerts on touched files only); `ci-wait.mjs` writes `testsGreen`/`ciGreen` when CI is green; `board move … needs_review` freezes the diff facts. Never type these into the marker by hand. With only the merge missing, `board close` marks the ticket ready-to-close and the post-merge verify closes it.
 
 **Stale artifact:** if the branch has new commits since the Artifact was last published (`git log <artifact commit>..HEAD` is not empty), say so and republish before handing over; never hand over a page that predates the code.
 
