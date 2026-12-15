@@ -20,6 +20,12 @@ function mountLogo(): HTMLElement {
   return el;
 }
 
+function endTransform(el: HTMLElement): void {
+  const end = new Event("transitionend") as TransitionEvent;
+  Object.defineProperty(end, "propertyName", { value: "transform" });
+  el.dispatchEvent(end);
+}
+
 describe("flying logo (CORE-498)", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
@@ -38,7 +44,27 @@ describe("flying logo (CORE-498)", () => {
     expect(el.style.transition).toContain("500ms");
     await vi.advanceTimersByTimeAsync(499);
     expect(done).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
+    endTransform(el);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it("@CORE-529 AC1 the flight resolves on the real end of the transition, not on the clock", async () => {
+    const el = mountLogo();
+    const done = vi.fn();
+    void flyLogoTo({ left: 0, top: 0, width: 100 }, { ms: 500 }).then(done);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(done).not.toHaveBeenCalled();
+    endTransform(el);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it("@CORE-529 AC2 a transition that never ends still resolves after a grace period", async () => {
+    mountLogo();
+    const done = vi.fn();
+    void flyLogoTo({ left: 0, top: 0, width: 100 }, { ms: 500 }).then(done);
+    await vi.advanceTimersByTimeAsync(2100);
     expect(done).toHaveBeenCalled();
   });
 

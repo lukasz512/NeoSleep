@@ -75,7 +75,21 @@ export function flyLogoTo(target: Element | LogoBox, opts: { ms?: number; surfac
   el.style.transform = transformFor(box);
   if (opts.surface === true) el.setAttribute("data-surface", "1");
   if (opts.surface === false) el.removeAttribute("data-surface");
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+  // CORE-529: resolve when the transition has really ended, not when `ms` has elapsed on the
+  // clock: on a busy machine the transition starts a frame or more late, and the app would
+  // appear while the logo is still a few pixels away. The timer is only the fallback.
+  return new Promise((resolve) => {
+    const done = () => {
+      el.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === el && e.propertyName === "transform") done();
+    };
+    const timer = window.setTimeout(done, ms + 1500);
+    el.addEventListener("transitionend", onEnd);
+  });
 }
 
 /** Records that the logo has just come to rest mid-screen (see whenLogoSettled). */
