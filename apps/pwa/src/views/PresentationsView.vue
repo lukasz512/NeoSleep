@@ -250,7 +250,7 @@
               <AppIcon name="play" class="app-entity-list__icon" />
             </AppButton>
             <AppButton
-              v-if="isAdmin && fileTypeOf(p) === 'html'"
+              v-if="isAdmin && fileTypeOf(p) === 'html' && p.url.startsWith('/api/v1/presentation/')"
               icon
               variant="flat"
               size="small"

@@ -66,6 +66,7 @@ export async function SavePresentationDeckCommand(ctx: TenantContext, id: string
   const html = validateHtml(input.html);
   const before = await getPresentationById(ctx.client, id);
   if (!before) throw new NotFoundError("Presentation not found");
+  if (before.status !== "active" || before.file_url !== deckUrl(id)) throw new ValidationError("Only an in-app HTML deck can be edited");
   await upsertDeck(ctx, id, html);
   const after = await updatePresentation(ctx.client, id, { file_url: deckUrl(id) });
   await insertAuditLog(ctx.client, {
@@ -81,6 +82,6 @@ export async function SavePresentationDeckCommand(ctx: TenantContext, id: string
 }
 
 export async function GetPresentationDeckQuery(ctx: TenantContext, id: string): Promise<string | null> {
-  const res = await ctx.client.query<{ html: string }>(`SELECT html FROM presentation_deck WHERE presentation_id = $1`, [id]);
+  const res = await ctx.client.query<{ html: string }>(`SELECT d.html FROM presentation_deck d JOIN presentation p ON p.id = d.presentation_id WHERE d.presentation_id = $1 AND p.status = 'active'`, [id]);
   return res.rows[0]?.html ?? null;
 }

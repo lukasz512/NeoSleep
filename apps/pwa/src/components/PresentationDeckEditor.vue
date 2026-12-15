@@ -108,8 +108,9 @@ const previewKey = ref(0);
 const fileInput = ref<HTMLInputElement | null>(null);
 
 const parsed = computed(() => tryParseDeck(source.value));
-const dirty = computed(() => source.value !== original.value);
-const canSave = computed(() => parsed.value !== null && (props.presentation !== null || title.value.trim().length > 0));
+const loaded = ref(false);
+const dirty = computed(() => source.value !== original.value || (!props.presentation && title.value.trim().length > 0));
+const canSave = computed(() => (props.presentation === null || loaded.value) && parsed.value !== null && (props.presentation !== null || title.value.trim().length > 0));
 
 watch(
   () => parsed.value?.slides.length ?? 0,
@@ -130,6 +131,7 @@ async function load() {
   source.value = "";
   original.value = "";
   slideIndex.value = 0;
+  loaded.value = false;
   if (!props.presentation) return;
   loading.value = true;
   try {
@@ -137,6 +139,9 @@ async function load() {
     if (res.ok) {
       source.value = await res.text();
       original.value = source.value;
+      loaded.value = true;
+    } else {
+      throw new Error(`deck load failed: ${res.status}`);
     }
   } catch (err) {
     reportCaught(err, { where: "PresentationDeckEditor.load" });
@@ -194,7 +199,10 @@ async function onFiles(e: Event) {
 function exportPdf() {
   const deck = parsed.value;
   if (!deck) return;
+  document.querySelectorAll("iframe[data-deck-print]").forEach((f) => f.remove());
   const frame = document.createElement("iframe");
+  frame.setAttribute("data-deck-print", "");
+  frame.setAttribute("sandbox", "allow-modals allow-same-origin");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
   frame.srcdoc = buildPrintHtml(deck, props.presentation?.title || title.value || "deck");
   frame.onload = () => {

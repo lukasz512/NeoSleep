@@ -22,7 +22,13 @@ const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 export function inlineImages(html: string, images: Map<string, string>): string {
   if (images.size === 0) return html;
   const swap = (target: string): string | null => {
-    const clean = decodeURIComponent(target.split(/[?#]/)[0] ?? "");
+    const raw = target.split(/[?#]/)[0] ?? "";
+    let clean = raw;
+    try {
+      clean = decodeURIComponent(raw);
+    } catch {
+      // benign: malformed percent escape, match on the raw name
+    }
     return images.get(baseName(clean).toLowerCase()) ?? null;
   };
   return html
