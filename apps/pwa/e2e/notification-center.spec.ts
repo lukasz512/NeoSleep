@@ -40,9 +40,47 @@ test("desktop: the bell lands in the card's top-right corner", async ({ page }) 
   expect(Math.abs(anchor.width - 40)).toBeLessThan(1);
   expect(Math.abs(card.x + card.width - (anchor.x + anchor.width) - 16)).toBeLessThan(1.5);
   expect(Math.abs(anchor.y - card.y - 16)).toBeLessThan(1.5);
-  await expect(page.getByText("Needs action")).toBeVisible();
+  await expect(page.locator(".notif-center__group-title", { hasText: "Today" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Notifications" })).toHaveCount(0);
+});
+
+test("@NEO-322 AC2 every row's time sits fully inside the card, on the phone too", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAndSettle(page);
+  const list = await box(page, ".notif-center__list");
+  const times = page.locator(".notif-row__time");
+  const count = await times.count();
+  expect(count).toBeGreaterThan(3);
+  for (let i = 0; i < count; i++) {
+    const t = await times.nth(i).boundingBox();
+    expect(t!.x).toBeGreaterThanOrEqual(list.x);
+    expect(t!.x + t!.width).toBeLessThanOrEqual(list.x + list.width + 0.5);
+    expect(await times.nth(i).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+});
+
+test("@NEO-322 AC1 @NEO-322 AC3 day headings stand over the glass, translucent", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAndSettle(page);
+  const headings = page.locator(".notif-center__group-title");
+  expect(await headings.count()).toBeGreaterThan(1);
+  await expect(headings.first()).toHaveText("Today");
+  const alpha = await headings.first().evaluate((el) => {
+    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? [];
+    return m.length > 3 ? Number(m[3]) : 1;
+  });
+  expect(alpha).toBeLessThan(0.5);
+});
+
+test("@NEO-322 AC5 mark all in Unread clears rows and headings, then the empty state", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAndSettle(page);
+  await page.getByRole("tab", { name: /unread/i }).click();
+  await page.locator(".notif-center__mark-all").click();
+  await expect(page.getByTestId("notif-empty")).toBeVisible({ timeout: 8000 });
+  await expect(page.locator(".notif-center__group-title")).toHaveCount(0);
+  await expect(page.locator(".notif-row")).toHaveCount(0);
 });
 
 test("@CORE-437 AC3 a row's buttons sit inside its surface, below the text, nothing overlaps", async ({ page }) => {
