@@ -6,7 +6,7 @@ The loop is 15 s (about half the page, half the closing card): the neoCRM title 
 
 | File | What |
 |---|---|
-| `neocrm-flyer.gif` | 480 px wide, 15 s loop, for pasting into the email |
+| `neocrm-flyer.gif` | 480 px wide, 25 fps, 15 s loop, for pasting into the email |
 | `neocrm-flyer.png` / `.jpg` | Still of the full page (2x) |
 | `flyer.html` | Live source: CSS animations, real links in the footer and on the QR |
 | `export-gif-frames.mjs` | Playwright script that steps the animations and writes frames and stills (adjust the paths at the top) |
