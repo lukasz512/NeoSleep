@@ -203,7 +203,9 @@ async function load() {
   format.value = isHtmlDeckUrl(props.presentation?.url ?? "") ? "html" : "pdf";
   try {
     if (format.value === "html") {
-      const res = await fetch(props.presentation?.url ?? "");
+      // An in-app deck (CORE-519) is served by the API and needs the session; an external deck is a plain file.
+      const deckUrl = props.presentation?.url ?? "";
+      const res = deckUrl.startsWith("/api/") ? await apiFetch(deckUrl) : await fetch(deckUrl);
       if (!res.ok) throw new Error(`deck ${res.status}`);
       deck.value = parseDeck(await res.text());
       if (deck.value.slides.length === 0) throw new Error("deck has no slides");

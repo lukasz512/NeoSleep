@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   badgeLabel,
+  formatGroupLabel,
   formatNotificationTime,
   groupNotifications,
   swipeOutcome,
@@ -18,7 +19,7 @@ function item(id: string, at: Date, extra: Partial<FeedItem> = {}): FeedItem {
 const CALL = [{ kind: "call" as const, href: "tel:+48600000000" }];
 
 describe("groupNotifications (CORE-4)", () => {
-  it("buckets by the user's local day: Needs action, Today, Yesterday, Earlier", () => {
+  it("@NEO-322 AC1 one section per local day: Today, Yesterday, then each older day", () => {
     const groups = groupNotifications(
       [
         item("today", new Date(2026, 9, 4, 0, 5)),
@@ -29,28 +30,43 @@ describe("groupNotifications (CORE-4)", () => {
       ],
       NOW,
     );
-    expect(groups.map((g) => [g.key, g.items.map((i) => i.id)])).toEqual([
-      ["needsAction", ["act"]],
-      ["today", ["today"]],
-      ["yesterday", ["yesterday-late", "yesterday-early"]],
-      ["earlier", ["earlier"]],
+    expect(groups.map((g) => [g.key, g.kind, g.items.map((i) => i.id)])).toEqual([
+      ["2026-10-04", "today", ["today"]],
+      ["2026-10-03", "yesterday", ["yesterday-late", "yesterday-early"]],
+      ["2026-10-02", "date", ["earlier"]],
+      ["2026-10-01", "date", ["act"]],
     ]);
   });
 
-  it("pins only unread events with actions; a read one falls back to its day", () => {
+  it("@NEO-322 AC1 a day without a notification has no section, newest first inside each", () => {
     const groups = groupNotifications(
-      [item("done", new Date(2026, 9, 4, 9, 0), { actions: CALL, readAt: "2026-10-04T10:00:00Z" })],
+      [item("old", new Date(2026, 9, 4, 8, 0)), item("new", new Date(2026, 9, 4, 14, 0)), item("far", new Date(2026, 8, 20, 9, 0))],
       NOW,
     );
-    expect(groups.map((g) => g.key)).toEqual(["today"]);
+    expect(groups.map((g) => g.key)).toEqual(["2026-10-04", "2026-09-20"]);
+    expect(groups[0]!.items.map((i) => i.id)).toEqual(["new", "old"]);
   });
 
-  it("leaves out empty groups and keeps the newest first inside each", () => {
-    const groups = groupNotifications(
-      [item("old", new Date(2026, 9, 4, 8, 0)), item("new", new Date(2026, 9, 4, 14, 0))],
+  it("@NEO-322 AC1 headings read Today, Yesterday, then a short date (year only when it differs)", () => {
+    const labels = { today: "Today", yesterday: "Yesterday" };
+    const [t, y, d, last] = groupNotifications(
+      [
+        item("a", new Date(2026, 9, 4, 9, 0)),
+        item("b", new Date(2026, 9, 3, 9, 0)),
+        item("c", new Date(2026, 9, 2, 9, 0)),
+        item("d", new Date(2025, 11, 12, 9, 0)),
+      ],
       NOW,
     );
-    expect(groups).toEqual([{ key: "today", items: [expect.objectContaining({ id: "new" }), expect.objectContaining({ id: "old" })] }]);
+    const label = (g: typeof t) => formatGroupLabel(g!, NOW, "en-GB", labels);
+    expect([label(t), label(y)]).toEqual(["Today", "Yesterday"]);
+    expect(label(d)).toBe("Fri 2 Oct");
+    expect(label(last)).toBe("Fri 12 Dec 2025");
+  });
+
+  it("@NEO-322 AC2 under a day heading an older row shows the clock time, not a date", () => {
+    const labels = { now: "now", minutes: (n: number) => `${n} min` };
+    expect(formatNotificationTime(new Date(2026, 9, 2, 9, 5).toISOString(), NOW, "en-GB", labels, { clockOnly: true })).toBe("09:05");
   });
 });
 

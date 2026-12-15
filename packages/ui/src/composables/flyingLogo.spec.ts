@@ -56,6 +56,29 @@ describe("flying logo (CORE-498)", () => {
     expect(done).toHaveBeenCalled();
   });
 
+  it("@CORE-528 AC1 a flight whose transition is still running at the nominal end resolves only once it has finished", async () => {
+    const el = mountLogo();
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>((r) => (finish = r));
+    el.getAnimations = (() => [{ finished }]) as unknown as HTMLElement["getAnimations"];
+    const done = vi.fn();
+    void flyLogoTo({ left: 0, top: 0, width: 100 }, { ms: 500 }).then(done);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(done).not.toHaveBeenCalled();
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it("@CORE-528 AC1 a stuck transition never holds the caller past the cap", async () => {
+    const el = mountLogo();
+    el.getAnimations = (() => [{ finished: new Promise(() => undefined) }]) as unknown as HTMLElement["getAnimations"];
+    const done = vi.fn();
+    void flyLogoTo({ left: 0, top: 0, width: 100 }, { ms: 500 }).then(done);
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(done).toHaveBeenCalled();
+  });
+
   it("@CORE-498 AC2 a plain box works, and surface flips the wordmark colour", () => {
     const el = mountLogo();
     void flyLogoTo({ left: 0, top: 0, width: 536 }, { ms: 1, surface: true });
