@@ -1,12 +1,12 @@
 # neoCRM email flyer (AJM-3)
 
-Animated flyer for the neoCRM outreach email, Spanish (MX) copy, in the neoCRM app palette (cream + green).
+Animated flyer for the neoCRM outreach email, Spanish (MX) copy, in an editorial magazine style (serif type, hairline rules, cream, deep green and ochre).
 
-The loop is 5 s: the page builds up (greeting, services, free review offer, contact bar, then the neoCRM title), then it crossfades to a closing card (big logo, one line, QR) and starts over.
+The loop is 8 s: the neoCRM title comes first, then the services index, the free review offer and last the contact block ("Escríbenos"); it then crossfades to a closing card (big logo, one line, QR) and starts over.
 
 | File | What |
 |---|---|
-| `neocrm-flyer.gif` | 480 px wide, 5 s loop, for pasting into the email |
+| `neocrm-flyer.gif` | 480 px wide, 8 s loop, for pasting into the email |
 | `neocrm-flyer.png` / `.jpg` | Still of the full page (2x) |
 | `flyer.html` | Live source: CSS animations, real links in the footer and on the QR |
 | `export-gif-frames.mjs` | Playwright script that steps the animations and writes frames and stills (adjust the paths at the top) |

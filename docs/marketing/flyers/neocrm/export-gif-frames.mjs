@@ -7,12 +7,12 @@ const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: 560, height: 791 }, deviceScaleFactor: 1 });
 await p.goto('file://' + S + 'flyer3-test.html');
 await p.waitForTimeout(500);
-const fps = 15, total = 5;
+const fps = 15, total = 8;
 for (let i = 0; i < fps * total; i++) {
   await p.evaluate((t) => {
     for (const a of document.getAnimations()) {
       a.pause();
-      a.currentTime = 5000 + t;
+      a.currentTime = 8000 + t;
     }
   }, (i / fps) * 1000);
   await p.screenshot({ path: S + 'frames3/f' + String(i).padStart(3, '0') + '.png' });
@@ -21,8 +21,8 @@ for (let i = 0; i < fps * total; i++) {
 const p2 = await b.newPage({ viewport: { width: 560, height: 791 }, deviceScaleFactor: 2 });
 await p2.goto('file://' + S + 'flyer3-test.html');
 await p2.waitForTimeout(500);
-for (const [name, t] of [['main', 2900], ['end', 4200]]) {
-  await p2.evaluate((tt) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 5000 + tt; } }, t);
+for (const [name, t] of [['main', 4900], ['end', 6900]]) {
+  await p2.evaluate((tt) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 8000 + tt; } }, t);
   await p2.screenshot({ path: S + 'still-' + name + '@2x.png' });
 }
 await b.close();
