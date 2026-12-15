@@ -81,6 +81,23 @@
         </template>
         <span>{{ t("user.presentations.add") }}</span>
       </VTooltip>
+      <VTooltip v-if="isAdmin" location="bottom">
+        <template #activator="{ props: tooltipProps }">
+          <AppButton
+            v-bind="tooltipProps"
+            icon
+            variant="flat"
+            size="large"
+            class="app-entity-list__add app-entity-list__add--no-border"
+            data-testid="presentation-new-deck"
+            :aria-label="t('user.presentations.deck.newTitle')"
+            @click="onNewDeck"
+          >
+            <AppIcon name="nav-document-content" class="app-entity-list__icon" />
+          </AppButton>
+        </template>
+        <span>{{ t("user.presentations.deck.newTitle") }}</span>
+      </VTooltip>
     </div>
 
     <div v-if="loadError" class="app-entity-list__error-wrap">
@@ -105,6 +122,9 @@
         :add-label="t('user.presentations.add')"
         @add="onAdd"
       />
+      <AppButton v-if="isAdmin" variant="text" data-testid="presentation-new-deck-empty" @click="onNewDeck">
+        {{ t("user.presentations.deck.newTitle") }}
+      </AppButton>
     </div>
 
     <div
@@ -230,6 +250,18 @@
               <AppIcon name="play" class="app-entity-list__icon" />
             </AppButton>
             <AppButton
+              v-if="isAdmin && fileTypeOf(p) === 'html'"
+              icon
+              variant="flat"
+              size="small"
+              class="view-presentations__edit-btn view-presentations__deck-btn"
+              data-testid="presentation-edit-deck"
+              :aria-label="t('user.presentations.deck.editTitle')"
+              @click.stop="onEditDeck(p)"
+            >
+              <AppIcon name="nav-document-content" class="app-entity-list__icon" />
+            </AppButton>
+            <AppButton
               v-if="isAdmin"
               icon
               variant="flat"
@@ -280,6 +312,13 @@
     />
     <PresentationShowingSummary v-if="summaryLoaded" v-model="summaryOpen" :showing="summaryShowing" />
 
+    <PresentationDeckEditor
+      v-if="deckEditorLoaded"
+      v-model="deckEditorOpen"
+      :presentation="deckEditorItem"
+      @saved="onDeckSaved"
+    />
+
     <FormRenderer
       v-model="showForm"
       :fields="presentationFormFields"
@@ -317,6 +356,7 @@ import type { SavedShowing } from "../components/PresentationPresenter.vue";
 const PresentationViewer = defineAsyncComponent(() => import("../components/PresentationViewer.vue"));
 const PresentationPresenter = defineAsyncComponent(() => import("../components/PresentationPresenter.vue"));
 const PresentationShowingSummary = defineAsyncComponent(() => import("../components/PresentationShowingSummary.vue"));
+const PresentationDeckEditor = defineAsyncComponent(() => import("../components/PresentationDeckEditor.vue"));
 const FormRenderer = defineAsyncComponent(() => import("../components/FormRenderer.vue"));
 
 interface PresentationViewerItem {
@@ -412,6 +452,10 @@ function coverVariant(id: string): number {
 }
 
 function openViewer(p: Record<string, unknown>) {
+  if (fileTypeOf(p) === "html" && isAdmin.value) {
+    onPresent(p);
+    return;
+  }
   selectedPresentation.value = {
     id: idOf(p),
     title: titleOf(p),
@@ -419,6 +463,27 @@ function openViewer(p: Record<string, unknown>) {
     file_type: fileTypeOf(p),
   };
   viewerOpen.value = true;
+}
+
+const deckEditorLoaded = ref(false);
+const deckEditorOpen = ref(false);
+const deckEditorItem = ref<{ id: string; title: string; url: string } | null>(null);
+
+function onNewDeck() {
+  deckEditorItem.value = null;
+  deckEditorLoaded.value = true;
+  deckEditorOpen.value = true;
+}
+
+function onEditDeck(p: Record<string, unknown>) {
+  deckEditorItem.value = { id: idOf(p), title: titleOf(p), url: fileUrlOf(p) };
+  deckEditorLoaded.value = true;
+  deckEditorOpen.value = true;
+}
+
+function onDeckSaved() {
+  notifications.show(t("user.presentations.deck.saved"), "success", undefined, { icon: "nav-presentations" });
+  window.dispatchEvent(new Event("entity-list-refresh"));
 }
 
 function onPresent(p: Record<string, unknown>) {
@@ -524,8 +589,10 @@ async function onSubmit(payload: Record<string, unknown>, done: SubmitDone) {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
 }
 
 .view-presentations__grid {
@@ -634,6 +701,10 @@ async function onSubmit(payload: Record<string, unknown>, done: SubmitDone) {
 
 .view-presentations__showings-btn {
   left: 104px;
+}
+
+.view-presentations__deck-btn {
+  left: 152px;
 }
 
 /* --------------------------------------------------------------------------- */
