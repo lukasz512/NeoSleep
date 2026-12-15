@@ -42,6 +42,7 @@ export function validateQuestions(questions) {
       need(typeof o.label === "string" && o.label.length > 0 && o.label.length <= 60, `${q.id}/${o.kind}: label required, ≤ 60 chars`);
       need(!o.after || (typeof o.after === "string" && o.after.length <= 160), `${q.id}/${o.kind}: after ≤ 160 chars`);
       need(!o.detail || o.detail.length <= 200, `${q.id}/${o.kind}: detail ≤ 200 chars`);
+      need(!o.svg || (typeof o.svg === "string" && o.svg.startsWith("<svg") && o.svg.length <= 4000 && !/<script|on\w+=/i.test(o.svg)), `${q.id}/${o.kind}: svg must be an inline <svg>, ≤ 4000 chars, no script/handlers`);
     }
     const more = opts[2];
     need(typeof more.expert === "string" && more.expert.length > 0 && more.expert.length <= 30, `${q.id}/more: expert required (which specialist recommends it, e.g. "UX", "Legal"), ≤ 30 chars`);
@@ -101,6 +102,8 @@ const CSS = `
 .dw-btn[data-kind="yes"] .dw-kind{color:var(--ok)}
 .dw-btn[data-kind="no"] .dw-kind{color:var(--deny)}
 .dw-btn[data-kind="more"] .dw-kind{color:var(--accent)}
+.dw-vis{display:block;border-radius:8px;overflow:hidden;line-height:0}
+.dw-vis svg{width:100%;height:auto;display:block}
 .dw-label{font-weight:500;line-height:1.35}
 .dw-detail{font-size:13px;color:var(--muted);line-height:1.4}
 .dw-rec{padding:0 7px;border-radius:99px;font:500 11px var(--mono);background:var(--ok-soft);color:var(--ok)}
@@ -144,7 +147,10 @@ export function widget(data) {
   for (const q of D.questions) {
     const opts = el("div", { class: "dw-opts", role: "group", "aria-label": q.text },
       q.options.map((o) => {
+        const vis = o.svg ? el("span", { class: "dw-vis", "aria-hidden": "true" }) : null;
+        if (vis) vis.innerHTML = o.svg;
         const b = el("button", { type: "button", class: "dw-btn", "data-kind": o.kind, "aria-pressed": String(state.answers[q.id] === o.kind) },
+          vis,
           el("span", { class: "dw-top" },
             el("span", { class: "dw-kind", text: o.kind === "more" && o.expert ? KIND.more + " · " + o.expert : KIND[o.kind] }),
             o.recommended ? el("span", { class: "dw-rec", text: UI.recommended }) : null),

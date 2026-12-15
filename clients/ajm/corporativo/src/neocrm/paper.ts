@@ -151,9 +151,10 @@ export function startPaper(o: PaperOptions): () => void {
         text: src?.el.textContent?.trim() ?? "",
         font: src ? getComputedStyle(src.el).fontFamily : "cursive",
       },
-      // it lands under the button, on the paper, never on the words
-      landX: button ? button.left + button.width * 0.72 : width / 2,
-      landY: button ? button.bottom + top + 30 : demoTop + 80,
+      // it lands on the button edge (30% of the plane overlaps the button), never on the words
+      landX: button ? button.left + button.width * 0.58 + size * 0.5 : width / 2, // the nose sits about 0.5 * size up-left of the centre; 58% of the button is the C of "correo"
+      // the plane is about 0.75 * size tall; 30% of it sits inside the button, so its centre is 0.2 of that below the bottom edge
+      landY: button ? button.bottom + top + size * 0.15 : demoTop + 80,
       bandTop: demoTop,
     };
     wait = waitTop(start, height);
