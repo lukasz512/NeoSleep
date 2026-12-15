@@ -2,7 +2,7 @@
 // CORE-533: run once when a GitHub Codespace is created. Codespaces secrets arrive as
 // environment variables; this writes each one to the local file the repo tooling reads.
 // Never prints a value, never overwrites an existing file.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /** Codespaces secret name -> file it feeds, relative to the repo root. */
@@ -24,13 +24,15 @@ export function setupSecrets(root, env, log = console.log) {
       continue;
     }
     const target = join(root, rel);
-    if (existsSync(target)) {
-      result.skipped.push(name);
-      continue;
-    }
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, value.endsWith("\n") ? value : `${value}\n`, { mode: 0o600 });
-    result.written.push(name);
+    try {
+      // flag "wx" fails if the file exists, so there is no check-then-write gap (CodeQL js/file-system-race)
+      writeFileSync(target, value.endsWith("\n") ? value : `${value}\n`, { mode: 0o600, flag: "wx" });
+      result.written.push(name);
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+      result.skipped.push(name);
+    }
   }
   if (result.written.length) log(`codespaces-setup: wrote ${result.written.join(", ")}`);
   if (result.skipped.length) log(`codespaces-setup: kept existing files for ${result.skipped.join(", ")}`);
