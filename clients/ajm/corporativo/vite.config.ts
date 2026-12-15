@@ -34,6 +34,8 @@ function heroPreload(mediaBase: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
+  const input: Record<string, string> =
+    process.env.VITE_ONLY === "neocrm" ? { neocrm: "neocrm/index.html" } : { main: "index.html", neocrm: "neocrm/index.html" };
   const mediaBase = (process.env.VITE_MEDIA_BASE ?? env.VITE_MEDIA_BASE ?? DEFAULT_MEDIA_BASE).replace(/\/+$/, "");
   return {
     plugins: [vue(), escapeReplacementChar, heroPreload(mediaBase)],
@@ -46,7 +48,7 @@ export default defineConfig(({ mode }) => {
       target: "es2020",
       cssCodeSplit: true,
       rollupOptions: {
-        input: process.env.VITE_ONLY === "neocrm" ? { neocrm: "neocrm/index.html" } : { main: "index.html", neocrm: "neocrm/index.html" },
+        input,
       },
     },
   };
