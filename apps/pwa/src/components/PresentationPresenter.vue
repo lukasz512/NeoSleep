@@ -7,20 +7,60 @@
     class="presenter"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <div class="presenter__root" data-testid="presenter">
+    <div
+      ref="rootRef"
+      class="presenter__root"
+      data-testid="presenter"
+      :data-fullscreen="fullscreen ? 'true' : 'false'"
+      :data-speaker="speaker ? 'true' : 'false'"
+    >
       <!-- The stage carries the silent rating gesture. Nothing about it is drawn (CORE-440). -->
       <div
         ref="stageRef"
         class="presenter__stage"
         data-testid="presenter-stage"
+        :class="{ 'presenter__stage--speaker': speaker }"
         @pointerdown="onPointerDown"
         @pointerup="onPointerUp"
         @pointercancel="onPointerCancel"
       >
-        <canvas ref="canvasRef" class="presenter__canvas" />
+        <canvas v-show="format === 'pdf'" ref="canvasRef" class="presenter__canvas" />
+        <div v-if="format === 'html' && currentSlide" class="presenter__html" data-testid="presenter-html">
+          <PresentationHtmlStage
+            :key="`${currentSlideIndex}`"
+            :css="deck?.css ?? ''"
+            :slide-html="currentSlide.html"
+            :step="step"
+          />
+        </div>
         <p v-if="state === 'loading'" class="presenter__status">{{ t("user.presentations.present.loading") }}</p>
         <p v-else-if="state === 'error'" class="presenter__status" role="alert">{{ t("user.presentations.present.loadError") }}</p>
       </div>
+
+      <!-- Speaker mode (S): notes, the next slide and the clock, next to the slide the audience sees. -->
+      <aside v-if="speaker && currentSlide" class="presenter__speaker" data-testid="presenter-speaker" @pointerdown.stop @pointerup.stop>
+        <div class="presenter__speaker-top">
+          <span data-testid="speaker-position">{{ t("user.presentations.present.speaker.slideOf", { n: currentSlideIndex + 1, total: deck?.slides.length ?? 0 }) }}</span>
+          <span class="presenter__speaker-clock" data-testid="speaker-timer">{{ clockText }}</span>
+        </div>
+        <p class="presenter__speaker-label">{{ t("user.presentations.present.speaker.next") }}</p>
+        <div class="presenter__speaker-next" data-testid="speaker-next">
+          <PresentationHtmlStage
+            v-if="nextSlide"
+            :key="`next-${nextSlideIndex}`"
+            :css="deck?.css ?? ''"
+            :slide-html="nextSlide.html"
+            :step="0"
+            frozen
+          />
+          <span v-else class="presenter__speaker-end">{{ t("user.presentations.present.speaker.last") }}</span>
+        </div>
+        <p class="presenter__speaker-label">{{ t("user.presentations.present.speaker.notes") }}</p>
+        <p class="presenter__speaker-notes" data-testid="speaker-notes">
+          {{ currentSlide.notes || t("user.presentations.present.speaker.noNotes") }}
+        </p>
+        <p class="presenter__speaker-hint">{{ t("user.presentations.present.speaker.hint") }}</p>
+      </aside>
 
       <!-- The page counter, with the quick-config dot as part of it. -->
       <div class="presenter__footer">
@@ -74,8 +114,10 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { reportCaught } from "@api";
 import AppButton from "./AppButton.vue";
+import PresentationHtmlStage from "./PresentationHtmlStage.vue";
 import { apiFetch } from "../composables/useApi";
 import { showErrorToast } from "../composables/useErrorToast";
+import { advance, formatClock, isHtmlDeckUrl, parseDeck, type ParsedDeck } from "../utils/htmlDeck";
 import { createSlideTracker, isPageSwipe, isRatingDrag, ratingFromPosition } from "../utils/presenterRating";
 
 export interface PresenterPresentation {
@@ -111,6 +153,7 @@ type PdfPage = {
 };
 type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPage>; destroy: () => Promise<void> };
 
+const rootRef = ref<HTMLElement | null>(null);
 const stageRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const state = ref<"loading" | "ready" | "error">("loading");
@@ -118,6 +161,15 @@ const pages = ref<PageEntry[]>([]);
 const index = ref(0);
 const configOpen = ref(false);
 const saving = ref(false);
+// HTML decks (CORE-500): slides + click steps instead of PDF pages.
+const format = ref<"pdf" | "html">("pdf");
+const deck = ref<ParsedDeck | null>(null);
+const step = ref(0);
+const speaker = ref(false);
+const fullscreen = ref(false);
+const nowMs = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+let lastShown: number | null = null;
 
 let doc: PdfDoc | null = null;
 let tracker = createSlideTracker();
@@ -126,6 +178,14 @@ let pointerStart: { x: number; y: number } | null = null;
 
 const active = computed(() => pages.value.filter((p) => p.shown));
 const currentPage = computed(() => active.value[index.value]?.n ?? null);
+const currentSlideIndex = computed(() => (currentPage.value ?? 1) - 1);
+const currentSlide = computed(() => deck.value?.slides[currentSlideIndex.value] ?? null);
+const nextSlideIndex = computed(() => {
+  const next = active.value[index.value + 1];
+  return next ? next.n - 1 : -1;
+});
+const nextSlide = computed(() => (nextSlideIndex.value >= 0 ? (deck.value?.slides[nextSlideIndex.value] ?? null) : null));
+const clockText = computed(() => formatClock((nowMs.value - startedAt.getTime()) / 1000));
 const counterText = computed(() =>
   t("user.presentations.present.counter", { page: String(index.value + 1).padStart(2, "0") })
 );
@@ -137,7 +197,23 @@ async function load() {
   configOpen.value = false;
   tracker = createSlideTracker();
   startedAt = new Date();
+  step.value = 0;
+  speaker.value = false;
+  lastShown = null;
+  format.value = isHtmlDeckUrl(props.presentation?.url ?? "") ? "html" : "pdf";
   try {
+    if (format.value === "html") {
+      // An in-app deck (CORE-519) is served by the API and needs the session; an external deck is a plain file.
+      const deckUrl = props.presentation?.url ?? "";
+      const res = deckUrl.startsWith("/api/") ? await apiFetch(deckUrl) : await fetch(deckUrl);
+      if (!res.ok) throw new Error(`deck ${res.status}`);
+      deck.value = parseDeck(await res.text());
+      if (deck.value.slides.length === 0) throw new Error("deck has no slides");
+      pages.value = deck.value.slides.map((_, i) => ({ n: i + 1, shown: true }));
+      state.value = "ready";
+      await draw();
+      return;
+    }
     const pdfjs = await import("pdfjs-dist");
     const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
@@ -156,6 +232,13 @@ async function load() {
 
 async function draw() {
   const n = currentPage.value;
+  if (format.value === "html") {
+    if (n !== null && n !== lastShown) {
+      lastShown = n;
+      tracker.show(n, Date.now());
+    }
+    return;
+  }
   const canvas = canvasRef.value;
   const stage = stageRef.value;
   if (!doc || n === null || !canvas || !stage) return;
@@ -175,6 +258,16 @@ async function draw() {
 }
 
 function go(delta: number) {
+  if (format.value === "html") {
+    const counts = active.value.map((p) => deck.value?.slides[p.n - 1]?.fragments ?? 0);
+    const to = advance({ slide: index.value, step: step.value }, delta < 0 ? -1 : 1, counts);
+    step.value = to.step;
+    if (to.slide !== index.value) {
+      index.value = to.slide;
+      void draw();
+    }
+    return;
+  }
   const next = index.value + delta;
   if (next < 0 || next >= active.value.length) return;
   index.value = next;
@@ -245,8 +338,42 @@ function onPointerUp(e: PointerEvent) {
   }
 }
 
+async function toggleFullscreen() {
+  const el = rootRef.value;
+  if (!el) return;
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await el.requestFullscreen();
+  } catch {
+    // benign: a browser may refuse fullscreen (no user gesture, embedded frame); the presenter already fills the window
+  }
+}
+
+function toggleSpeaker() {
+  speaker.value = !speaker.value;
+  if (speaker.value && !document.fullscreenElement) void toggleFullscreen();
+}
+
+function onFullscreenChange() {
+  fullscreen.value = document.fullscreenElement !== null;
+}
+
 function onKey(e: KeyboardEvent) {
   if (!props.modelValue || state.value !== "ready") return;
+  if (format.value === "html") {
+    if (e.key === "f" || e.key === "F") {
+      void toggleFullscreen();
+      return;
+    }
+    if (e.key === "s" || e.key === "S") {
+      toggleSpeaker();
+      return;
+    }
+    if (e.key === "Escape" && speaker.value) {
+      speaker.value = false;
+      return;
+    }
+  }
   if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") go(1);
   else if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
   else if (e.key === "Escape") void finish();
@@ -280,9 +407,14 @@ watch(
   (open) => {
     if (open) {
       window.addEventListener("keydown", onKey);
+      document.addEventListener("fullscreenchange", onFullscreenChange);
+      clockTimer = setInterval(() => (nowMs.value = Date.now()), 500);
       void nextTick(load);
     } else {
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      if (clockTimer) clearInterval(clockTimer);
+      if (document.fullscreenElement) void toggleFullscreen();
       void doc?.destroy();
       doc = null;
     }
@@ -292,6 +424,8 @@ watch(
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey);
+  document.removeEventListener("fullscreenchange", onFullscreenChange);
+  if (clockTimer) clearInterval(clockTimer);
   void doc?.destroy();
 });
 </script>
@@ -315,6 +449,78 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.presenter__stage--speaker {
+  margin-right: min(34vw, 520px);
+}
+
+.presenter__html {
+  width: min(100%, calc((100vh - 48px) * 16 / 9));
+}
+
+.presenter__speaker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(34vw, 520px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: #0b1416;
+  border-left: 1px solid rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+
+.presenter__speaker-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.presenter__speaker-clock {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f5c542;
+}
+
+.presenter__speaker-label {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.55);
+}
+
+.presenter__speaker-next {
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.presenter__speaker-end {
+  display: block;
+  padding: 16px;
+  color: rgb(255 255 255 / 0.55);
+}
+
+.presenter__speaker-notes {
+  flex: 1;
+  margin: 0;
+  overflow-y: auto;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.presenter__speaker-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: rgb(255 255 255 / 0.55);
 }
 
 .presenter__canvas {

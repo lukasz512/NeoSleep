@@ -398,7 +398,7 @@ describe("NEO-195: questionnaire_submitted notification", () => {
     expect(await doctorNotifications(other.practitionerId!, created.body.id)).toEqual([]);
   });
 
-  it("a patient with no assigned doctor notifies nobody", async () => {
+  it("a patient with no assigned doctor notifies no doctor (staff audience only)", async () => {
     const { auth, patientId } = await authAndPatient("admin");
     const created = await request(app)
       .post(`/api/v1/patient/${patientId}/questionnaire-requests`)
@@ -413,7 +413,10 @@ describe("NEO-195: questionnaire_submitted notification", () => {
     expect(submit.status).toBe(201);
 
     const { rows } = await withTenant(TENANT_SLUG, (client) =>
-      client.query(`SELECT 1 FROM notification WHERE entity_id = $1 AND type = 'questionnaire_submitted'`, [created.body.id])
+      client.query(
+        `SELECT 1 FROM notification n JOIN user_roles ur ON ur.user_id = (SELECT id FROM users WHERE identity_id = n.identity_id) WHERE n.entity_id = $1 AND n.type = 'questionnaire_submitted' AND ur.role = 'doctor'`,
+        [created.body.id],
+      )
     );
     expect(rows).toHaveLength(0);
   });

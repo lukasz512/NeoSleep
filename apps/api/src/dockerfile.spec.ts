@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { X509Certificate } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -22,5 +23,15 @@ describe("apps/api/Dockerfile", () => {
     const froms = [...dockerfile.matchAll(/^FROM\s+node:(\d+)[^\s]*/gm)].map((m) => m[1]);
     expect(froms.length).toBeGreaterThan(0);
     expect(froms).toEqual(froms.map(() => major));
+  });
+
+  // NEO-321: apneadock.es omits its intermediate certificate; without it every OrthoApnea call fails.
+  it("@NEO-321 AC1 trusts the OrthoApnea intermediate certificate, which must be a valid, unexpired PEM", () => {
+    const dockerfile = readFileSync(path.join(repoRoot, "apps/api/Dockerfile"), "utf-8");
+    expect(dockerfile).toMatch(/^ENV NODE_EXTRA_CA_CERTS=\/app\/certs\/oa-intermediate\.pem$/m);
+    expect(dockerfile).toMatch(/^COPY apps\/api\/certs\/oa-intermediate\.pem \.\/certs\/oa-intermediate\.pem$/m);
+    const cert = new X509Certificate(readFileSync(path.join(repoRoot, "apps/api/certs/oa-intermediate.pem")));
+    expect(cert.subject).toContain("Don Dominio RSA DV SSL CA 2");
+    expect(new Date(cert.validTo).getTime()).toBeGreaterThan(Date.now() + 180 * 24 * 3600 * 1000);
   });
 });

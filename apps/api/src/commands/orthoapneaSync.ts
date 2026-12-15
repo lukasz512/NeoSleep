@@ -10,6 +10,7 @@ import {
 import { getTreatmentPlanById } from "../db/treatmentPlan.js";
 import { getPractitionerById } from "../db/practitioner.js";
 import { notify } from "../notifications/notify.js";
+import { resolvePatientAudience } from "../notifications/audience.js";
 import { fetchOrthoApneaTreatmentStatus, ORTHOAPNEA_TERMINAL_STATUSES } from "../services/partners/orthoapnea.js";
 
 /**
@@ -100,11 +101,13 @@ async function runStatusSync(tenantSlug: string, requestId: string): Promise<Syn
       const plan = await getTreatmentPlanById(client, link.entity_id);
       if (!plan) return; // treatment_plan was deleted locally since the link was created — nothing to notify about
 
-      const recipientIdentityIds: string[] = [];
+      const doctorIdentityIds: string[] = [];
       if (plan.dentist_id) {
         const dentist = await getPractitionerById(client, plan.dentist_id);
-        if (dentist) recipientIdentityIds.push(dentist.identity_id);
+        if (dentist) doctorIdentityIds.push(dentist.identity_id);
       }
+      // NEO-326: the order's dentist, the patient's doctor, regional managers and admins.
+      const recipientIdentityIds = await resolvePatientAudience(client, plan.patient_id, doctorIdentityIds);
 
       await notify(client, {
         type: "partner_order_status_changed",

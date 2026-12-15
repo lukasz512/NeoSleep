@@ -1,0 +1,77 @@
+# Deploy the neoCRM product page to alfredjan.com/neoCRM (CORE-537).
+# The same build by hand: bash clients/ajm/corporativo/scripts/package-neocrm.sh
+#
+# Runs by hand (Actions → "Deploy neoCRM page" → Run workflow) or when the page reaches prod.
+#
+# Secrets (repository settings → Secrets and variables → Actions). These are NOT the NeoSleep FTP_*
+# secrets: that account is scoped to the neosleepcare.com folder and cannot reach alfredjan.com.
+#   ALFREDJAN_FTP_SERVER   — e.g. ftp.alfredjan.com
+#   ALFREDJAN_FTP_USERNAME — the cPanel FTP account scoped to alfredjan.com (e.g. lukasz@alfredjan.com)
+#   ALFREDJAN_FTP_PASSWORD
+#   ALFREDJAN_FTP_DIR      — FTP path of the alfredjan.com document root, as that account sees it
+#                            (a jailed account: usually "/"), not a URL. neoCRM/ and neocrm/ are created inside.
+# Additive only: nothing else under the document root (the /corporativo site, the placeholder) is touched.
+
+name: Deploy neoCRM page
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [prod]
+    paths:
+      - "clients/ajm/corporativo/neocrm/**"
+      - "clients/ajm/corporativo/src/neocrm/**"
+      - "clients/ajm/corporativo/scripts/package-neocrm.sh"
+      - ".github/workflows/deploy-neocrm-alfredjan.yml"
+
+concurrency:
+  group: deploy-neocrm-alfredjan
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @ajm/corporativo...
+
+      - name: Test
+        run: pnpm --filter @ajm/corporativo test
+
+      - name: Build
+        run: bash clients/ajm/corporativo/scripts/package-neocrm.sh
+
+      - name: Deploy the page to alfredjan.com/neoCRM
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.ALFREDJAN_FTP_SERVER }}
+          username: ${{ secrets.ALFREDJAN_FTP_USERNAME }}
+          password: ${{ secrets.ALFREDJAN_FTP_PASSWORD }}
+          protocol: ftp
+          local-dir: ./clients/ajm/corporativo/dist-godaddy-neocrm/page/
+          server-dir: ${{ secrets.ALFREDJAN_FTP_DIR }}/
+          dangerous-clean-slate: false
+
+      - name: Deploy the lower-case alias alfredjan.com/neocrm
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.ALFREDJAN_FTP_SERVER }}
+          username: ${{ secrets.ALFREDJAN_FTP_USERNAME }}
+          password: ${{ secrets.ALFREDJAN_FTP_PASSWORD }}
+          protocol: ftp
+          local-dir: ./clients/ajm/corporativo/dist-godaddy-neocrm/alias/
+          server-dir: ${{ secrets.ALFREDJAN_FTP_DIR }}/
+          state-name: .ftp-deploy-sync-state-alias.json
+          dangerous-clean-slate: false

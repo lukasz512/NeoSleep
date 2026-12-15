@@ -21,6 +21,7 @@ import {
 } from "../db.js";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.js";
 import { notify } from "../notifications/notify.js";
+import { resolvePatientAudience } from "../notifications/audience.js";
 import { timezoneForCountry, wallTimeToUtc } from "../utils/timezones.js";
 import { assertTerritoryAccessByTerritoryId } from "../middleware/requireScope.js";
 import { getAppointmentViewer, assertCanSeeAppointment, redactForViewer, type AppointmentViewer, type AppointmentView } from "../queries/appointment.js";
@@ -122,14 +123,14 @@ function canCloseAppointments(viewer: AppointmentViewer): boolean {
   return viewer.kind !== "field";
 }
 
-async function notifyDoctor(ctx: TenantContext, appointment: Appointment, type: "appointment_booked" | "appointment_rescheduled" | "appointment_cancelled"): Promise<void> {
+async function notifyDoctor(ctx: TenantContext, appointment: Appointment, type: "appointment_booked" | "appointment_rescheduled" | "appointment_cancelled" | "appointment_completed"): Promise<void> {
   const practitioner = await getPractitionerById(ctx.client, appointment.practitioner_id);
   if (!practitioner) return;
   // Copy, channels and link come from the event catalog (ADR-027); the doctor
   // is not told about a change they made themselves.
   await notify(ctx.client, {
     type,
-    recipients: [practitioner.identity_id],
+    recipients: await resolvePatientAudience(ctx.client, appointment.patient_id, [practitioner.identity_id]),
     entityId: appointment.id,
     meta: { start_at: appointment.start_at, timezone: appointment.timezone, patient_id: appointment.patient_id },
     actorIdentityId: await getIdentityIdForUser(ctx.client, ctx.user.id),
@@ -230,7 +231,7 @@ export async function CreateAppointmentCommand(ctx: TenantContext, input: Create
   if (joinsCareTeam) {
     await addCareTeamMember(ctx, { patientId: patient.id, practitionerId, source: "appointment", appointmentId: appointment.id });
   }
-  if (viewer.practitionerId !== appointment.practitioner_id) await notifyDoctor(ctx, appointment, "appointment_booked");
+  await notifyDoctor(ctx, appointment, "appointment_booked");
   if (effects) effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, appointment, "booked", ctx.user.id, undefined, undefined, input.language));
 
   return redactForViewer(viewer, appointment);
@@ -315,9 +316,11 @@ export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, i
   if (before.status === "cancelled" && after.status !== "cancelled" && !(await isOnCareTeam(ctx.client, after.patient_id, after.practitioner_id))) {
     await addCareTeamMember(ctx, { patientId: after.patient_id, practitionerId: after.practitioner_id, source: "appointment", appointmentId: after.id });
   }
-  if (change && viewer.practitionerId !== after.practitioner_id) {
+  // The actor is dropped by notify(), so a doctor is never told about their own change, while admins and regional managers are.
+  if (change) {
     await notifyDoctor(ctx, after, change === "cancelled" ? "appointment_cancelled" : "appointment_rescheduled");
   }
+  if (after.status === "completed" && before.status !== "completed") await notifyDoctor(ctx, after, "appointment_completed");
   // A reschedule of a cancelled appointment tells the patient nothing new.
   if (change && effects && (change === "cancelled" || after.status === "scheduled")) {
     effects.patientEmails.push(await planAppointmentPatientEmail(ctx.client, after, change, ctx.user.id, undefined, undefined, input.language));

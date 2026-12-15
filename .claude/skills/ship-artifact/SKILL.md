@@ -106,6 +106,18 @@ node .claude/skills/ship-artifact/build.mjs finalize --url <artifact url> --boar
 
 Only pass the flags for what you actually did.
 
+**Close it before the merge (CORE-497).** Right after the ticket is in needs_review, run these as separate, simple commands (no `&&`, `;` or `$(…)`, so they are not blocked as compound):
+
+```bash
+node infrastructure/scripts/red-on-base.mjs <TICKET>
+node infrastructure/scripts/review-evidence.mjs <TICKET>   # after /code-review and its fixes (CORE-530)
+node infrastructure/scripts/board.mjs close <TICKET>
+```
+
+`red-on-base.mjs` runs the new tests on the old code and writes `redOnBase` itself; `review-evidence.mjs` writes `reviewed`/`openAlerts` (open code-scanning alerts on touched files only); `ci-wait.mjs` writes `testsGreen`/`ciGreen` when CI is green; `board move … needs_review` freezes the diff facts. Never type these into the marker by hand. With only the merge missing, `board close` marks the ticket ready-to-close and the post-merge verify closes it.
+
+**Stale artifact:** if the branch has new commits since the Artifact was last published (`git log <artifact commit>..HEAD` is not empty), say so and republish before handing over; never hand over a page that predates the code.
+
 ## Step 5b — Change index (NEO-84)
 
 `finalize` upserts this ticket's line in `.claude/local/artifact-index.json` (shared by all worktrees). Then:
@@ -120,7 +132,7 @@ It writes this ticket's row JSON and prints three steps (CORE-105 — the index 
 2. `ArtifactData` `set` with the printed `file_path`, plus `if_version` from step 1 when the row exists.
 3. `node .claude/skills/ship-artifact/build.mjs index --published <index url>` — marks the marker `indexed`, which the quality gate checks.
 
-A status change later (e.g. moved to Needs Review) is just an `ArtifactData` `update` of `{status, updated}` on that row. Only when `index-template.html` changes: `build.mjs index --page` and republish the page to the same URL with the capabilities it prints. `build.mjs index --all` emits import batches for an empty collection.
+A status change later (e.g. moved to Needs Review) is an `ArtifactData` `set` of the whole row with the new `status` and `updated` and the `if_version` from a `get` (CORE-497: a partial `update` of `{status, updated}` is rejected by the collection schema; read the row first). Only when `index-template.html` changes: `build.mjs index --page` and republish the page to the same URL with the capabilities it prints. `build.mjs index --all` emits import batches for an empty collection.
 
 ## Step 6 — Reply
 

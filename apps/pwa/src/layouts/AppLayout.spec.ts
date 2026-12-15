@@ -105,8 +105,7 @@ describe("AppLayout", () => {
       expect(navLinksSource).toContain("layout-app__nav-icon");
     });
 
-    // /presentations is meta.hidden (see routes.ts) — excluded from appNavRoutes entirely,
-    // superseded by /resources. /dashboard is admin-only (2026-09-26) — every other
+    // /presentations is admin-only (CORE-489), so no other role lists it. /dashboard is admin-only (2026-09-26) — every other
     // role's first entry (and home, see homePathForRole) is its first remaining module.
     it("@NEO-291 AC1 rep sees every core module (leads, hcp, hco, patients, calendar, resources) but not users, sleep-studies, treatment-plans, or territories", () => {
       const expectedPaths = ["/leads", "/hcp", "/hco", "/patients", "/calendar", "/resources"];
@@ -115,7 +114,7 @@ describe("AppLayout", () => {
 
     it("manager sees users management, leads, sleep studies (NEO-83), treatment plans and documents and territories (NEO-266)", () => {
       const expectedPaths = [
-        "/leads", "/hcp", "/hco", "/patients", "/calendar", "/sleep-studies",
+        "/leads", "/hcp", "/hco", "/patients", "/calendar", "/inbox", "/sleep-studies",
         "/treatment-plans", "/resources", "/users", "/documents", "/territories",
       ];
       expect(navRoutesForRole("manager").map((r) => r.path)).toEqual(expectedPaths);
@@ -127,10 +126,10 @@ describe("AppLayout", () => {
       expect(navRoutesForRole("msl").map((r) => r.path)).toEqual(expectedPaths);
     });
 
-    it("admin always sees every nav item, including leads, documents, and territories (isRoleAllowed bypasses role restrictions for admin)", () => {
+    it("@CORE-489 AC1 admin always sees every nav item (Presentations included), including leads, documents, and territories (isRoleAllowed bypasses role restrictions for admin)", () => {
       const expectedPaths = [
-        "/dashboard", "/leads", "/hcp", "/hco", "/patients", "/calendar", "/sleep-studies",
-        "/treatment-plans", "/resources", "/users", "/documents", "/territories", "/issues", "/platform/board",
+        "/dashboard", "/leads", "/hcp", "/hco", "/patients", "/calendar", "/inbox", "/sleep-studies",
+        "/treatment-plans", "/presentations", "/resources", "/users", "/documents", "/territories", "/issues", "/platform/board",
       ];
       expect(navRoutesForRole("admin").map((r) => r.path)).toEqual(expectedPaths);
     });
@@ -146,7 +145,7 @@ describe("AppLayout", () => {
     });
 
     it("doctor sees the Panel, patients, the clinical aggregates, calendar, and resources — never leads, hcp, hco, or users", () => {
-      const expectedPaths = ["/dashboard", "/patients", "/calendar", "/sleep-studies", "/treatment-plans", "/resources"];
+      const expectedPaths = ["/dashboard", "/patients", "/calendar", "/inbox", "/sleep-studies", "/treatment-plans", "/resources"];
       expect(navRoutesForRole("doctor").map((r) => r.path)).toEqual(expectedPaths);
     });
   });

@@ -3,6 +3,7 @@ import { recordEmailClickBestEffort, type EmailClickDevice } from "../db/emailSe
 import type { TenantContext } from "../context/TenantContext.js";
 import { insertAuditLog, insertFileAttachment, getPatientById, getPractitionerById } from "../db.js";
 import { notify } from "../notifications/notify.js";
+import { resolvePatientAudience } from "../notifications/audience.js";
 import {
   insertQuestionnaireRequest,
   cancelPendingQuestionnaireRequests,
@@ -514,13 +515,10 @@ async function lockOpenStep(client: PoolClient, token: string, step: string): Pr
  * null) → nothing to notify, silently.
  */
 async function notifyPatientsDoctorOfSubmission(client: PoolClient, patientId: string, requestId: string): Promise<void> {
-  const patient = await getPatientById(client, patientId);
-  if (!patient?.practitioner_id) return;
-  const practitioner = await getPractitionerById(client, patient.practitioner_id);
-  if (!practitioner) return;
   await notify(client, {
     type: "questionnaire_submitted",
-    recipients: [practitioner.identity_id],
+    // NEO-326: the patient's doctor, their region's managers and admins.
+    recipients: await resolvePatientAudience(client, patientId),
     entityId: requestId,
     link: { patientId },
   });
