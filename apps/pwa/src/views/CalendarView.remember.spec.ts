@@ -63,6 +63,20 @@ describe("CalendarView › remembered choices (CORE-492)", () => {
     expect(second.find(".cal__body--day").exists()).toBe(true);
   });
 
+  it("@CORE-508 AC1 opening a day from the month grid does not replace the saved view", async () => {
+    const view = await mountView();
+    await view.find('[data-testid="calendar-view-month"]').trigger("click");
+    await flushPromises();
+    await vi.waitFor(() => expect(readPref(localStorage, prefsKey(me, "view:calendar:type"))).toBe("month"));
+    await view.find('[data-testid="calendar-day"]').trigger("click");
+    await flushPromises();
+    await view.find('[data-testid="calendar-list-open-day"]').trigger("click");
+    await flushPromises();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(view.find(".cal__body--day").exists()).toBe(true);
+    expect(readPref(localStorage, prefsKey(me, "view:calendar:type"))).toBe("month");
+  });
+
   it("@CORE-492 AC3 the unticked calendar kinds come back on the next visit", async () => {
     const first = await mountView();
     await first.find('[data-testid="calendar-filter-encounter"]').setValue(false);

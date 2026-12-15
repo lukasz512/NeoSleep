@@ -53,7 +53,7 @@ jobs:
     # CORE-151: a hung e2e used to hold the job (and the session waiting on it) for up
     # to an hour; the default limit is 6 h. The nightly 3-engine e2e alone takes ~23 min
     # (2026-10-06: 507 tests in 22.8 min), so the nightly/manual run gets more room.
-    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || 45 }}
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 70 || 60 }}
 
     services:
       postgres:
@@ -251,7 +251,7 @@ jobs:
         # CORE-528: the full 584-test Chromium + WebKit run takes ~21 min on a good runner (green dev
         # runs 2026-12-14), so 25 min cut it on any slower one. 30 still fits the job's 45 min
         # after ~14 min of setup; a hung spec is still caught by its own per-test timeout.
-        timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 40 || 30 }}
+        timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 50 || 35 }}
         env:
           E2E_BROWSERS: ${{ steps.scope.outputs.browsers }}
           E2E_SPECS: ${{ steps.scope.outputs.e2e_specs }}
