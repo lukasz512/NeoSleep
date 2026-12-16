@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@4.9.11"]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.87",
+        "--allowed-origins",
+        "https://pwa-dev.neosleepcare.com;https://dev.neosleepcare.com;http://localhost:5173",
+        "--isolated"
+      ]
+    },
+    "postgres-local": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-postgres@0.6.2",
+        "postgresql://claude_ro:claude_ro@127.0.0.1:54329/wt_neosleep"
+      ]
+    }
+  }
+}
