@@ -336,7 +336,7 @@ onBeforeUnmount(() => {
   flex: none;
 }
 .qr-status--waiting .qr-status__icon {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .qr-status__text {
   display: flex;
@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
   width: 18px;
   height: 18px;
   flex: none;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .qr-status__steps small {
   margin-left: auto;
@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
 }
 .qr-status__steps .qr-status__step--done .app-icon,
 .qr-status__steps .qr-status__step--done small {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .qr-status__expires {
   margin: 0;

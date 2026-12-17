@@ -634,7 +634,7 @@ async function onSubmit() {
   }
 
   .booking-modal__day-weekday {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     text-transform: capitalize;
     opacity: 0.85;
   }

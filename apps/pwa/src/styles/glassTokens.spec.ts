@@ -103,12 +103,10 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     for (const t of ["glass-surface", "glass-blur", "glass-sheen", "glass-rim"]) expect(rule![0]).toContain(`var(--${t})`);
   });
 
-  it("@CORE-412 AC4 puts the toast on the glass material", () => {
-    expect(css.match(/--pwa-toast-bg:\s*var\(--glass-surface\)/g)).toHaveLength(2);
+  it("@CORE-412 AC4 keeps the toast off the glass: CORE-550 made it a solid inverted card", () => {
     const toast = readFileSync(path.resolve(__dirname, "../components/AppNotifications.vue"), "utf-8");
-    expect(toast).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
-    expect(toast).toMatch(/var\(--glass-rim\)/);
-    expect(toast).toMatch(/var\(--glass-sheen\)/);
+    expect(toast).toMatch(/background: var\(--pwa-toast-bg\)/);
+    expect(toast).not.toMatch(/var\(--glass-/);
   });
 
   it("@CORE-412 AC5 puts the dialog cards on the glass material", () => {

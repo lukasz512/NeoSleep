@@ -489,7 +489,7 @@ onMounted(load);
 .patient-appointment__choice--no {
   background: rgba(var(--v-theme-error), 0.08);
   border-color: rgba(var(--v-theme-error), 0.35);
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .patient-appointment__choice--dim {
@@ -541,7 +541,7 @@ onMounted(load);
 
 .patient-appointment__step--done {
   background: rgba(var(--v-theme-success), 0.14);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .patient-appointment__step--current {
@@ -558,7 +558,7 @@ onMounted(load);
   border-radius: 50%;
   background: rgb(var(--v-theme-primary));
   color: #ffffff;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .patient-appointment__thanks {

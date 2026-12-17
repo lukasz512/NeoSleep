@@ -822,11 +822,11 @@ watch(
 }
 
 .entity-history-panel__summary-trend[data-trend="down"] {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .entity-history-panel__summary-trend[data-trend="up"] {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* ── Admin audit filter (44px touch target) ───────────────────────────── */
@@ -951,7 +951,7 @@ watch(
   gap: 4px;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: rgb(var(--v-theme-primary));
@@ -1098,7 +1098,7 @@ watch(
 }
 
 .entity-history-panel__facts dt {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1134,7 +1134,7 @@ watch(
 
 .entity-history-panel__diff-table thead th {
   border-top: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;

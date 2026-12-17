@@ -119,6 +119,6 @@ async function download(): Promise<void> {
 }
 
 .patient-document__note--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 </style>

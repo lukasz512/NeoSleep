@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
 .video-sheet__error-icon {
   width: 32px;
   height: 32px;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* A quiet "working" signal next to the bar, so a long wait never looks frozen. */

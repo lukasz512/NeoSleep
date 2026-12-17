@@ -206,7 +206,7 @@ function finish() {
 }
 
 .consent-reader__hint--done {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
   font-weight: 600;
 }
 

@@ -1235,7 +1235,7 @@ function eventText(event: WorkItemEvent): string {
 }
 
 .work-dialog__rejected {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .work-dialog__branch {

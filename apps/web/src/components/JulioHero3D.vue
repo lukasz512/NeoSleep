@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 4px rgba(18, 143, 131, 0.22);
 }
 .julio-glass__status {
-  font-size: 11px;
+  font-size: 12px;
   color: #5a6e6c;
 }
 .is-active .julio-glass__status,

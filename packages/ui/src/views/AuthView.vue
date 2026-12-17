@@ -767,7 +767,7 @@ const cardAccentStyle = {
    #3d3d3d in dark — see packages/brand/logos/pwa/), same 70% and fade-in. */
 .auth-view__app-version {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
   letter-spacing: 0.04em;

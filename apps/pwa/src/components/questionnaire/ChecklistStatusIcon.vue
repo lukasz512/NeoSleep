@@ -33,13 +33,13 @@ const ICON = {
   height: 100%;
 }
 .checklist-status-icon--missing {
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 .checklist-status-icon--pending_patient,
 .checklist-status-icon--partial {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .checklist-status-icon--done {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 </style>

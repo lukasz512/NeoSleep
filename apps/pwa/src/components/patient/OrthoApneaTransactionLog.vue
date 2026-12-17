@@ -245,7 +245,7 @@ watch(
 
 .oa-txn-log__error {
   font-size: 0.875rem;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .oa-txn-log__json {

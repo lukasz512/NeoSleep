@@ -124,7 +124,7 @@ function dayClass(day: Date): Record<string, boolean> {
 
 .cal-mini__wd {
   padding-bottom: 4px;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--cal-faint);
   text-transform: uppercase;

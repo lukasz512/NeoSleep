@@ -621,6 +621,6 @@ watch(() => route.params.id, loadHCP);
   font-size: 0.75rem;
   font-weight: 500;
   background: rgba(var(--v-theme-warning), 0.12);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 </style>

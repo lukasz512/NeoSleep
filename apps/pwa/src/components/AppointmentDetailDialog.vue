@@ -361,7 +361,7 @@ async function onConfirmCancel() {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 
 .appointment-detail__followup-head strong {

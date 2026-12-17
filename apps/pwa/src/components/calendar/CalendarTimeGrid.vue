@@ -208,7 +208,7 @@ function onColumnClick(day: Date, event: MouseEvent) {
   position: absolute;
   right: 8px;
   transform: translateY(-50%);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--cal-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -219,10 +219,10 @@ function onColumnClick(day: Date, event: MouseEvent) {
   z-index: 1;
   transform: translateY(-50%);
   padding: 0 2px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   background: var(--pwa-sheet, rgb(var(--v-theme-surface)));
 }
 
@@ -359,7 +359,7 @@ function onColumnClick(day: Date, event: MouseEvent) {
   flex-direction: column;
   align-items: center;
   gap: 0;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .cal-tg--compact .cal-tg__daynum {
@@ -371,12 +371,12 @@ function onColumnClick(day: Date, event: MouseEvent) {
 
 .cal-tg--compact .cal-tg__hour {
   right: 5px;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
 }
 
 .cal-tg--compact .cal-ev {
   padding: 2px 4px 2px 7px;
   border-radius: 6px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 </style>

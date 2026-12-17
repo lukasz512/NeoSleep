@@ -803,7 +803,7 @@ const tiles = computed<Tile[]>(() => {
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-radius: var(--pwa-radius, 12px);
   background: rgba(var(--v-theme-error), 0.1);
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   font-size: 0.875rem;
 }
 .patient-details__banner-icon {
@@ -851,7 +851,7 @@ const tiles = computed<Tile[]>(() => {
 }
 
 .patient-details__tile-key {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -896,7 +896,7 @@ const tiles = computed<Tile[]>(() => {
 }
 .patient-details__group-title {
   margin: 0 0 var(--space-1, 4px) 2px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
