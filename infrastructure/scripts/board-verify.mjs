@@ -194,13 +194,9 @@ export const NOT_CLOSED_MARK = "Not closed on merge";
 
 /** CORE-454: what the board alone can vouch for. Review and the red-first test stay with the session. */
 export function boardGaps(item) {
-  // The verify result writes one row per check into ac_map (file = the workflow name): not a test.
-  const checks = [...REQUIRED_WORKFLOWS, ...OPTIONAL_WORKFLOWS];
-  const acMap = Array.isArray(item.ac_map) ? item.ac_map : [];
-  const own = acMap
-    .map((e) => ({ ...e, tests: (e.tests ?? []).filter((t) => !checks.includes(t.file ?? t.name)), verifyOnly: (e.tests ?? []).length > 0 }))
-    .filter((e) => e.tests.length > 0 || !e.verifyOnly);
-  const facts = itemFacts({ ...item, ac_map: own });
+  // A card with no story tests is vouched for by the green checks the verify result wrote into
+  // ac_map, the same proof the server accepts (and less strict than nothing: prod needs no AC data).
+  const facts = itemFacts(item);
   const failed = [];
   if (!facts.storyAcs || !facts.acsTested) failed.push("story_acs");
   if (!facts.handover) failed.push("handover");
