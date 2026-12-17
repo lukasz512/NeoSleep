@@ -27,7 +27,18 @@ This document is the plan only. Each slice ticket carries its own story, criteri
 - D3 recordings: up to 100 MB; video deleted when the ticket closes, frames kept 30 days (CORE-590).
 - D4 start: at once, with a push. His comment: big work gets a question artifact, small work gets the change, artifact and PR for approval (CORE-591). Read as every new ticket, with a daily cap; confirmation asked in the thread.
 - D5 order: E1 in parallel with glass panels (CORE-592) and swipe-to-close (CORE-593).
-- Proposals picked: P23-P25 (CORE-594).
+- Proposals: all 25 picked (second submission).
+
+### Proposals
+- P1 create feedback (CORE-586).
+- P2 draft autosave, P3 quick add, P6 screenshots with drawing, P7 auto context (CORE-595).
+- P4 one dictation field (CORE-588), P5 Apple Shortcut (CORE-589).
+- P8 epics, P9 cleanup (CORE-596).
+- P10 big artifact button, P11 decisions on card, P13 My today (CORE-597); P12 push (CORE-591).
+- P14 glass panels (CORE-592), P15 swipe to close (CORE-593).
+- P16 full-screen forms, P17 scrollable tabs, P18 touch and haptics (CORE-598).
+- P19 one question per screen, P20 QR welcome, P21 send link, P22 landscape signature (CORE-599).
+- P23-P25 motion (CORE-594).
 
 First: CORE-586 (failed create must be visible).
 
