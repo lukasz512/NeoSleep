@@ -18,12 +18,8 @@ The ticket was created on pwa-dev. Its board is read-only (`WORK_BOARD_FROZEN=1`
 ### Medical-Industry Trend Check
 - n/a, internal tooling and UI change.
 
-### Acceptance Criteria (first slice: feedback, ticket of its own)
-- [ ] AC1 An admin whose create request fails sees the reason on screen and keeps the typed text.
-- [ ] AC2 An admin on a read-only board is told so before typing and gets a link to the live board.
-- [ ] AC3 An admin who creates a ticket sees a confirmation with its key, and the card is there after a reload.
-
-Criteria for the later slices are written when the decisions below are answered.
+### Acceptance Criteria
+This story is the plan only. Each slice ticket carries its own criteria and tests; the first is CORE-586.
 
 ### Decisions (round core-584-r1, 2026-12-18)
 - D1 capture: one field, AI drafts the ticket (CORE-588).
