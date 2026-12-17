@@ -35,7 +35,13 @@ Prototype: https://claude.ai/artifact/BrUtoCYYCihsxwXB16SYpN
 - [ ] AC4: without consent no audio clip is stored on the server.
 - [ ] AC5: snoring after 2 weeks on a level shows the dentist a signal; nothing changes the level by itself.
 
+### Iteration 2 feedback (2026-12-17)
+Mobile first; patient calendar that lists only days with something on them; own notes; fill-in forms about sleep; appointment notifications; change an appointment; more minimal, more UX. Several iterations expected.
+UX verdict on prototype v2: one primary action per screen, targets 44px+, one question per screen; loading, empty, error and offline states still to design.
+
 ### Open Questions
+- [ ] Appointment change: request confirmed by the clinic (prototype default) or direct self-booking?
+- [ ] Epworth sleepiness scale needs a licence for commercial use; confirm before building.
 - [ ] Dra. Lorena: morning questions, signal threshold, which numbers the patient sees.
 - [ ] Legal: audio clips and another person's voice.
 
