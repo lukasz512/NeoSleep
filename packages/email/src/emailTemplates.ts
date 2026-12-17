@@ -108,7 +108,7 @@ export interface EmailLayoutOptions {
 
 function renderFooter(footerTagline: string, footerCities: string, footerCopyright: string, supportLeadIn: string, socials: SocialLink[]): string {
   const socialLinks = socials.map(
-    (s) => `<td style="padding:0 5px;"><a href="${escapeHtml(s.href)}" target="_blank"><img src="cid:${socialCid(s.id)}" width="36" height="36" alt="${escapeHtml(s.label)}" style="display:block;border:0;"></a></td>`
+    (s) => `<td style="padding:0 5px;"><a href="${escapeHtml(s.href)}" target="_blank"><img src="cid:${socialCid(s.id)}" width="36" height="36" alt="${escapeHtml(s.label)}" style="display:block;border:0;width:36px;height:36px;"></a></td>`
   ).join("");
 
   return `
