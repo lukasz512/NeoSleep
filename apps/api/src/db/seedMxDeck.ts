@@ -22,10 +22,27 @@ function readDeck(): string {
   return cachedHtml;
 }
 
+/** Soft-deletes extra seeded copies nobody edited, keeping the oldest one (repairs the rows the unlocked first release wrote). */
+async function hideDuplicates(client: PoolClient): Promise<void> {
+  await client.query(
+    `UPDATE presentation p SET deleted_at = now(), updated_at = now()
+      WHERE p.metadata->>'seed' = $1 AND p.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM presentation_deck d WHERE d.presentation_id = p.id AND d.updated_by IS NOT NULL)
+        AND EXISTS (SELECT 1 FROM presentation o
+                     WHERE o.metadata->>'seed' = $1 AND o.deleted_at IS NULL AND (o.created_at, o.id) < (p.created_at, p.id))`,
+    [MX_DECK_SEED_KEY]
+  );
+}
+
 /** Inserts the MX deck into the tenant the client is already scoped to. Returns the presentation id, or null when it was already there. */
 export async function seedMxDeck(client: PoolClient): Promise<string | null> {
+  // Several API instances boot at once; without this lock each sees "not seeded" and inserts its own copy.
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('seed:' || $1 || ':' || current_schema()))`, [MX_DECK_SEED_KEY]);
   const existing = await client.query(`SELECT 1 FROM presentation WHERE metadata->>'seed' = $1 LIMIT 1`, [MX_DECK_SEED_KEY]);
-  if (existing.rows.length > 0) return null;
+  if (existing.rows.length > 0) {
+    await hideDuplicates(client);
+    return null;
+  }
   const created = await client.query<{ id: string }>(
     `INSERT INTO presentation (title, uploaded_by, file_url, locale, keywords, tags, status, metadata)
      VALUES ($1, NULL, '/api/v1/presentation/pending/deck.html', 'mx', '{}'::text[], ARRAY['deck','mx']::text[], 'active', $2::jsonb)

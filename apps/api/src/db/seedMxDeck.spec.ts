@@ -27,7 +27,7 @@ async function repAuth(): Promise<string> {
 }
 
 async function seededId(slug: string): Promise<string> {
-  const { rows } = await getDb().query<{ id: string }>(`SELECT id FROM "${slug}".presentation WHERE metadata->>'seed' = $1`, [MX_DECK_SEED_KEY]);
+  const { rows } = await getDb().query<{ id: string }>(`SELECT id FROM "${slug}".presentation WHERE metadata->>'seed' = $1 AND deleted_at IS NULL`, [MX_DECK_SEED_KEY]);
   expect(rows).toHaveLength(1);
   return rows[0]!.id;
 }
@@ -64,5 +64,27 @@ describe("MX deck seed (CORE-521)", () => {
     expect(res.status).toBe(404);
     const list = await request(app).get("/api/v1/presentation").set("Authorization", await repAuth());
     expect(JSON.stringify(list.body)).not.toContain(otherId);
+  });
+
+  it("@CORE-521 AC8 two instances booting at once seed one deck, and an earlier untouched duplicate is hidden", async () => {
+    const wipe = () => withTenant(TENANT_SLUG, (c) => c.query(`DELETE FROM presentation WHERE metadata->>'seed' = $1`, [MX_DECK_SEED_KEY]));
+    const live = async () =>
+      (await getDb().query(`SELECT id FROM "${TENANT_SLUG}".presentation WHERE metadata->>'seed' = $1 AND deleted_at IS NULL`, [MX_DECK_SEED_KEY])).rows;
+
+    for (let round = 0; round < 3; round++) {
+      await wipe();
+      await Promise.all([1, 2, 3].map(() => withTenant(TENANT_SLUG, (c) => seedMxDeck(c))));
+      expect(await live()).toHaveLength(1);
+    }
+
+    await withTenant(TENANT_SLUG, (c) =>
+      c.query(
+        `INSERT INTO presentation (title, file_url, locale, status, metadata, created_at)
+         SELECT title, file_url, locale, status, metadata, created_at + interval '1 second' FROM presentation WHERE metadata->>'seed' = $1`,
+        [MX_DECK_SEED_KEY]
+      )
+    );
+    await withTenant(TENANT_SLUG, (c) => seedMxDeck(c));
+    expect(await live()).toHaveLength(1);
   });
 });
