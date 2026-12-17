@@ -1,5 +1,5 @@
 <template>
-  <AppStateView :title="title" :subtitle="subtitle">
+  <AppStateView class="app-empty-state" :title="title" :subtitle="subtitle">
     <template #icon>
       <AppIcon name="plus-circle" />
     </template>
