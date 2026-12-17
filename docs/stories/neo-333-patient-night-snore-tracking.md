@@ -19,11 +19,25 @@ An installed web app on iOS loses the microphone when the screen locks (WebKit b
 - SnoreLab vs polygraphy: acceptable mainly for heavy snoring, cannot detect obstructive events (https://pubmed.ncbi.nlm.nih.gov/34299777/).
 - SnoreLab exports CSV and session reports; no public API found (https://www.snorelab.com/snorelab-app-privacy-policy).
 
-### Acceptance Criteria
-Written after the round-1 decisions (recorder, audio retention, claims, visibility, priority).
+### Decisions (round 1, answered 2026-12-17, all recommended variants)
+- D1: stage 1 is a progress panel fed by RoncoLab reports; an own recorder is trialled in parallel and compared.
+- D2: only numbers and a few short loudest clips leave the phone, clips only with the patient's consent.
+- D3: snoring plus 3 morning questions (device worn, sleepiness, jaw pain); never presented as an apnea diagnosis. This replaces NEO-285 D4 "no sleep diary".
+- D4: patient and clinician see the trend; the dentist gets a "still snoring" signal and decides on the advance.
+- D5: clickable prototype first, shown to Dra. Lorena before building.
+
+Prototype: https://claude.ai/artifact/BrUtoCYYCihsxwXB16SYpN
+
+### Acceptance Criteria (draft, final after the prototype review)
+- [ ] AC1: a patient uploads a night report -> patient panel and patient card show the night, also after a reload.
+- [ ] AC2: a patient with baseline and treatment nights sees both averages side by side.
+- [ ] AC3: a patient answers the 3 morning questions -> the clinician sees them on that night.
+- [ ] AC4: without consent no audio clip is stored on the server.
+- [ ] AC5: snoring after 2 weeks on a level shows the dentist a signal; nothing changes the level by itself.
 
 ### Open Questions
-- [ ] Round 1, D1-D5 (decision form).
+- [ ] Dra. Lorena: morning questions, signal threshold, which numbers the patient sees.
+- [ ] Legal: audio clips and another person's voice.
 
 ### Hand-off
--> `/arch assess` after round 1, then tickets.
+-> prototype review, then `/arch assess` and build tickets (on top of NEO-286..296).
