@@ -206,13 +206,12 @@ function onTouchEnd(id: number, e: TouchEvent) {
   border-radius: 14px;
   overflow: hidden;
   position: relative;
-  /* CORE-412: Tahoe liquid glass; the blur is static, never animated. */
-  background: var(--glass-sheen), var(--pwa-toast-bg);
+  /* CORE-550: inverted against the theme so a toast cannot blend into the
+     sheet under it (replaces the CORE-412 glass). */
+  background: var(--pwa-toast-bg);
   border: 1px solid var(--pwa-toast-border);
-  box-shadow: var(--glass-rim), var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--pwa-text);
+  box-shadow: var(--pwa-toast-shadow);
+  color: var(--pwa-toast-text);
   font-family: var(--pwa-font-sans);
   user-select: none;
   -webkit-user-select: none;
@@ -249,8 +248,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   border-radius: 50%;
   background: var(--notif-status);
   color: var(--pwa-toast-badge-fg);
-  /* opaque: --pwa-toast-bg is translucent glass now */
-  border: 2px solid var(--glass-solid);
+  border: 2px solid var(--pwa-toast-bg);
   display: grid;
   place-items: center;
 }
@@ -299,7 +297,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
 .notif-toast__context {
   font-size: 0.75rem;
   line-height: 1.35;
-  color: var(--pwa-text-secondary);
+  color: var(--pwa-toast-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -336,7 +334,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   background: none;
   border: none;
   border-radius: 50%;
-  color: var(--pwa-text-secondary);
+  color: var(--pwa-toast-text-secondary);
   cursor: pointer;
 }
 .notif-toast__close :deep(.app-icon) {
@@ -344,7 +342,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   height: 16px;
 }
 .notif-toast__close:hover {
-  color: var(--pwa-text);
+  color: var(--pwa-toast-text);
 }
 
 .notif-toast__bar {

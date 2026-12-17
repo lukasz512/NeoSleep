@@ -99,10 +99,10 @@ const formLabel = (key: string) => intakeFormLabel(t, key);
   display: grid;
   place-items: center;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.65625rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: rgba(var(--v-theme-on-surface), 0.34);
+  color: rgba(var(--v-theme-on-surface), 0.62);
   box-shadow: inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.14);
   transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }

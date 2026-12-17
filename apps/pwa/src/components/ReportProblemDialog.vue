@@ -270,6 +270,6 @@ async function onSubmit() {
 .report-dialog__error {
   margin: 0;
   font-size: 0.8125rem;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 </style>

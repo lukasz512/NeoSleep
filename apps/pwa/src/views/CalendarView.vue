@@ -848,7 +848,7 @@ function onEntryClick(entry: CalendarEntry) {
 
 .cal__filters-title {
   margin: 0 0 8px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

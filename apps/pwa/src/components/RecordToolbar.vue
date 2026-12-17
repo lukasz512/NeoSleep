@@ -222,7 +222,7 @@ function run(action: MirroredAction) {
   border-radius: 10px;
   color: rgb(var(--v-theme-primary));
   text-decoration: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -255,7 +255,7 @@ function run(action: MirroredAction) {
   color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
 }
 .record-toolbar__btn--success {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .record-toolbar__btn--primary {
   color: rgb(var(--v-theme-primary));
@@ -299,7 +299,7 @@ function run(action: MirroredAction) {
   display: block;
 }
 .record-toolbar__menu-item--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* NEO-181: driven by the page scroll itself (see useRecordHeaderCollapse):

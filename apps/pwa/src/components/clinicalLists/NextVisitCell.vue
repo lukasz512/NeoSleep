@@ -59,7 +59,7 @@ const sub = computed(() => {
   font-weight: 500;
 }
 .next-visit--attention .next-visit__main {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .next-visit__sub {
   font-size: 0.8125rem;

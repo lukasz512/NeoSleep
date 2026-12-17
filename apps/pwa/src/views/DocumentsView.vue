@@ -165,7 +165,7 @@ function openEditor(doc: DocumentContentIndexEntry): void {
 
 .view-documents__status--published {
   background: rgba(var(--v-theme-success), 0.12);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .view-documents__status--empty {

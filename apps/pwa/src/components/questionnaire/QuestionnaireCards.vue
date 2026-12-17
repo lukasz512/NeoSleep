@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .q-cards__nav-btn:disabled {
-  color: rgba(var(--v-theme-on-surface), 0.3);
+  color: rgba(var(--v-theme-on-surface), 0.62);
   cursor: default;
 }
 

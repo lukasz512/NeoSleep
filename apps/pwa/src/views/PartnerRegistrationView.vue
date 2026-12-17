@@ -1172,11 +1172,11 @@ async function onSubmit() {
 
 .partner-registration__clinic-details-error {
   font-size: 0.75rem;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .partner-registration__clinic-details-empty {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   font-style: italic;
 }
 

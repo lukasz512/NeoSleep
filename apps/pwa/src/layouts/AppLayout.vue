@@ -911,13 +911,13 @@ const moduleIcon = computed(() => {
    which environment they are in without opening anything. */
 .layout-env-badge {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.06em;
   padding: 4px 6px;
   border-radius: 4px;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   background: rgba(var(--v-theme-warning), 0.14);
 }
 </style>
