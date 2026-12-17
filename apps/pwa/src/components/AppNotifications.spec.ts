@@ -103,7 +103,7 @@ describe("AppNotifications", () => {
     expect(document.body.querySelectorAll(".notif-toast")).toHaveLength(0);
   });
 
-  it("record context: draws the given entity icon on the tile, a status badge, and the record line", async () => {
+  it("record context: draws the given entity icon on the tile, a status-coloured icon, and the record line", async () => {
     mountNotifications();
     const { show } = useNotifications();
     show("Note added", "success", undefined, { icon: "pencil", context: "Anna Nowak" });
@@ -111,8 +111,20 @@ describe("AppNotifications", () => {
     await vi.waitFor(() => {
       const toast = document.body.querySelector(".notif-toast--success")!;
       expect(toast.querySelector(".notif-toast__tile .notif-toast__icon")).not.toBeNull();
-      expect(toast.querySelector(".notif-toast__badge .app-icon")).not.toBeNull();
       expect(toast.querySelector(".notif-toast__context")!.textContent).toBe("Anna Nowak");
+    });
+  });
+
+  // Colour must not be the only thing that tells a failure from a success (CORE-548).
+  it.each(["error", "warning"] as const)("@CORE-548 AC1 %s keeps its status icon even when the caller passes one", async (type) => {
+    mountNotifications();
+    const { show } = useNotifications();
+    show("Plain", type);
+    show("About a note", type, undefined, { icon: "pencil" });
+
+    await vi.waitFor(() => {
+      const [plain, withIcon] = [...document.body.querySelectorAll(".notif-toast__icon")].slice(-2);
+      expect(withIcon!.innerHTML).toBe(plain!.innerHTML);
     });
   });
 
@@ -156,7 +168,7 @@ describe("AppNotifications", () => {
     show("Couldn't load documents", "error", undefined, { action: retryAction(() => {}) });
     await vi.advanceTimersByTimeAsync(8_500);
     expect(document.body.querySelectorAll(".notif-toast")).toHaveLength(1);
-    expect(document.body.querySelector<HTMLElement>(".notif-toast__bar")!.style.animationDuration).toBe("12000ms");
+    expect(document.body.querySelector<HTMLElement>(".notif-toast__ring-progress")!.style.animationDuration).toBe("12000ms");
 
     await vi.advanceTimersByTimeAsync(4_000);
     expect(document.body.querySelectorAll(".notif-toast")).toHaveLength(0);
@@ -170,7 +182,7 @@ describe("AppNotifications", () => {
     await vi.advanceTimersByTimeAsync(10);
     const text = () => document.body.querySelector(".notif-toast__msg")!.textContent;
     expect(text()).toContain("reloading in 5 s");
-    expect(document.body.querySelector<HTMLElement>(".notif-toast__bar")!.style.animationDuration).toBe("5000ms");
+    expect(document.body.querySelector<HTMLElement>(".notif-toast__ring-progress")!.style.animationDuration).toBe("5000ms");
 
     await vi.advanceTimersByTimeAsync(2_000);
     expect(text()).toContain("reloading in 3 s");
@@ -178,5 +190,46 @@ describe("AppNotifications", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(document.body.querySelectorAll(".notif-toast")).toHaveLength(1);
     expect(text()).toContain("reloading in 0 s");
+  });
+});
+
+describe("AppNotifications halo (CORE-548)", () => {
+  const toast = () => document.body.querySelector<HTMLElement>(".notif-toast")!;
+
+  it("@CORE-548 AC1 draws the lifetime as a ring and a glow, with no bottom bar", async () => {
+    mountNotifications();
+    useNotifications().show("Saved", "success");
+    await vi.waitFor(() => expect(toast()).not.toBeNull());
+    const ring = toast().querySelector<SVGCircleElement>(".notif-toast__ring-progress")!;
+    expect(ring.style.animationDuration).toBe("8000ms");
+    expect(toast().querySelector<HTMLElement>(".notif-toast__glow")!.style.animationDuration).toBe("8000ms");
+    expect(toast().querySelector(".notif-toast__bar")).toBeNull();
+  });
+
+  it.each([
+    ["mouse", "pointerenter", "pointerleave"],
+    ["keyboard", "focusin", "focusout"],
+    ["finger", "touchstart", "touchend"],
+  ])("@CORE-548 AC2 %s holds the time and releasing resumes what was left", async (_who, hold, release) => {
+    vi.useFakeTimers();
+    const wrapper = mountNotifications();
+    useNotifications().show("Saved", "success");
+    await wrapper.vm.$nextTick();
+    const fire = (type: string) => {
+      const event = new Event(type, { bubbles: true });
+      Object.assign(event, { pointerType: "mouse", touches: [{ clientY: 0 }], changedTouches: [{ clientY: 0 }] });
+      toast().dispatchEvent(event);
+    };
+    vi.advanceTimersByTime(5000);
+    fire(hold);
+    await wrapper.vm.$nextTick();
+    expect(toast().classList).toContain("notif-toast--paused");
+    vi.advanceTimersByTime(60_000);
+    expect(useNotifications().notifications.value).toHaveLength(1);
+    fire(release);
+    vi.advanceTimersByTime(2999);
+    expect(useNotifications().notifications.value).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(useNotifications().notifications.value).toHaveLength(0);
   });
 });
