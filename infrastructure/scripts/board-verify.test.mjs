@@ -293,6 +293,31 @@ test("@CORE-454 AC2 a card with a gap is not closed; one comment lists the gaps,
   assert.equal(again.filter((c) => c.method === "POST" && /comments$/.test(c.url)).length, 0);
 });
 
+// CORE-454 AC6: cards verified before this rule existed close too, with nothing waiting for verification.
+const queueFetch = (calls, queue) => {
+  const base = mergeFetch(calls, queue);
+  return async (url, init = {}) => {
+    if (url.includes("status=needs_review")) return { ok: true, status: 200, json: async () => ({ items: queue }) };
+    if (url.includes("status=verifying")) return { ok: true, status: 200, json: async () => ({ items: [] }) };
+    return base(url, init);
+  };
+};
+const queueRun = (calls, queue, outcome = "pass") =>
+  verifyPending({ config, sha: SHA, runChecks: () => [{ name: "CI", outcome, url: "https://ci/1" }], fetchImpl: queueFetch(calls, queue), log: () => {} });
+
+test("@CORE-454 AC6 a green run closes proven Needs Review cards verified earlier, a red one does not", async () => {
+  const queue = [proven("CORE-4", { verify_state: "pass" }), proven("CORE-5", { verify_state: "fail" }), proven("CORE-6", { verify_state: "pass", labels: ["hold"] })];
+  const calls = [];
+  await queueRun(calls, queue);
+  const patches = calls.filter((c) => c.method === "PATCH");
+  assert.deepEqual(patches.map((c) => c.url.split("/").pop()), ["CORE-4", "CORE-4"]);
+  assert.equal(patches[1].body.status, "done");
+
+  const red = [];
+  await queueRun(red, queue, "fail");
+  assert.equal(red.filter((c) => c.method === "PATCH").length, 0);
+});
+
 test("voiding a run posts its url to the board", async () => {
   let seen;
   const fetchImpl = async (url, init) => {

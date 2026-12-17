@@ -50,6 +50,7 @@ COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/migrations ./apps/api/migrations
+COPY --from=build /app/apps/api/seed ./apps/api/seed
 
 COPY --from=build /app/packages/documents/package.json ./packages/documents/package.json
 COPY --from=build /app/packages/documents/dist ./packages/documents/dist
@@ -63,6 +64,13 @@ COPY --from=build /app/packages/device-order/node_modules ./packages/device-orde
 COPY --from=build /app/packages/email/package.json ./packages/email/package.json
 COPY --from=build /app/packages/email/dist ./packages/email/dist
 COPY --from=build /app/packages/email/assets ./packages/email/assets
+
+# apneadock.es (OrthoApnea) sends only its leaf certificate, not the intermediate
+# "Don Dominio RSA DV SSL CA 2". Browsers fetch it themselves, Node does not, so
+# every OA call failed with "unable to verify the first certificate" (NEO-321).
+# NODE_EXTRA_CA_CERTS adds this one intermediate to the trusted set; verification stays on.
+COPY apps/api/certs/oa-intermediate.pem ./certs/oa-intermediate.pem
+ENV NODE_EXTRA_CA_CERTS=/app/certs/oa-intermediate.pem
 
 COPY --from=build /app/packages/i18n/en.json /app/packages/i18n/pl.json /app/packages/i18n/mx.json ./packages/i18n/
 

@@ -114,6 +114,14 @@ describe("PATCH /api/v1/users/:id — doctor role", () => {
     expect(await roleOf(id)).toBe("doctor");
   }, 15000);
 
+  it("@NEO-329 AC1 the refusal names an active practitioner record and keeps field role", async () => {
+    const id = await makeUser({ practitioner: false, agreement: true });
+    const res = await request(app).patch(`/api/v1/users/${id}`).set("Authorization", await authFor("admin")).send({ role: "doctor" });
+    expect(res.status).toBe(400);
+    expect(res.body.field).toBe("role");
+    expect(JSON.stringify(res.body)).toContain("active practitioner record");
+  }, 15000);
+
   it("@NEO-312 AC2 editing other fields of an existing doctor without an agreement still saves", async () => {
     const id = await makeUser({ practitioner: false, agreement: false });
     await withTenant(TENANT_SLUG, async (client) => {

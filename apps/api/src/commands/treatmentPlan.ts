@@ -15,6 +15,7 @@ import {
 } from "../db.js";
 import { insertAuditLog } from "../db.js";
 import { ValidationError, ConflictError } from "../errors.js";
+import { notifyPatientEvent } from "../notifications/patientEvents.js";
 import {
   TREATMENT_PLAN_TYPES,
   TREATMENT_PLAN_STATUSES,
@@ -97,6 +98,8 @@ export async function CreateTreatmentPlanCommand(
     request_id: ctx.requestId,
   });
 
+  await notifyPatientEvent(ctx, "treatment_plan_changed", { patientId: plan.patient_id, entityId: plan.id });
+
   return plan;
 }
 
@@ -128,6 +131,10 @@ export async function UpdateTreatmentPlanCommand(
     entity_after: { status: after.status },
     request_id: ctx.requestId,
   });
+
+  if (after.status !== before.status) {
+    await notifyPatientEvent(ctx, "treatment_plan_changed", { patientId: after.patient_id, entityId: id });
+  }
 
   return after;
 }

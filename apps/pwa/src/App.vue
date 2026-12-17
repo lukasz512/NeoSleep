@@ -5,11 +5,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { PublicLayout, AppLayout } from "./router";
 import { useDocumentLang } from "@i18n/useDocumentLang";
 import { dismissBootSplash } from "./boot/bootSplash";
+import { fadeOutLogo } from "@ui";
 import AppNotifications from "./components/AppNotifications.vue";
 
 const { locale } = useI18n();
@@ -40,4 +41,13 @@ watch(targetLayout, async (next) => {
 // underneath the static HTML boot splash (src/boot/splash.ts) by now — fade
 // the splash off the top of it.
 onMounted(dismissBootSplash);
+
+// CORE-498: the one splash logo is claimed by the login screen or the app bar.
+// Any other page (patient links, partner sign-up, ...) has neither: fade it out.
+const router = useRouter();
+const LOGO_CLAIMING_ROUTES = new Set(["login", "forgot-password", "reset-password"]);
+void router.isReady().then(() => {
+  if (route.meta.layout === "app" || LOGO_CLAIMING_ROUTES.has(String(route.name))) return;
+  fadeOutLogo();
+});
 </script>

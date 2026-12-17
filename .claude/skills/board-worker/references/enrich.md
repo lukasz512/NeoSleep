@@ -1,8 +1,14 @@
 ### 5. Enrich
-Run `/enrich-user-story` against the ticket's title + description. If it surfaces Open Questions you cannot answer confidently — same standard the skill already applies to a human ("ask, don't assume") — stop:
-- Comment the specific open questions on the ticket, verbatim.
-- Move to `Blocked`.
-- End with a clean working tree.
+Run `/enrich-user-story` against the ticket's title + description. If it surfaces Open Questions, sort them first (CORE-505):
+- **A test can settle it** (behavior, edge case, validation, default, UI state): pick the default, write the failing test first, list it under `defaults` in the decision form. Not a question.
+- **Product / business / legal / priority call** (max 5): this is a real question. Do not stop with `Blocked:`.
+
+For real questions, run `/decision-form` (one `questions.json` in the scratchpad, one recommended option each, a named `expert`). Then:
+- **Single path regardless of the answers** (the answers only tune details): continue on the recommended defaults, and say so at the top of the form ("the branch assumes the recommended options").
+- **The answers change what gets built**: do not implement. Publish the form with capabilities `{"comments": {}}`, link it on the card (`kind: artifact`), comment `Decision needed: <form link>` (not `Blocked:`), add the label `needs-decision` if the agent may write labels, otherwise put it in the first comment line, and leave the card in `building` with a clean working tree.
+- **Pick-up**: a card whose latest comment starts with `[decision-form]` is read first on the next run. Apply the answers, then continue from step 5 with no open questions left.
+
+Compliance-sensitive scope (step 4) and self-check failures (step 8) are not affected: they stay `Blocked:`.
 
 If classified `trivial` or `feature` with no blocking open questions, proceed. For `feature`, save the Refined User Story to `docs/stories/` as the skill normally requires.
 

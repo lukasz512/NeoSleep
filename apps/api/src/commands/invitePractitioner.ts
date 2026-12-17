@@ -26,12 +26,12 @@ import {
   insertFileAttachment,
   insertAuditLog,
   getIdentityIdForUser,
-  getActiveAdminManagerIdentityIds,
   clearSignatureHandoffsFor,
   isUserLinkedToPractitioner,
 } from "../db.js";
 import { StartSignatureHandoffCommand, type StartedSignatureHandoff } from "./signatureHandoff.js";
 import { notify } from "../notifications/notify.js";
+import { resolveStaffAudience } from "../notifications/audience.js";
 import type { Organization } from "../db/organization.js";
 import {
   ConflictError,
@@ -807,16 +807,17 @@ export async function AcceptPractitionerInviteCommand(
   // when there's no practitioner record to link to (shouldn't happen for a
   // doctor-type invite, but the link has nothing to point at otherwise).
   if (practitioner) {
-    const recipientIdentityIds = new Set<string>();
-    if (invite.created_by) {
-      const inviterIdentityId = await getIdentityIdForUser(client, invite.created_by);
-      if (inviterIdentityId) recipientIdentityIds.add(inviterIdentityId);
-    }
-    for (const id of await getActiveAdminManagerIdentityIds(client)) recipientIdentityIds.add(id);
+    // NEO-326: staff only — admins, the doctor's regional managers, and the
+    // inviter when they hold a staff role. A doctor is never told about a colleague joining.
+    const inviterIdentityId = invite.created_by ? await getIdentityIdForUser(client, invite.created_by) : null;
+    const recipientIdentityIds = await resolveStaffAudience(client, {
+      region: practitioner.region ?? user.region ?? null,
+      extraStaffIdentityIds: inviterIdentityId ? [inviterIdentityId] : [],
+    });
 
     await notify(client, {
       type: "practitioner_invite_accepted",
-      recipients: [...recipientIdentityIds],
+      recipients: recipientIdentityIds,
       entityId: practitioner.id,
       link: { practitionerId: practitioner.id },
       // The doctor just activated their own account — never notified about their own action.

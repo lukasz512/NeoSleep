@@ -33,7 +33,7 @@ test("@CORE-435 AC1 an unreachable API while online says 'service unavailable' w
   await expect(page.getByText(/internet connection/i)).toHaveCount(0);
 });
 
-test("@CORE-435 AC2 an offline browser still says to check the connection", async ({ page, context }) => {
+test("@CORE-435 AC2 @CORE-494 AC1 an offline browser still says to check the connection", async ({ page, context }) => {
   test.setTimeout(90_000);
   await login(page);
   await page.route(PATIENT_LIST, async (route) => {
@@ -41,6 +41,7 @@ test("@CORE-435 AC2 an offline browser still says to check the connection", asyn
     await route.abort("internetdisconnected");
   });
   await page.goto("/patients");
-  await expect(page.getByText(/internet connection/i)).toBeVisible({ timeout: 45_000 });
+  // The offline bar and the state view both say it (CORE-494); the AC is about the state view.
+  await expect(page.locator(".app-state-view__subtitle").getByText(/internet connection/i)).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("API-UNREACHABLE")).toHaveCount(0);
 });

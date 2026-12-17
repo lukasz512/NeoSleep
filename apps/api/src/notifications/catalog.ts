@@ -89,6 +89,13 @@ export const NOTIFICATION_TYPES = [
   "problem_report_new",
   "problem_report_in_progress",
   "problem_report_closed",
+  // NEO-326: movement in a patient's case.
+  "appointment_completed",
+  "patient_assigned",
+  "sleep_study_added",
+  "sleep_study_result_ready",
+  "treatment_plan_changed",
+  "patient_document_added",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -223,7 +230,18 @@ export const NOTIFICATION_CATALOG: Readonly<Record<NotificationType, Notificatio
     link: myReportsLink,
     entityType: "ProblemReport",
   },
+  appointment_completed: patientEvent("Appointment", appointmentLink),
+  patient_assigned: patientEvent("Patient", patientLink),
+  sleep_study_added: patientEvent("SleepStudy", patientStudiesLink),
+  sleep_study_result_ready: patientEvent("SleepStudy", patientStudiesLink),
+  treatment_plan_changed: patientEvent("TreatmentPlan", patientOrthoapneaLink),
+  patient_document_added: patientEvent("SleepStudy", patientStudiesLink),
 };
+
+/** NEO-326 event shape: in-app + push, no escalation, deep link to the patient's tab. */
+function patientEvent(entityType: string, link: (p: NotificationLinkParams) => string | null): NotificationEventDefinition {
+  return { category: "operational", priority: "normal", channels: ["in_app", "push"], escalateAfterMin: null, link, entityType };
+}
 
 export function getEventDefinition(type: NotificationType): NotificationEventDefinition {
   return NOTIFICATION_CATALOG[type];

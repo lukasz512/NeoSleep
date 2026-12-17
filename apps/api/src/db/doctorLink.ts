@@ -27,8 +27,8 @@ export async function isUserLinkedToPractitioner(
 }
 
 /**
- * NEO-310: may this existing user be given the doctor role? It needs a
- * ACTIVE practitioner record (not inactive, data consent not withdrawn,
+ * NEO-310: may this existing user be given the doctor role? It needs an
+ * active practitioner record (not inactive, data consent not withdrawn,
  * NEO-314) on the same identity (CORE-173) and the partner
  * agreement the doctor signed in the invite flow (ADR-014, GDPR) on file.
  */

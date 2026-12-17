@@ -11,6 +11,7 @@
 - [ ] AC3: a card idle 14 days in Needs Review gets one comment that says why and when it returns to Backlog; a card with `hold`, `ready-to-close` or an open PR is left alone (`board-sweep.test.mjs`).
 - [ ] AC4: a card idle 7 days after that comment, with no activity since, returns to Backlog with the reason commented; any activity after the comment starts the count again (`board-sweep.test.mjs`).
 - [ ] AC5: the board API lets the agent move Needs Review to Backlog and still refuses Needs Review to Done without the label and Done to Backlog (`workBoardClose.spec.ts`, real DB).
+- [ ] AC6: a green verify run also closes proven Needs Review cards that passed verification earlier, even with nothing waiting; a red run, a failed card or `hold` closes nothing (`board-verify.test.mjs`).
 
 ### Decided without asking
 - The ticket key comes from the board's own Verifying list, not from the PR text, so no merge without a key can close anything.

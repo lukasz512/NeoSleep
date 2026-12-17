@@ -491,13 +491,17 @@ describe("AcceptPractitionerInviteCommand → NEO-270 person data", () => {
 });
 
 describe("AcceptPractitionerInviteCommand → NEO-196 notification", () => {
-  it("notifies the inviting admin and every other active admin/manager (deduped), links to the HCP record, never the doctor themselves", async () => {
+  it("@NEO-326 AC2 notifies the inviting admin, every admin and the doctor's regional managers (deduped), no other doctor or region, links to the HCP record, never the doctor themselves", async () => {
     await withTenant(TENANT_SLUG, async (client) => {
       // buildTestContext's own admin both invites (createInviteToken's
       // created_by) AND is picked up by the active-admins query — this is
       // what exercises the recipient de-duplication.
       const ctx = await buildTestContext(client);
       const manager = await insertStaffUser(client, `qa-notify-manager-${uniqueSuffix()}@neosleepcare.com`, "QA", "Manager", "manager", null, false);
+      const otherRegionManager = await insertStaffUser(client, `qa-notify-manager-mx-${uniqueSuffix()}@neosleepcare.com`, "QA", "ManagerMx", "manager", null, false);
+      const otherDoctor = await insertStaffUser(client, `qa-notify-doctor-${uniqueSuffix()}@neosleepcare.com`, "QA", "Doctor", "doctor", null, false);
+      await client.query(`UPDATE identities SET region = 'PL' WHERE id IN ($1, $2)`, [manager!.identity_id, otherDoctor!.identity_id]);
+      await client.query(`UPDATE identities SET region = 'MX' WHERE id = $1`, [otherRegionManager!.identity_id]);
       const { practitionerId, token } = await activateAndCaptureToken(ctx, `qa-accept-notify-${uniqueSuffix()}@example.com`, { region: "PL" });
 
       const result = await AcceptPractitionerInviteCommand(client, await acceptInput(client, token), META());
@@ -516,6 +520,9 @@ describe("AcceptPractitionerInviteCommand → NEO-196 notification", () => {
       // Exactly one row each (the inviter isn't double-notified for also being an admin).
       expect(await unreadFor(inviterIdentityId)).toEqual([{ action_url: `/hcp/${practitionerId}` }]);
       expect(await unreadFor(manager!.identity_id)).toEqual([{ action_url: `/hcp/${practitionerId}` }]);
+      // NEO-326: a manager of another region and any other doctor are never told.
+      expect(await unreadFor(otherRegionManager!.identity_id)).toEqual([]);
+      expect(await unreadFor(otherDoctor!.identity_id)).toEqual([]);
       // The doctor who just accepted isn't notified about their own action.
       expect(await unreadFor(doctorIdentityId)).toEqual([]);
     });

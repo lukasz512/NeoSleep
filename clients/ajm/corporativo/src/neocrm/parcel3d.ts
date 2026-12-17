@@ -479,9 +479,9 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
   const Zup = new Vector3(0, 0, 1);
   const basis = new Matrix4();
   const inverse = new Quaternion();
-  // at rest the plane points 45 degrees up towards the top right corner, one wing lifted
+  // at rest the plane points 45 degrees up towards the top left corner, its nose at the C of "correo", one wing lifted
   const rest = new Quaternion()
-    .setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 4)
+    .setFromAxisAngle(new Vector3(0, 0, 1), (Math.PI * 3) / 4)
     .multiply(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, -1, 0))))
     .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.5));
 

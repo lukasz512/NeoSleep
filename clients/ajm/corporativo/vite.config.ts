@@ -34,11 +34,22 @@ function heroPreload(mediaBase: string): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
+  const input: Record<string, string> =
+    process.env.VITE_ONLY === "neocrm" ? { neocrm: "neocrm/index.html" } : { main: "index.html", neocrm: "neocrm/index.html" };
   const mediaBase = (process.env.VITE_MEDIA_BASE ?? env.VITE_MEDIA_BASE ?? DEFAULT_MEDIA_BASE).replace(/\/+$/, "");
   return {
     plugins: [vue(), escapeReplacementChar, heroPreload(mediaBase)],
     server: { port: 5180 },
     // two pages: the AJ Management site and the neoCRM product page at <base>neocrm/ (CORE-215)
-    build: { target: "es2020", cssCodeSplit: true, rollupOptions: { input: { main: "index.html", neocrm: "neocrm/index.html" } } },
+    // VITE_ONLY=neocrm builds just the product page for its own address (alfredjan.com/neoCRM, CORE-537):
+    // no AJM site, and no public/ media (the page ships its photos inside the bundle).
+    publicDir: process.env.VITE_ONLY === "neocrm" ? false : "public",
+    build: {
+      target: "es2020",
+      cssCodeSplit: true,
+      rollupOptions: {
+        input,
+      },
+    },
   };
 });

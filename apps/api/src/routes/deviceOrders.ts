@@ -23,7 +23,6 @@ import {
   getPatientById,
   getPractitionerById,
   getIdentityIdForUser,
-  getActiveAdminManagerIdentityIds,
 } from "../db.js";
 import type { DeliveryOrganization } from "../db/practitionerOrganization.js";
 import { buildContext, type TenantContext } from "../context/TenantContext.js";
@@ -32,6 +31,7 @@ import { getDeviceOrderProvider } from "../services/deviceOrders/index.js";
 import { isOwnScanFilePath, newScanFilePath } from "../services/deviceOrders/scanFiles.js";
 import { createPartnerDocumentUploadUrl } from "../services/partnerDocuments.js";
 import { notify } from "../notifications/notify.js";
+import { resolveStaffAudience } from "../notifications/audience.js";
 import { ForbiddenError, LabOrdersDisabledError, NotFoundError } from "../errors.js";
 import { getLabOrdersSendConfig, setLabOrdersSendEnabled } from "../db/config.js";
 import { requireRole } from "../middleware/requireRole.js";
@@ -346,20 +346,18 @@ deviceOrdersRouter.post(
     // e.g. routes/invite.ts's signed-documents email).
     try {
       await withTenant(slug, async (client) => {
-        const recipientIdentityIds = new Set<string>();
+        // NEO-326: the treating doctor, admins, and managers of the patient's region.
+        const patient = await getPatientById(client, patientId);
         const dentist = await getPractitionerById(client, order.dentistId);
-        if (dentist) {
-          recipientIdentityIds.add(dentist.identity_id);
-        } else {
-          const p = await getPatientById(client, patientId);
-          const fallbackDentist = p?.practitioner_id ? await getPractitionerById(client, p.practitioner_id) : null;
-          if (fallbackDentist) recipientIdentityIds.add(fallbackDentist.identity_id);
-        }
-        for (const id of await getActiveAdminManagerIdentityIds(client)) recipientIdentityIds.add(id);
+        const treating = dentist ?? (patient?.practitioner_id ? await getPractitionerById(client, patient.practitioner_id) : null);
+        const recipientIdentityIds = await resolveStaffAudience(client, {
+          region: patient?.region || null,
+          doctorIdentityIds: treating ? [treating.identity_id] : [],
+        });
 
         await notify(client, {
           type: "device_order_placed",
-          recipients: [...recipientIdentityIds],
+          recipients: recipientIdentityIds,
           entityId: treatmentPlanId,
           link: { patientId },
           meta: { provider: provider.name, externalId: receipt.externalId },

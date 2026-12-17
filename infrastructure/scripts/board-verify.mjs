@@ -244,10 +244,25 @@ async function reopenClosed({ sha, runUrl, config, fetchImpl, log }) {
   }
 }
 
+/** CORE-454: Needs Review cards that passed verification earlier and are still open. */
+async function verifiedQueue({ config, fetchImpl }) {
+  const { items = [] } = await api(config, fetchImpl)("/items?status=needs_review");
+  return items.filter((i) => i.verify_state === "pass" && !(i.labels ?? []).includes("hold"));
+}
+
+/** Marks what the board can vouch for, then closes everything marked ready-to-close. */
+async function closeProven({ keys, items, sha, config, fetchImpl, log }) {
+  const proven = await markProven({ keys, items, config, fetchImpl, log });
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  for (const p of proven) byKey.set(p.key, p); // the fresh copy carries the new label and the ticket's own commit
+  await closeVerified({ keys, items: [...byKey.values()], sha, config, fetchImpl, log });
+}
+
 export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch, log = console.log }) {
   const items = await pendingItems({ config, fetchImpl });
   log(`${items.length} ticket(s) waiting for verification: ${items.map((i) => i.key).join(", ") || "none"}`);
-  if (items.length === 0 && (await recentlyClosed({ config, fetchImpl })).length === 0) return { state: null, reported: [] };
+  const queue = await verifiedQueue({ config, fetchImpl });
+  if (items.length === 0 && queue.length === 0 && (await recentlyClosed({ config, fetchImpl })).length === 0) return { state: null, reported: [] };
 
   let checks;
   try {
@@ -263,8 +278,9 @@ export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch,
   if (!runUrl) return { state: "error", reported: [] };
   if (items.length === 0) {
     // Nothing waiting, but a red run still takes back what the agent closed lately.
-    if (state === "fail" && sha) await reopenClosed({ sha, runUrl, config, fetchImpl, log });
-    return { state: items.length === 0 && state !== "fail" ? null : state, reported: [] };
+    if (state === "pass") await closeProven({ keys: queue.map((i) => i.key), items: queue, sha, config, fetchImpl, log });
+    else if (sha) await reopenClosed({ sha, runUrl, config, fetchImpl, log });
+    return { state: state === "fail" ? state : null, reported: [] };
   }
 
   const reported = [];
@@ -274,10 +290,8 @@ export async function verifyPending({ config, sha, runChecks, fetchImpl = fetch,
     if (!out.skipped) reported.push(item.key);
   }
   if (state === "pass") {
-    const proven = await markProven({ keys: reported, items, config, fetchImpl, log });
-    const byKey = new Map(items.map((i) => [i.key, i]));
-    for (const p of proven) byKey.set(p.key, p); // the fresh copy carries the new label and the ticket's own commit
-    await closeVerified({ keys: reported, items: [...byKey.values()], sha, config, fetchImpl, log });
+    const all = [...items, ...queue.filter((q) => !items.some((i) => i.key === q.key))];
+    await closeProven({ keys: [...reported, ...all.slice(items.length).map((i) => i.key)], items: all, sha, config, fetchImpl, log });
   }
   if (state === "fail" && sha) await reopenClosed({ sha, runUrl, config, fetchImpl, log });
   return { state, reported };

@@ -10,15 +10,24 @@ import type { VitePWAOptions } from "vite-plugin-pwa";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import type { Plugin } from "vite";
 import { sharedViteConfig } from "../../vite.shared.ts";
-import { injectBootSplash } from "./src/boot/splash.ts";
+import { injectBootSplash, type SplashCopy } from "./src/boot/splash.ts";
 import { NAVIGATE_FALLBACK_DENYLIST } from "./src/config/pwaFiles.ts";
 import { pwaBranding, type PwaBranding } from "./src/config/pwaBranding.ts";
+
+/** Boot splash wait copy, straight from the i18n source of truth (en/pl/mx). */
+function loadSplashCopy(): Record<string, SplashCopy> {
+  const read = (locale: string): SplashCopy => {
+    const json = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../packages/i18n/${locale}.json`), "utf8")) as Record<string, string>;
+    return { slow: json["app.bootSplash.slow"], almost: json["app.bootSplash.almost"], retry: json["app.bootSplash.retry"] };
+  };
+  return { en: read("en"), pl: read("pl"), mx: read("mx") };
+}
 
 /** Paints the auth backdrop from static HTML before any JS runs — see src/boot/splash.ts. */
 function bootSplashPlugin(): Plugin {
   // "post": after Vite has injected the built CSS/JS links, which the splash
   // transform rewrites to be non-render-blocking.
-  return { name: "neo-boot-splash", transformIndexHtml: { order: "post", handler: (html) => injectBootSplash(html) } };
+  return { name: "neo-boot-splash", transformIndexHtml: { order: "post", handler: (html) => injectBootSplash(html, { copy: loadSplashCopy(), apiUrl: process.env.VITE_API_URL }) } };
 }
 
 /** iOS ignores the manifest icons and takes apple-touch-icon from index.html,
@@ -40,6 +49,22 @@ interface NeoPwaOptions {
   icon192?: string;
   icon512?: string;
   iconMaskable512?: string;
+}
+
+/** The manifest must always come from the network. vite-plugin-pwa precaches
+ *  it by default and the worker serves precache cache-first, so Chrome's
+ *  app-identity check got the previous deploy's copy (NEO-327). Must sit after
+ *  VitePWA in the plugin list. */
+function manifestNotPrecachedPlugin(): Plugin {
+  return {
+    name: "neo-manifest-not-precached",
+    buildStart() {
+      const api = this.environment.config.plugins.find((p) => p.name === "vite-plugin-pwa")?.api as
+        | { extendManifestEntries: (fn: (entries: { url: string }[]) => { url: string }[]) => void }
+        | undefined; // plugin's documented API; absent only when PWA is disabled
+      api?.extendManifestEntries((entries) => entries.filter((e) => e.url !== "manifest.webmanifest"));
+    },
+  };
 }
 
 function neoPwaPlugin(opts: NeoPwaOptions): ReturnType<typeof VitePWA> {
@@ -150,6 +175,7 @@ export default defineConfig(mergeConfig(sharedViteConfig(__dirname), {
       description: "Sales rep CRM for NeoSleep — manage HCPs, leads, and post-call forms.",
       startUrl:    "/",
     }),
+    manifestNotPrecachedPlugin(),
     vuetify({
       autoImport: true,
       styles: { configFile: "src/styles/vuetify-settings.scss" },

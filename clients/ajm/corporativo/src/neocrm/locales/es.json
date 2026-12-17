@@ -489,5 +489,11 @@
       "alt": "Dos manos que se estrechan",
       "caption": "Treinta minutos y lo vemos"
     }
+  },
+  "motion": {
+    "play": "Ver el recorrido",
+    "stop": "Parar",
+    "soundOn": "Sonido activado",
+    "soundOff": "Sonido desactivado"
   }
 }

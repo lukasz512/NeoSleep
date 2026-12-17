@@ -89,6 +89,7 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted } from "vue";
+import { whenLogoLanded } from "../composables/flyingLogo";
 import { useDisplay } from "vuetify";
 import MobileNavPanel from "./MobileNavPanel.vue";
 
@@ -174,7 +175,14 @@ const enterClass = computed(() => ({
 // Last part's delay (order 3 x 110ms) + its 750ms translate, plus a margin.
 const ENTER_TOTAL_DURATION = 1150;
 
-onMounted(() => {
+// CORE-510: while the logo is still flying to the app bar's corner, the app appears only
+// after it has landed there, so the logo is already home when things show up.
+const LOGO_HOLD_CAP_MS = 4000;
+
+onMounted(async () => {
+  // A frame first: the layout above marks the flight in its own mounted hook, after this one.
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await whenLogoLanded(LOGO_HOLD_CAP_MS);
   // Two frames, so the hidden starting state is painted first — flipping the
   // flag in the same frame the DOM was inserted would skip the transition.
   requestAnimationFrame(() =>

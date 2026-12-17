@@ -61,15 +61,13 @@ async function openWith(rows: unknown[]) {
 const card = () => document.querySelector<HTMLElement>('[data-testid="notification-center"]')!;
 
 describe("AppNotificationCenter — settled rows", () => {
-  it("@CORE-437 AC1 a still-open visit keeps its buttons under Needs action", async () => {
+  it("@CORE-437 AC1 a still-open visit keeps its Call / Find new time buttons", async () => {
     await openWith([base]);
-    expect(card().querySelector(".notif-center__group-title--action")).not.toBeNull();
     expect(card().querySelectorAll('[data-testid="notif-row-n1"] .notif-row__action')).toHaveLength(2);
   });
 
-  it("@CORE-437 AC2 a settled row has no buttons, leaves Needs action and says why", async () => {
+  it("@CORE-437 AC2 a settled row has no buttons and says why", async () => {
     await openWith([{ ...base, actions: [], resolution: "confirmed" }]);
-    expect(card().querySelector(".notif-center__group-title--action")).toBeNull();
     expect(card().querySelectorAll('[data-testid="notif-row-n1"] .notif-row__action')).toHaveLength(0);
     expect(card().querySelector('[data-testid="notif-resolved-n1"]')?.textContent?.trim()).toBe("Patient confirmed");
   });

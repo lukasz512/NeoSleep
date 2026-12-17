@@ -44,7 +44,9 @@ import { problemReportRouter } from "./routes/problemReport.js";
 import { workBoardRouter } from "./routes/workBoard.js";
 import { aiRouter } from "./routes/ai.js";
 import { searchRouter } from "./routes/search.js";
-import { runMigrations, getDb } from "./db.js";
+import { documentInboxRouter } from "./routes/documentInbox.js";
+import { voiceRouter } from "./routes/voice.js";
+import { runMigrations, getDb, seedMxDeckForTenants } from "./db.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { apiLimiter, smokePdfLimiter } from "./middleware/rateLimiter.js";
 import { supportAllowlist } from "./middleware/supportAllowlist.js";
@@ -156,6 +158,8 @@ app.use("/api/v1/public/questionnaire/opened", express.text({ type: "text/plain"
 app.use("/api/v1/webhooks/resend", express.raw({ type: "*/*", limit: "256kb" }));
 // One git report lists every ticket a commit ever cited, ~80 bytes each (CORE-221).
 app.use("/api/v1/platform/work/git-state", express.json({ limit: "600kb" }));
+app.use("/api/v1/presentation-deck", express.json({ limit: "9mb" }));
+app.use("/api/v1/presentation/:id/deck", express.json({ limit: "9mb" }));
 app.use(express.json({ limit: "50kb" }));
 // Express 5 (body-parser 2) leaves req.body undefined when nothing was parsed — a
 // GET, a bodiless POST/DELETE, or a non-JSON content type. Express 4 always set {}.
@@ -227,6 +231,8 @@ app.use("/api/v1", problemReportRouter);
 app.use("/api/v1", workBoardRouter);
 app.use("/api/v1", aiRouter);
 app.use("/api/v1", searchRouter);
+app.use("/api/v1", documentInboxRouter);
+app.use("/api/v1", voiceRouter);
 
 app.use(errorHandler);
 
@@ -288,6 +294,7 @@ if (typeof process.env.VITEST === "undefined") {
   async function start() {
     await runMigrationsWithRetry();
     await ensureInitialUserPasswords(process.env.DEFAULT_TENANT_SLUG ?? "neosleep");
+    await seedMxDeckForTenants();
     // Express 5 routes listen errors (e.g. EADDRINUSE) into this callback instead of
     // throwing them as an unhandled 'error' event — without this check the process
     // would log "listening", stay alive, and serve nothing.
