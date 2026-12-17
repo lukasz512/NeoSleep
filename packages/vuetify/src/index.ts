@@ -11,6 +11,7 @@
 import "vuetify/styles";
 import "./legacy-reset.css";
 import "./tooltip.css";
+import "./menu.css";
 import "@mdi/font/css/materialdesignicons.css";
 import { createVuetify } from "vuetify";
 import { VuetifyDateAdapter } from "vuetify/date/adapters/vuetify";
@@ -112,6 +113,9 @@ export function createNeoVuetify(
         openDelay: 500,
         transition: "neo-tooltip",
       },
+      // Every menu opens with the shared motion (menu.css, CORE-541). Selects
+      // and autocompletes pass their own transition, so they are not affected.
+      VMenu: { transition: "neo-menu" },
       // The data-table footer's items-per-page VSelect exposes no props of
       // its own; nested defaults are the only way to tag its teleported
       // menu so app CSS can style it like the table (see pwa theme.scss).

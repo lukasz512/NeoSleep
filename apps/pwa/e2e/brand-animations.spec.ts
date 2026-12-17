@@ -44,8 +44,8 @@ test("@CORE-545 AC2 an empty list rings its icon", async ({ page }) => {
 test("@CORE-545 AC3 saving a note draws the success check", async ({ page }) => {
   await signIn(page);
   await addNote(page);
-  expect(await animationOf(page, ".notif-toast--success .notif-toast__badge")).toContain("notif-success-pop");
-  expect(await animationOf(page, ".notif-toast--success .notif-toast__badge", "::after")).toContain("notif-success-ripple");
+  expect(await animationOf(page, ".notif-toast--success .notif-toast__icon")).toContain("notif-success-pop");
+  expect(await animationOf(page, ".notif-toast--success .notif-toast__tile", "::after")).toContain("notif-success-ripple");
   await page.reload();
   await page.getByRole("tab", { name: /notes/i }).click();
   await expect(page.getByText("CORE-545 animation check").first()).toBeVisible();
@@ -57,5 +57,5 @@ test("@CORE-545 AC4 reduced motion keeps every mark still", async ({ page }) => 
   await openEmptyList(page);
   expect(await animationOf(page, RESULTLESS, "::after")).toBe("none");
   await addNote(page);
-  expect(await animationOf(page, ".notif-toast--success .notif-toast__badge")).toBe("none");
+  expect(await animationOf(page, ".notif-toast--success .notif-toast__icon")).toBe("none");
 });
