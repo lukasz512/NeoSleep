@@ -1,14 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_EMAIL, e2ePassword } from "./credentials";
 
-/** CORE-548: the halo toast on the real app and API; only the sign-in answer is forced to fail. */
+/** CORE-548: the halo toast on the real app and API; the browser goes offline so that signing in fails. */
 test.skip(({ browserName }) => browserName !== "chromium", "styling and timers, not engine-dependent");
 
 async function failedSignInToast(page: Page) {
   await page.goto("/login");
-  await page.route("**/api/v1/auth/login", (route) => route.abort("failed"));
   await page.getByLabel("Email", { exact: true }).fill(E2E_EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
+  await page.context().setOffline(true);
   await page.getByRole("button", { name: "Sign in" }).click();
   const toast = page.locator(".notif-toast").first();
   await expect(toast).toBeVisible();
@@ -21,6 +21,20 @@ test("@CORE-548 AC1 a toast counts down on its ring, without a bottom bar", asyn
   const toast = await failedSignInToast(page);
   expect(await toast.evaluate(animation, ".notif-toast__ring-progress")).toContain("notif-ring");
   await expect(toast.locator(".notif-toast__bar")).toHaveCount(0);
+});
+
+test("@CORE-548 AC1 the close button answers a tap just outside its drawn edge", async ({ page }) => {
+  const toast = await failedSignInToast(page);
+  await toast.hover(); // holds the toast and ends the entry motion
+  const close = toast.locator(".notif-toast__close");
+  await expect(async () => {
+    const box = (await close.boundingBox())!;
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest(".notif-toast__close") !== null,
+      [box.x + box.width / 2, box.y - 6],
+    );
+    expect(hit).toBe(true);
+  }).toPass();
 });
 
 test("@CORE-548 AC2 hovering pauses the ring", async ({ page }) => {
