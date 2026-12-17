@@ -262,7 +262,6 @@ const tableHeaders = computed(() => [
   { title: t("app.patients.table.nextStep"),         key: "next_step",         sortable: false },
 ]);
 
-/** An item without a category (an older API) counts as a document, so nothing disappears mid-deploy. */
 /** CORE-572: the phone card names what the patient still owes in full — no abbreviations, no hover. */
 function waitingNames(patient: PatientListItem): string {
   return (patient.intake_forms ?? [])
@@ -271,6 +270,7 @@ function waitingNames(patient: PatientListItem): string {
     .join(", ");
 }
 
+/** An item without a category (an older API) counts as a document, so nothing disappears mid-deploy. */
 function formsOf(patient: PatientListItem, category: "document" | "study"): PatientIntakeFormStatus[] {
   return (patient.intake_forms ?? []).filter((f) => (f.category ?? "document") === category);
 }

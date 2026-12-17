@@ -20,6 +20,8 @@ export interface CalendarGridEvent {
   statusLabel?: string;
   /** CORE-572: a past visit still "scheduled" that this viewer may close from the row. */
   resolvable?: boolean;
+  /** The outcome is being saved. */
+  resolving?: boolean;
   icon: AppIconName;
   responseIcon?: AppIconName;
   /** CSS colour of the response icon (confirmed, awaiting, cannot attend). */

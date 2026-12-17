@@ -306,6 +306,17 @@ describe("PatientDetailsTab — Citas: appointments and events in the calendar's
     expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({ status: "no_show" });
   });
 
+  it("@CORE-572 AC5 a visit that ended earlier today is past, not upcoming", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-02T23:00:00.000Z"));
+    try {
+      const w = await mountWith([AWAITING], [], "rep");
+      expect(headings(w)).toEqual(["Past"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a doctor does not see Territory; the field force does", async () => {
     const doctor = await mountWith([], [], "doctor");
     expect(doctor.find('[data-testid="patient-region"]').exists()).toBe(false);

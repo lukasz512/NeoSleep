@@ -284,7 +284,7 @@ import { onPatientChecklistUpdated, type ChecklistCategory } from "../../composa
 import { patientKeys, usePatientPartQuery, useInvalidatePatient } from "../../composables/usePatientQueries";
 import { useEventSave } from "../../composables/useEventSave";
 import type { SubmitDone } from "../../composables/useEntitySubmit";
-import { useAppointments, appointmentResponseState, type Appointment } from "../../composables/useAppointments";
+import { useAppointments, appointmentResponseState, forbiddenMessageKey, type Appointment } from "../../composables/useAppointments";
 import { useNotifications } from "../../composables/useNotifications";
 import NextVisitTile from "./NextVisitTile.vue";
 import NextVisitEmptyTile from "./NextVisitEmptyTile.vue";
@@ -497,6 +497,8 @@ const events = computed(() => {
  * Citas (NEO-256): appointments and events as calendar rows, one day list per
  * day — upcoming days soonest first, then past days most recent first.
  */
+/** The visit whose outcome is being saved: its buttons wait. */
+const resolving = ref<string | null>(null);
 const visitDays = computed(() => {
   const now = Date.now();
   const rows = [
@@ -512,26 +514,43 @@ const visitDays = computed(() => {
 /** CORE-572: what is coming and what is behind are two lists; a past day always says its year. */
 const visitGroups = computed(() => {
   const todayKey = dateKey(new Date());
-  const upcoming = visitDays.value.filter((d) => d.key >= todayKey).map((d) => ({ ...d, label: dayLabel(d.key, false) }));
-  const past = visitDays.value.filter((d) => d.key < todayKey).reverse().map((d) => ({ ...d, label: dayLabel(d.key, true) }));
+  // By whether the visit is over, not by date: a morning visit is behind by the afternoon.
+  const split = (isPast: boolean) => visitDays.value.map((d) => ({ key: d.key, events: d.events.filter((e) => !!e.past === isPast) })).filter((d) => d.events.length);
+  const upcoming = split(false).map((d) => ({ ...d, label: dayLabel(d.key, false) }));
+  const past = split(true).sort((a, b) => b.key.localeCompare(a.key)).map((d) => ({ ...d, label: dayLabel(d.key, d.key !== todayKey) }));
   return [
     { key: "upcoming", title: upcoming.length && past.length ? t("app.patients.detail.visits.upcoming") : "", days: upcoming },
     { key: "past", title: past.length ? t("app.patients.detail.visits.past") : "", days: past },
   ].filter((g) => g.days.length);
 });
 function visitRow(row: CalendarGridEvent, isAppointment: boolean): CalendarGridEvent {
-  const awaiting = !!row.past && row.status === "scheduled";
+  // Only an appointment has an outcome to record; a past event keeps its own status word.
+  const awaiting = isAppointment && !!row.past && row.status === "scheduled";
   return {
     ...row,
     statusLabel: awaiting ? t("app.patients.detail.visits.awaitingOutcome") : t(`user.appointments.status.${row.status}`),
-    resolvable: awaiting && isAppointment && canClose.value,
+    resolvable: awaiting && canClose.value,
+    resolving: resolving.value === row.id,
     // "Awaiting a reply" stops meaning anything once the visit is over.
     responseIcon: row.past ? undefined : row.responseIcon,
   };
 }
 async function resolveVisit(id: string, status: "completed" | "no_show"): Promise<void> {
-  const result = await updateAppointment(id, { status });
-  onAppointmentChanged(result.appointment);
+  if (resolving.value) return;
+  resolving.value = id;
+  try {
+    const result = await updateAppointment(id, { status });
+    if (!result.ok || !result.appointment) {
+      notifications.show(t(result.forbidden ? forbiddenMessageKey(result.forbiddenReason) : "user.appointments.form.errorSave"), "error");
+      return;
+    }
+    onAppointmentChanged(result.appointment);
+  } catch (err) {
+    reportCaught(err, { where: "PatientDetailsTab.resolveVisit" });
+    notifications.show(t("user.appointments.form.errorSave"), "error");
+  } finally {
+    resolving.value = null;
+  }
 }
 /** The calendar's day title ("Tuesday, 6 October"), plus the year when it is not this year. */
 function dayLabel(key: string, withYear: boolean): string {

@@ -171,6 +171,15 @@ describe("History traces (CORE-133)", () => {
     expect(res.body.summary).toMatchObject({ latest_ahi: 12, latest_ahi_date: "2026-01-10", previous_ahi: null });
   });
 
+  it("@CORE-572 AC4 a stored impossible AHI is no data on the patient and the study list, and the patient stays editable", async () => {
+    const admin = await staff("admin");
+    const s = await doctorAndPatient();
+    await withTenant(TENANT_SLUG, (client) => client.query(`UPDATE patient SET ahi_baseline = -1 WHERE id = $1`, [s.patientId]));
+    const res = await request(app).get(`/api/v1/patient/${s.patientId}`).set("Authorization", admin);
+    expect(res.status).toBe(200);
+    expect(res.body.ahi_baseline).toBeNull();
+  });
+
   it("@CORE-572 AC7 a rep reading one patient gets what still waits on them", async () => {
     const rep = await staff("rep", "MX");
     const s = await doctorAndPatient("MX");

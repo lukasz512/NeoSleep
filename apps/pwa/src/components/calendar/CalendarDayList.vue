@@ -53,10 +53,10 @@
       </span>
     </button>
     <div v-if="e.resolvable" class="cal-dl__resolve" :data-resolve="e.id">
-      <AppButton size="large" variant="tonal" color="primary" class="text-none" data-testid="visit-happened" @click="emit('resolve', e.id, 'completed')">
+      <AppButton size="large" variant="tonal" color="primary" class="text-none" data-testid="visit-happened" :disabled="e.resolving" @click="emit('resolve', e.id, 'completed')">
         {{ t("user.appointments.detail.complete") }}
       </AppButton>
-      <AppButton size="large" variant="tonal" color="warning" class="text-none" data-testid="visit-no-show" @click="emit('resolve', e.id, 'no_show')">
+      <AppButton size="large" variant="tonal" color="warning" class="text-none" data-testid="visit-no-show" :disabled="e.resolving" @click="emit('resolve', e.id, 'no_show')">
         {{ t("user.appointments.detail.noShow") }}
       </AppButton>
     </div>

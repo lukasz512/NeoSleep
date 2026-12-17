@@ -204,12 +204,15 @@ export async function getPatientIntakeForms(): Promise<FormCompletionItem[]> {
 
 export async function GetPatientByIdQuery(
   ctx: TenantContext,
-  id: string
-): Promise<(PatientDto & { intake_forms: PatientIntakeFormStatus[] }) | null> {
+  id: string,
+  /** Intake status takes a second connection (platform config), so only the patient card asks for it. */
+  opts: { intake?: boolean } = {}
+): Promise<(PatientDto & { intake_forms?: PatientIntakeFormStatus[] }) | null> {
   const patient = await getPatientById(ctx.client, id);
   if (!patient) return null;
   await assertCanSeePatient(ctx, patient);
   const territoryPath = patient.territory_id ? await getTerritoryPath(ctx.client, patient.territory_id) : null;
+  if (!opts.intake) return toDto(patient, territoryPath);
   const forms = await intakeFormsFor(ctx, [id]);
   return { ...toDto(patient, territoryPath), intake_forms: forms(id) };
 }
