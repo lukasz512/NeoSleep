@@ -160,7 +160,7 @@ const navSections = computed(() => {
   }
 
   .site-footer__col-heading {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.1em;

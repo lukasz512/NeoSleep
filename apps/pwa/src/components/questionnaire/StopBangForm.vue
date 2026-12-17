@@ -358,7 +358,7 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
 .sb-form__error {
   margin: 4px 0 0 36px;
   font-size: 0.8125rem;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 /* Phone: the measurement inputs take their own line under the question. */
 @container (max-width: 520px) {

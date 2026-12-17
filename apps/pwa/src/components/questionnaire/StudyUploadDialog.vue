@@ -171,6 +171,6 @@ function onSubmit() {
 }
 .study-upload__file-error {
   font-size: 12px;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 </style>

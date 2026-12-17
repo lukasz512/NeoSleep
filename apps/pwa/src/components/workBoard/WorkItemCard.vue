@@ -347,7 +347,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .work-card__progress--complete {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .work-card__marks {
@@ -365,7 +365,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .work-card__git--alert {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 
 .work-card__title {
@@ -441,7 +441,7 @@ function onKeydown(event: KeyboardEvent): void {
   justify-content: center;
   width: 24px;
   height: 24px;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: rgb(var(--v-theme-on-surface));
   background: rgba(var(--v-theme-on-surface), 0.08);
@@ -455,11 +455,11 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .work-card__due--overdue {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .work-card__days--stale {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   font-weight: 600;
 }
 
@@ -485,11 +485,11 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .work-card__link--passed {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .work-card__link--failed {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .work-card--dense {

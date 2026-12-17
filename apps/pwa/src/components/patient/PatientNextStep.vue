@@ -108,7 +108,7 @@ function openQr(): void {
 }
 
 .next-step__title--done {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .next-step__items {
@@ -195,7 +195,7 @@ function openQr(): void {
   border-radius: 8px;
   display: grid;
   place-items: center;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   background: rgb(var(--v-theme-warning));
   color: rgb(var(--v-theme-on-warning));

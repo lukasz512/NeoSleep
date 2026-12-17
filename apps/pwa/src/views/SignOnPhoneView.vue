@@ -151,7 +151,7 @@ onMounted(() => void load());
 
 .sign-on-phone__error {
   margin: 0;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   font-size: 0.875rem;
 }
 

@@ -46,9 +46,9 @@ function fmt(n: number | null): string {
 }
 .ahi-trend__delta {
   font-size: 0.8125rem;
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .ahi-trend__delta--worse {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 </style>

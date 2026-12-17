@@ -30,6 +30,7 @@
             :key="`${currentSlideIndex}`"
             :css="deck?.css ?? ''"
             :slide-html="currentSlide.html"
+            :slide-number="currentSlideIndex + 1"
             :step="step"
           />
         </div>
@@ -50,6 +51,7 @@
             :key="`next-${nextSlideIndex}`"
             :css="deck?.css ?? ''"
             :slide-html="nextSlide.html"
+            :slide-number="nextSlideIndex + 1"
             :step="0"
             frozen
           />

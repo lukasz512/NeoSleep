@@ -162,7 +162,7 @@ onUnmounted(() => applyTenantTheme(vuetifyTheme, saved));
 .theme-studio__label { flex: 0 0 120px; }
 .theme-studio__row input[type="range"] { flex: 1; min-width: 120px; accent-color: rgb(var(--v-theme-primary)); }
 .theme-studio__row input[type="color"] { width: 48px; height: 32px; padding: 2px; border: 1px solid rgb(var(--v-theme-outline-variant)); border-radius: 8px; background: none; }
-.theme-studio__error { margin: 0; color: rgb(var(--v-theme-error)); }
+.theme-studio__error { margin: 0; color: rgb(var(--v-theme-error-ink)); }
 .theme-studio__contrast { margin: 0; color: rgb(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity)); }
 .theme-studio__actions { display: flex; gap: 12px; flex-wrap: wrap; }
 </style>

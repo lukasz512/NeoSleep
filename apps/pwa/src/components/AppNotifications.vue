@@ -250,7 +250,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   gap: 10px;
 }
 
-/* Halo toast (CORE-548): glass capsule; the time left is a ring around the
+/* Halo toast (CORE-548): a capsule; the time left is a ring around the
    icon and the status is a tinted glow under the card that fades with it. */
 .notif-toast {
   --notif-status: var(--pwa-toast-info);
@@ -262,13 +262,12 @@ function onTouchEnd(id: number, e: TouchEvent) {
   padding: 12px;
   border-radius: 36px;
   position: relative;
-  /* CORE-412: Tahoe liquid glass; the blur is static, never animated. */
-  background: var(--glass-sheen), var(--pwa-toast-bg);
+  /* CORE-550: inverted against the theme so a toast cannot blend into the
+     sheet under it (replaces the CORE-412 glass). */
+  background: var(--pwa-toast-bg);
   border: 1px solid var(--pwa-toast-border);
-  box-shadow: var(--glass-rim), var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  color: var(--pwa-text);
+  box-shadow: var(--pwa-toast-shadow);
+  color: var(--pwa-toast-text);
   font-family: var(--pwa-font-sans);
   user-select: none;
   -webkit-user-select: none;
@@ -330,6 +329,28 @@ function onTouchEnd(id: number, e: TouchEvent) {
   animation-play-state: paused;
 }
 
+/* CORE-545: a saved record pops its check and sends one ripple out of the ring. */
+.notif-toast--success .notif-toast__icon {
+  animation: notif-success-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
+}
+.notif-toast--success .notif-toast__tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--notif-status);
+  border-radius: 50%;
+  opacity: 0;
+  animation: notif-success-ripple 0.7s ease-out 0.45s 2;
+}
+
+@keyframes notif-success-pop {
+  from { transform: scale(0); }
+}
+@keyframes notif-success-ripple {
+  from { transform: scale(1); opacity: 0.8; }
+  to   { transform: scale(1.4); opacity: 0; }
+}
+
 .notif-toast__text {
   flex: 1;
   min-width: 0;
@@ -347,7 +368,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
 .notif-toast__context {
   font-size: 0.75rem;
   line-height: 1.35;
-  color: var(--pwa-text-secondary);
+  color: var(--pwa-toast-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -398,7 +419,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   background: none;
   border: none;
   border-radius: 50%;
-  color: var(--pwa-text-secondary);
+  color: var(--pwa-toast-text-secondary);
   cursor: pointer;
 }
 .notif-toast__close :deep(.app-icon) {
@@ -406,7 +427,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   height: 16px;
 }
 .notif-toast__close:hover {
-  color: var(--pwa-text);
+  color: var(--pwa-toast-text);
 }
 
 @keyframes notif-ring {
@@ -447,6 +468,8 @@ function onTouchEnd(id: number, e: TouchEvent) {
 @media (prefers-reduced-motion: reduce) {
   .notif-toast__ring-progress { animation: none; }
   .notif-toast__glow { animation: none; opacity: 0.5; }
+  .notif-toast--success .notif-toast__icon,
+  .notif-toast--success .notif-toast__tile::after { animation: none; }
   .notif-move,
   .notif-leave-active,
   .notif-enter-active { transition: opacity 0.15s ease; }

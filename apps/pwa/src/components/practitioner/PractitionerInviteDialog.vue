@@ -250,7 +250,7 @@ onBeforeUnmount(stopTimer);
 .invite__row-detail {
   grid-area: detail;
   font-size: 0.75rem;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .invite__status {
   grid-area: status;

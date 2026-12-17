@@ -500,7 +500,7 @@ button.patient-orthoapnea-panel__head:focus-visible {
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 .patient-orthoapnea-panel__status--attention {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .patient-orthoapnea-panel__dentist {
   margin-top: 2px;
@@ -562,7 +562,7 @@ button.patient-orthoapnea-panel__head:focus-visible {
   --step: rgb(var(--v-theme-error));
 }
 .patient-orthoapnea-panel__step--failed strong {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .patient-orthoapnea-panel__dot {
   position: absolute;
