@@ -686,6 +686,12 @@ importers:
       '@remotion/cli':
         specifier: 4.0.550
         version: 4.0.550(postcss@8.5.28)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      '@remotion/google-fonts':
+        specifier: 4.0.550
+        version: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/transitions':
+        specifier: 4.0.550
+        version: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -2007,6 +2013,9 @@ packages:
   '@remotion/elevenlabs@4.0.550':
     resolution: {integrity: sha512-td+gxxj90c1skfT5QpmryYaA9kdwPoetLPyRuZjCb0L//Ugs9gJW7exB793aochLLyChbH4zXvncLRNoF1Ev/A==}
 
+  '@remotion/google-fonts@4.0.550':
+    resolution: {integrity: sha512-C1V74zsaWwzDRDkXY7oOMCFf8Yyg6/I3Wy6xAFNElaeFVPnfd4IU4u44EFrmyNxIvFtHFp1/ZrLV4h9NWxpc9A==}
+
   '@remotion/licensing@4.0.550':
     resolution: {integrity: sha512-PoXiUnB7bCYN0LMCY8PP4D9njCETAYLP9uBiSVQN+UR5CQUBq2BSdf1EwW9Nn1Q1AE2V0/N4DmoWxHjgTai62A==}
 
@@ -2018,6 +2027,12 @@ packages:
 
   '@remotion/media@4.0.550':
     resolution: {integrity: sha512-8VhK+id7T6lPapERcv0s49s34Mvsh1CYD85Dl/RGqRhSCePH1tqSanH2PEaqIHh9mva5KVTeAepBxinVhOWGSQ==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@remotion/motion-blur@4.0.550':
+    resolution: {integrity: sha512-vBZH8V4Gv7RNhP5IW/bK4terr9LCTJtKeMOdwGNttbEWCqI9DAZLz/jvSzPQIlwzNGZy8uE9GZJXLheCZHAqAA==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
@@ -2042,6 +2057,12 @@ packages:
 
   '@remotion/sdk@4.0.550':
     resolution: {integrity: sha512-cXp9h6DJgqb2ikqzkwDt+jiMgk/xDIIgdEb2kDzBYodLjSFPIw9PQPk5cVyP3+cToOjpExDKYaA4KtEfdV5NEw==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@remotion/shapes@4.0.550':
+    resolution: {integrity: sha512-J4D7PwMA9l0TdXJoLK2Mr4tJ8hgX3lBEmr5XV8rmyz1d8Gaz7f8brmsKNvNS3msl/yFwR7YUipOraW/1mwoCYg==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
@@ -2073,6 +2094,12 @@ packages:
 
   '@remotion/timeline-utils@4.0.550':
     resolution: {integrity: sha512-/jhxQbdA2DOy92kP/HU7O4BUdLP8AhxDZ/x+WiWAV0Cnyqp3PBYviTKQhQfEAJEP2EYrXikvEya/6/Gd82Pnfw==}
+
+  '@remotion/transitions@4.0.550':
+    resolution: {integrity: sha512-Uwyb5yTM0581+9JUBxROFR39b1bpIbichjJFwcV7WuG3zsR8teGDF9ad2VGnd20uu6PkL09TgeYkEygVxvDM8w==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
 
   '@remotion/web-renderer@4.0.550':
     resolution: {integrity: sha512-Wj7ISOL5JgwwRS3f3aisFu2AgoweSkjR5znw0H+cLAvcniBZ3kghvln9A1NQ3Jb6BNmYqTtIU6jbEdObLKNKjg==}
@@ -7846,6 +7873,13 @@ snapshots:
       '@remotion/captions': 4.0.550
       zod: 4.6.7
 
+  '@remotion/google-fonts@4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      remotion: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    transitivePeerDependencies:
+      - react
+      - react-dom
+
   '@remotion/licensing@4.0.550': {}
 
   '@remotion/media-utils@4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
@@ -7862,6 +7896,12 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       remotion: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       zod: 4.6.7
+
+  '@remotion/motion-blur@4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      remotion: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@remotion/openai-whisper@4.0.550':
     dependencies:
@@ -7907,6 +7947,13 @@ snapshots:
     dependencies:
       '@remotion/player': 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@remotion/studio-shared': 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      remotion: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+
+  '@remotion/shapes@4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@remotion/paths': 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       remotion: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8007,6 +8054,15 @@ snapshots:
     transitivePeerDependencies:
       - react
       - react-dom
+
+  '@remotion/transitions@4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@remotion/motion-blur': 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/paths': 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/shapes': 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      remotion: 4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@remotion/web-renderer@4.0.550(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

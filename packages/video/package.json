@@ -5,10 +5,14 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render:intro": "remotion render src/index.ts Intro out/intro.mp4",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "render:showcase": "remotion render src/index.ts Showcase out/showcase.mp4",
+    "render:sting": "remotion render src/index.ts LogoReveal out/logo-reveal-vertical.mp4"
   },
   "dependencies": {
     "@remotion/cli": "4.0.550",
+    "@remotion/google-fonts": "4.0.550",
+    "@remotion/transitions": "4.0.550",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.550",
