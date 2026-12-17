@@ -86,5 +86,6 @@ describe("htmlDeck in a shadow root", () => {
   it("@CORE-521 AC10 slide counters start at the slide's own number although only one slide is drawn", () => {
     expect(counterReset("section{counter-increment: page;} section.pg, .x{counter-increment:fig} li{counter-increment:item}", 4)).toBe("page 3 fig 3");
     expect(counterReset("section{color:red}", 4)).toBe("");
+    expect(counterReset("/* page numbers */\nsection { counter-increment: page; }", 4)).toBe("page 3");
   });
 });
