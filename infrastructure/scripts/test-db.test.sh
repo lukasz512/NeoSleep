@@ -34,6 +34,7 @@ case "$1" in
     else
       cat "$FAKE/legacy"   # name|startedAt|composeProject
     fi ;;
+  port) [ -f "$FAKE/ports" ] && cat "$FAKE/ports" ;;
   run) echo running > "$FAKE/state" ;;
   start) echo running > "$FAKE/state" ;;
   stop) echo stopped > "$FAKE/state" ;;
@@ -90,6 +91,14 @@ echo stopped > "$FAKE/state"; : > "$FAKE/log"
 bash "$SCRIPT" up neo-1-other >/dev/null 2>&1
 check "stopped container is started, not recreated"   logged "docker start neo-test-pg"
 check "existing database is not created twice"        test "$(grep -c wt_neo_1_other "$FAKE/dbs")" = 1
+
+echo "5432/tcp -> 0.0.0.0:54329" > "$FAKE/ports"
+bash "$SCRIPT" up neo-1-other >/dev/null 2>"$SANDBOX/err"
+check "warns when an old container is exposed"        grep -q "listens on all interfaces" "$SANDBOX/err"
+echo "5432/tcp -> 127.0.0.1:54329" > "$FAKE/ports"
+bash "$SCRIPT" up neo-1-other >/dev/null 2>"$SANDBOX/err"
+check "no warning on a loopback-only container"       not grep -q "listens on all interfaces" "$SANDBOX/err"
+rm "$FAKE/ports"
 
 echo "down"
 bash "$SCRIPT" down neo-1-other >/dev/null

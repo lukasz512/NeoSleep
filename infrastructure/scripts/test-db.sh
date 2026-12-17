@@ -83,6 +83,10 @@ cmd_up() {
     [ "$i" = 30 ] && die "$CONTAINER did not become ready"
     sleep 1
   done
+  # A container created before CORE-543 keeps its old mapping; it is shared, so never removed here.
+  if docker port "$CONTAINER" 2>/dev/null | grep -qE '0\.0\.0\.0|\[::\]'; then
+    echo "test-db: $CONTAINER listens on all interfaces. To limit it to 127.0.0.1, recreate it (drops every worktree database): docker rm -f -v $CONTAINER" >&2
+  fi
   ensure_readonly_role || die "could not set up the claude_ro role"
   db="$(dbname "$name")"
   if [ "$(psql_c "SELECT 1 FROM pg_database WHERE datname = '$db'")" != "1" ]; then
