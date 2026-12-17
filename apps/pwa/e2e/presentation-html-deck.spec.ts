@@ -135,3 +135,36 @@ test("@CORE-500 AC2 F shows the deck fullscreen and S opens speaker mode with no
   await page.keyboard.press("f");
   await expect(root).toHaveAttribute("data-fullscreen", "false");
 });
+
+test("@CORE-521 AC9 AC10 the deck's :root variables, body font and slide number reach the slide", async ({ page }) => {
+  test.setTimeout(90_000);
+  const token = await login(page, E2E_ADMIN_EMAIL);
+  const html = `<!doctype html><html><head><style>
+:root{--ink:#082a27;--paper:#eeefee}
+html,body{width:100%;height:100%;overflow:hidden}
+body{font-family:Georgia,serif;color:var(--ink);position:relative;margin:8px}
+section{background:var(--paper);counter-increment:page}
+section::after{content:counter(page)}
+</style></head><body><section><h1>Light one</h1></section><section><h1>Light two</h1></section></body></html>`;
+  await page.route(`${FILE_HOST}/**`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", headers: { "Access-Control-Allow-Origin": "*" }, body: html })
+  );
+  const lightTitle = `Light deck ${Date.now()}`;
+  await createDeck(page, lightTitle, token);
+  await openPresenter(page, lightTitle);
+
+  const stage = page.getByTestId("presenter-html");
+  const heading = stage.locator("h1");
+  await expect(heading).toHaveText("Light one");
+  const styles = await heading.evaluate((el) => ({ color: getComputedStyle(el).color, font: getComputedStyle(el).fontFamily }));
+  expect(styles.color).toBe("rgb(8, 42, 39)");
+  expect(styles.font).toContain("Georgia");
+  expect(await stage.locator("section").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(238, 239, 238)");
+
+  // Page-level layout rules in a deck must not resize the fixed 1920x1080 canvas.
+  expect(await stage.locator(".canvas").evaluate((el) => [(el as HTMLElement).offsetWidth, (el as HTMLElement).offsetHeight])).toEqual([1920, 1080]);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(heading).toHaveText("Light two");
+  expect(await stage.locator(".canvas").evaluate((el) => getComputedStyle(el).counterReset)).toBe("page 1");
+});

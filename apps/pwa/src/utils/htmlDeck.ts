@@ -40,6 +40,31 @@ export function sanitizeCss(css: string): string {
     );
 }
 
+/**
+ * A slide is drawn in a shadow root, where `:root`, `html` and `body` match nothing. Points those rules at
+ * the shadow host (variables) and the canvas around the slide (colour, font), so a deck looks as authored.
+ */
+export function scopeCss(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/:root(?![\w-])/g, ":host")
+    .replace(/(^|[{},])(\s*)(?:html\s+body|html|body)(?![\w-])(?=[^{}();]*[{,])/g, "$1$2.canvas");
+}
+
+/**
+ * Only one slide is in the DOM, so the counters that `section` rules advance (the page number) start where this
+ * slide would be in the full deck. Counters of list items and the like are left alone.
+ */
+export function counterReset(css: string, slideNumber: number): string {
+  const names = new Set<string>();
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors.split(",").some((s) => /^section(?:[.#:[][^\s>+~]*)?$/i.test(s.trim()))) continue;
+    for (const [, name] of body.matchAll(/counter-increment\s*:\s*([a-z_][\w-]*)/gi)) names.add(name);
+  }
+  names.delete("none");
+  return Array.from(names, (name) => `${name} ${slideNumber - 1}`).join(" ");
+}
+
 function sanitizeElement(root: Element): void {
   root.querySelectorAll(FORBIDDEN_TAGS).forEach((el) => el.remove());
   const all = [root, ...Array.from(root.querySelectorAll("*"))];

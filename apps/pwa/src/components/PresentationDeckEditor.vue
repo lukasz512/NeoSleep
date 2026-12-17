@@ -48,7 +48,7 @@
       <div class="deck-editor__preview" data-testid="deck-preview">
         <template v-if="parsed">
           <div class="deck-editor__stage">
-            <PresentationHtmlStage :key="`${slideIndex}-${previewKey}`" :css="parsed.css" :slide-html="parsed.slides[slideIndex]?.html ?? ''" :step="0" frozen />
+            <PresentationHtmlStage :key="`${slideIndex}-${previewKey}`" :css="parsed.css" :slide-html="parsed.slides[slideIndex]?.html ?? ''" :slide-number="slideIndex + 1" :step="0" frozen />
           </div>
           <div class="deck-editor__pager">
             <AppButton icon variant="text" size="small" :disabled="slideIndex === 0" :aria-label="t('user.presentations.present.moveUp')" @click="slideIndex -= 1">
