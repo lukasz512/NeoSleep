@@ -320,7 +320,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   height: 16px;
 }
 .notif-toast__close:hover {
-  color: var(--pwa-text);
+  color: var(--pwa-toast-text);
 }
 
 .notif-toast__bar {

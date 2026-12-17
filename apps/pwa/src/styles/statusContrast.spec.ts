@@ -41,6 +41,7 @@ describe("CORE-550 readable alerts and status colors", () => {
       expect(contrastRatio(toastToken(name, block), bg), name).toBeGreaterThanOrEqual(4.5);
     }
     expect(toast).toMatch(/background: var\(--pwa-toast-bg\)/);
+    expect(toast, "no page text colour on the inverted card, hover included").not.toContain("var(--pwa-text)");
   });
 
   it.each(THEMES)("@CORE-550 AC2 the inline alert has a toned edge and a readable glyph ($name)", (t) => {
