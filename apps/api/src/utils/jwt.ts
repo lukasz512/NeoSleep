@@ -53,9 +53,14 @@ export interface SignableUser {
   country_code?: string | null;
   region?: string | null;
   language?: string | null;
-  forcePasswordChange?: boolean;
+  force_password_change?: boolean;
   has_password?: boolean;
   token_version: number;
+}
+
+/** A Google-only account has no password to change, so the flag alone never locks it out. */
+export function mustChangePassword(user: Pick<SignableUser, "force_password_change" | "has_password">): boolean {
+  return Boolean(user.force_password_change && user.has_password);
 }
 
 /** Always ACCESS_TOKEN_EXPIRY regardless of remember-me — see refreshTokenExpiryDate()
@@ -70,7 +75,7 @@ export function signAuthToken(user: SignableUser): string {
     country_code: user.country_code ?? undefined,
     region: user.region ?? undefined,
     language: user.language ?? undefined,
-    forcePasswordChange: user.forcePasswordChange ?? false,
+    forcePasswordChange: mustChangePassword(user),
     hasPassword: user.has_password ?? false,
     tokenVersion: user.token_version,
   };

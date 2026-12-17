@@ -9,6 +9,7 @@ import { assertEmailNotTaken } from "./identityEmail.js";
 export type StaffRole = "admin" | "manager" | "kam" | "msl" | "rep" | "doctor" | "support";
 
 export interface User {
+  force_password_change: boolean;
   id: string;
   identity_id: string;
   // From identities JOIN
@@ -53,7 +54,6 @@ export interface User {
 
 export interface StaffUser extends User {
   password_hash: string | null;
-  force_password_change: boolean;
 }
 
 // LATERAL + LIMIT 1 (not a plain LEFT JOIN) so a user with more than one
@@ -77,10 +77,10 @@ const USER_COLS = `
   COALESCE(ur.role, 'rep') AS role,
   ur.territory_id AS scope_territory_id, st.name AS scope_territory_name, st.kind AS scope_territory_kind,
   u.login_email, u.google_sub, i.region, COALESCE(i.country_code, it.country_code) AS country_code, i.language, i.territory_id, u.status, u.token_version,
-  (u.password_hash IS NOT NULL) AS has_password,
+  (u.password_hash IS NOT NULL) AS has_password, u.force_password_change,
   u.created_at, u.updated_at`.trim();
 
-const STAFF_AUTH_COLS = `${USER_COLS}, u.password_hash, u.force_password_change`;
+const STAFF_AUTH_COLS = `${USER_COLS}, u.password_hash`;
 
 /**
  * All functions below take a tenant-scoped PoolClient (from withTenant()) as the
@@ -313,39 +313,6 @@ export async function getUserRoleScopes(client: PoolClient, userId: string): Pro
   } catch (err) {
     if (err instanceof AppError) throw err;
     throw new DatabaseError("getUserRoleScopes", err);
-  }
-}
-
-/**
- * Seeded staff accounts with no password set yet (bootstrapped on startup — see auth.ts).
- * Never an invited partner/doctor account: those set their own password when they accept
- * the invite, and giving them the shared initial password would let anyone who knows their
- * email log in before they've signed anything (found while verifying NEO-51). Invited
- * accounts are excluded both by status (they stay 'inactive' until acceptance) and by
- * having an invite token at all.
- *
- * Opt-in, not "everyone without a password": only rows a seed migration explicitly
- * created with force_password_change = true (the column defaults to false). Accounts
- * linked to Google sign-in (resolveGoogleSignInUser above) sign in through Google and
- * must never get the shared password either, hence also google_sub IS NULL.
- * Doctors never get it, however they were created (invite, lead conversion, or an
- * admin adding a 'doctor' user without a password): they set their own password.
- */
-export async function getUsersWithoutPassword(client: PoolClient): Promise<{ id: string; email: string }[]> {
-  try {
-    const r = await client.query<{ id: string; email: string }>(
-      `SELECT u.id, i.email FROM users u JOIN identities i ON u.identity_id = i.id
-       WHERE u.password_hash IS NULL AND u.deleted_at IS NULL
-         AND u.status = 'active'
-         AND u.force_password_change = true
-         AND u.google_sub IS NULL
-         AND NOT EXISTS (SELECT 1 FROM invite_tokens it WHERE it.user_id = u.id)
-         AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role = 'doctor')`
-    );
-    return r.rows;
-  } catch (err) {
-    if (err instanceof AppError) throw err;
-    throw new DatabaseError("getUsersWithoutPassword", err);
   }
 }
 
