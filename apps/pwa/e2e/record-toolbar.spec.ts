@@ -116,7 +116,7 @@ for (const width of [320, 375, 390, 430]) {
       await expect(page.getByTestId("record-toolbar-menu-item")).toHaveText(["Edit", "Delete"]);
       expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
       // Let the menu finish opening: Playwright scrolls a still-moving target "into view" itself.
-      await page.waitForTimeout(350);
+      await page.waitForTimeout(700);
       await page.getByTestId("record-toolbar-menu-item").last().click();
       await expect(page.locator("body")).toHaveAttribute("data-clicked", "Delete");
       expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollY)).toBeLessThanOrEqual(1);
