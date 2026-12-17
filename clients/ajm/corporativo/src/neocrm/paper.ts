@@ -3,8 +3,10 @@
 // (parcel3d.ts, loaded on demand), and on a third the stars, the handwritten count and the fan's wind.
 // The rules are in trail.ts; this file only reads the page and draws.
 // Decoration only: the canvases ignore the pointer and are hidden from screen readers (LivePaper.vue).
-import { FLIGHT_MS, IMPACT_FROM, IMPACT_MS, ROUTE_WIDE, STORY, beatMotion, clamp, eventLift, eventX, fractionAt, glide, impactG, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
-import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, confettiCount, hitBetween, shake } from "./effects";
+import { FLIGHT_MS, IMPACT_FROM, IMPACT_HOLD_MS, IMPACT_MS, ROUTE_WIDE, STAMP_MS, STORY, beatMotion, clamp, eventLift, eventX, fractionAt, glide, impactG, kickShare, launchAt, lerp, packAt, paperStrength, parcelSize, planRoute, pushAway, routeFraction, star, tileNudge, waitTop } from "./trail";
+import { HIT_STOP_MS, hitBetween } from "./effects";
+import type { OfficeLink } from "./factoryLink";
+import type { StudioLink } from "./studioLink";
 import type { Plan } from "./trail";
 import type { Layout, Parcel3d, Shadow } from "./parcel3d";
 
@@ -33,6 +35,10 @@ export type PaperOptions = {
   land(on: boolean): void;
   /** one of the three hits landed: 0 the stamp, 1 the kick, 2 the plane's landing (sound and touch, sound.ts) */
   hit(i: number): void;
+  /** the 3D office's side of the swap: the parcel is kicked to its box, hides, and comes back when it scrolls away */
+  office?(): OfficeLink | null;
+  /** the brand studio's side: the parcel walks in by the shop's right edge and out by the left one, before the factory */
+  studio?(): StudioLink | null;
   /** no canvas or no WebGL after all: the caller falls back to the flat object */
   fail(): void;
 };
@@ -133,8 +139,11 @@ export function startPaper(o: PaperOptions): () => void {
       gap = body.left - head.right;
       break;
     }
-    const [fanY = NaN, stampY = NaN] = [...o.root.querySelectorAll(o.packing)].map(pageY);
-    const plan = planRoute({ width, gutter, x0: seen ? seen.left + seen.width / 2 : width / 2, start, end, channel, gap, fanY, stampY, edges: [...o.root.querySelectorAll(o.bounce)].map(pageY) });
+    const packs = [...o.root.querySelectorAll(o.packing)];
+    const [fanY = NaN, stampY = NaN] = packs.map(pageY);
+    const stampSec = packs[1];
+    const sealY = stampSec ? stampY + stampSec.getBoundingClientRect().height : NaN;
+    const plan = planRoute({ width, gutter, x0: seen ? seen.left + seen.width / 2 : width / 2, start, end, channel, gap, fanY, stampY, sealY, edges: [...o.root.querySelectorAll(o.bounce)].map(pageY) });
     layout = {
       width,
       height,
@@ -177,13 +186,6 @@ export function startPaper(o: PaperOptions): () => void {
     if (ripples.length > 16) ripples.shift();
   }
   const bursts: Burst[] = [];
-  // confetti on the three hits (stamp, kick, landing), in page coordinates; fewer pieces on a phone
-  const confettiBursts: Array<{ x: number; y: number; t0: number; n: number }> = [];
-  function confettiAt(x: number, y: number) {
-    confettiBursts.push({ x, y, t0: performance.now(), n: confettiCount(wide, reduce) });
-    if (confettiBursts.length > 3) confettiBursts.shift();
-  }
-  let shakeAt = -1e9;
   function burst(x: number, y: number, n: number, label = "", held = false) {
     bursts.push({ x, y, t0: performance.now(), n, label, held });
     if (bursts.length > 8) bursts.shift();
@@ -334,25 +336,10 @@ export function startPaper(o: PaperOptions): () => void {
   function drawFx(c: CanvasRenderingContext2D, now: number, top: number, wind: Wind) {
     const { width, height, size } = layout;
     if (fxUsed) c.clearRect(0, 0, width, height);
-    fxUsed = bursts.length > 0 || confettiBursts.length > 0 || wind.power > 0.02;
+    fxUsed = bursts.length > 0 || wind.power > 0.02;
     if (!fxUsed) return;
     c.lineJoin = "round";
     c.lineCap = "round";
-    const palette = [colors.warm, colors.primary, colors.strong, colors.ink];
-    for (const cb of confettiBursts) {
-      const age = now - cb.t0;
-      for (let i = 0; i < cb.n; i++) {
-        const p = confetti(age, i, cb.n, size);
-        if (p.alpha <= 0) continue;
-        c.save();
-        c.translate(cb.x + p.x, cb.y - top + p.y);
-        c.rotate(p.rot);
-        c.globalAlpha = p.alpha;
-        c.fillStyle = palette[p.color] ?? colors.warm;
-        c.fillRect(-size * 0.05, -size * 0.025, size * 0.1, size * 0.05);
-        c.restore();
-      }
-    }
     c.globalAlpha = 1;
     for (const b of bursts) {
       const age = (now - b.t0) / 1000;
@@ -434,10 +421,14 @@ export function startPaper(o: PaperOptions): () => void {
   let lastTop = window.scrollY;
   let fs = -1;
   let prevG = 0;
-  /** when the clocked impact started; null before it, -Infinity once it has played */
-  let impactAt: number | null = null;
+  /** the impact clock (ms): null before it, Infinity once it has played. It waits at the stamp until the page reaches the glove's line. */
+  let impactClock: number | null = null;
   let impactPrev = 0;
   let hitDone = 0;
+  let frozenUntil = 0;
+  let impactHeld = false;
+  /** the stamp's own clock (ms): it runs once the parcel is back from the factory, or right after the kick where there is no factory */
+  let stampClock = 0;
   let prevYs = 0;
   let wave = 0;
   let sway = 0;
@@ -489,37 +480,41 @@ export function startPaper(o: PaperOptions): () => void {
       const b = bursts[i];
       if (b && (now - b.t0) / 1000 >= 1.4) bursts.splice(i, 1);
     }
-    for (let i = confettiBursts.length - 1; i >= 0; i--) {
-      const b = confettiBursts[i];
-      if (b && now - b.t0 >= CONFETTI_MS) confettiBursts.splice(i, 1);
-    }
 
     // the parcel keeps its height in the window exactly; its packing and what the page's events do to it are eased
     const ys = lerp(start, end, fs);
     const gScroll = finished ? STORY.sealed + 0.14 : packAt(fs, layout.anchors);
     // the impact is started by the scroll and then plays on a clock, however fast the reader scrolls on
-    if (gScroll < IMPACT_FROM) impactAt = null;
-    else if (impactAt === null && !finished && prevG < IMPACT_FROM + 0.001) impactAt = now;
+    if (gScroll < IMPACT_FROM) impactClock = null;
+    else if (impactClock === null && !finished && prevG < IMPACT_FROM + 0.001) impactClock = 0;
     let hitFired = -1;
-    let impactMs = impactAt === null ? null : now - impactAt;
-    // hit-stop: when a blow lands the clock stands still for a moment
-    if (impactMs !== null && impactAt !== null && Number.isFinite(impactAt) && !reduce) {
-      const hit = hitBetween(impactPrev, impactMs);
+    // the stamp plays on its own; the glove waits for the end of the stamp's section; a hit freezes the clock, never rewinds it
+    impactHeld = false;
+    if (impactClock !== null && Number.isFinite(impactClock)) {
+      if (now >= frozenUntil) {
+        const released = gScroll >= STORY.sealed;
+        const next = impactClock + dt;
+        impactClock = released ? next : Math.min(next, IMPACT_HOLD_MS);
+        impactHeld = !released && impactClock >= IMPACT_HOLD_MS;
+      }
+      const hit = hitBetween(impactPrev, impactClock);
       if (hit >= hitDone) {
         hitDone = hit + 1;
-        impactAt += HIT_STOP_MS;
-        impactMs -= HIT_STOP_MS;
-        shakeAt = now;
+        if (!reduce) frozenUntil = now + HIT_STOP_MS;
         hitFired = hit;
       }
-      impactPrev = impactMs;
-    } else if (impactMs === null) {
+      impactPrev = impactClock;
+    } else if (impactClock === null) {
       impactPrev = 0;
       hitDone = 0;
     }
+    const impactMs = impactClock;
     const g = impactG(gScroll, impactMs);
-    if (impactMs !== null && impactMs >= IMPACT_MS) impactAt = -Infinity;
+    if (impactMs !== null && impactMs >= IMPACT_MS) impactClock = Infinity;
     let x = eventX(ys, route);
+    // the parcel stays under the stamp, on the right; only the glove's blow sends it across
+    const stampEv = route.events.find((e) => e.kind === "stamp");
+    if (stampEv && ys > stampEv.at) x = lerp(eventX(stampEv.at, route), x, kickShare(impactMs, gScroll >= IMPACT_FROM));
     let y = lerp(start, end, f);
     let lift = eventLift(ys, route);
     // each balloon's note drops into the box with a thump: the box hops, and hops away a little
@@ -539,13 +534,7 @@ export function startPaper(o: PaperOptions): () => void {
       x += beat.x * size * layout.fan.dir;
       lift += beat.lift * size;
     }
-    if (hitFired >= 0) {
-      confettiAt(x, y);
-      o.hit(hitFired);
-    }
-    // the page shakes on a hit; a phone and reduced motion get none
-    const sk = shake(now - shakeAt, wide && !reduce ? 1 : 0);
-    o.root.style.translate = sk.x || sk.y ? `${sk.x.toFixed(1)}px ${sk.y.toFixed(1)}px` : "";
+    if (hitFired >= 0) o.hit(hitFired);
     {
       // scroll speed shoves it against the way it is going, the pointer pushes it aside, a spring brings it home
       const k = dt / 16;
@@ -594,8 +583,6 @@ export function startPaper(o: PaperOptions): () => void {
       if (landed) {
         ripple(layout.landX, layout.landY, 7, 240, 1.3);
         burst(layout.landX, layout.landY, 7);
-        confettiAt(layout.landX, layout.landY);
-        shakeAt = now;
         o.hit(2);
       }
     }
@@ -642,7 +629,57 @@ export function startPaper(o: PaperOptions): () => void {
       }
     }
 
-    const over = !wide || morph > 0 || hop.on > 0.01 || crossing || (!wide ? y < heroBottom : false);
+    // the 3D office: the parcel is kicked left to where its box waits, grows to its size, hides there, and hops back out when the office scrolls away
+    let zoom = 1;
+    const link = o.office ? o.office() : null;
+    let covered = 0;
+    if (link && link.target && link.enter > 0) {
+      if (link.enter < 1) {
+        const e = link.enter * link.enter * (3 - 2 * link.enter);
+        x = lerp(x, link.target.x, e);
+        y = lerp(y, link.target.y + top, e);
+        lift += Math.sin(Math.PI * link.enter) * size * 1.6;
+        zoom = lerp(1, link.target.size / size, e);
+      } else {
+        covered = 1 - clamp(link.leave * 4);
+        // coming back out: it hops in from the office's right edge
+        if (link.leave > 0) {
+          x = lerp(link.target.x + link.target.size * 6, x, clamp(link.leave * 2.5));
+          lift += Math.sin(Math.PI * clamp(link.leave * 2.5)) * size;
+        }
+      }
+    }
+    // the brand studio: the parcel flies to the shop's right edge, the studio's own copy walks through, and it comes out by the left edge
+    const sl = o.studio ? o.studio() : null;
+    let shopOn = false;
+    if (sl && sl.enterAt && sl.exitAt && sl.enter > 0 && sl.after < 1) {
+      shopOn = true;
+      const smooth = (v: number) => v * v * (3 - 2 * v);
+      if (sl.enter < 1) {
+        const e = smooth(sl.enter);
+        x = lerp(x, sl.enterAt.x, e);
+        y = lerp(y, sl.enterAt.y + top, e);
+        lift += Math.sin(Math.PI * sl.enter) * size * 1.2;
+        zoom = lerp(1, sl.enterAt.size / size, e);
+      } else if (sl.after <= 0) {
+        covered = 1;
+      } else {
+        const e = smooth(sl.after);
+        x = lerp(sl.exitAt.x, x, e);
+        y = lerp(sl.exitAt.y + top, y, e);
+        lift += Math.sin(Math.PI * sl.after) * size * 0.6;
+        zoom = lerp(sl.exitAt.size / size, 1, e);
+      }
+    }
+    // the stamp comes after the factory: once the box is back on the page, or right after the kick where there is no factory
+    const stampOn = finished || (link?.target ? link.leave > 0.3 : impactClock === Infinity);
+    const wasStamp = stampClock;
+    stampClock = stampOn ? Math.min(STAMP_MS, stampClock + dt) : Math.max(0, stampClock - dt * 4);
+    if (!reduce && wasStamp < STAMP_MS * 0.48 && stampClock >= STAMP_MS * 0.48) o.hit(0);
+    const stampT = finished ? 1 : stampClock / STAMP_MS;
+    o.gl.style.opacity = covered > 0 ? String(1 - covered) : "";
+
+    const over = !wide || shopOn || morph > 0 || hop.on > 0.01 || crossing || (!wide ? y < heroBottom : false);
     if (over !== isOver) {
       isOver = over;
       o.over(over);
@@ -666,7 +703,6 @@ export function startPaper(o: PaperOptions): () => void {
         // only the balloons' notes throw stars, not the hero's
         if (i > 0 && prevG < at && g >= at) burst(x, y - size * 0.3, 7);
       });
-      if (prevG < STORY.stamp && g >= STORY.stamp) burst(x, y - size * 0.2, 6);
       for (const e of route.events) {
         if (e.kind === "bounce" && ((prevYs < e.at && ys >= e.at) || (prevYs > e.at && ys <= e.at))) ripple(x, e.at, 5, 250, 1.2);
       }
@@ -684,9 +720,8 @@ export function startPaper(o: PaperOptions): () => void {
       Math.abs(sway) > 0.002 ||
       ripples.length > 0 ||
       bursts.length > 0 ||
-      confettiBursts.length > 0 ||
-      impactMs !== null && impactMs < IMPACT_MS ||
-      now - shakeAt < SHAKE_MS ||
+      impactMs !== null && impactMs < IMPACT_MS && !impactHeld ||
+      stampClock > 0 && stampClock < STAMP_MS ||
       fxUsed ||
       gust > 0.02 ||
       Math.abs(ptr.target - ptr.on) > 0.01 ||
@@ -707,7 +742,7 @@ export function startPaper(o: PaperOptions): () => void {
         gl.tokens();
         tokenAge = 0;
       }
-      const posed = gl.pose({ g, f, morph, fly, x, y, lift, gust, steps, top, sway, ptr: { x: ptr.sx, y: ptr.sy, on: ptr.on }, now });
+      const posed = gl.pose({ g, stamp: stampT, f, morph, fly, x, y, lift, zoom, gust, steps, top, sway, ptr: { x: ptr.sx, y: ptr.sy, on: ptr.on }, now });
       shadows = posed.shadows;
       alive = posed.alive;
       gl.render(top);
