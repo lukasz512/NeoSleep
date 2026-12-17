@@ -22,12 +22,10 @@ test("@CORE-562 AC1 AC2 a patient card opens with the keyboard and the new scree
   const card = page.locator("button.app-entity-list__card-title").first();
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(page).toHaveTitle(/^Patients · /);
-  const name = (await card.innerText()).trim();
-
   await card.focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/patients\/[^/]+$/);
-  await expect(page).toHaveTitle(new RegExp(` · Patients · `));
-  expect(await page.title()).toContain(name.split(" ").at(-1) ?? name);
+  // The patient's name stays out of the title, so it never reaches browser history.
+  await expect(page).toHaveTitle("Patients · NeoSleep PWA");
   await expect(page.locator("#main-content")).toBeFocused();
 });

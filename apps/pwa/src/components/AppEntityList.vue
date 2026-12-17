@@ -469,15 +469,18 @@
                     <slot name="feed-card-avatar" :item="item" />
                   </div>
                   <div class="app-entity-list__card-main">
-                    <button
-                      type="button"
+                    <!-- CORE-562: a button only when the card opens a record. -->
+                    <component
+                      :is="heroKey(item) ? 'button' : 'div'"
+                      :type="heroKey(item) ? 'button' : undefined"
+                      :disabled="heroKey(item) && isOtherItemLoading(item) ? true : undefined"
                       class="text-body-large font-weight-medium app-entity-list__card-title"
                       data-page-hero-name
                     >
                       <slot name="feed-card-title" :item="item">
                         {{ getCell(item, titleKey) }}
                       </slot>
-                    </button>
+                    </component>
                     <div
                       v-if="metaKeys.length"
                       class="text-body-small text-medium-emphasis app-entity-list__card-meta"

@@ -7,5 +7,5 @@
 
 ### Acceptance criteria
 AC1: A record card in a phone list can be reached with the keyboard and opened with Enter or Space; its name is the control's name.
-AC2: Every screen has its own document title (record, module, app), and after moving to another screen the focus is on the new screen's content.
+AC2: Every signed-in screen has its own document title (record, module, app), and after moving to another screen the focus is on the new screen's content. A patient or lead record is titled by its module only, so no such name reaches browser history.
 AC3: The installed app is not locked to portrait.

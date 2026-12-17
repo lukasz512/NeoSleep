@@ -6,7 +6,8 @@ import path from "node:path";
 describe("AppEntityList card accessibility", () => {
   const vue = readFileSync(path.resolve(__dirname, "AppEntityList.vue"), "utf-8");
 
-  it("@CORE-562 AC1 the card title is a native button, so Enter and Space open the record", () => {
-    expect(vue).toMatch(/<button\s+type="button"\s+class="text-body-large font-weight-medium app-entity-list__card-title"/);
+  it("@CORE-562 AC1 the card title is a native button when it opens a record, so Enter and Space work", () => {
+    expect(vue).toContain(`:is="heroKey(item) ? 'button' : 'div'"`);
+    expect(vue).toContain(`:disabled="heroKey(item) && isOtherItemLoading(item) ? true : undefined"`);
   });
 });

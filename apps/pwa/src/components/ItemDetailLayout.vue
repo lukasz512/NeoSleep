@@ -241,7 +241,7 @@ const showAside = computed(() => !!slots.aside && isWide.value);
 // its parts ("Pulmonologist ·" / "Klinika Testowa") rather than mid-name.
 // CORE-562: the record's name leads the document title.
 watchEffect((onCleanup) => {
-  recordScreenTitle.value = props.recordTitle ?? preview.value?.title ?? "";
+  recordScreenTitle.value = props.recordTitle || preview.value?.title || "";
   onCleanup(() => (recordScreenTitle.value = ""));
 });
 

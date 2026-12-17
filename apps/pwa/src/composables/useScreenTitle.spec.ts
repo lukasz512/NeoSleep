@@ -10,21 +10,30 @@ describe("useScreenTitle", () => {
   });
 
   it("@CORE-562 AC2 names the record, the module and the app, and focuses the new screen's content", async () => {
-    const module = ref("Leads");
-    const path = ref("/leads");
+    const module = ref("Doctors");
+    const path = ref("/hcp");
     const scope = effectScope();
     scope.run(() => useScreenTitle(module, path));
-    expect(document.title).toBe("Leads · NeoSleep PWA");
+    expect(document.title).toBe("Doctors · NeoSleep PWA");
     // First load must not steal focus.
     expect(document.activeElement).toBe(document.body);
 
     document.getElementById("nav")!.focus();
-    path.value = "/leads/7";
+    path.value = "/hcp/7";
     recordScreenTitle.value = "Ana Ruiz";
     await nextTick();
     await nextTick();
-    expect(document.title).toBe("Ana Ruiz · Leads · NeoSleep PWA");
+    expect(document.title).toBe("Ana Ruiz · Doctors · NeoSleep PWA");
     expect(document.activeElement?.id).toBe("main-content");
+    scope.stop();
+  });
+
+  it.each(["/patients/7", "/leads/7"])("@CORE-562 AC2 keeps the person's name out of the title on %s", async (route) => {
+    const scope = effectScope();
+    scope.run(() => useScreenTitle(ref("Records"), ref(route)));
+    recordScreenTitle.value = "Ana Ruiz";
+    await nextTick();
+    expect(document.title).toBe("Records · NeoSleep PWA");
     scope.stop();
   });
 });
