@@ -297,7 +297,7 @@ onMounted(() => void inbox.loadWaiting());
 }
 .inbox-view__error {
   margin: 0;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .inbox-view__list,
 .inbox-view__hits {
@@ -345,7 +345,7 @@ onMounted(() => void inbox.loadWaiting());
   color: rgba(var(--v-theme-on-surface), 0.65);
 }
 .inbox-view__due--urgent {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   font-weight: 600;
 }
 .inbox-view__assign {

@@ -734,7 +734,7 @@ defineEmits<{
 }
 
 .view-item__header-actions :deep(.view-item__action-btn--success) {
-  color: rgb(var(--v-theme-success)) !important;
+  color: rgb(var(--v-theme-success-ink)) !important;
 
   &:hover {
     background: rgba(var(--v-theme-success), 0.12) !important;
@@ -750,7 +750,7 @@ defineEmits<{
 }
 
 .view-item__header-actions :deep(.view-item__action-btn--error) {
-  color: rgb(var(--v-theme-error)) !important;
+  color: rgb(var(--v-theme-error-ink)) !important;
 
   &:hover {
     background: rgba(var(--v-theme-error), 0.12) !important;

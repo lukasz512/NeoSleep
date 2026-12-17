@@ -2,7 +2,7 @@
   <div class="phone-sign" role="region" :aria-label="t('app.phoneSign.label')">
     <img v-if="state === 'waiting' && qrDataUrl" :src="qrDataUrl" :alt="t('app.phoneSign.label')" class="phone-sign__code" width="148" height="148" />
     <div v-else-if="state === 'loading'" class="phone-sign__code phone-sign__code--empty" role="status">
-      <VProgressCircular indeterminate color="primary" size="40" width="4" />
+      <AppSpinner size="40" width="4" />
     </div>
     <div v-else class="phone-sign__code phone-sign__code--empty">
       <AppButton variant="tonal" color="primary" @click="begin">{{ t('app.phoneSign.newCode') }}</AppButton>
@@ -13,7 +13,7 @@
     <template v-else>
       <p class="phone-sign__text">{{ t('app.phoneSign.instructions') }}</p>
       <p v-if="state === 'waiting'" class="phone-sign__waiting" role="status" aria-live="polite">
-        <VProgressCircular indeterminate size="14" width="2" />
+        <AppSpinner size="14" width="2" color="currentColor" />
         {{ t('app.phoneSign.waiting') }}
       </p>
     </template>
@@ -24,7 +24,7 @@
 import { reportCaught } from "@api";
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { VProgressCircular } from "vuetify/components";
+import AppSpinner from "./AppSpinner.vue";
 import QRCode from "qrcode";
 import AppButton from "./AppButton.vue";
 import { apiFetch } from "../composables/useApi";

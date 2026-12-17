@@ -231,13 +231,13 @@ const caption = computed(() => {
   stroke: rgba(255, 255, 255, 0.9);
 }
 .tmj-skull__label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   fill: rgba(var(--v-theme-on-surface), 0.55);
   transition: fill 0.6s ease;
 }
 .tmj-skull__joint--on .tmj-skull__label {
-  fill: rgb(var(--v-theme-error));
+  fill: rgb(var(--v-theme-error-ink));
 }
 .tmj-skull__caption {
   font-size: 0.8125rem;

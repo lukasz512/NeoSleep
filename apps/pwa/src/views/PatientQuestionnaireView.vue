@@ -784,7 +784,7 @@ async function submitQuestionnaire() {
 }
 
 .patient-questionnaire__doc--read .patient-questionnaire__doc-go {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .patient-questionnaire__doc-go-icon {
@@ -832,11 +832,11 @@ async function submitQuestionnaire() {
   gap: 8px;
   margin: 0 0 10px;
   font-size: 0.875rem;
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .patient-questionnaire__copy-note--failed {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 
 .patient-questionnaire__copy-note-icon {

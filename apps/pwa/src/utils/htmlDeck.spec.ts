@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { advance, formatClock, isHtmlDeckUrl, parseDeck } from "./htmlDeck";
+import { advance, counterReset, formatClock, isHtmlDeckUrl, parseDeck, scopeCss } from "./htmlDeck";
 
 const DECK = `<!doctype html><html><head><style>section{color:red} .x{background:url(https://evil.test/a.png)}</style></head><body>
 <section id="a"><h1>One</h1><ul><li class="fragment">a</li><li class="fragment">b</li></ul><aside>Say hello</aside></section>
@@ -68,5 +68,23 @@ describe("htmlDeck", () => {
     const deck = parseDeck(`<style>@import url(https://evil.test/a.css); .x{background:url(https://evil.test/a.png)} .y{background:url(data:image/png;base64,AAAA)}</style><section>x</section>`);
     expect(deck.css).not.toContain("evil.test");
     expect(deck.css).toContain("data:image/png");
+  });
+});
+
+describe("htmlDeck in a shadow root", () => {
+  it("@CORE-521 AC9 :root, html and body rules are pointed at the slide host and canvas", () => {
+    const css = scopeCss(
+      "/* body */\n:root { --ink: #000 }\nbody { color: var(--ink) }\nhtml body > section, .x, body.dark h1 { margin: 0 }\n@media print { body { color: red } }\n.body tbody { color: blue }"
+    );
+    expect(css).toContain(":host { --ink: #000 }");
+    expect(css).toContain(".canvas { color: var(--ink) }");
+    expect(css).toContain(".canvas > section, .x, .canvas.dark h1 {");
+    expect(css).toContain("@media print { .canvas { color: red } }");
+    expect(css).toContain(".body tbody { color: blue }");
+  });
+
+  it("@CORE-521 AC10 slide counters start at the slide's own number although only one slide is drawn", () => {
+    expect(counterReset("section{counter-increment: page;} section.pg, .x{counter-increment:fig} li{counter-increment:item}", 4)).toBe("page 3 fig 3");
+    expect(counterReset("section{color:red}", 4)).toBe("");
   });
 });

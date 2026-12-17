@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
   background: rgb(var(--v-theme-error));
   color: rgb(var(--v-theme-on-error));
   border: 2px solid var(--pwa-bg, #fff);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 14px;
   text-align: center;
@@ -805,7 +805,7 @@ onBeforeUnmount(() => {
   margin-top: 2px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .notif-row__resolved :deep(.app-icon) {
@@ -930,6 +930,15 @@ onBeforeUnmount(() => {
 .notif-row__action--primary {
   background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
+}
+
+/* Fingers need 44px (CORE-541): filter tabs, mark all read and quick actions. */
+@media (pointer: coarse) {
+  .notif-center__toggle-btn,
+  .notif-center__mark-all,
+  .notif-row__action {
+    min-height: 44px;
+  }
 }
 
 /* Phone: the card spans the screen; the list takes what the screen leaves. */

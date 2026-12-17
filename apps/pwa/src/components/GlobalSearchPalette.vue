@@ -1083,7 +1083,7 @@ function onDragEnd(e: PointerEvent): void {
   opacity: 0.8;
 }
 .gs-status--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   opacity: 1;
 }
 .gs-sr {
@@ -1126,7 +1126,7 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
 }
 .gs-ai-counter--over {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .gs-send {
   min-height: 44px;

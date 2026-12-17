@@ -113,7 +113,7 @@ function onClick(event: MouseEvent, navigate: (e: MouseEvent) => void) {
 
 .mobile-bottom-nav-item__label {
   display: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .mobile-bottom-nav-item--label .mobile-bottom-nav-item__label {

@@ -10,10 +10,13 @@
  * step only reveals fragments.
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { counterReset, scopeCss } from "../utils/htmlDeck";
 
 const props = defineProps<{
   css: string;
   slideHtml: string;
+  /** 1-based position in the deck, for the deck's own page counter. */
+  slideNumber: number;
   /** Fragments revealed so far. */
   step: number;
   /** Show every fragment, no animation replay (the speaker's next-slide preview). */
@@ -22,12 +25,14 @@ const props = defineProps<{
 
 const BASE_CSS = `
 :host{display:block;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#000}
-.canvas{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
 .canvas>section{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:flex;flex-direction:column}
 .fragment{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .6s}
 .fragment.visible{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.play *{animation:none!important}.fragment{transition:none}}
 `;
+
+// After the deck CSS and more specific than its `body` rules, which must not move or resize the stage.
+const STAGE_CSS = `:host>.canvas{display:block;position:absolute;left:0;top:0;width:1920px;height:1080px;margin:0;transform-origin:0 0}`;
 
 const hostRef = ref<HTMLElement | null>(null);
 let shadow: ShadowRoot | null = null;
@@ -40,10 +45,11 @@ function mount() {
   shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
   shadow.innerHTML = "";
   const style = document.createElement("style");
-  style.textContent = `${BASE_CSS}\n${props.css}`;
+  style.textContent = `${BASE_CSS}\n${scopeCss(props.css)}\n${STAGE_CSS}`;
   canvas = document.createElement("div");
   canvas.className = "canvas";
   canvas.innerHTML = props.slideHtml;
+  canvas.style.counterReset = counterReset(props.css, props.slideNumber);
   shadow.append(style, canvas);
   const slide = canvas.firstElementChild;
   slide?.classList.add("cur");

@@ -12,6 +12,8 @@
 
 ### Acceptance Criteria (each one becomes a tagged test, @CORE-521 ACn)
 - [ ] AC8 The MX deck is seeded in the tenant schema (once, 10 slides, images inlined, a rep opens it) and a tenant cannot read another tenant's deck (real DB).
+- [ ] AC9 A presented slide gets the deck's own `:root` variables and `body` colour and font, so light slides are readable.
+- [ ] AC10 The slide's page-number footer shows the slide's own number.
 
 ### Open Questions
 - none

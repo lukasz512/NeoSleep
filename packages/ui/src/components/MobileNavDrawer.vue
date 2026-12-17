@@ -137,21 +137,32 @@ function onTouchEnd() {
   flex-shrink: 0;
 }
 
+/* CORE-541: the shared motion tokens; no spring here, a bounce would open a gap at the screen edge. */
 .fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+.slide-enter-active {
+  transition:
+    opacity var(--menu-dur-in, 420ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--menu-dur-in, 420ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.fade-leave-active,
+.slide-leave-active {
+  transition:
+    opacity var(--menu-dur-out, 180ms) linear,
+    transform var(--menu-dur-out, 180ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
 }
-
-.slide-enter-active,
-.slide-leave-active {
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
 .slide-enter-from,
 .slide-leave-to {
   transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide-enter-from,
+  .slide-leave-to {
+    transform: none;
+    opacity: 0;
+  }
 }
 </style>

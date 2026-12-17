@@ -10,6 +10,7 @@ vi.mock("motion", () => ({
 }));
 
 import SheetDialogTransition from "./SheetDialogTransition.vue";
+import { MOTION } from "./motionTokens";
 
 const TestHost = defineComponent({
   components: { SheetDialogTransition },
@@ -44,7 +45,7 @@ describe("SheetDialogTransition", () => {
     expect((wrapper.find(".content").element as HTMLElement).style.opacity).toBe("1");
   });
 
-  it("slides up from below the screen edge on enter, and leaves faster than it came", async () => {
+  it("@CORE-541 AC7 slides up from below the screen edge on enter, and leaves faster than it came", async () => {
     useMotionPreferenceStore().setPreference("full");
     const wrapper = mountHost();
     await wrapper.setProps({ show: true });
@@ -56,6 +57,7 @@ describe("SheetDialogTransition", () => {
     await nextTick();
     const [, leaveKeyframes, leave] = mockAnimate.mock.calls[1]! as unknown as [unknown, { transform: string[] }, { duration: number }];
     expect(leaveKeyframes.transform).toEqual(["translateY(0)", "translateY(100%)"]);
-    expect(leave.duration).toBeLessThan(enter.duration);
+    expect(enter.duration).toBe(MOTION.durationIn);
+    expect(leave.duration).toBe(MOTION.durationOut);
   });
 });
