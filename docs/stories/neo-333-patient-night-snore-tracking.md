@@ -48,6 +48,10 @@ UX verdict on prototype v2: one primary action per screen, targets 44px+, one qu
 
 Prototype v3 (same link) applies them.
 
+### Iteration 3 feedback (2026-12-17)
+"Still not it": look at the top medical apps; bolder, more modern look, glass panels, lots of physics-based motion, entry and exit animations.
+Prototype v4 (same link): sky background that follows the time of day, glass cards, spring motion, enter and exit transitions, swipe between tabs, one row of key gauges, scrubbable night graph. References were App Store screenshots of medical and sleep apps; no authoritative "top 10" ranking was found.
+
 ### Open Questions
 - [ ] Epworth sleepiness scale needs a licence for commercial use; confirm before building.
 - [ ] Dra. Lorena: morning questions, signal threshold, which numbers the patient sees.
