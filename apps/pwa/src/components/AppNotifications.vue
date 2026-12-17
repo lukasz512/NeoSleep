@@ -384,28 +384,6 @@ function onClickCapture(e: MouseEvent) {
   height: 12px;
 }
 
-/* CORE-545: a saved record pops its check and sends one ripple out. */
-.notif-toast--success .notif-toast__badge {
-  animation: notif-success-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
-}
-.notif-toast--success .notif-toast__badge::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border: 2px solid var(--notif-status);
-  border-radius: 50%;
-  opacity: 0;
-  animation: notif-success-ripple 0.7s ease-out 0.45s 2;
-}
-
-@keyframes notif-success-pop {
-  from { transform: scale(0); }
-}
-@keyframes notif-success-ripple {
-  from { transform: scale(1); opacity: 0.8; }
-  to   { transform: scale(2.1); opacity: 0; }
-}
-
 .notif-toast__text {
   flex: 1;
   min-width: 0;
@@ -530,8 +508,6 @@ function onClickCapture(e: MouseEvent) {
 @media (prefers-reduced-motion: reduce) {
   .notif-toast { transition: none; }
   .notif-toast__bar { animation: none; width: 100%; opacity: 0.25; }
-  .notif-toast--success .notif-toast__badge,
-  .notif-toast--success .notif-toast__badge::after { animation: none; }
   .notif-move,
   .notif-leave-active,
   .notif-enter-active { transition: opacity var(--menu-dur-out, 180ms) linear; }
