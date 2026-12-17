@@ -932,6 +932,15 @@ onBeforeUnmount(() => {
   color: rgb(var(--v-theme-on-primary));
 }
 
+/* Fingers need 44px (CORE-541): filter tabs, mark all read and quick actions. */
+@media (pointer: coarse) {
+  .notif-center__toggle-btn,
+  .notif-center__mark-all,
+  .notif-row__action {
+    min-height: 44px;
+  }
+}
+
 /* Phone: the card spans the screen; the list takes what the screen leaves. */
 @media (max-width: 767px) {
   .notif-center__list {

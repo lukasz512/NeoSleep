@@ -187,41 +187,124 @@ describe("swipe to dismiss", () => {
     window.innerWidth = width;
   });
 
-  function swipe(el: Element, fromY: number, toY: number) {
-    const touch = (type: string, key: "touches" | "changedTouches", clientY: number) => {
-      const event = new Event(type);
-      Object.defineProperty(event, key, { value: [{ clientY }] });
-      el.dispatchEvent(event);
-    };
-    touch("touchstart", "touches", fromY);
-    touch("touchend", "changedTouches", toY);
+  type Point = { x?: number; y?: number; t?: number };
+
+  function pointer(target: EventTarget, type: string, { x = 200, y = 200, t = 0 }: Point, pointerType = "touch") {
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+    Object.defineProperties(event, {
+      pointerId: { value: 1 },
+      pointerType: { value: pointerType },
+      timeStamp: { value: t },
+    });
+    target.dispatchEvent(event);
   }
 
-  async function phoneToast() {
-    window.innerWidth = 390;
+  /** A slow drag (1 s), so only the distance can dismiss, not the flick speed. */
+  function swipe(el: Element, from: Point, to: Point, pointerType = "touch") {
+    pointer(el, "pointerdown", { ...from, t: 0 }, pointerType);
+    pointer(el, "pointermove", { ...to, t: 1000 }, pointerType);
+    pointer(el, "pointerup", { ...to, t: 1000 }, pointerType);
+  }
+
+  async function toastAt(innerWidth: number) {
+    window.innerWidth = innerWidth;
     mountNotifications();
-    await vi.waitFor(() => expect(document.body.querySelector(".notif-hub--mobile")).not.toBeNull());
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-hub")).not.toBeNull());
+    if (innerWidth < 768) await vi.waitFor(() => expect(document.body.querySelector(".notif-hub--mobile")).not.toBeNull());
     useNotifications().show("Saved", "success");
     await vi.waitFor(() => expect(document.body.querySelector(".notif-toast")).not.toBeNull());
-    return document.body.querySelector(".notif-toast")!;
+    return document.body.querySelector<HTMLElement>(".notif-toast")!;
   }
+  const phoneToast = () => toastAt(390);
+  const left = () => useNotifications().notifications.value.length;
 
   it("@CORE-541 AC6 a phone toast sits at the top, so a swipe up dismisses it", async () => {
-    swipe(await phoneToast(), 200, 120);
-    expect(useNotifications().notifications.value).toHaveLength(0);
+    swipe(await phoneToast(), { y: 200 }, { y: 120 });
+    expect(left()).toBe(0);
   });
 
   it("@CORE-541 AC6 on a wide touch screen the toast sits at the bottom, so a swipe down dismisses it", async () => {
-    window.innerWidth = 1366;
-    mountNotifications();
-    useNotifications().show("Saved", "success");
-    await vi.waitFor(() => expect(document.body.querySelector(".notif-toast")).not.toBeNull());
-    swipe(document.body.querySelector(".notif-toast")!, 120, 200);
-    expect(useNotifications().notifications.value).toHaveLength(0);
+    swipe(await toastAt(1366), { y: 120 }, { y: 200 });
+    expect(left()).toBe(0);
   });
 
   it("@CORE-541 AC6 a swipe down on a phone toast keeps it", async () => {
-    swipe(await phoneToast(), 120, 200);
-    expect(useNotifications().notifications.value).toHaveLength(1);
+    swipe(await phoneToast(), { y: 120 }, { y: 200 });
+    expect(left()).toBe(1);
+  });
+
+  it("@CORE-541 AC8 a sideways swipe dismisses a phone toast, to either side", async () => {
+    swipe(await phoneToast(), { x: 200 }, { x: 90 });
+    expect(left()).toBe(0);
+    useNotifications().show("Again", "info");
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-toast")).not.toBeNull());
+    const all = document.body.querySelectorAll(".notif-toast");
+    swipe(all[all.length - 1], { x: 100 }, { x: 220 });
+    expect(left()).toBe(0);
+  });
+
+  it("@CORE-541 AC8 the toast follows the finger and springs back after a short drag", async () => {
+    const toast = await phoneToast();
+    pointer(toast, "pointerdown", { x: 200, t: 0 });
+    pointer(toast, "pointermove", { x: 225, t: 1000 });
+    expect(toast.style.transform).toBe("translateX(25px)");
+    pointer(toast, "pointerup", { x: 225, t: 1000 });
+    expect(toast.style.transform).toBe("");
+    expect(left()).toBe(1);
+  });
+
+  it("@CORE-541 AC8 a quick flick dismisses even when it is short", async () => {
+    const toast = await phoneToast();
+    pointer(toast, "pointerdown", { y: 200, t: 0 });
+    pointer(toast, "pointermove", { y: 176, t: 20 });
+    pointer(toast, "pointerup", { y: 176, t: 20 });
+    expect(left()).toBe(0);
+  });
+
+  it("@CORE-541 AC8 a cancelled touch keeps the toast", async () => {
+    const toast = await phoneToast();
+    pointer(toast, "pointerdown", { y: 200, t: 0 });
+    pointer(toast, "pointermove", { y: 100, t: 1000 });
+    pointer(toast, "pointercancel", { y: 100, t: 1000 });
+    expect(left()).toBe(1);
+    expect(toast.style.transform).toBe("");
+  });
+
+  it("@CORE-541 AC8 a mouse drag does not dismiss", async () => {
+    swipe(await toastAt(1366), { y: 120 }, { y: 200 }, "mouse");
+    expect(left()).toBe(1);
+  });
+
+  it("@CORE-541 AC8 a drag that starts on the button does not press it", async () => {
+    window.innerWidth = 390;
+    mountNotifications();
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-hub--mobile")).not.toBeNull());
+    const run = vi.fn();
+    useNotifications().show("Couldn't load", "error", undefined, { action: retryAction(run) });
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-toast__action")).not.toBeNull());
+    const button = document.body.querySelector<HTMLElement>(".notif-toast__action")!;
+    pointer(button, "pointerdown", { x: 200, t: 0 });
+    pointer(button, "pointermove", { x: 220, t: 1000 });
+    pointer(button, "pointerup", { x: 220, t: 1000 });
+    button.click();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("@CORE-541 AC9 a toast under a finger does not time out, and resumes with the time it had left", async () => {
+    vi.useFakeTimers();
+    window.innerWidth = 390;
+    mountNotifications();
+    await vi.advanceTimersByTimeAsync(200);
+    useNotifications().show("Saved", "success");
+    await vi.advanceTimersByTimeAsync(5_000);
+    const toast = document.body.querySelector<HTMLElement>(".notif-toast")!;
+    pointer(toast, "pointerdown", {});
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(left()).toBe(1);
+    pointer(toast, "pointerup", {});
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(left()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(left()).toBe(0);
   });
 });

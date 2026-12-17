@@ -118,3 +118,55 @@ test("@CORE-541 AC6 on a phone the toast after a file replace drops in from the 
   expect(y).toBeLessThan(80);
   await page.screenshot({ path: "test-results/motion-phone-toast.png" });
 });
+
+test.describe("on a phone, with a finger", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  /** Real touch input, so the browser's own gesture handling (touch-action) is in play. */
+  async function drag(page: Page, x: number, y: number, dx: number, dy: number) {
+    const cdp = await page.context().newCDPSession(page);
+    const point = (step: number) => [{ x: x + (dx * step) / 5, y: y + (dy * step) / 5 }];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(0) });
+    for (let step = 1; step <= 5; step++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(step) });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
+  const heightOf = async (page: Page, selector: string) =>
+    (await page.locator(selector).first().boundingBox())!.height;
+
+  test("@CORE-541 AC8 @CORE-541 AC10 a toast is swiped away sideways and its buttons fit a finger", async ({ page }) => {
+    test.setTimeout(90_000);
+    const name = `Swipe ${Date.now()}`;
+    await openResources(page, E2E_ADMIN_EMAIL);
+    await page.getByTestId("library-add").click();
+    await page.getByTestId("library-add-input").setInputFiles({ name: "own.pdf", mimeType: "application/pdf", buffer: pdfWithPages(2) });
+    await page.getByTestId("library-add-title").locator("input").fill(name);
+    await page.getByTestId("library-add-save").click();
+    const tile = page.getByTestId("resource-document-tile").filter({ hasText: name });
+    await expect(tile).toBeVisible();
+
+    await tile.getByTestId("document-replace-input").setInputFiles({ name: "new.pdf", mimeType: "application/pdf", buffer: pdfWithPages(3) });
+    const toast = page.locator(".notif-toast", { has: page.getByRole("button", { name: "Undo" }) });
+    await expect(toast).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: "test-results/motion-phone-toast-touch.png" });
+    expect(await heightOf(page, ".notif-toast__action")).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(page, ".notif-toast__close")).toBeGreaterThanOrEqual(44);
+
+    const box = (await toast.boundingBox())!;
+    // from the text, left of the buttons
+    await drag(page, box.x + 90, box.y + box.height / 2, 160, 0);
+    await expect(toast).toBeHidden({ timeout: 3_000 });
+  });
+
+  test("@CORE-541 AC10 the notification card's buttons fit a finger", async ({ page }) => {
+    await openResources(page);
+    await page.locator(".notif-center__bell").click();
+    await expect(page.locator(".notif-center__toggle-btn").first()).toBeVisible();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: "test-results/motion-phone-bell.png" });
+    expect(await heightOf(page, ".notif-center__toggle-btn")).toBeGreaterThanOrEqual(44);
+  });
+});

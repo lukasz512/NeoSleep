@@ -35,6 +35,9 @@ n/a (internal UI change).
 - [ ] AC5 A developer adds a menu with its own transition → the build fails.
 - [ ] AC6 On a phone a toast comes from the top and a swipe up dismisses it; on desktop it stays bottom right.
 - [ ] AC7 A dialog grows from the clicked button and a bottom sheet slides up; both leave faster than they came.
+- [ ] AC8 On a phone a toast follows the finger and is swiped away up or to either side; a short drag springs back and never presses a button.
+- [ ] AC9 A toast held under a finger does not time out, and then runs for the time it had left.
+- [ ] AC10 On a touch screen the buttons in a toast and in the notification card are at least 44 px high and wide enough to hit.
 
 ### Open Questions
 none
