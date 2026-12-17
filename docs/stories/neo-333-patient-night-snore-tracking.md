@@ -52,7 +52,12 @@ Prototype v3 (same link) applies them.
 "Still not it": look at the top medical apps; bolder, more modern look, glass panels, lots of physics-based motion, entry and exit animations.
 Prototype v4 (same link): sky background that follows the time of day, glass cards, spring motion, enter and exit transitions, swipe between tabs, one row of key gauges, scrubbable night graph. References were App Store screenshots of medical and sleep apps; no authoritative "top 10" ranking was found.
 
+### Iteration 4 feedback (2026-12-18)
+v4 is much better. Asked for: a much fainter, very slow background that still shows off the glass; a calmer main button that is not full width; kinder wording than "snoring"; a readable time picker; tasks as pleasant as the morning view; order tracking in the "my path" style; and a patient search with AI over the website, FAQ and more.
+Prototype v5 (same link) applies them. Defaults: the night is described as "% calm"; apnea figures come only from the sleep study, never from the phone recording; the AI search and the order tracker are sample data.
+
 ### Open Questions
+- [ ] Round 3: AI answer scope, patient data in AI, patient-initiated orders (decision form patient-r3).
 - [ ] Epworth sleepiness scale needs a licence for commercial use; confirm before building.
 - [ ] Dra. Lorena: morning questions, signal threshold, which numbers the patient sees.
 - [ ] Legal: audio clips and another person's voice.
