@@ -1190,13 +1190,31 @@ body {
 /* CORE-412: Tahoe glass on context menus (popover lists) and plain cards, driven by
    the same --glass-* tokens as dialogs, so the Transparency slider moves them too.
    Dialog cards keep their own rule above. */
-.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content > :is(.v-list, .v-card),
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content:has(> .v-list, > .v-card),
 .v-card.v-card--variant-elevated:not(.pwa-form-dialog__card, .pwa-confirm-dialog__card, [class*="bg-"]) {
   background: var(--glass-sheen), var(--glass-surface) !important;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}
+
+/* CORE-541: the menu glass sits on the element that moves (.v-overlay__content), so the blur is
+   there from the first frame; its list or card only shows through. */
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content:has(> .v-list, > .v-card) {
+  border-radius: var(--pwa-radius);
+}
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content > :is(.v-list, .v-card) {
+  background: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none !important;
+}
+.v-menu > .v-overlay__content.app-menu:has(> .v-list) {
+  border-color: rgba(var(--v-theme-on-surface), 0.16);
+  box-shadow: var(--glass-rim), 0 8px 24px rgba(0, 0, 0, 0.35) !important;
 }
 
 /* Same stack problem for tooltips: a VTooltip inside a form dialog got

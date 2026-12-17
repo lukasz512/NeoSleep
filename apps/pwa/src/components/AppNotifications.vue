@@ -6,15 +6,14 @@
           v-for="n in notifications"
           :key="n.id"
           class="notif-toast"
-          :class="[`notif-toast--${n.type}`, { 'notif-toast--paused': isHeld(n.id) }]"
+          :class="[`notif-toast--${n.type}`, { 'notif-toast--paused': isHeld(n.id), 'notif-toast--held': heldId === n.id }]"
           :role="n.type === 'error' || n.type === 'warning' ? 'alert' : 'status'"
           @pointerenter="onPointer(n.id, $event, true)"
           @pointerleave="onPointer(n.id, $event, false)"
           @focusin="setHeld(n.id, 'focus', true)"
           @focusout="setHeld(n.id, 'focus', false)"
-          @touchstart.passive="onTouchStart(n.id, $event)"
-          @touchend.passive="onTouchEnd(n.id, $event)"
-          @touchcancel.passive="setHeld(n.id, 'touch', false)"
+          @pointerdown="onPointerDown(n.id, $event)"
+          @click.capture="onClickCapture"
         >
           <span class="notif-toast__glow" :style="{ animationDuration: `${lifetimeOf(n)}ms` }" />
           <span class="notif-toast__tile">
@@ -73,7 +72,13 @@ import { MOBILE_BREAKPOINT } from "../config/layout";
 const DURATION = 8000;
 /** A toast with a button (Retry…) stays longer, so there is time to reach it. */
 const ACTION_DURATION = 12_000;
-const SWIPE_DOWN_DISMISS_THRESHOLD = 40;
+/** Past this many px (or a quick flick) a swiped toast is gone on release. */
+const SWIPE_DISMISS_THRESHOLD = 40;
+const SWIPE_FLICK_VELOCITY = 0.5; // px per ms
+/** A move shorter than this is still a tap. */
+const SWIPE_SLOP = 6;
+/** A flick has to travel at least this far, so a shaky tap is not one. */
+const SWIPE_FLICK_MIN = 16;
 
 /** Ring icon when the caller didn't say what the toast is about, and always for failures. */
 const DEFAULT_ICON_BY_TYPE: Record<NotificationType, NotificationIcon> = {
@@ -168,10 +173,27 @@ function setHeld(id: number, reason: HoldReason, held: boolean): void {
   else if (timer.handle === null) start(id, timer);
 }
 
-/** Mouse only: a finger is handled by the touch events. */
+/** Mouse only: a finger is handled by the drag below. */
 function onPointer(id: number, e: PointerEvent, held: boolean): void {
   if (e.pointerType === "mouse") setHeld(id, "pointer", held);
 }
+
+// ── Swipe to dismiss (touch and pen; a mouse has the close button) ───────
+interface Drag {
+  id: number;
+  el: HTMLElement;
+  pointerId: number;
+  x0: number;
+  y0: number;
+  t0: number;
+  /** Locked on the first real move, so a toast travels on one line. */
+  axis: "x" | "y" | null;
+}
+let drag: Drag | null = null;
+/** The toast under the finger: no transition while it is dragged. */
+const heldId = ref<number | null>(null);
+/** Set after a real drag so the click that follows doesn't press a button. */
+let swallowClick = false;
 
 watch(
   notifications,
@@ -184,6 +206,7 @@ watch(
         holds.value.delete(id);
       }
     }
+    if (drag && !liveIds.has(drag.id)) endDrag();
     for (const n of list) {
       // A countdown toast stays until what it announces happens (or the user closes it).
       if (n.countdownMs === undefined && !timers.has(n.id)) {
@@ -204,23 +227,88 @@ watch(
   { immediate: true },
 );
 onUnmounted(() => {
+  endDrag();
   for (const timer of timers.values()) pause(timer);
   timers.clear();
   if (countdownClock) clearInterval(countdownClock);
 });
 
-const touchStartY = new Map<number, number>();
-function onTouchStart(id: number, e: TouchEvent) {
-  touchStartY.set(id, e.touches[0].clientY);
-  setHeld(id, "touch", true);
+/** A toast is swiped back the way it came (up on a phone, down elsewhere), or sideways. */
+function leavesBy(axis: "x" | "y", delta: number): boolean {
+  if (axis === "x") return isMobile.value || delta > 0;
+  return isMobile.value ? delta < 0 : delta > 0;
 }
-function onTouchEnd(id: number, e: TouchEvent) {
-  setHeld(id, "touch", false);
-  const startY = touchStartY.get(id);
-  touchStartY.delete(id);
-  if (startY === undefined) return;
-  const deltaY = e.changedTouches[0].clientY - startY;
-  if (deltaY > SWIPE_DOWN_DISMISS_THRESHOLD) dismiss(id);
+
+function offset(axis: "x" | "y", value: string): string {
+  return axis === "x" ? `translateX(${value})` : `translateY(${value})`;
+}
+
+function onPointerDown(id: number, e: PointerEvent) {
+  if (drag || e.pointerType === "mouse") return;
+  swallowClick = false;
+  drag = { id, el: e.currentTarget as HTMLElement, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, axis: null };
+  heldId.value = id;
+  setHeld(id, "touch", true);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerCancel);
+}
+
+function onPointerMove(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const dx = e.clientX - drag.x0;
+  const dy = e.clientY - drag.y0;
+  if (!drag.axis) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_SLOP) return;
+    drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+  }
+  const delta = drag.axis === "x" ? dx : dy;
+  // the way out follows the finger, the other way only gives a little
+  drag.el.style.transform = offset(drag.axis, `${leavesBy(drag.axis, delta) ? delta : delta / 4}px`);
+}
+
+/** Lets go of the held toast and returns what was being dragged. */
+function endDrag(): Drag | null {
+  const ended = drag;
+  drag = null;
+  heldId.value = null;
+  if (ended) setHeld(ended.id, "touch", false);
+  window.removeEventListener("pointermove", onPointerMove);
+  window.removeEventListener("pointerup", onPointerUp);
+  window.removeEventListener("pointercancel", onPointerCancel);
+  return ended;
+}
+
+function springBack(ended: Drag): void {
+  ended.el.style.transform = "";
+}
+
+function onPointerUp(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const ended = endDrag()!;
+  const { axis, el, id } = ended;
+  if (!axis) return springBack(ended);
+  swallowClick = true;
+  setTimeout(() => (swallowClick = false), 0);
+  const delta = axis === "x" ? e.clientX - ended.x0 : e.clientY - ended.y0;
+  const distance = Math.abs(delta);
+  const flicked = distance > SWIPE_FLICK_MIN && distance / Math.max(1, e.timeStamp - ended.t0) > SWIPE_FLICK_VELOCITY;
+  if (!leavesBy(axis, delta) || (distance <= SWIPE_DISMISS_THRESHOLD && !flicked)) return springBack(ended);
+  // the leave transition carries it on from where the finger let go
+  el.style.transform = offset(axis, delta < 0 ? "-120%" : "120%");
+  el.style.opacity = "0";
+  dismiss(id);
+}
+
+function onPointerCancel(e: PointerEvent) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  springBack(endDrag()!);
+}
+
+function onClickCapture(e: MouseEvent) {
+  if (!swallowClick) return;
+  e.stopPropagation();
+  e.preventDefault();
 }
 </script>
 
@@ -237,10 +325,11 @@ function onTouchEnd(id: number, e: TouchEvent) {
   width: min(400px, calc(100vw - 32px));
 }
 
-/* Phone: sit above the bottom nav bar instead of covering it. */
+/* Phone: drop in from the top, clear of the notch and of the bottom nav (CORE-541). */
 .notif-hub--mobile {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: auto;
   right: 50%;
-  bottom: calc(var(--mobile-bottom-nav-height, 56px) + 2 * var(--mobile-bottom-nav-float, 10px) + 12px + env(safe-area-inset-bottom, 0px));
   transform: translateX(50%);
 }
 
@@ -248,6 +337,11 @@ function onTouchEnd(id: number, e: TouchEvent) {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* At the top the newest toast is the one nearest the edge. */
+.notif-hub--mobile .notif-list {
+  flex-direction: column-reverse;
 }
 
 /* Halo toast (CORE-548): a capsule; the time left is a ring around the
@@ -271,7 +365,13 @@ function onTouchEnd(id: number, e: TouchEvent) {
   font-family: var(--pwa-font-sans);
   user-select: none;
   -webkit-user-select: none;
+  /* the finger moves the toast, not the page behind it */
+  touch-action: none;
+  /* springs back after a swipe that was not far enough */
+  transition: transform var(--menu-dur-in, 420ms) var(--menu-spring, cubic-bezier(0.34, 1.3, 0.64, 1));
 }
+
+.notif-toast--held { transition: none; }
 
 .notif-toast--success { --notif-status: var(--pwa-toast-success); --notif-status-soft: var(--pwa-toast-success-soft); }
 .notif-toast--warning { --notif-status: var(--pwa-toast-warning); --notif-status-soft: var(--pwa-toast-warning-soft); }
@@ -440,13 +540,19 @@ function onTouchEnd(id: number, e: TouchEvent) {
   to   { opacity: 0.15; }
 }
 
-/* Move: existing toasts sliding to their new slot as one enters/leaves. */
-.notif-move,
+/* CORE-541: the shared motion (--menu-* tokens). Move: toasts sliding to their new slot. */
+.notif-move {
+  transition: transform var(--menu-dur-in, 420ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
 .notif-leave-active {
-  transition: transform 0.3s ease, opacity 0.22s ease;
+  transition:
+    transform var(--menu-dur-out, 180ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--menu-dur-out, 180ms) linear;
 }
 .notif-enter-active {
-  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+  transition:
+    transform var(--menu-dur-in, 420ms) var(--menu-spring, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    opacity 120ms linear;
 }
 
 /* Desktop (default): slide in/out from the right. */
@@ -456,23 +562,36 @@ function onTouchEnd(id: number, e: TouchEvent) {
   opacity: 0;
 }
 
-/* Mobile: slide up on enter / slide down on exit, from the bottom. The
-   container itself is already horizontally centered (.notif-hub--mobile
-   above), so individual toasts only need the vertical slide here. */
+/* Phone: from the top, where the hub sits. The container is already centered
+   (.notif-hub--mobile above), so a toast only needs the vertical slide. */
 .notif-hub--mobile .notif-enter-from,
 .notif-hub--mobile .notif-leave-to {
-  transform: translateY(64px);
+  transform: translateY(-64px);
   opacity: 0;
 }
 
+/* Fingers need 44px (CORE-541); the negative margins keep the card compact. */
+@media (pointer: coarse) {
+  /* real 44px boxes here, so the invisible hit areas are not needed */
+  .notif-toast__action::after,
+  .notif-toast__close::after { content: none; }
+  .notif-toast__action { min-height: 44px; }
+  .notif-toast__close {
+    width: 44px;
+    height: 44px;
+    margin: -8px -8px -8px -10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .notif-toast { transition: none; }
   .notif-toast__ring-progress { animation: none; }
   .notif-toast__glow { animation: none; opacity: 0.5; }
   .notif-toast--success .notif-toast__icon,
   .notif-toast--success .notif-toast__tile::after { animation: none; }
   .notif-move,
   .notif-leave-active,
-  .notif-enter-active { transition: opacity 0.15s ease; }
+  .notif-enter-active { transition: opacity var(--menu-dur-out, 180ms) linear; }
   .notif-enter-from,
   .notif-leave-to,
   .notif-hub--mobile .notif-enter-from,
