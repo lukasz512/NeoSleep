@@ -612,6 +612,12 @@ body {
 .v-field--variant-outlined.v-field--error .v-field__outline {
   color: rgb(var(--v-theme-error-ink));
 }
+/* CORE-550: the label and message of a field in error are text, same ink as the border. */
+.v-field--error:not(.v-field--disabled) .v-label.v-field-label,
+.v-input--error:not(.v-input--disabled) .v-label,
+.v-input--error:not(.v-input--disabled) .v-messages {
+  color: rgb(var(--v-theme-error-ink));
+}
 /* NEO-85: a soft brand halo around the focused field, fading in with it. */
 .v-field--variant-outlined {
   transition: box-shadow 0.15s ease;
