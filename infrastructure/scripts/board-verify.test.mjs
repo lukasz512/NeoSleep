@@ -318,6 +318,21 @@ test("@CORE-454 AC6 a green run closes proven Needs Review cards verified earlie
   assert.equal(red.filter((c) => c.method === "PATCH").length, 0);
 });
 
+test("@CORE-454 AC2 verification rows are not tests: a card with no story test stays open", async () => {
+  const calls = [];
+  const rows = [{ ac: "A", tests: [{ name: "CI", file: "CI", status: "pass" }] }];
+  await mergeRun(calls, [proven("CORE-9", { ac_map: rows })]);
+  assert.equal(calls.filter((c) => c.method === "PATCH").length, 0);
+});
+
+test("@CORE-454 AC6 a card reopened or sent back for rework is not closed again", async () => {
+  for (const event of [{ kind: "status", from_status: "done", to_status: "needs_review" }, { kind: "status", from_status: "needs_review", to_status: "building" }]) {
+    const calls = [];
+    await mergeRun(calls, [proven("CORE-1")], { "CORE-1": [event] });
+    assert.equal(calls.filter((c) => c.method === "PATCH").length, 0);
+  }
+});
+
 test("voiding a run posts its url to the board", async () => {
   let seen;
   const fetchImpl = async (url, init) => {

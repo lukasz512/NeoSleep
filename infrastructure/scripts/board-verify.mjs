@@ -194,7 +194,13 @@ export const NOT_CLOSED_MARK = "Not closed on merge";
 
 /** CORE-454: what the board alone can vouch for. Review and the red-first test stay with the session. */
 export function boardGaps(item) {
-  const facts = itemFacts(item);
+  // The verify result writes one row per check into ac_map (file = the workflow name): not a test.
+  const checks = [...REQUIRED_WORKFLOWS, ...OPTIONAL_WORKFLOWS];
+  const acMap = Array.isArray(item.ac_map) ? item.ac_map : [];
+  const own = acMap
+    .map((e) => ({ ...e, tests: (e.tests ?? []).filter((t) => !checks.includes(t.file ?? t.name)), verifyOnly: (e.tests ?? []).length > 0 }))
+    .filter((e) => e.tests.length > 0 || !e.verifyOnly);
+  const facts = itemFacts({ ...item, ac_map: own });
   const failed = [];
   if (!facts.storyAcs || !facts.acsTested) failed.push("story_acs");
   if (!facts.handover) failed.push("handover");
@@ -212,6 +218,8 @@ async function markProven({ keys, items, config, fetchImpl, log }) {
   for (const listed of items.filter((i) => keys.includes(i.key) && !(i.labels ?? []).includes(READY_LABEL) && !(i.labels ?? []).includes("hold"))) {
     try {
       const { item, events = [] } = await call(`/items/${listed.key}`);
+      // A person reopened it, or it went back for rework: the old pass says nothing about that.
+      if (events.some((e) => e.from_status === "done" || (e.from_status === "needs_review" && e.to_status === "building"))) continue;
       const gaps = boardGaps(item);
       if (gaps.length === 0) {
         await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ ready_to_close: true }) });

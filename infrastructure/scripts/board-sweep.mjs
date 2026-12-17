@@ -37,6 +37,7 @@ const time = (value) => Date.parse(value) || 0;
 export function decide(item, events, now) {
   const labels = (item.labels ?? []).map((l) => l.toLowerCase());
   if (labels.some((l) => SKIP_LABELS.includes(l))) return null;
+  if (["dev", "prod"].includes(item.git_state)) return null; // merged work is not abandoned
   const warnings = events.filter(isWarning);
   const lastWarning = Math.max(0, ...warnings.map((e) => time(e.created_at)));
   const lastActivity = Math.max(time(item.status_changed_at), ...events.filter((e) => !isWarning(e)).map((e) => time(e.created_at)));
@@ -64,8 +65,9 @@ export async function sweep({ config, fetchImpl = fetch, now = Date.now(), hasOp
         action === "warn"
           ? `${WARN_MARK} no activity for ${IDLE_WARN_DAYS} days. With no comment or move in the next ${IDLE_RETURN_DAYS} days this card returns to Backlog. Comment here to keep it in Needs Review.`
           : `Returned to Backlog by the sweep: no activity for ${total} days in Needs Review and no open pull request. Nothing was lost; pick it up again from Backlog.`;
-      await call(`/items/${item.key}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+      // Move first: a refused move must not leave a comment saying the card moved.
       if (action === "return") await call(`/items/${item.key}`, { method: "PATCH", body: JSON.stringify({ status: "backlog" }) });
+      await call(`/items/${item.key}/comments`, { method: "POST", body: JSON.stringify({ body }) });
       (action === "warn" ? done.warned : done.returned).push(item.key);
       log(`${item.key}: ${action === "warn" ? "warned" : "returned to Backlog"}`);
     } catch (err) {

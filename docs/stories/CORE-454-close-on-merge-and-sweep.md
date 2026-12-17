@@ -16,6 +16,7 @@
 ### Decided without asking
 - The ticket key comes from the board's own Verifying list, not from the PR text, so no merge without a key can close anything.
 - "Reviewed" and "new test red on old code" stay session-only facts: the unattended path vouches only for what the board holds (AC data, links, before/after, verify, hold).
+- Merged cards are never swept; a reopened or reworked card is never auto-closed; verification rows do not count as tests.
 - Card idle time ignores the sweep's own comments.
 
 ### Not in this ticket

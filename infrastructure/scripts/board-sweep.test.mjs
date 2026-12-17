@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { IDLE_WARN_DAYS, IDLE_RETURN_DAYS, WARN_MARK, sweep } from "./board-sweep.mjs";
+import { IDLE_WARN_DAYS, IDLE_RETURN_DAYS, WARN_MARK, decide, sweep } from "./board-sweep.mjs";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-12-12T12:00:00Z");
@@ -94,4 +94,8 @@ test("the sweep runs daily from its own workflow with the agent token", () => {
   assert.match(yml, /board-sweep\.mjs/);
   assert.match(yml, /BOARD_AGENT_TOKEN/);
   assert.match(yml, /pull-requests: read/);
+});
+
+test("@CORE-454 AC3 a merged card is never swept, however long it waits", () => {
+  for (const git_state of ["dev", "prod"]) assert.equal(decide({ labels: [], git_state, status_changed_at: "2020-01-01T00:00:00Z" }, [], Date.now()), null);
 });
