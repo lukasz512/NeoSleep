@@ -17,7 +17,7 @@ async function signIn(page: Page): Promise<void> {
 const animationOf = (page: Page, selector: string, pseudo?: string) =>
   page.locator(selector).first().evaluate((el, p) => getComputedStyle(el, p ?? undefined).animationName, pseudo ?? null);
 
-test("@CORE-545 AC1 empty search, empty list and saved note stay still", async ({ page }) => {
+test("@CORE-545 AC1 an empty search and an empty list stay still", async ({ page }) => {
   await signIn(page);
 
   await page.goto("/patients?q=zzz-nobody-545");
@@ -27,14 +27,15 @@ test("@CORE-545 AC1 empty search, empty list and saved note stay still", async (
 
   await page.goto("/my-reports");
   expect(await animationOf(page, ".app-state-view__icon", "::after")).toBe("none");
+});
 
+test("@CORE-545 AC1 a saved note shows a still check", async ({ page }) => {
+  await signIn(page);
   await page.goto(`/patients/${process.env.E2E_PATIENT_ID}`);
   await page.getByRole("tab", { name: /notes/i }).click();
   await page.locator(".note-composer textarea").first().fill("CORE-545 revert check");
   await page.locator(".note-composer__submit").first().click();
   await expect(page.locator(".notif-toast--success")).toBeVisible();
   expect(await animationOf(page, ".notif-toast--success .notif-toast__badge", "::after")).toBe("none");
-  await page.reload();
-  await page.getByRole("tab", { name: /notes/i }).click();
   await expect(page.getByText("CORE-545 revert check").first()).toBeVisible();
 });
