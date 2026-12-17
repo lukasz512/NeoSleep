@@ -149,11 +149,33 @@ describe("History traces (CORE-133)", () => {
     expect(entries.map((e) => e.action)).not.toContain("read");
   });
 
+  it("@CORE-572 AC3 an AHI outside 0-200 is rejected on save", async () => {
+    const admin = await staff("admin");
+    const s = await doctorAndPatient();
+    for (const ahi_score of [-1, 201]) {
+      const res = await request(app).post("/api/v1/sleep-study").set("Authorization", admin).send({ patient_id: s.patientId, ahi_score });
+      expect(res.status).toBe(400);
+      expect(res.body.field).toBe("ahi_score");
+    }
+  });
+
+  it("@CORE-572 AC4 a stored out-of-range AHI counts as no data; a shown one carries its study date", async () => {
+    const admin = await staff("admin");
+    const s = await doctorAndPatient();
+    const ok = await request(app).post("/api/v1/sleep-study").set("Authorization", admin).send({ patient_id: s.patientId, ahi_score: 12, study_date: "2026-01-10" });
+    expect(ok.status).toBe(201);
+    const bad = await request(app).post("/api/v1/sleep-study").set("Authorization", admin).send({ patient_id: s.patientId, ahi_score: 5, study_date: "2026-02-10" });
+    await withTenant(TENANT_SLUG, (client) => client.query("UPDATE sleep_study SET ahi_score = -1 WHERE id = $1", [bad.body.id]));
+
+    const res = await request(app).get(`/api/v1/patient/${s.patientId}/history`).set("Authorization", admin);
+    expect(res.body.summary).toMatchObject({ latest_ahi: 12, latest_ahi_date: "2026-01-10", previous_ahi: null });
+  });
+
   it("@NEO-292 AC5 the patient's History carries the key moments for the milestones strip", async () => {
     const admin = await staff("admin");
     const s = await doctorAndPatient();
     const empty = await request(app).get(`/api/v1/patient/${s.patientId}/history`).set("Authorization", admin);
-    expect(empty.body.summary).toEqual({ last_visit: null, latest_ahi: null, previous_ahi: null, next_visit: null });
+    expect(empty.body.summary).toEqual({ last_visit: null, latest_ahi: null, latest_ahi_date: null, previous_ahi: null, next_visit: null });
 
     const id = await book(admin, s.patientId);
     const booked = await request(app).get(`/api/v1/patient/${s.patientId}/history`).set("Authorization", admin);
