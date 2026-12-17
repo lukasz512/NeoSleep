@@ -239,8 +239,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
+import { toRef, ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useScreenTitle } from "../composables/useScreenTitle";
 import { navTitleKey, navIconName, navParentName } from "../router/routes";
 import { pageTransitionsSupported } from "../router/pageTransitions";
 import {
@@ -443,6 +444,8 @@ const moduleTitle = computed(() => {
   if (typeof name !== "string") return "";
   return t(navTitleKey(name));
 });
+
+useScreenTitle(moduleTitle, toRef(() => route.path));
 
 const backLabel = computed(() => t("layout.backTo", { module: moduleTitle.value }));
 

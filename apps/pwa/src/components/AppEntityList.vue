@@ -469,14 +469,15 @@
                     <slot name="feed-card-avatar" :item="item" />
                   </div>
                   <div class="app-entity-list__card-main">
-                    <div
+                    <button
+                      type="button"
                       class="text-body-large font-weight-medium app-entity-list__card-title"
                       data-page-hero-name
                     >
                       <slot name="feed-card-title" :item="item">
                         {{ getCell(item, titleKey) }}
                       </slot>
-                    </div>
+                    </button>
                     <div
                       v-if="metaKeys.length"
                       class="text-body-small text-medium-emphasis app-entity-list__card-meta"

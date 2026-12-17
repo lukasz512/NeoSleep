@@ -1270,3 +1270,9 @@ body {
 .text-success { color: rgb(var(--v-theme-success-ink)) !important; }
 .text-info { color: rgb(var(--v-theme-info-ink)) !important; }
 .text-error { color: rgb(var(--v-theme-error-ink)) !important; }
+
+/* CORE-562: focus lands here after a screen change; it is not a control, so it draws no ring. */
+#main-content:focus,
+#main-content:focus-visible {
+  outline: none;
+}
