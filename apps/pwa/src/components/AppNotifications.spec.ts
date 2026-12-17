@@ -180,3 +180,39 @@ describe("AppNotifications", () => {
     expect(text()).toContain("reloading in 0 s");
   });
 });
+
+describe("swipe to dismiss", () => {
+  const width = window.innerWidth;
+  afterEach(() => {
+    window.innerWidth = width;
+  });
+
+  function swipe(el: Element, fromY: number, toY: number) {
+    const touch = (type: string, key: "touches" | "changedTouches", clientY: number) => {
+      const event = new Event(type);
+      Object.defineProperty(event, key, { value: [{ clientY }] });
+      el.dispatchEvent(event);
+    };
+    touch("touchstart", "touches", fromY);
+    touch("touchend", "changedTouches", toY);
+  }
+
+  async function phoneToast() {
+    window.innerWidth = 390;
+    mountNotifications();
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-hub--mobile")).not.toBeNull());
+    useNotifications().show("Saved", "success");
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-toast")).not.toBeNull());
+    return document.body.querySelector(".notif-toast")!;
+  }
+
+  it("@CORE-541 AC6 a phone toast sits at the top, so a swipe up dismisses it", async () => {
+    swipe(await phoneToast(), 200, 120);
+    expect(useNotifications().notifications.value).toHaveLength(0);
+  });
+
+  it("@CORE-541 AC6 a swipe down on a phone toast keeps it", async () => {
+    swipe(await phoneToast(), 120, 200);
+    expect(useNotifications().notifications.value).toHaveLength(1);
+  });
+});

@@ -26,6 +26,7 @@
     "../../packages/i18n",
     "../../packages/brand",
     "../../packages/vuetify/src",
+    "../../packages/ui/src/components/motionTokens.ts",
     "../../packages/stores/src",
     "../../packages/prefs/src",
     "../../packages/documents/src/browser",

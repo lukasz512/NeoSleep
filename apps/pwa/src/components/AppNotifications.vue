@@ -60,7 +60,7 @@ import { MOBILE_BREAKPOINT } from "../config/layout";
 const DURATION = 8000;
 /** A toast with a button (Retry…) stays longer, so there is time to reach it. */
 const ACTION_DURATION = 12_000;
-const SWIPE_DOWN_DISMISS_THRESHOLD = 40;
+const SWIPE_UP_DISMISS_THRESHOLD = 40;
 
 /** Tile icon when the caller didn't say what the toast is about. */
 const DEFAULT_ICON_BY_TYPE: Record<NotificationType, NotificationIcon> = {
@@ -162,7 +162,8 @@ function onTouchEnd(id: number, e: TouchEvent) {
   touchStartY.delete(id);
   if (startY === undefined) return;
   const deltaY = e.changedTouches[0].clientY - startY;
-  if (deltaY > SWIPE_DOWN_DISMISS_THRESHOLD) dismiss(id);
+  // Phone toasts come from the top, so they are swiped back up.
+  if (-deltaY > SWIPE_UP_DISMISS_THRESHOLD) dismiss(id);
 }
 </script>
 
@@ -179,10 +180,11 @@ function onTouchEnd(id: number, e: TouchEvent) {
   width: min(400px, calc(100vw - 32px));
 }
 
-/* Phone: sit above the bottom nav bar instead of covering it. */
+/* Phone: drop in from the top, clear of the notch and of the bottom nav (CORE-541). */
 .notif-hub--mobile {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: auto;
   right: 50%;
-  bottom: calc(var(--mobile-bottom-nav-height, 56px) + 2 * var(--mobile-bottom-nav-float, 10px) + 12px + env(safe-area-inset-bottom, 0px));
   transform: translateX(50%);
 }
 
@@ -190,6 +192,11 @@ function onTouchEnd(id: number, e: TouchEvent) {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* At the top the newest toast is the one nearest the edge. */
+.notif-hub--mobile .notif-list {
+  flex-direction: column-reverse;
 }
 
 /* "Record context" toast (NEO-76): white card; the grey tile says what the
@@ -341,13 +348,19 @@ function onTouchEnd(id: number, e: TouchEvent) {
   to   { width: 100%; }
 }
 
-/* Move: existing toasts sliding to their new slot as one enters/leaves. */
-.notif-move,
+/* CORE-541: the shared motion (--menu-* tokens). Move: toasts sliding to their new slot. */
+.notif-move {
+  transition: transform var(--menu-dur-in, 420ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
 .notif-leave-active {
-  transition: transform 0.3s ease, opacity 0.22s ease;
+  transition:
+    transform var(--menu-dur-out, 180ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--menu-dur-out, 180ms) linear;
 }
 .notif-enter-active {
-  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+  transition:
+    transform var(--menu-dur-in, 420ms) var(--menu-spring, cubic-bezier(0.34, 1.3, 0.64, 1)),
+    opacity 120ms linear;
 }
 
 /* Desktop (default): slide in/out from the right. */
@@ -357,12 +370,11 @@ function onTouchEnd(id: number, e: TouchEvent) {
   opacity: 0;
 }
 
-/* Mobile: slide up on enter / slide down on exit, from the bottom. The
-   container itself is already horizontally centered (.notif-hub--mobile
-   above), so individual toasts only need the vertical slide here. */
+/* Phone: from the top, where the hub sits. The container is already centered
+   (.notif-hub--mobile above), so a toast only needs the vertical slide. */
 .notif-hub--mobile .notif-enter-from,
 .notif-hub--mobile .notif-leave-to {
-  transform: translateY(64px);
+  transform: translateY(-64px);
   opacity: 0;
 }
 
@@ -370,7 +382,7 @@ function onTouchEnd(id: number, e: TouchEvent) {
   .notif-toast__bar { animation: none; width: 100%; opacity: 0.25; }
   .notif-move,
   .notif-leave-active,
-  .notif-enter-active { transition: opacity 0.15s ease; }
+  .notif-enter-active { transition: opacity var(--menu-dur-out, 180ms) linear; }
   .notif-enter-from,
   .notif-leave-to,
   .notif-hub--mobile .notif-enter-from,

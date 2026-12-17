@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { animate } from "motion";
 import { useMotionPreferenceStore } from "@stores";
+import { MOTION } from "./motionTokens";
 import { getDialogOrigin } from "../composables/useDialogOrigin";
 
 // Drives VDialog's overlay content in/out with spring physics, scaling from
@@ -14,10 +15,10 @@ import { getDialogOrigin } from "../composables/useDialogOrigin";
 // instead of Vuetify's default fade/slide. Passed via VDialog's `transition`
 // prop as `{ component: OriginDialogTransition }` — see originDialogTransition
 // in the sibling module for the ready-to-use constant.
-const SPRING = { type: "spring", stiffness: 500, damping: 34, mass: 0.9 } as const;
-// Closing is quicker than opening (NEO-85): a short M3 emphasized-accelerate
-// tween instead of the spring, so a dismissed dialog gets out of the way.
-const LEAVE = { duration: 0.18, ease: [0.3, 0, 0.8, 0.15] } as const;
+const SPRING = { type: "spring", duration: MOTION.durationIn, bounce: MOTION.bounce } as const;
+// Closing is quicker than opening (NEO-85): a short ease-out tween instead of
+// the spring, so a dismissed dialog gets out of the way.
+const LEAVE = { duration: MOTION.durationOut, ease: MOTION.easeOut };
 
 const motionPreference = useMotionPreferenceStore();
 
@@ -36,7 +37,7 @@ function onEnter(el: Element, done: () => void): void {
     done();
     return;
   }
-  animate(htmlEl, { opacity: [0, 1], transform: ["scale(0.4)", "scale(1)"] }, SPRING)
+  animate(htmlEl, { opacity: [0, 1], transform: [`scale(${MOTION.fromScale})`, "scale(1)"] }, SPRING)
     .finished.then(done)
     .catch(done);
 }
@@ -48,7 +49,7 @@ function onLeave(el: Element, done: () => void): void {
     done();
     return;
   }
-  animate(htmlEl, { opacity: [1, 0], transform: ["scale(1)", "scale(0.94)"] }, LEAVE)
+  animate(htmlEl, { opacity: [1, 0], transform: ["scale(1)", `scale(${MOTION.toScale})`] }, LEAVE)
     .finished.then(done)
     .catch(done);
 }
