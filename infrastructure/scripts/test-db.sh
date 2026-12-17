@@ -17,6 +17,8 @@
 #   pnpm test-db dbname [name]           print the database name for a worktree
 #   name defaults to the current worktree's directory name.
 #
+# `up` also makes sure the read-only `claude_ro` role exists (the postgres-local MCP
+# server in .mcp.json), and a new container listens on 127.0.0.1 only (CORE-543).
 # Never touches Docker Compose containers or anything not started from postgres:15.
 # TEST_DB_CONTAINER / TEST_DB_PORT / TEST_DB_ENV_FILE override the defaults (self-test).
 set -uo pipefail
@@ -50,6 +52,19 @@ psql_c() { docker exec "$CONTAINER" psql -U postgres -tAc "$1"; }
 
 worktree_dbs() { psql_c "SELECT datname FROM pg_database WHERE datname LIKE '${PREFIX}%' ORDER BY 1" 2>/dev/null; }
 
+# Read-only login for the postgres-local MCP server. The password is public on purpose:
+# the port is loopback only and the data is test data. Roles are cluster-wide, and every
+# worktree shares the cluster, hence the advisory lock.
+ensure_readonly_role() {
+  psql_c "SET client_min_messages = warning; DO \$\$ BEGIN
+    PERFORM pg_advisory_xact_lock(543);
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'claude_ro') THEN CREATE ROLE claude_ro; END IF;
+    ALTER ROLE claude_ro LOGIN PASSWORD 'claude_ro';
+    GRANT pg_read_all_data TO claude_ro;
+    ALTER ROLE claude_ro SET default_transaction_read_only = on;
+  END \$\$" >/dev/null
+}
+
 stop_if_unused() {
   if [ -z "$(worktree_dbs)" ]; then
     docker stop "$CONTAINER" >/dev/null && echo "test-db: no worktree database left, stopped $CONTAINER"
@@ -60,7 +75,7 @@ cmd_up() {
   local name="$1" migrate="$2" db url env_file i
   have_docker || die "docker not found"
   case "$(state)" in
-    missing) docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=postgres -p "$PORT:5432" "$IMAGE" >/dev/null || die "docker run failed" ;;
+    missing) docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=postgres -p "127.0.0.1:$PORT:5432" "$IMAGE" >/dev/null || die "docker run failed" ;;
     stopped) docker start "$CONTAINER" >/dev/null || die "docker start failed" ;;
   esac
   for i in $(seq 1 30); do
@@ -68,6 +83,7 @@ cmd_up() {
     [ "$i" = 30 ] && die "$CONTAINER did not become ready"
     sleep 1
   done
+  ensure_readonly_role || die "could not set up the claude_ro role"
   db="$(dbname "$name")"
   if [ "$(psql_c "SELECT 1 FROM pg_database WHERE datname = '$db'")" != "1" ]; then
     docker exec "$CONTAINER" createdb -U postgres "$db" || die "createdb $db failed"
@@ -156,5 +172,5 @@ case "$SUB" in
   down) cmd_down "$NAME" ;;
   prune) cmd_prune "$HOURS" ;;
   dbname) dbname "$NAME" ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac

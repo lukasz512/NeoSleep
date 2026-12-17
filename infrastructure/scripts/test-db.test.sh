@@ -6,6 +6,7 @@
 set -uo pipefail
 
 SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/test-db.sh"
+ROOT="$(cd "$(dirname "$SCRIPT")/../.." && pwd)"
 SANDBOX="$(mktemp -d)"
 trap 'rm -rf "$SANDBOX"' EXIT
 FAILS=0
@@ -71,7 +72,11 @@ check "capped at 63 characters"                       test "$(bash "$SCRIPT" dbn
 echo "up"
 reset
 bash "$SCRIPT" up core-150-shared-db > "$SANDBOX/out"
-check "no container → one postgres:15 on 54329"       logged "docker run -d --name neo-test-pg -e POSTGRES_PASSWORD=postgres -p 54329:5432 postgres:15"
+check "no container → one postgres:15, loopback only" logged "docker run -d --name neo-test-pg -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:54329:5432 postgres:15"
+check "creates the claude_ro role"                    logged "CREATE ROLE claude_ro"
+check "claude_ro logs in with its password"           logged "ALTER ROLE claude_ro LOGIN PASSWORD 'claude_ro'"
+check "claude_ro reads all data"                      logged "GRANT pg_read_all_data TO claude_ro"
+check "claude_ro is read-only by default"             logged "ALTER ROLE claude_ro SET default_transaction_read_only = on"
 check "creates the worktree database"                 has_db wt_core_150_shared_db
 check "prints the DATABASE_URL"                       grep -qx "postgresql://postgres:postgres@localhost:54329/wt_core_150_shared_db" "$SANDBOX/out"
 check "writes a CI-style .env when there is none"     grep -qx "DATABASE_URL=postgresql://postgres:postgres@localhost:54329/wt_core_150_shared_db" "$TEST_DB_ENV_FILE"
@@ -79,6 +84,7 @@ check "writes a CI-style .env when there is none"     grep -qx "DATABASE_URL=pos
 bash "$SCRIPT" up neo-1-other >/dev/null 2>&1
 check "second worktree reuses the container"          not_logged "docker run"
 check "…and gets its own database"                    has_db wt_neo_1_other
+check "an existing container gets the role too"       logged "GRANT pg_read_all_data TO claude_ro"
 check "an existing .env is never overwritten"         grep -q "wt_core_150_shared_db" "$TEST_DB_ENV_FILE"
 echo stopped > "$FAKE/state"; : > "$FAKE/log"
 bash "$SCRIPT" up neo-1-other >/dev/null 2>&1
@@ -107,6 +113,12 @@ check "removes an old per-thread container"           grep -qx neo27-test-pg "$F
 check "keeps a young per-thread container"            not grep -qx neo250-test-pg "$FAKE/removed"
 check "never removes the shared container"            not grep -qx neo-test-pg "$FAKE/removed"
 check "never removes a Compose container"             not grep -qx compose-db "$FAKE/removed"
+
+echo "MCP config (CORE-543)"
+origins="$(node -e 'const a=require(process.argv[1]).mcpServers.playwright.args;console.log(a[a.indexOf("--allowed-origins")+1].split(";").join("\n"))' "$ROOT/.mcp.json")"
+check "Playwright may call the dev API"               grep -qx "https://neosleep-api-dev-692668694184.us-west2.run.app" <<<"$origins"
+check "Playwright may not reach production"           not grep -Eq "api-prod|//(pwa\.)?neosleepcare\.com" <<<"$origins"
+check "Playwright MCP output is gitignored"           git -C "$ROOT" check-ignore -q .playwright-mcp/page.yml
 
 echo "without docker"
 check "down/prune are no-ops without docker"          env PATH=/usr/bin:/bin bash "$SCRIPT" prune

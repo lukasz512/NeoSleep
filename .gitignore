@@ -62,3 +62,6 @@ secrets/
 
 # NEO-261 local library store (dev/CI)
 .library-data/
+
+# Playwright MCP snapshots, screenshots and logs (CORE-543)
+.playwright-mcp/

@@ -10,7 +10,7 @@
         "-y",
         "@playwright/mcp@0.0.87",
         "--allowed-origins",
-        "https://pwa-dev.neosleepcare.com;https://dev.neosleepcare.com;http://localhost:5173",
+        "https://pwa-dev.neosleepcare.com;https://dev.neosleepcare.com;https://neosleep-api-dev-692668694184.us-west2.run.app;http://localhost:5173",
         "--isolated"
       ]
     },
