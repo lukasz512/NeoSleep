@@ -60,7 +60,7 @@ import { MOBILE_BREAKPOINT } from "../config/layout";
 const DURATION = 8000;
 /** A toast with a button (Retry…) stays longer, so there is time to reach it. */
 const ACTION_DURATION = 12_000;
-const SWIPE_UP_DISMISS_THRESHOLD = 40;
+const SWIPE_DISMISS_THRESHOLD = 40;
 
 /** Tile icon when the caller didn't say what the toast is about. */
 const DEFAULT_ICON_BY_TYPE: Record<NotificationType, NotificationIcon> = {
@@ -162,8 +162,9 @@ function onTouchEnd(id: number, e: TouchEvent) {
   touchStartY.delete(id);
   if (startY === undefined) return;
   const deltaY = e.changedTouches[0].clientY - startY;
-  // Phone toasts come from the top, so they are swiped back up.
-  if (-deltaY > SWIPE_UP_DISMISS_THRESHOLD) dismiss(id);
+  // A toast is swiped back the way it came: up on a phone (top), down elsewhere (bottom).
+  const towardEdge = isMobile.value ? -deltaY : deltaY;
+  if (towardEdge > SWIPE_DISMISS_THRESHOLD) dismiss(id);
 }
 </script>
 

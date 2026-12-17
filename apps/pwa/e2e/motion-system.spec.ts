@@ -74,7 +74,9 @@ test("@CORE-541 AC4 with reduce motion a context menu only fades", async ({ page
   await openMenu(page);
   await expect(page.locator(".app-menu.v-overlay__content")).toBeVisible();
   await page.waitForTimeout(400);
-  for (const f of await frames(page)) expect(f.x).toBe(1);
+  const seen = await frames(page);
+  expect(seen.length).toBeGreaterThan(0);
+  for (const f of seen) expect(f.x).toBe(1);
 });
 
 test("@CORE-541 AC6 on a phone the toast after a file replace drops in from the top", async ({ page }) => {

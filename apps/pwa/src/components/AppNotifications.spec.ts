@@ -211,6 +211,15 @@ describe("swipe to dismiss", () => {
     expect(useNotifications().notifications.value).toHaveLength(0);
   });
 
+  it("@CORE-541 AC6 on a wide touch screen the toast sits at the bottom, so a swipe down dismisses it", async () => {
+    window.innerWidth = 1366;
+    mountNotifications();
+    useNotifications().show("Saved", "success");
+    await vi.waitFor(() => expect(document.body.querySelector(".notif-toast")).not.toBeNull());
+    swipe(document.body.querySelector(".notif-toast")!, 120, 200);
+    expect(useNotifications().notifications.value).toHaveLength(0);
+  });
+
   it("@CORE-541 AC6 a swipe down on a phone toast keeps it", async () => {
     swipe(await phoneToast(), 120, 200);
     expect(useNotifications().notifications.value).toHaveLength(1);

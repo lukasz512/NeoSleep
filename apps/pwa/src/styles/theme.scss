@@ -1203,6 +1203,8 @@ body {
 }
 .v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content > :is(.v-list, .v-card) {
   background: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   border: 0;
   border-radius: inherit;
   box-shadow: none !important;

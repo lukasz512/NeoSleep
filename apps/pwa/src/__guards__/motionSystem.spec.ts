@@ -25,7 +25,12 @@ const SURFACES = [
   "packages/vuetify/src/menu.css",
   "apps/pwa/src/components/AppNotifications.vue",
   "packages/ui/src/components/MobileNavDrawer.vue",
+  "packages/ui/src/components/MobileNavPanel.vue",
+  "apps/pwa/src/components/AppGlassPopover.vue",
 ];
+
+/** A menu tag, either spelling, with quoted values skipped whole (they may contain ">"). */
+const OWN_TRANSITION = /<(?:AppMenu|VMenu|app-menu|v-menu)\b(?:[^>"']|"[^"]*"|'[^']*')*?\s:?transition=/;
 
 describe("one motion system", () => {
   it("@CORE-541 AC2 leaving is faster than entering", () => {
@@ -54,10 +59,16 @@ describe("one motion system", () => {
     }
   });
 
+  it("@CORE-541 AC5 the guard sees through \">\" in attributes and kebab-case tags", () => {
+    expect(OWN_TRANSITION.test('<VMenu @update:model-value="v => open = v" transition="fade-transition">')).toBe(true);
+    expect(OWN_TRANSITION.test('<v-menu :transition="x">')).toBe(true);
+    expect(OWN_TRANSITION.test('<VMenu><VBtn transition="x" /></VMenu>')).toBe(false);
+  });
+
   it("@CORE-541 AC5 no menu brings its own transition", () => {
     const offenders = [join(repo, "apps/pwa/src"), join(repo, "packages/ui/src")]
       .flatMap(vueFiles)
-      .filter((file) => /<(AppMenu|VMenu)\b[^>]*\s:?transition=/.test(readFileSync(file, "utf-8")));
+      .filter((file) => OWN_TRANSITION.test(readFileSync(file, "utf-8")));
     expect(offenders).toEqual([]);
   });
 });
