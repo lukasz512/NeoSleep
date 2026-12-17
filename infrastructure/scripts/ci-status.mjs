@@ -154,29 +154,40 @@ function fetchStatus({ branch, sha, repo, gh, cachePath, now }) {
     const attempt = runs.find((r) => r.databaseId === v.runId)?.attempt ?? 1;
     const key = `ci-failure:${repo ?? ""}:${v.runId}/${attempt}`;
     const cached = cachePath ? cacheGet(cachePath, key, now) : undefined;
-    details = cached ?? fetchFailure({ runId: v.runId, repoArgs, gh });
-    const complete = details.failures.length || details.failedSteps.length;
-    if (!cached && complete && cachePath) cacheSet(cachePath, key, details, null, now);
+    if (cached) details = cached;
+    else {
+      const { complete, ...read } = fetchFailure({ runId: v.runId, repoArgs, gh });
+      details = read;
+      if (complete && cachePath) cacheSet(cachePath, key, details, null, now);
+    }
   }
   return { branch, sha, ...v, ...details, allowedFixScope: RULES.allowedFixScope };
 }
 
-/** Failing test and step names of a red run. Logs can lag a few seconds behind the conclusion. */
+/**
+ * Failing test and step names of a red run. Logs can lag a few seconds behind the conclusion, so
+ * `complete` says whether both reads got an answer. A failure outside tests has no test names.
+ */
 function fetchFailure({ runId, repoArgs, gh }) {
   let failures = [];
   let failedSteps = [];
+  let complete = true;
   try {
-    failures = parseFailures(gh(["run", "view", String(runId), ...repoArgs, "--log-failed"]));
+    const log = gh(["run", "view", String(runId), ...repoArgs, "--log-failed"]);
+    complete = log.trim() !== "";
+    failures = parseFailures(log);
   } catch (err) {
     if (isRateLimitError(err)) throw err;
+    complete = false;
   }
   try {
     const jobs = JSON.parse(gh(["run", "view", String(runId), ...repoArgs, "--json", "jobs"])).jobs ?? [];
     failedSteps = jobs.flatMap((j) => (j.steps ?? []).filter((s) => s.conclusion === "failure").map((s) => `${j.name} › ${s.name}`));
   } catch (err) {
     if (isRateLimitError(err)) throw err;
+    complete = false;
   }
-  return { failures, failedSteps };
+  return { failures, failedSteps, complete };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

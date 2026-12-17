@@ -145,3 +145,17 @@ test("@CORE-549 AC2 ci-status: a failure that has not been re-run keeps its test
   status(path, gh, T0 + 2 * PENDING_TTL_MS);
   assert.equal(logReads(), 2);
 });
+
+test("@CORE-549 AC2 ci-status: a log that was not ready yet is read again, not cached as missing", () => {
+  const path = tmpCache();
+  const { gh } = fakeRerunGh({ conclusion: "failure", attempt: 1 });
+  let lagging = true;
+  const flaky = (args) => {
+    if (lagging && args.includes("--log-failed")) throw new Error("log not found");
+    if (args.includes("jobs")) return JSON.stringify({ jobs: [{ name: "test", steps: [{ name: "e2e", conclusion: "failure" }] }] });
+    return gh(args);
+  };
+  assert.deepEqual(status(path, flaky).failures, []);
+  lagging = false;
+  assert.equal(status(path, flaky, T0 + PENDING_TTL_MS).failures.length, 1);
+});
