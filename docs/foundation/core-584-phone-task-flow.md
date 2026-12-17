@@ -19,7 +19,7 @@ The ticket was created on pwa-dev. Its board is read-only (`WORK_BOARD_FROZEN=1`
 - n/a, internal tooling and UI change.
 
 ### Acceptance Criteria
-This story is the plan only. Each slice ticket carries its own criteria and tests; the first is CORE-586.
+This document is the plan only. Each slice ticket carries its own story, criteria and tests; the first is CORE-586.
 
 ### Decisions (round core-584-r1, 2026-12-18)
 - D1 capture: one field, AI drafts the ticket (CORE-588).
