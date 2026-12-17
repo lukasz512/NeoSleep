@@ -39,8 +39,16 @@ Prototype: https://claude.ai/artifact/BrUtoCYYCihsxwXB16SYpN
 Mobile first; patient calendar that lists only days with something on them; own notes; fill-in forms about sleep; appointment notifications; change an appointment; more minimal, more UX. Several iterations expected.
 UX verdict on prototype v2: one primary action per screen, targets 44px+, one question per screen; loading, empty, error and offline states still to design.
 
+### Decisions (round 2, answered 2026-12-17, all recommended variants)
+- D1: same shell as the doctor's app (app bar, floating bottom nav), calmer content.
+- D2: the home screen changes with the time of day (morning result, day plan, night recording).
+- D3: rich motion at key moments only; respects reduce motion.
+- D4: treatment milestones; no streak that can be lost.
+- D5: the patient picks up to 3 slots, the clinic confirms one.
+
+Prototype v3 (same link) applies them.
+
 ### Open Questions
-- [ ] Appointment change: request confirmed by the clinic (prototype default) or direct self-booking?
 - [ ] Epworth sleepiness scale needs a licence for commercial use; confirm before building.
 - [ ] Dra. Lorena: morning questions, signal threshold, which numbers the patient sees.
 - [ ] Legal: audio clips and another person's voice.
