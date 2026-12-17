@@ -57,7 +57,8 @@ v4 is much better. Asked for: a much fainter, very slow background that still sh
 Prototype v5 (same link) applies them. Defaults: the night is described as "% calm"; apnea figures come only from the sleep study, never from the phone recording; the AI search and the order tracker are sample data.
 
 ### Open Questions
-- [ ] Round 3: AI answer scope, patient data in AI, patient-initiated orders (decision form patient-r3).
+- [x] Round 3 (2026-12-17): AI answers only from sources; patient data stays outside the model; the patient orders and pays.
+- [ ] Does patient ordering cover the spare device? Proposed default: accessories bought directly; spare device paid in the app, made only after dentist approval.
 - [ ] Epworth sleepiness scale needs a licence for commercial use; confirm before building.
 - [ ] Dra. Lorena: morning questions, signal threshold, which numbers the patient sees.
 - [ ] Legal: audio clips and another person's voice.
