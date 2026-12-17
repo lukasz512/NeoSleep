@@ -282,6 +282,30 @@ describe("PatientDetailsTab — Citas: appointments and events in the calendar's
     expect(w.find('[data-testid="patient-visits"]').exists()).toBe(false);
   });
 
+  const headings = (w: VueWrapper) => w.findAll(".patient-details__visits-title").map((h) => h.text());
+  const statusOf = (w: VueWrapper, id: string) => w.find(`[data-id="${id}"] [data-testid="calendar-row-status"]`).text();
+  const AWAITING = { id: "a-open", status: "scheduled", start_at: "2026-09-02T16:00:00.000Z", end_at: "2026-09-02T17:00:00.000Z", timezone: "America/Mexico_City", practitioner_name: "Dra. Ruiz" };
+
+  it("@CORE-572 AC5 past visits sit under their own heading, with the year and the status in words", async () => {
+    const w = await mountWith([...APPTS, AWAITING], EVENTS, "rep");
+    expect(headings(w)).toEqual(["Upcoming", "Past"]);
+    expect(w.find('[data-testid="patient-visits"]').text()).toMatch(/September 2, 2026/);
+    expect(statusOf(w, "a-open")).toBe("Awaiting outcome");
+    expect(statusOf(w, "a-past")).toBe("Completed");
+    expect(statusOf(w, "a-soon")).toBe("Scheduled");
+  });
+
+  it("@CORE-572 AC6 who may close appointments marks an awaiting one from the list; a rep gets no buttons", async () => {
+    const rep = await mountWith([AWAITING], [], "rep");
+    expect(rep.find('[data-testid="visit-happened"]').exists()).toBe(false);
+    const manager = await mountWith([AWAITING, APPTS[0]], [], "manager");
+    expect(manager.findAll('[data-testid="visit-happened"]')).toHaveLength(1);
+    await manager.find('[data-testid="visit-no-show"]').trigger("click");
+    await flushPromises();
+    const call = apiFetch.mock.calls.find(([path]) => path === "/api/v1/appointments/a-open");
+    expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({ status: "no_show" });
+  });
+
   it("a doctor does not see Territory; the field force does", async () => {
     const doctor = await mountWith([], [], "doctor");
     expect(doctor.find('[data-testid="patient-region"]').exists()).toBe(false);

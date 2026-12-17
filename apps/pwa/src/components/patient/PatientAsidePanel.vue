@@ -67,6 +67,17 @@
       />
     </section>
 
+    <!-- CORE-572: a rep has no clinical checklist, but is told by name what the patient still owes. -->
+    <section v-if="!canSeeStudies && patient.intake_forms" class="patient-aside__next" :aria-label="t('app.patients.detail.aside.nextStep')" data-testid="next-step-missing">
+      <h2 class="patient-aside__heading">{{ t("app.patients.detail.aside.nextStep") }}</h2>
+      <p class="patient-aside__next-title">
+        {{ waitingForms.length ? t("app.patients.detail.aside.waitingOnPatient", { n: waitingForms.length }) : t("app.patients.detail.aside.nothingForPatient") }}
+      </p>
+      <ul v-if="waitingForms.length" class="patient-aside__missing">
+        <li v-for="form in waitingForms" :key="form.key">{{ intakeFormLabel(t, form.key) }}</li>
+      </ul>
+    </section>
+
     <p class="patient-aside__facts" :aria-label="t('app.patients.detail.aside.keyFacts')">
       <!-- A doctor's patient is their own: no need to read their own name here. -->
       <template v-if="isDoctor" />
@@ -168,6 +179,8 @@ import { checklistItemTitle } from "../../config/questionnaires";
 import { HC_PRINTABLE_KEY, splitHistoriaClinica } from "../../config/historiaClinica";
 import { formatDiagnosis } from "../../utils/diagnosis";
 import { useNotes } from "../../composables/useNotes";
+import { intakeFormLabel } from "../../config/patientIntakeForms";
+import type { PatientIntakeFormStatus } from "../../types/patientIntakeForm";
 import { useAsyncAction } from "../../composables/useAsyncAction";
 import { usePermissions } from "../../composables/usePermissions";
 
@@ -183,6 +196,8 @@ const props = defineProps<{
     diagnosis_code?: Record<string, unknown> | null;
     /** NEO-258: the Historia clínica is emailed only to the patient's own address on file. */
     email?: string | null;
+    /** CORE-572: what a role without the checklist sees instead. */
+    intake_forms?: PatientIntakeFormStatus[];
   };
   /** Documentos and Estudios hold health data — admin, doctor and manager only (NEO-83), same rule as the tabs. */
   canSeeStudies: boolean;
@@ -209,6 +224,7 @@ const recent = computed(() => notes.value.slice(0, RECENT_NOTES));
 const checklistApi = usePatientChecklist(() => props.patient.id);
 const checklist = computed(() => checklistApi.checklist.value);
 /** Same rule as the Documentos tab's QR button: what the patient can still fill in through the QR. */
+const waitingForms = computed(() => (props.patient.intake_forms ?? []).filter((f) => f.waiting_on_patient));
 const patientItems = computed(
   () => checklist.value?.items.filter((item) => item.actions.qr && (item.status === "missing" || item.status === "pending_patient")) ?? [],
 );
@@ -399,6 +415,12 @@ watch(() => props.activeTab, loadStudies);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.patient-aside__missing {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.875rem;
 }
 
 .patient-aside__hc-actions {

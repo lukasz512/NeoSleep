@@ -16,6 +16,10 @@ export interface CalendarGridEvent {
   meta?: string;
   color: string;
   status: string;
+  /** CORE-572: the status in words, where a list has to say whether a visit happened. */
+  statusLabel?: string;
+  /** CORE-572: a past visit still "scheduled" that this viewer may close from the row. */
+  resolvable?: boolean;
   icon: AppIconName;
   responseIcon?: AppIconName;
   /** CSS colour of the response icon (confirmed, awaiting, cannot attend). */
