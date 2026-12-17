@@ -18,31 +18,47 @@ async function openResources(page: Page, email = E2E_EMAIL) {
   await expect(page.getByTestId("resource-document-tile").first()).toBeVisible({ timeout: 30_000 });
 }
 
-/** Records the menu panel on every frame from the moment it exists. */
+type Sample = { x: number; y: number; label: number; leaving: boolean; blur: string };
+
+/**
+ * Samples the menu's enter and leave transitions at fixed points of their own timeline.
+ * Pausing and seeking them makes the result independent of how many frames the machine draws.
+ */
 async function watchMenu(page: Page) {
   await page.evaluate(() => {
-    const frames: { x: number; y: number; label: number; leaving: boolean; blur: string }[] = [];
-    (window as unknown as { __frames: typeof frames }).__frames = frames;
-    const tick = () => {
-      const panel = document.querySelector<HTMLElement>(".app-menu.v-overlay__content");
-      const label = panel?.querySelector<HTMLElement>(".v-list-item__content");
-      if (panel && label && panel.offsetParent) {
-        const style = getComputedStyle(panel);
-        const matrix = new DOMMatrix(style.transform === "none" ? undefined : style.transform);
-        let opacity = 1;
-        for (let el: HTMLElement | null = label; el && el !== panel; el = el.parentElement) {
-          opacity *= Number(getComputedStyle(el).opacity);
+    const samples: Sample[] = [];
+    (window as unknown as { __samples: Sample[] }).__samples = samples;
+    const done = new Set<string>();
+    new MutationObserver((records) => {
+      for (const { target } of records) {
+        const panel = target as HTMLElement;
+        if (!panel.matches(".app-menu.v-overlay__content")) continue;
+        const phase = ["neo-menu-enter-to", "neo-menu-leave-to"].find((name) => panel.classList.contains(name));
+        if (!phase || done.has(phase)) continue;
+        done.add(phase);
+        const animations = panel.getAnimations();
+        for (const animation of animations) animation.pause();
+        for (const progress of [0, 0.25, 0.5, 0.75]) {
+          for (const animation of animations) {
+            animation.currentTime = progress * Number(animation.effect!.getComputedTiming().endTime);
+          }
+          const style = getComputedStyle(panel);
+          const matrix = new DOMMatrix(style.transform === "none" ? undefined : style.transform);
+          let opacity = 1;
+          const label = panel.querySelector<HTMLElement>(".v-list-item__content")!;
+          for (let el: HTMLElement | null = label; el && el !== panel; el = el.parentElement) {
+            opacity *= Number(getComputedStyle(el).opacity);
+          }
+          const leaving = phase === "neo-menu-leave-to";
+          samples.push({ x: matrix.a, y: matrix.d, label: opacity, leaving, blur: style.backdropFilter });
         }
-        frames.push({ x: matrix.a, y: matrix.d, label: opacity, leaving: panel.className.includes("leave"), blur: style.backdropFilter });
+        for (const animation of animations) animation.play();
       }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    }).observe(document.body, { attributes: true, attributeFilter: ["class"], subtree: true });
   });
 }
 
-const frames = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __frames: { x: number; y: number; label: number; leaving: boolean; blur: string }[] }).__frames);
+const samplesOf = (page: Page) => page.evaluate(() => (window as unknown as { __samples: Sample[] }).__samples);
 
 const openMenu = (page: Page) =>
   page.getByTestId("resource-document-tile").first().getByTestId("document-menu").click();
@@ -52,11 +68,12 @@ test("@CORE-541 AC1 @CORE-541 AC2 a context menu grows evenly with its labels, a
   await watchMenu(page);
   await openMenu(page);
   await expect(page.locator(".app-menu.v-overlay__content")).toBeVisible();
-  await page.waitForTimeout(600);
+  await expect.poll(async () => (await samplesOf(page)).length).toBe(4);
   await page.keyboard.press("Escape");
   await expect(page.locator(".app-menu.v-overlay__content")).toBeHidden();
 
-  const seen = await frames(page);
+  await expect.poll(async () => (await samplesOf(page)).length).toBe(8);
+  const seen = await samplesOf(page);
   const entering = seen.filter((f) => !f.leaving);
   expect(Math.min(...entering.map((f) => f.x))).toBeLessThan(0.9);
   for (const f of seen) {
@@ -73,9 +90,8 @@ test("@CORE-541 AC4 with reduce motion a context menu only fades", async ({ page
   await watchMenu(page);
   await openMenu(page);
   await expect(page.locator(".app-menu.v-overlay__content")).toBeVisible();
-  await page.waitForTimeout(400);
-  const seen = await frames(page);
-  expect(seen.length).toBeGreaterThan(0);
+  await expect.poll(async () => (await samplesOf(page)).length).toBe(4);
+  const seen = await samplesOf(page);
   for (const f of seen) expect(f.x).toBe(1);
 });
 
