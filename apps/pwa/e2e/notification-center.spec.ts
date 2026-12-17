@@ -14,6 +14,8 @@ async function box(page: Page, selector: string) {
 }
 
 async function openAndSettle(page: Page, extra = false) {
+  // The harness dates its rows "a few minutes ago": pin the clock to noon, or just after midnight they read "Yesterday".
+  await page.clock.install({ time: new Date().setHours(12, 0, 0, 0) });
   await page.goto(`/e2e/harness/notification-center.html?open=1${extra ? "&extra=1" : ""}`);
   await expect(page.getByRole("dialog", { name: "Notifications" })).toBeVisible();
   // Wait for the flight to land: open class on, no running transition, box still.
