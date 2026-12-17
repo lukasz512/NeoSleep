@@ -171,6 +171,14 @@ describe("History traces (CORE-133)", () => {
     expect(res.body.summary).toMatchObject({ latest_ahi: 12, latest_ahi_date: "2026-01-10", previous_ahi: null });
   });
 
+  it("@CORE-572 AC7 a rep reading one patient gets what still waits on them", async () => {
+    const rep = await staff("rep", "MX");
+    const s = await doctorAndPatient("MX");
+    const res = await request(app).get(`/api/v1/patient/${s.patientId}`).set("Authorization", rep);
+    expect(res.status).toBe(200);
+    expect(res.body.intake_forms).toEqual(expect.arrayContaining([expect.objectContaining({ waiting_on_patient: true })]));
+  });
+
   it("@NEO-292 AC5 the patient's History carries the key moments for the milestones strip", async () => {
     const admin = await staff("admin");
     const s = await doctorAndPatient();

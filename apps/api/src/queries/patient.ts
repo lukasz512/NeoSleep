@@ -153,24 +153,30 @@ export async function GetPatientListQuery(
 
   const { rows, total } = await getPatientsPaginated(ctx.client, filters, page, limit, sortBy, sortOrder);
 
-  const forms = await getPatientIntakeForms();
   const ids = rows.map((row) => row.id);
-  const status = await getPatientFormStatus(ctx.client, ids, forms);
+  const forms = await intakeFormsFor(ctx, ids);
   const deviceOrders = await getLatestDeviceOrderByPatient(ctx.client, ids);
-  const items = rows.map((row) => {
-    const s = status.get(row.id);
-    return {
-      ...toDto(row),
-      intake_forms: forms.map(({ key, fillMode }) => ({
-        key,
-        done: s?.done.has(key) ?? false,
-        category: fillMode === null || fillMode === "external" ? ("study" as const) : ("document" as const),
-        waiting_on_patient: s?.waitingOnPatient.has(key) ?? false,
-      })),
-      device_order: deviceOrders.get(row.id) ?? null,
-    };
-  });
+  const items = rows.map((row) => ({
+    ...toDto(row),
+    intake_forms: forms(row.id),
+    device_order: deviceOrders.get(row.id) ?? null,
+  }));
   return { items, total };
+}
+
+/** Which intake items each patient has done and which still wait on them — the list and the card read the same. */
+async function intakeFormsFor(ctx: TenantContext, ids: string[]): Promise<(patientId: string) => PatientIntakeFormStatus[]> {
+  const forms = await getPatientIntakeForms();
+  const status = await getPatientFormStatus(ctx.client, ids, forms);
+  return (patientId) => {
+    const s = status.get(patientId);
+    return forms.map(({ key, fillMode }) => ({
+      key,
+      done: s?.done.has(key) ?? false,
+      category: fillMode === null || fillMode === "external" ? ("study" as const) : ("document" as const),
+      waiting_on_patient: s?.waitingOnPatient.has(key) ?? false,
+    }));
+  };
 }
 
 /**
@@ -199,10 +205,11 @@ export async function getPatientIntakeForms(): Promise<FormCompletionItem[]> {
 export async function GetPatientByIdQuery(
   ctx: TenantContext,
   id: string
-): Promise<PatientDto | null> {
+): Promise<(PatientDto & { intake_forms: PatientIntakeFormStatus[] }) | null> {
   const patient = await getPatientById(ctx.client, id);
   if (!patient) return null;
   await assertCanSeePatient(ctx, patient);
   const territoryPath = patient.territory_id ? await getTerritoryPath(ctx.client, patient.territory_id) : null;
-  return toDto(patient, territoryPath);
+  const forms = await intakeFormsFor(ctx, [id]);
+  return { ...toDto(patient, territoryPath), intake_forms: forms(id) };
 }
