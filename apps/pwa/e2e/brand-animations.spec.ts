@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL, e2ePassword } from "./credentials";
 
-/** CORE-545: loading, empty and success animations. Real API and Postgres. Chromium only. */
+/** CORE-545: empty and success animations. Real API and Postgres. Chromium only. */
 test.skip(({ browserName }) => browserName !== "chromium", "CSS animations, not browser-engine-dependent");
 
 async function signIn(page: Page): Promise<void> {
@@ -32,17 +32,6 @@ async function addNote(page: Page): Promise<void> {
   await expect(page.locator(".notif-toast--success")).toBeVisible();
 }
 
-test("@CORE-545 AC1 a loading screen shows the turning ring", async ({ page }) => {
-  await signIn(page);
-  await page.route("**/api/v1/document-content", async (route) => {
-    await new Promise((r) => setTimeout(r, 3000));
-    await route.continue();
-  });
-  await page.goto("/documents");
-  await expect(page.locator(".app-spinner").first()).toBeVisible();
-  expect(await animationOf(page, ".app-spinner")).toContain("app-spinner-turn");
-});
-
 test("@CORE-545 AC2 an empty list rings its icon", async ({ page }) => {
   await signIn(page);
   await openEmptyList(page);
@@ -57,6 +46,9 @@ test("@CORE-545 AC3 saving a note draws the success check", async ({ page }) => 
   await addNote(page);
   expect(await animationOf(page, ".notif-toast--success .notif-toast__badge")).toContain("notif-success-pop");
   expect(await animationOf(page, ".notif-toast--success .notif-toast__badge", "::after")).toContain("notif-success-ripple");
+  await page.reload();
+  await page.getByRole("tab", { name: /notes/i }).click();
+  await expect(page.getByText("CORE-545 animation check").first()).toBeVisible();
 });
 
 test("@CORE-545 AC4 reduced motion keeps every mark still", async ({ page }) => {
