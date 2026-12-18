@@ -23,6 +23,7 @@ export { default as AuthOrbs } from "./components/AuthOrbs.vue";
 export { hasFlyingLogo, flyLogoTo, boxOf, whenLogoSettled, removeLogo, fadeOutLogo, logoAloneDelay, markLogoLanded, whenLogoLanded, LOGO_FLIGHT_ATTR } from "./composables/flyingLogo";
 export { AUTH_BACKDROP_KEY, type AuthBackdrop } from "./composables/authBackdrop";
 export { useAppVersionLabel, useAppVersionParts, type AppVersionParts } from "./composables/useAppVersionLabel";
+export { vSheetDrag, type SheetDismiss } from "./directives/sheetDrag";
 export { default as AppStateView } from "./components/AppStateView.vue";
 export { default as OriginDialogTransition } from "./components/OriginDialogTransition.vue";
 export { originDialogTransition, sheetDialogTransition } from "./components/originDialogTransition";

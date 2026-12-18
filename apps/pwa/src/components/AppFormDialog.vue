@@ -18,6 +18,7 @@
   >
     <VCard
       ref="cardRef"
+      v-sheet-drag="persistent || !closable ? null : onSwipeDown"
       class="pwa-form-dialog__card"
       :class="{ 'pwa-form-dialog__card--folder': asFolder }"
       data-testid="app-form-dialog"
@@ -120,7 +121,7 @@ import {
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import { VCardText } from "vuetify/components";
-import { originDialogTransition, sheetDialogTransition } from "@ui";
+import { originDialogTransition, sheetDialogTransition, vSheetDrag } from "@ui";
 import AppConfirmDialog from "./AppConfirmDialog.vue";
 import AppDialogHeader from "./AppDialogHeader.vue";
 import type { AppAvatarEntityType } from "./AppAvatar.vue";
@@ -149,6 +150,11 @@ const props = withDefaults(
      * `header-extra` instead.
      */
     folder?: boolean;
+    /**
+     * The caller's `close` handler already asks before unsaved input is lost, so a
+     * swipe-down (CORE-593) goes straight to it instead of asking here too.
+     */
+    confirmsClose?: boolean;
     /** On phones, the whole screen instead of a bottom sheet (CORE-192 work items). */
     fill?: boolean;
   }>(),
@@ -164,6 +170,7 @@ const props = withDefaults(
     maxWidth: 680,
     folder: false,
     fill: false,
+    confirmsClose: false,
   },
 );
 
@@ -196,7 +203,15 @@ function onHeaderClose() {
 
 function confirmDiscard() {
   discardOpen.value = false;
-  emit("update:modelValue", false);
+  if (callerHandlesClose) emit("close");
+  else emit("update:modelValue", false);
+}
+
+// Phone sheets close by swiping down (CORE-593). Same path as the X, except that typed
+// input is asked about first unless the caller already does that itself.
+function onSwipeDown(touched: boolean) {
+  if (!props.confirmsClose && (touched || props.dirty)) discardOpen.value = true;
+  else onHeaderClose();
 }
 
 // Phones (< 600px, Vuetify xs): an M3 bottom sheet sliding up from the screen

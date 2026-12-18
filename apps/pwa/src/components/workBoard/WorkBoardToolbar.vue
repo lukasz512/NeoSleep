@@ -109,7 +109,7 @@
 
     <template v-if="compact">
       <VBottomSheet v-model="sheetOpen" :z-index="OVER_BOTTOM_NAV">
-        <VSheet class="work-toolbar__sheet" data-testid="work-board-sheet">
+        <VSheet v-sheet-drag="() => (sheetOpen = false)" class="work-toolbar__sheet" data-testid="work-board-sheet">
           <h2 class="work-toolbar__sheet-title">{{ t("workBoard.filters.title") }}</h2>
           <section class="work-toolbar__section">
             <span class="work-toolbar__caption">{{ t("workBoard.field.team") }}</span>
@@ -171,7 +171,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { VBottomSheet } from "vuetify/components/VBottomSheet";
-import { AppChipTabs } from "@ui";
+import { AppChipTabs, vSheetDrag } from "@ui";
 import AppButton from "../AppButton.vue";
 import WorkBoardLabelFilter from "./WorkBoardLabelFilter.vue";
 import WorkBoardViewOptions from "./WorkBoardViewOptions.vue";

@@ -900,6 +900,29 @@ body {
   box-shadow: 0 0 0 1px var(--pwa-sheet-ring), 0 -12px 40px -12px rgb(0 0 0 / 0.28) !important;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+/* CORE-593: the grab handle on every sheet that closes by swiping down (vSheetDrag). */
+.pwa-form-dialog--sheet [data-sheet-drag],
+.v-bottom-sheet [data-sheet-drag] {
+  position: relative;
+}
+.pwa-form-dialog--sheet [data-sheet-drag]::before,
+.v-bottom-sheet [data-sheet-drag]::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 32px;
+  height: 4px;
+  margin-left: -16px;
+  border-radius: 2px;
+  background: rgba(var(--v-theme-on-surface), 0.28);
+  z-index: 2;
+  pointer-events: none;
+}
+.pwa-form-dialog--fill [data-sheet-drag]::before {
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+}
+
 /* `fill` (CORE-192): a work surface rather than a quick form takes the whole phone screen. */
 .pwa-form-dialog--sheet.pwa-form-dialog--fill > .v-overlay__content,
 .pwa-form-dialog--sheet.pwa-form-dialog--fill .pwa-form-dialog__card {

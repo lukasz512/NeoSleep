@@ -41,7 +41,7 @@
       :content-class="sheet ? undefined : 'device-order-comments--side'"
       @update:model-value="(open: boolean) => !open && (commentsPlanId = null)"
     >
-      <div v-if="commentsPlan" class="device-order-comments" data-testid="device-order-comments">
+      <div v-if="commentsPlan" v-sheet-drag="closeCommentsBySwipe" class="device-order-comments" data-testid="device-order-comments">
         <header class="device-order-comments__header">
           <h3 class="device-order-comments__title">{{ t("app.deviceOrder.comments.title", { n: commentsPlan.order_number ?? "" }) }}</h3>
           <AppButton icon variant="text" size="small" :aria-label="t('app.common.close')" @click="commentsPlanId = null">
@@ -176,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import { vSheetDrag } from "@ui";
 import { reportCaught, reportFailedResponse } from "@api";
 import { intlLocale } from "@i18n/language-options";
 import { ref, computed, onMounted, watch } from "vue";
@@ -272,6 +273,12 @@ const showDeleteConfirm = ref(false);
 const deleting = ref(false);
 const deleteTargetPlanId = ref<string | null>(null);
 const commentsPlanId = ref<string | null>(null);
+
+// CORE-593: a swipe-down must not throw away a comment that was not sent yet.
+function closeCommentsBySwipe() {
+  const fields = document.querySelectorAll<HTMLTextAreaElement>(".device-order-comments textarea");
+  if (![...fields].some((field) => field.value.trim())) commentsPlanId.value = null;
+}
 const openIds = ref(new Set<string>());
 const resumeDraftPlan = ref<OrthoApneaDraftPlan | null>(null);
 
