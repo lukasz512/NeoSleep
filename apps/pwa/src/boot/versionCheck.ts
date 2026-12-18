@@ -33,3 +33,25 @@ export async function fetchDeployedNumber(fetchFn: typeof fetch = fetch): Promis
     return null;
   }
 }
+
+export const ACTED_KEY = "neo:version-acted-on";
+
+/** True the first time this session sees a deployed number, false after: one reload attempt per number. */
+export function markActedOn(deployed: string, storage: Pick<Storage, "getItem" | "setItem"> | null = safeSession()): boolean {
+  if (!storage) return true;
+  try {
+    if (storage.getItem(ACTED_KEY) === deployed) return false;
+    storage.setItem(ACTED_KEY, deployed);
+  } catch {
+    // benign: storage blocked — act (the router guard still prevents loops within a load)
+  }
+  return true;
+}
+
+function safeSession(): Storage | null {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
