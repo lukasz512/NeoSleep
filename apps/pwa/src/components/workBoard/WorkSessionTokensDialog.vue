@@ -287,7 +287,7 @@ watch(
   margin-left: 6px;
   padding: 0 8px;
   border-radius: 8px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   background: rgba(var(--v-theme-primary), 0.12);
 }
