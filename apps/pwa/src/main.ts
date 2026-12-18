@@ -17,6 +17,7 @@ import "@brand/transitions.css";
 import "./styles/transitions.css";
 import { configureErrorReporting, installGlobalErrorHandlers } from "@api";
 import { setupOfflineCacheSession } from "./composables/useOfflineCacheSession";
+import { setupFormDraftSession } from "./composables/useFormDraftSession";
 import { setupPrefsSession } from "./composables/usePrefsSession";
 import { apiFetch } from "./composables/useApi";
 import { authTokenStorage, useAuthStore } from "./stores/auth";
@@ -96,6 +97,7 @@ useGlassStore();
 installGlobalErrorHandlers(app);
 setupOfflineCacheSession();
 setupPrefsSession();
+setupFormDraftSession();
 
 // A session that ends mid-use (refresh rejected, signed out in another tab) goes
 // straight to /login instead of leaving the screen up with no user.

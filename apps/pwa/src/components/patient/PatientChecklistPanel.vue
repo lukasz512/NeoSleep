@@ -130,6 +130,7 @@
       v-model="showSleepStudyAdd"
       :fields="sleepStudyFormFields"
       title-key="app.sleepStudies.form.title"
+      draft-scope="session"
       submit-label-key="app.sleepStudies.form.submit"
       @submit="onSleepStudyAdd"
     />
@@ -138,6 +139,7 @@
       :fields="sleepStudyFormFields"
       :initial-data="editingSleepStudy ?? undefined"
       title-key="app.sleepStudies.form.title"
+      draft-scope="session"
       edit-title-key="app.sleepStudies.form.editTitle"
       submit-label-key="app.sleepStudies.form.submit"
       edit-submit-label-key="app.sleepStudies.form.editSubmit"
