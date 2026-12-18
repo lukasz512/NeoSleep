@@ -61,12 +61,20 @@ for (const [name, size] of [["laptop", LAPTOP], ["small laptop", { width: 1024, 
     await page.getByTestId("date-field-open-calendar").click();
     const card = page.getByTestId("date-field-calendar");
     await expect(card).toBeVisible();
-    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
-    const c = await card.boundingBox();
-    const d = await page.locator(".v-dialog .v-card").first().boundingBox();
-    expect(c && d && c.x >= d.x && c.x + c.width <= d.x + d.width + 1, "inside the dialog").toBeTruthy();
-    expect(c && field && Math.abs(c.x + c.width - (field.x + field.width)) <= 2, "right edges line up").toBeTruthy();
-    expect(c && field && c.width >= field.width - 1, "at least as wide as the field").toBeTruthy();
+    // WebKit can report no running animation before the card has reached its final width
+    // (same flake as CORE-382), so poll the geometry: a card that never settles inside
+    // the dialog, on the field's right edge and as wide as the field still fails after the timeout.
+    await expect
+      .poll(async () => {
+        const c = await card.boundingBox();
+        const d = await page.locator(".v-dialog .v-card").first().boundingBox();
+        if (!c || !d || !field) return "not measurable";
+        if (!(c.x >= d.x && c.x + c.width <= d.x + d.width + 1)) return "outside the dialog";
+        if (Math.abs(c.x + c.width - (field.x + field.width)) > 2) return "right edges differ";
+        if (c.width < field.width - 1) return "narrower than the field";
+        return "ok";
+      })
+      .toBe("ok");
   });
 }
 
