@@ -100,7 +100,8 @@ import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
 import AppSkeletonLines from "../AppSkeletonLines.vue";
 import AppErrorState from "../AppErrorState.vue";
-import { fetchSessionTokens, isLive, issueSessionToken, revokeSessionToken } from "../../composables/useWorkBoard";
+import { fetchSessionTokens, isLive, issueSessionToken, revokeSessionToken, workFailureReason } from "../../composables/useWorkBoard";
+import { useNotifications } from "../../composables/useNotifications";
 import { useWorkBoardContext } from "./workBoardContext";
 import { formatRelativeTime } from "../../utils/relativeTime";
 import type { WorkSessionToken } from "../../types/workBoard";
@@ -149,8 +150,8 @@ async function issue(): Promise<void> {
     copied.value = false;
     tokens.value = [item, ...tokens.value];
     name.value = "";
-  } catch {
-    // benign: the composable already reported it; the form stays filled for a retry
+  } catch (err) {
+    sayFailure(err); // the form stays filled for a retry
   } finally {
     issuing.value = false;
   }
@@ -160,8 +161,8 @@ async function revoke(token: WorkSessionToken): Promise<void> {
   try {
     await revokeSessionToken(token.id);
     tokens.value = tokens.value.map((x) => (x.id === token.id ? { ...x, revoked_at: new Date().toISOString() } : x));
-  } catch {
-    // benign: the composable already reported it
+  } catch (err) {
+    sayFailure(err);
   }
 }
 
@@ -173,6 +174,10 @@ async function copy(): Promise<void> {
   } catch {
     copied.value = false;
   }
+}
+
+function sayFailure(err: unknown): void {
+  useNotifications().show(t("workBoard.saveError.token", { reason: workFailureReason(err, (key, params) => t(key, params ?? {})) }), "error");
 }
 
 function usedLabel(token: WorkSessionToken): string {

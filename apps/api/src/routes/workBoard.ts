@@ -302,10 +302,12 @@ function requireBoardActor(
  * CORE-350: the board lives on prod. The old API sets WORK_BOARD_FROZEN=1 so its copy stays
  * readable but takes no writes. Read per request, so a redeploy is the only switch needed.
  */
+const boardIsReadOnly = (): boolean => process.env.WORK_BOARD_FROZEN === "1";
+
 workBoardRouter.use("/platform/work", (req, res, next) => {
   const readOnly = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
-  if (process.env.WORK_BOARD_FROZEN === "1" && !readOnly) {
-    res.status(503).json({ error: "The work board is frozen on this server; it moved to prod." });
+  if (boardIsReadOnly() && !readOnly) {
+    res.status(503).json({ error: "The work board is frozen on this server; it moved to prod.", code: "WORK_BOARD_READ_ONLY" });
     return;
   }
   next();
@@ -563,7 +565,7 @@ function reviewAnswersValue(value: unknown): WorkReviewAnswer[] {
 workBoardRouter.get(
   "/platform/work/teams",
   asyncHandler(async (_req, res) => {
-    res.json({ items: await listWorkTeams() });
+    res.json({ items: await listWorkTeams(), read_only: boardIsReadOnly() });
   }),
 );
 

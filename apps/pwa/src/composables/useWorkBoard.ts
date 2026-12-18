@@ -3,7 +3,7 @@
  * docs/stories/platform-work-board.md). Every call reports a failure once and rethrows, so
  * the view only decides what to show. Platform admins only; the API answers 403 otherwise.
  */
-import { isApiError, reportCaught, reportFailedResponse } from "@api";
+import { describeErrorInline, isApiError, reportCaught, reportFailedResponse } from "@api";
 import { apiFetch, backgroundApiFetch } from "./useApi";
 import type {
   WorkAcEntry,
@@ -66,10 +66,33 @@ function jsonInit(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** Teams, or null when the signed-in user is not a platform admin (the board then stays hidden). */
-export async function fetchWorkTeams(): Promise<WorkTeam[] | null> {
+/** The board that takes writes; a frozen server (CORE-350) sends people here. */
+export const LIVE_BOARD_URL = "https://pwa.neosleepcare.com/platform/board";
+/** The API's code for a write refused by a read-only board (CORE-586). */
+export const WORK_READ_ONLY_CODE = "WORK_BOARD_READ_ONLY";
+
+/**
+ * Why a write did not happen (CORE-586). A refusal carries the API's own sentence (platform staff
+ * only, so it is shown as is); everything else is worded by error class.
+ */
+export function workFailureReason(err: unknown, t: (key: string, params?: Record<string, unknown>) => string): string {
+  if (isApiError(err)) {
+    if (err.code === WORK_READ_ONLY_CODE) return `${t("workBoard.readOnly.title")}.`;
+    if (err.kind === "client" && err.status !== 401 && err.status !== 403) return err.message;
+  }
+  return describeErrorInline(err, t);
+}
+
+export interface WorkBoardSetup {
+  teams: WorkTeam[];
+  readOnly: boolean;
+}
+
+/** Teams and whether the board takes writes; null when the user is not a platform admin (the board then stays hidden). */
+export async function fetchWorkSetup(): Promise<WorkBoardSetup | null> {
   try {
-    return (await request<{ items: WorkTeam[] }>("useWorkBoard.teams", `${BASE}/teams`)).items;
+    const body = await request<{ items: WorkTeam[]; read_only?: boolean }>("useWorkBoard.teams", `${BASE}/teams`);
+    return { teams: body.items, readOnly: body.read_only === true };
   } catch (err) {
     if (isApiError(err) && (err.status === 401 || err.status === 403)) return null;
     throw err;

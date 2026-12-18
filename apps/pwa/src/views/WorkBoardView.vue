@@ -9,6 +9,8 @@
       @refresh="load"
     />
     <template v-else>
+      <WorkReadOnlyNotice v-if="readOnly" class="work-board__notice" />
+
       <WorkBoardToolbar
         ref="toolbarRef"
         v-model:team="team"
@@ -104,6 +106,7 @@
       :item-key="openKey"
       :creating="creating"
       :initial-item="openedItem"
+      :read-only="readOnly"
       :teams="teams ?? []"
       :default-team="team === ALL_TEAMS ? null : team"
       :labels="labels"
@@ -129,6 +132,7 @@ import WorkBoardColumns from "../components/workBoard/WorkBoardColumns.vue";
 import WorkBoardToolbar from "../components/workBoard/WorkBoardToolbar.vue";
 import WorkItemDialog from "../components/workBoard/WorkItemDialog.vue";
 import WorkLabelChip from "../components/workBoard/WorkLabelChip.vue";
+import WorkReadOnlyNotice from "../components/workBoard/WorkReadOnlyNotice.vue";
 import WorkLabelsDialog from "../components/workBoard/WorkLabelsDialog.vue";
 import WorkSessionTokensDialog from "../components/workBoard/WorkSessionTokensDialog.vue";
 import { WORK_BOARD_CONTEXT } from "../components/workBoard/workBoardContext";
@@ -140,7 +144,7 @@ import {
   fetchWorkItems,
   fetchWorkLabels,
   fetchWorkPeople,
-  fetchWorkTeams,
+  fetchWorkSetup,
   groupByLabel,
   approvedBlocker,
   neighbourStatus,
@@ -148,6 +152,7 @@ import {
   patchWorkItem,
   refreshWorkItems,
   shownLabels,
+  workFailureReason,
   type WorkItemQuery,
   type WorkLabelLane,
 } from "../composables/useWorkBoard";
@@ -200,6 +205,8 @@ const prefs = readPrefs();
 const loading = ref(true);
 const loadFailure = ref<unknown>(null);
 const teams = ref<WorkTeam[] | null>([]);
+/** This server takes no writes (CORE-586). */
+const readOnly = ref(false);
 const items = ref<WorkItem[]>([]);
 const labels = ref<WorkLabel[]>([]);
 const query = ref<string | null>("");
@@ -379,7 +386,9 @@ async function load(): Promise<void> {
   loading.value = true;
   loadFailure.value = null;
   try {
-    teams.value = await fetchWorkTeams();
+    const setup = await fetchWorkSetup();
+    teams.value = setup?.teams ?? null;
+    readOnly.value = setup?.readOnly ?? false;
     if (teams.value) {
       if (team.value !== ALL_TEAMS && !teams.value.some((tm) => tm.key === team.value)) team.value = ALL_TEAMS;
       const board = await fetchBoard(fetchWorkItems, openClosed.value);
@@ -518,9 +527,10 @@ async function moveTo(key: string, status: WorkStatus, undoable = true): Promise
         action: { labelKey: "notification.action.undo", run: () => moveTo(key, before, false) },
       });
     }
-  } catch {
+  } catch (err) {
     upsert({ ...item, status: before });
     shift(status, before);
+    show(t("workBoard.saveError.move", { key, reason: workFailureReason(err, (k, p) => t(k, p ?? {})) }), "error");
   } finally {
     moving -= 1;
   }
