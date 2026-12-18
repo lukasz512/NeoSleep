@@ -200,17 +200,13 @@ $pwa-avatar-patient-tints: (
   /* Doctor specialty badge: the doctor family's own graphite, a step darker. */
   --pwa-avatar-doctor-badge: hsl(210 20% 40%);
   @include pwa-avatar-tokens($pwa-avatar-light);
-  /* Toasts (AppNotifications.vue, NEO-76 "record context"): white card, the
-     entity icon on a neutral grey tile, status only on the small badge and
-     the action button. Semantic colors, deliberately not the brand teal. */
+  /* Toasts (AppNotifications.vue): a card inverted against the theme (CORE-550);
+     status colours the ring, icon, glow and action button (CORE-548). */
   --pwa-toast-bg: #1B2523;
   --pwa-toast-text: #F4F7F6;
   --pwa-toast-text-secondary: #B9C6C3;
   --pwa-toast-border: #1B2523;
   --pwa-toast-shadow: 0 8px 28px rgba(8, 42, 39, 0.32), 0 2px 6px rgba(8, 42, 39, 0.2);
-  --pwa-toast-tile: #2E3B38;
-  --pwa-toast-tile-icon: #C9D4D2;
-  --pwa-toast-badge-fg: #111111;
   --pwa-toast-success: #5BC48C;
   --pwa-toast-success-soft: #16291F;
   --pwa-toast-info: #8FBDF2;
@@ -264,9 +260,6 @@ $pwa-avatar-patient-tints: (
   --pwa-toast-text-secondary: #46524F;
   --pwa-toast-border: #EEF2F1;
   --pwa-toast-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
-  --pwa-toast-tile: #DCE3E1;
-  --pwa-toast-tile-icon: #46524F;
-  --pwa-toast-badge-fg: #FFFFFF;
   --pwa-toast-success: #1B6E3C;
   --pwa-toast-success-soft: #DDF0E5;
   --pwa-toast-info: #0D5CAB;

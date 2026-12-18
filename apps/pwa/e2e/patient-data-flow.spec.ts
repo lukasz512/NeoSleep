@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { APP_STORAGE_KEYS } from "../src/config/storageKeys";
 import { E2E_ADMIN_EMAIL, e2ePassword } from "./credentials";
 
 /**
@@ -17,17 +18,40 @@ function patientId(): string {
   return id;
 }
 
-async function login(page: Page): Promise<void> {
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(E2E_ADMIN_EMAIL);
-  await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
-  await page.getByRole("button", { name: "Sign in" }).click();
-  // Wait for the session, not the landing page: the warm-up already compiled the pages these tests open.
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
+/**
+ * Signs in through the API and hands the app its refresh token, so the first page the test opens is the one it
+ * tests. The sign-in form is auth.spec.ts's job; loading it and the landing page here cost about a third of the
+ * 30 s budget on a CI runner. Returns the access token for direct API calls.
+ */
+async function login(page: Page): Promise<string> {
+  const response = await page.request.post("/api/v1/auth/login", { data: { email: E2E_ADMIN_EMAIL, password: e2ePassword() } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const session = (await response.json()) as { token: string; refresh_token: string };
+  // Once only: the app rotates the token, and a reload must keep the rotated one.
+  await page.addInitScript(
+    ([key, value]) => {
+      if (sessionStorage.getItem("e2e-signed-in")) return;
+      sessionStorage.setItem("e2e-signed-in", "1");
+      localStorage.setItem(key, value);
+    },
+    [APP_STORAGE_KEYS.refreshToken, session.refresh_token],
+  );
+  return session.token;
 }
 
+// The seeded doctor can hold one visit per slot, so a visit left behind turns every retry and repeat into a 409.
+// afterEach, not `finally`: it still gets its own time when the test itself ran out.
+let booked: { id: string; token: string } | null = null;
+test.afterEach(async ({ page }) => {
+  if (!booked) return;
+  const { id, token } = booked;
+  booked = null;
+  const response = await page.request.delete(`/api/v1/appointments/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+  expect(response.status(), await response.text()).toBe(200);
+});
+
 test("@CORE-181 AC1 a visit booked on the patient card shows on the card at once, after a reload and in the calendar", async ({ page }) => {
-  await login(page);
+  const token = await login(page);
   await page.goto(`/patients/${patientId()}`);
   await page.getByTestId("patient-book-appointment").click();
 
@@ -37,25 +61,22 @@ test("@CORE-181 AC1 a visit booked on the patient card shows on the card at once
   expect(response.status()).toBe(201);
   const appointment = (await response.json()) as { id: string };
 
-  // The seeded doctor can hold one visit per slot: free it after, so a repeated run books again (flake hunt).
-  try {
-    // Same screen, no reload: the next-visit tile and the visits list both follow.
-    await expect(page.getByTestId("tile-appointment")).toBeVisible();
-    await expect(page.getByTestId("patient-visits").locator(`[data-id="${appointment.id}"]`)).toBeVisible();
+  booked = { id: appointment.id, token };
 
-    await page.reload();
-    await expect(page.getByTestId("tile-appointment")).toBeVisible();
+  // Same screen, no reload: the next-visit tile and the visits list both follow.
+  await expect(page.getByTestId("tile-appointment")).toBeVisible();
+  await expect(page.getByTestId("patient-visits").locator(`[data-id="${appointment.id}"]`)).toBeVisible();
 
-    // The calendar holds the same visit.
-    await page.goto(`/calendar?appointment=${appointment.id}`);
-    // First visit to /calendar in this run: the dev server compiles the grid components on demand,
-    // which on a CI runner takes longer than the default 5 s (the booking itself had succeeded).
-    await expect(page.getByTestId("appointment-status")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("dialog")).toContainText("Eva E2E Doctor");
-    await expect(page.getByRole("dialog")).toContainText("Pablo");
-  } finally {
-    await page.request.delete(`/api/v1/appointments/${appointment.id}`);
-  }
+  await page.reload();
+  await expect(page.getByTestId("tile-appointment")).toBeVisible();
+
+  // The calendar holds the same visit.
+  await page.goto(`/calendar?appointment=${appointment.id}`);
+  // First visit to /calendar in this run: the dev server compiles the grid components on demand,
+  // which on a CI runner takes longer than the default 5 s (the booking itself had succeeded).
+  await expect(page.getByTestId("appointment-status")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("dialog")).toContainText("Eva E2E Doctor");
+  await expect(page.getByRole("dialog")).toContainText("Pablo");
 });
 
 test("@CORE-181 AC2 renaming the patient on the card shows the new name in the header and in the patient list without F5", async ({ page }) => {

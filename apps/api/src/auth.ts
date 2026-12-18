@@ -15,7 +15,6 @@ import {
   deletePasswordResetTokenByHash,
   getUserIdByEmail,
   getUserById,
-  getUsersWithoutPassword,
   incrementUserTokenVersion,
   insertRememberMeToken,
   getRememberMeTokenByHash,
@@ -29,7 +28,7 @@ import { maskEmail } from "./utils/maskEmail.js";
 import { hashToken } from "./utils/hashToken.js";
 import { DEFAULT_FRONTEND_ORIGIN, resolveFrontendOrigin } from "./utils/frontendOrigin.js";
 import { FRONTEND_URLS } from "./env.js";
-import { signAuthToken, refreshTokenExpiryDate } from "./utils/jwt.js";
+import { signAuthToken, mustChangePassword, refreshTokenExpiryDate } from "./utils/jwt.js";
 import { signOAuthState, verifyOAuthState, signExchangeCode, verifyExchangeCode } from "./utils/oauthTokens.js";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -40,9 +39,6 @@ const clientId = process.env.GOOGLE_CLIENT_ID ?? "";
 const clientSecret = process.env.GOOGLE_CLIENT_SECRET ?? "";
 /** OAuth redirect_uri: use frontend when proxied (dev) so cookie is set for frontend origin. */
 const oauthRedirectOrigin = process.env.OAUTH_REDIRECT_ORIGIN ?? DEFAULT_FRONTEND_ORIGIN;
-
-/** Initial password set for any seeded staff account with no password yet (user must change on first login). */
-const INITIAL_USER_PASSWORD = process.env.INITIAL_USER_PASSWORD ?? "ChangeMe1!";
 
 const PASSWORD_RESET_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
 const BCRYPT_ROUNDS = 10;
@@ -84,23 +80,6 @@ async function issueRefreshToken(
     ipAddress: req.ip,
   });
   return rawToken;
-}
-
-/**
- * Set an initial password for any seeded staff account that was never given one
- * (seed migrations insert rows with password_hash NULL — no code path sets it
- * otherwise). Safe on every startup: only touches accounts with no password yet,
- * so it never overwrites a real one once the user has changed it.
- */
-export async function ensureInitialUserPasswords(slug: string): Promise<void> {
-  await withTenant(slug, async (client) => {
-    const pending = await getUsersWithoutPassword(client);
-    for (const user of pending) {
-      const hash = await bcrypt.hash(INITIAL_USER_PASSWORD, BCRYPT_ROUNDS);
-      await setUserPassword(client, user.id, hash, true);
-      console.log(`[auth] Set initial password for ${user.email} in ${slug} (change required on first login).`);
-    }
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -169,10 +148,10 @@ authRouter.post(
             country_code: staff.country_code ?? undefined,
             region: staff.region ?? undefined,
             language: staff.language ?? undefined,
-            forcePasswordChange: staff.force_password_change,
+            forcePasswordChange: mustChangePassword(staff),
             hasPassword: staff.has_password,
           },
-          forcePasswordChange: staff.force_password_change,
+          forcePasswordChange: mustChangePassword(staff),
         },
       } as const;
     });
@@ -374,7 +353,10 @@ authRouter.post("/auth/forgot-password", asyncHandler(async (req: Request, res: 
       return genericBody;
     }
     const staff = await getStaffUserByEmail(client, emailStr);
-    if (!staff?.password_hash) {
+    // Seeded accounts have no password at all (CORE-574): the emailed link is how
+    // they get their first one. Everyone else without a password stays as before.
+    const awaitsFirstPassword = staff?.status === "active" && staff.force_password_change && !staff.google_sub;
+    if (!staff || (!staff.password_hash && !awaitsFirstPassword)) {
       return genericBody;
     }
     const token = crypto.randomBytes(32).toString("hex");
@@ -679,10 +661,10 @@ authRouter.post("/auth/google/exchange", asyncHandler(async (req: Request, res: 
           country_code: user.country_code ?? undefined,
           region: user.region ?? undefined,
           language: user.language ?? undefined,
-          forcePasswordChange: false,
+          forcePasswordChange: mustChangePassword(user),
           hasPassword: user.has_password,
         },
-        forcePasswordChange: false,
+        forcePasswordChange: mustChangePassword(user),
       },
     } as const;
   });

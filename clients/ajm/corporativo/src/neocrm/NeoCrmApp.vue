@@ -91,7 +91,7 @@
         </div>
       </section>
 
-      <section v-for="(id, i) in order" :id="id" :key="id" class="sec" :class="`sec--${id}`" :aria-labelledby="`${id}-title`">
+      <section v-for="(id, i) in order" :id="id" :key="id" class="sec" :class="[`sec--${id}`, { 'sec--factory': id === 'security' && office, 'sec--studio': id === 'brand' && office }]" :aria-labelledby="`${id}-title`">
         <header v-if="id !== 'onboarding'" class="sec__head">
           <span class="sec__num hand" aria-hidden="true">{{ String(i + 1).padStart(2, "0") }}</span>
           <h2 :id="`${id}-title`" class="sec__title">{{ t(`sections.${id}.title`) }}</h2>
@@ -119,13 +119,14 @@
             </div>
             <p class="fig__hint hand">{{ t("visuals.product.hint") }}</p>
           </div>
+          <div v-else-if="id === 'brand' && office" class="fig fig--studio">
+            <BrandStudio v-model:brand="brand" v-model:lang="lang" />
+          </div>
           <div v-else-if="id === 'brand'" class="fig">
             <!-- one screen, re-skinned by the brand and language picked -->
             <div class="skin" role="group" data-fig :aria-label="t('visuals.brand.alt')">
               <div class="seg" role="group" :aria-label="t('visuals.brand.brandLabel')">
-                <button v-for="n in 3" :key="n" type="button" class="seg__btn" :data-brand="n - 1" :aria-pressed="brand === n - 1" @click="brand = n - 1">
-                  {{ t(`visuals.brand.names.${n - 1}`) }}
-                </button>
+                <button v-for="n in 3" :key="n" type="button" class="swatch" :data-brand="n - 1" :aria-pressed="brand === n - 1" :aria-label="t(`visuals.brand.names.${n - 1}`)" :title="t(`visuals.brand.names.${n - 1}`)" @click="brand = n - 1"><span class="swatch__dot" /></button>
               </div>
               <div class="seg" role="group" :aria-label="t('visuals.brand.langLabel')">
                 <button v-for="n in 3" :key="n" type="button" class="seg__btn" :data-lang="n - 1" :aria-pressed="lang === n - 1" @click="lang = n - 1">
@@ -141,6 +142,9 @@
               </div>
             </div>
             <p class="fig__hint hand">{{ t("visuals.brand.hint") }}</p>
+          </div>
+          <div v-else-if="id === 'security' && office" class="fig fig--factory">
+            <FactoryOffice />
           </div>
           <div v-else-if="id === 'security'" class="fig">
             <!-- each layer is a button; the line below explains the one pressed (the section's first three facts) -->
@@ -330,10 +334,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import es from "./locales/es.json";
 import LivePaper from "./LivePaper.vue";
+import { canShowOffice } from "./factorySupport";
 import { attachPagePhysics } from "./physics";
 import { ROLES, SECTORS, lensFrom, lensQuery, sectionOrder, type Role, type SectionId, type Sector } from "./lens";
 import { launchStep, passProgress, pinProgress } from "./trail";
@@ -410,8 +415,20 @@ function pickStep(n: number) {
   saved.value = false;
 }
 const brand = ref(0);
+// the picked brand re-themes the whole page: neocrm.css reads data-ncrm-brand on the root element
+watch(brand, (b) => {
+  if (b) document.documentElement.dataset.ncrmBrand = String(b);
+  else delete document.documentElement.dataset.ncrmBrand;
+});
+onBeforeUnmount(() => {
+  delete document.documentElement.dataset.ncrmBrand;
+});
 const lang = ref(props.locale === "en" ? 1 : 0);
 const layer = ref(0);
+/** the 3D office replaces the layers diagram only where motion, data and WebGL allow it */
+const FactoryOffice = defineAsyncComponent(() => import("./FactoryOffice.vue"));
+const BrandStudio = defineAsyncComponent(() => import("./BrandStudio.vue"));
+const office = canShowOffice();
 const tone = ref<(typeof TONES)[number]>("light");
 const measures = ref(true);
 const logOpen = ref(false);
@@ -1104,6 +1121,33 @@ function toggleTheme() {
 .sec:nth-of-type(odd) .fig > [data-fig] {
   transform: rotate(0.8deg);
 }
+/* the factory is not a paper on a desk: full width, level, and nothing above it that breaks the sticky stage */
+.fig--factory {
+  justify-items: stretch;
+  padding: 0;
+}
+.fig--studio {
+  justify-items: stretch;
+  padding: 0;
+  /* the studio grows wider than its column on scroll; it must not stretch the column */
+  min-width: 0;
+  contain: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  /* no glass tile around it: the studio is part of the page */
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.fig--studio > [data-fig],
+.sec:nth-of-type(odd) .fig--studio > [data-fig] {
+  transform: none;
+}
+.fig--factory > [data-fig],
+.sec:nth-of-type(odd) .fig--factory > [data-fig] {
+  transform: none;
+}
 .card {
   display: grid;
   gap: 12px;
@@ -1740,6 +1784,17 @@ function toggleTheme() {
     position: sticky;
     top: 92px;
     align-self: start;
+  }
+}
+@media (min-width: 900px) {
+  .sec--factory,
+  .sec--studio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .sec--factory .sec__head,
+  .sec--studio .sec__head {
+    position: static;
   }
 }
 .demo {

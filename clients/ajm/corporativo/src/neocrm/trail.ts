@@ -107,15 +107,29 @@ export const STORY = {
 /** The story point where the stamp comes down, and where the parcel is sealed: the impact lives between them. */
 export const IMPACT_FROM = 0.8;
 export const IMPACT_TO = STORY.sealed;
-/** Time (ms) against how far through its window (0..1) the stamp and kick are: press 1.2 s, kick 0.8 s, then the bubble fades. */
+/** Time (ms) against how far through its window (0..1) the kick is: the sealed parcel gets its blow first, the stamp comes after the factory. */
 const IMPACT_KNOTS: ReadonlyArray<readonly [number, number]> = [
-  [0, 0],
-  [1200, 0.48],
-  [1300, 0.5],
-  [2100, 0.64],
-  [2900, 1],
+  [0, 0.56],
+  [500, 0.58],
+  [1100, 0.7],
+  [1900, 1],
 ];
-export const IMPACT_MS = 2900;
+export const IMPACT_MS = 1900;
+/** The leg is ready at this time on the impact clock; the clock waits here until the page reaches the line where the parcel is kicked. */
+export const IMPACT_HOLD_MS = 500;
+/** How long the stamp takes, once the parcel is back from the factory (ms): it presses at 48 %, lifts away, is gone. */
+export const STAMP_MS = 1100;
+/** The leg starts to swing at this point of the window, and lands at the next one. */
+export const STAMP_GONE_ST = 0.58;
+export const KICK_ST = 0.7;
+
+/** How far the kick has sent the parcel across (0..1): it stays under the stamp until the glove lands. `past` is true when no clock is running but the page is already beyond the impact. */
+export function kickShare(ms: number | null, past: boolean): number {
+  if (ms === null) return past ? 1 : 0;
+  if (ms >= IMPACT_MS) return 1;
+  const u = clamp((impactSt(ms) - KICK_ST) / (1 - KICK_ST));
+  return u * u * (3 - 2 * u);
+}
 
 /** How far through the stamp window (0..1) the impact is `ms` after it started. */
 export function impactSt(ms: number): number {
@@ -229,13 +243,15 @@ export function eventLift(y: number, route: Route): number {
 export type Anchors = { fan: number; stamp: number; pad: number };
 
 /** The fan stands at the first of the two page heights `a`, `b`, the stamp at the second; a page without them still gets both. */
-export function anchors(start: number, end: number, a: number, b: number): Anchors {
+export function anchors(start: number, end: number, a: number, b: number, sealY = Number.NaN): Anchors {
   const len = Math.max(1, end - start);
   const ys = [a, b].filter((y) => Number.isFinite(y)).sort((p, q) => p - q);
   const [first, second] = ys;
   // the four notes need room before the fan
   const fan = clamp(first === undefined ? 0.22 : (first - start) / len, Math.min(0.3, 520 / len), 0.6);
   const stamp = clamp(second === undefined ? 0.6 : (second - start) / len, fan + 0.12, 0.92);
+  // the glove waits for the end of the stamp's section: the sealing takes that whole section's length
+  if (Number.isFinite(sealY) && sealY > stamp * len + start + 200) return { fan, stamp, pad: clamp((sealY - start) / len - stamp, 0.02, (1 - stamp) / 2) };
   return { fan, stamp, pad: Math.min(0.05, 240 / len, (1 - stamp) / 2) };
 }
 
@@ -286,6 +302,8 @@ export type Page = {
   /** tops of the sections where the fan and the stamp stand (NaN when missing) */
   fanY: number;
   stampY: number;
+  /** the bottom of the stamp's section, where the glove strikes (NaN when unknown) */
+  sealY?: number;
   /** tile edges the parcel bounces off */
   edges: number[];
 };
@@ -303,7 +321,7 @@ export function planRoute(page: Page): Plan {
   const margin = Math.max(0, (width - COLUMN) / 2) + gutter;
   const left = inWindow(wide ? Math.max(margin / 2, size * 0.6) : Math.max(gutter * 0.5, size * 0.42));
   const right = wide ? inWindow(width - left) : left;
-  const a = anchors(start, end, page.fanY, page.stampY);
+  const a = anchors(start, end, page.fanY, page.stampY, page.sealY);
   const yAt = (g: number) => start + fractionAt(g, a) * len;
   const free = Number.isFinite(page.channel) && page.gap >= size + 12 && page.channel > size / 2 && page.channel < width - size / 2;
   const lane = wide ? (free ? page.channel : inWindow(left + size * 1.1)) : left;

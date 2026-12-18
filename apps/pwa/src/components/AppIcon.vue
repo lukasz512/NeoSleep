@@ -748,16 +748,6 @@ const ICONS = {
     strokeWidth: 2.6,
     paths: `<path d="M5.5 12.5l4 4L18.5 8" />`,
   },
-  "info-mark": {
-    strokeWidth: 2.6,
-    paths: `<line x1="12" y1="10.5" x2="12" y2="17.5" />
-            <circle cx="12" cy="6.5" r="1.3" fill="currentColor" stroke="none" />`,
-  },
-  "exclamation": {
-    strokeWidth: 2.6,
-    paths: `<line x1="12" y1="5.5" x2="12" y2="13.5" />
-            <circle cx="12" cy="18" r="1.3" fill="currentColor" stroke="none" />`,
-  },
 } as const;
 </script>
 
