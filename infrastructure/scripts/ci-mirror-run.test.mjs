@@ -21,3 +21,7 @@ test("the newest run of the commit decides (a rerun after a red one)", () => {
   const runs = [run("completed", "failure", "2026-10-06T00:00:00Z"), run("completed", "success", "2026-10-06T01:00:00Z")];
   assert.equal(verdict(runs), "pass");
 });
+
+test("a failure names the branch whose run it copied", () => {
+  assert.match(verdict([run("completed", "failure")], "worktree-x"), /^fail:worktree-x run /);
+});

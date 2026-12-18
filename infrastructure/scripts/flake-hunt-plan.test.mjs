@@ -67,3 +67,10 @@ test("CORE-554: a quiet night (no new commit on dev) hunts nothing, except the S
   assert.equal(huntPlan({ event: "schedule", dayOfWeek: 3, devChanged: true }).skip, false);
   assert.equal(huntPlan({ event: "schedule", dayOfWeek: 0, devChanged: false }).skip, false);
 });
+
+test("CORE-554: the newer runner image is measured on Sundays and manual runs only", () => {
+  assert.deepEqual(huntPlan({ event: "schedule", dayOfWeek: 3 }).images, ["ubuntu-24.04"]);
+  assert.deepEqual(huntPlan({ event: "schedule", dayOfWeek: 0 }).images, ["ubuntu-24.04", "ubuntu-latest"]);
+  assert.deepEqual(huntPlan({ event: "workflow_dispatch", inputs: {} }).images, ["ubuntu-24.04", "ubuntu-latest"]);
+  assert.deepEqual(huntPlan({ event: "pull_request", label: "ready", changed: [] }).images, ["ubuntu-24.04"]);
+});

@@ -17,7 +17,9 @@ const ENGINES = ["chromium", "firefox", "webkit"];
 const MAX_REPEAT = 50;
 const SPEC_RE = /^apps\/pwa\/e2e\/[^/]+\.spec\.ts$/;
 
-const none = { skip: true, specs: "", repeat: 0, browsers: "", repeat2: 0, browsers2: "" };
+const PINNED = ["ubuntu-24.04"];
+const BOTH = ["ubuntu-24.04", "ubuntu-latest"];
+const none = { skip: true, specs: "", repeat: 0, browsers: "", repeat2: 0, browsers2: "", images: PINNED };
 
 /**
  * @returns {{skip: boolean, specs: string, repeat: number, browsers: string, repeat2: number, browsers2: string}}
@@ -38,19 +40,20 @@ export function huntPlan({ event, changed = [], inputs = {}, ready = false, labe
     if (!Number.isInteger(repeat) || repeat < 1 || repeat > MAX_REPEAT) throw new Error(`repeat: a whole number from 1 to ${MAX_REPEAT}`);
     const browsers = (inputs.browsers ?? "").trim().split(/\s+/).filter(Boolean);
     if (browsers.some((b) => !ENGINES.includes(b))) throw new Error(`browsers: any of ${ENGINES.join(", ")}`);
-    return { skip: false, specs: specs.join(" "), repeat, browsers: browsers.join(" ") || "webkit", repeat2: 0, browsers2: "" };
+    return { skip: false, specs: specs.join(" "), repeat, browsers: browsers.join(" ") || "webkit", repeat2: 0, browsers2: "", images: BOTH };
   }
   // CORE-554: a night with no new commit on dev tests the same code as the night before.
   if (!devChanged && dayOfWeek !== 0) return none;
+  // CORE-554: the newer runner image is measured on Sundays and on manual runs only; other nights and ready runs use the pinned one.
   // Sunday: the deep weekly audit, 20× on all three engines (CORE-450 E3). Other nights: WebKit 3×.
-  if (dayOfWeek === 0) return { skip: false, specs: "", repeat: 20, browsers: ENGINES.join(" "), repeat2: 0, browsers2: "" };
-  return { skip: false, specs: "", repeat: 3, browsers: "webkit", repeat2: 0, browsers2: "" };
+  if (dayOfWeek === 0) return { skip: false, specs: "", repeat: 20, browsers: ENGINES.join(" "), repeat2: 0, browsers2: "", images: BOTH };
+  return { skip: false, specs: "", repeat: 3, browsers: "webkit", repeat2: 0, browsers2: "", images: PINNED };
 }
 
 function readyPlan(changed) {
   const specs = changed.filter((f) => SPEC_RE.test(f)).map((f) => f.replace(/^apps\/pwa\//, ""));
   // No spec changed (config, helper or workflow): every spec can be affected, so the whole suite.
-  return { skip: false, specs: specs.join(" "), repeat: 10, browsers: "webkit", repeat2: 3, browsers2: "chromium firefox" };
+  return { skip: false, specs: specs.join(" "), repeat: 10, browsers: "webkit", repeat2: 3, browsers2: "chromium firefox", images: PINNED };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -78,6 +81,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (GITHUB_OUTPUT)
     appendFileSync(
       GITHUB_OUTPUT,
-      `skip=${plan.skip}\nspecs=${plan.specs}\nrepeat=${plan.repeat}\nbrowsers=${plan.browsers}\nrepeat2=${plan.repeat2}\nbrowsers2=${plan.browsers2}\n`,
+      `skip=${plan.skip}\nimages=${JSON.stringify(plan.images)}\nspecs=${plan.specs}\nrepeat=${plan.repeat}\nbrowsers=${plan.browsers}\nrepeat2=${plan.repeat2}\nbrowsers2=${plan.browsers2}\n`,
     );
 }

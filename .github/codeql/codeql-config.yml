@@ -9,3 +9,6 @@ paths-ignore:
   - "**/__tests__/**"
   - "**/__guards__/**"
   - "apps/pwa/e2e/**"
+  - "apps/api/test/**"
+  - "apps/pwa/src/test/**"
+  - "clients/**/e2e/**"
