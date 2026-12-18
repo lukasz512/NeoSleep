@@ -12,3 +12,7 @@ test("@NEO-333 AC1 the story records the final prototype decisions and the devel
 test("@NEO-333 AC2 the open spare-device ordering question stays visible in the story", () => {
   assert.match(story, /spare device/i);
 });
+
+test("@NEO-333 AC3 the story names the patient app's sign-in slice, proven by the real-backend e2e", () => {
+  assert.match(story, /opens at \/p behind its own sign-in/);
+});
