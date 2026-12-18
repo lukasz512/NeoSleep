@@ -454,7 +454,7 @@ describe("AppEntityList", () => {
   });
 
   describe("no-results placeholder (filtered empty state)", () => {
-    it("shows a search icon above the title when a search/filter yields zero results", async () => {
+    it("shows the smiling character above the title when a search/filter yields zero results", async () => {
       // Start with results so the toolbar (and search field) is on screen —
       // an empty initial load renders AppEmptyState instead, not the toolbar.
       const wrapper = await mountEntityList({ items: [{ id: "1", name: "Existing" }] });
@@ -465,12 +465,11 @@ describe("AppEntityList", () => {
       await flushPromises();
       vi.useRealTimers();
 
-      const iconWrap = wrapper.find(".app-entity-list__no-results-icon-wrap");
-      expect(iconWrap.exists()).toBe(true);
-      expect(iconWrap.attributes("aria-hidden")).toBe("true");
-      const icon = iconWrap.find("svg.app-entity-list__no-results-icon");
-      expect(icon.exists()).toBe(true);
-      expect(icon.attributes("stroke")).toBe("currentColor");
+      // @CORE-567 AC1: the smiling character with the magnifier replaces the old search icon.
+      const mascot = wrapper.find(".app-no-results-state .app-mascot--no-results");
+      expect(mascot.exists()).toBe(true);
+      expect(mascot.attributes("aria-hidden")).toBe("true");
+      expect(mascot.find(".app-mascot__magnifier").exists()).toBe(true);
     });
   });
 
