@@ -524,7 +524,8 @@ const moduleIcon = computed(() => {
    logo on its left edge, the avatar circle on its right edge (the account
    button's end padding subtracted). */
 .layout-root:not(.layout-root--desktop) {
-  --layout-sheet-margin: 8px;
+  --layout-sheet-margin: 16px;
+  --app-shell-mobile-sheet-margin: var(--layout-sheet-margin);
   --app-shell-bar-start-inset: var(--layout-sheet-margin);
   --app-shell-bar-end-inset: calc(var(--layout-sheet-margin) - var(--layout-user-btn-pad-end));
   /* NEO-115 (4 px grid): list rows run 16 px in from the sheet's edge and
