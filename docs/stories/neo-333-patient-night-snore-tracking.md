@@ -56,7 +56,14 @@ Prototype v4 (same link): sky background that follows the time of day, glass car
 v4 is much better. Asked for: a much fainter, very slow background that still shows off the glass; a calmer main button that is not full width; kinder wording than "snoring"; a readable time picker; tasks as pleasant as the morning view; order tracking in the "my path" style; and a patient search with AI over the website, FAQ and more.
 Prototype v5 (same link) applies them. Defaults: the night is described as "% calm"; apnea figures come only from the sleep study, never from the phone recording; the AI search and the order tracker are sample data.
 
-### Open Questions
+### Iteration 5 feedback (2026-12-18) and v7
+
+- Icon buttons (recording: cancel and hold-to-wake; CTAs with icons); icons on every notification.
+- Search icon next to the bell, same place as the doctor's app, with patient functions.
+- More graphical forms; the QR forms (consent with signature, STOP-Bang, medical history) can also be answered in the patient app.
+- Something alive on every screen (blinking tracker point, animated day/morning greeting). Morning, day and night scenes are liked.
+
+## Open Questions
 - [x] Round 3 (2026-12-17): AI answers only from sources; patient data stays outside the model; the patient orders and pays.
 - [ ] Does patient ordering cover the spare device? Proposed default: accessories bought directly; spare device paid in the app, made only after dentist approval.
 - [ ] Epworth sleepiness scale needs a licence for commercial use; confirm before building.
