@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import { recordScreenTitle } from "../composables/useScreenTitle";
 import { computed, onBeforeUnmount, ref, useSlots, watchEffect } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
@@ -238,6 +239,12 @@ const showAside = computed(() => !!slots.aside && isWide.value);
 
 // NEO-158: the name on one line, the identity line under it wrapping between
 // its parts ("Pulmonologist ·" / "Klinika Testowa") rather than mid-name.
+// CORE-562: the record's name leads the document title.
+watchEffect((onCleanup) => {
+  recordScreenTitle.value = props.recordTitle || preview.value?.title || "";
+  onCleanup(() => (recordScreenTitle.value = ""));
+});
+
 const recordHeaderEl = ref<HTMLElement | null>(null);
 const recordTitleEl = ref<HTMLElement | null>(null);
 const headerActionsEl = ref<HTMLElement | null>(null);
