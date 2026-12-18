@@ -199,7 +199,7 @@ const infStyle = computed(() => incisorStyle(spPercent.value, INCISOR_TIP.inf));
 .mandibular-ruler__marker-label {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 0.5625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -251,7 +251,7 @@ const infStyle = computed(() => incisorStyle(spPercent.value, INCISOR_TIP.inf));
 .mandibular-ruler__scale {
   display: flex;
   justify-content: space-between;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   /* Clears the --inf incisor image (~29px tall, right under the track). */
   margin-top: 34px;

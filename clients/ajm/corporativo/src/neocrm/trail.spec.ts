@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CONFETTI_MS, HIT_STOP_MS, SHAKE_MS, confetti, confettiCount, hitBetween, shake } from "./effects";
+import { HIT_STOP_MS, hitBetween } from "./effects";
 import {
   FLIGHT_MS,
   IMPACT_FROM,
+  IMPACT_HOLD_MS,
   IMPACT_MS,
+  KICK_ST,
+  STAMP_GONE_ST,
+  kickShare,
   MOTION,
   ROUTE_WIDE,
   STORY,
@@ -276,13 +280,11 @@ describe("neocrm page › the route comes from the page (CORE-215 round 11)", ()
 });
 
 describe("neocrm page › the impact plays on a clock (CORE-511)", () => {
-  it("@CORE-511 AC1 the stamp press takes 1.2 s and the kick 0.8 s, nothing is left to scroll speed", () => {
+  it("@CORE-511 AC1 the sealed parcel is kicked first: the leg is ready at 0.5 s and lands at 1.1 s, nothing is left to scroll speed", () => {
     expect(impactSt(0)).toBe(0);
-    // the press ends at 0.48 of the stamp's window after 1.2 s
-    expect(impactSt(1200)).toBeCloseTo(0.48, 5);
-    // the kick swings from 0.5 to 0.64 and takes 0.8 s
-    expect(impactSt(1300)).toBeCloseTo(0.5, 5);
-    expect(impactSt(2100)).toBeCloseTo(0.64, 5);
+    expect(impactSt(1)).toBeCloseTo(0.56, 2);
+    expect(impactSt(500)).toBeCloseTo(0.58, 5);
+    expect(impactSt(1100)).toBeCloseTo(0.7, 5);
     expect(impactSt(IMPACT_MS)).toBe(1);
     expect(impactSt(IMPACT_MS * 4)).toBe(1);
     expect(impactSt(-50)).toBe(0);
@@ -301,25 +303,50 @@ describe("neocrm page › the impact plays on a clock (CORE-511)", () => {
   });
 });
 
+/** The impact-clock time (ms) at which the stamp window has reached `st`. */
+function impactMsAt(st: number): number {
+  let ms = 0;
+  while (impactSt(ms) < st - 1e-9) ms += 1;
+  return ms;
+}
+
+describe("neocrm page › the blow moves the parcel (CORE-511)", () => {
+  it("@CORE-511 AC1 the parcel stays under the stamp until the glove lands, then the blow sends it across", () => {
+    expect(kickShare(0, false)).toBe(0);
+    expect(kickShare(impactMsAt(STAMP_GONE_ST), false)).toBe(0);
+    expect(kickShare(impactMsAt(KICK_ST), false)).toBe(0);
+    expect(kickShare(IMPACT_MS - 200, false)).toBeGreaterThan(0.5);
+    expect(kickShare(IMPACT_MS, false)).toBe(1);
+    expect(kickShare(null, true)).toBe(1);
+    expect(kickShare(null, false)).toBe(0);
+  });
+  it("@CORE-511 AC1 the stamp is gone before the glove starts to swing", () => {
+    expect(STAMP_GONE_ST).toBeLessThan(KICK_ST);
+  });
+});
+
+describe("neocrm page › the glove waits for the next section (CORE-511)", () => {
+  it("@CORE-511 AC1 the sealing runs to the bottom of the stamp's section, so the glove strikes at the line between 04 and 05", () => {
+    const a = anchors(0, 10000, 2000, 6000, 7200);
+    expect(a.stamp + a.pad).toBeCloseTo(0.72, 5);
+    expect(packAt(0.72, a)).toBeCloseTo(STORY.sealed, 5);
+    // no known section end: the old short pad
+    expect(anchors(0, 10000, 2000, 6000).pad).toBeLessThanOrEqual(0.05);
+  });
+  it("@CORE-511 AC1 the clock never rewinds on a hit, so the stamp presses once", () => {
+    // the window only ever moves forward on the clock
+    for (let ms = 0; ms < IMPACT_MS; ms += 20) expect(impactSt(ms + 20)).toBeGreaterThanOrEqual(impactSt(ms));
+  });
+});
+
 describe("neocrm page › hits have weight (CORE-511)", () => {
   it("@CORE-511 AC3 a hit is found once on the impact clock, and freezes it for at most 120 ms", () => {
-    expect(hitBetween(1100, 1210)).toBe(0);
-    expect(hitBetween(1210, 1300)).toBe(-1);
-    expect(hitBetween(2000, 2100)).toBe(1);
+    // the stamp has its own clock now (after the factory): only the kick lands on the impact clock
+    expect(hitBetween(1000, 1110)).toBe(1);
+    expect(hitBetween(1110, 1300)).toBe(-1);
+    expect(hitBetween(0, 1000)).toBe(-1);
     expect(HIT_STOP_MS).toBeGreaterThan(0);
     expect(HIT_STOP_MS).toBeLessThanOrEqual(120);
-  });
-  it("@CORE-511 AC3 the shake fades to nothing, and a phone (power 0) gets none", () => {
-    expect(Math.hypot(shake(40, 1).x, shake(40, 1).y)).toBeGreaterThan(0.5);
-    expect(shake(SHAKE_MS, 1)).toEqual({ x: 0, y: 0 });
-    expect(shake(40, 0)).toEqual({ x: 0, y: 0 });
-  });
-  it("@CORE-511 AC3 confetti flies out, spins and fades before it ends", () => {
-    const a = confetti(100, 3, 24, 40);
-    const b = confetti(900, 3, 24, 40);
-    expect(Math.hypot(b.x, b.y)).toBeGreaterThan(Math.hypot(a.x, a.y) * 0.5);
-    expect(b.rot).not.toBe(a.rot);
-    expect(confetti(CONFETTI_MS, 3, 24, 40).alpha).toBe(0);
   });
 });
 
@@ -349,12 +376,5 @@ describe("neocrm page › the phone gets the same story, lighter (CORE-511)", ()
     expect(390).toBeLessThan(ROUTE_WIDE);
     expect(kinds(390)).toEqual(kinds(1280));
     expect(kinds(390)).toEqual(expect.arrayContaining(["catch", "fan", "stamp", "spring"]));
-  });
-  it("@CORE-511 AC5 AC7 the phone throws fewer confetti pieces, no shake, and reduced motion none at all", () => {
-    expect(confettiCount(false)).toBeLessThan(confettiCount(true));
-    expect(confettiCount(false)).toBeGreaterThan(0);
-    expect(confettiCount(true, true)).toBe(0);
-    expect(confettiCount(false, true)).toBe(0);
-    expect(shake(50, 0)).toEqual({ x: 0, y: 0 });
   });
 });

@@ -28,7 +28,9 @@ document.documentElement.setAttribute("data-theme", theme);
 const lang = params.get("lang");
 if (lang === "pl" || lang === "mx") i18n.global.locale.value = lang;
 
-const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+// The specs expect the recent rows under "Today", so just after midnight count from 08:00 instead of now.
+const anchor = Math.max(Date.now(), new Date().setHours(8, 0, 0, 0));
+const minutesAgo = (n: number) => new Date(anchor - n * 60_000).toISOString();
 const daysFromNow = (d: number, hour: number) => {
   const at = new Date();
   at.setDate(at.getDate() + d);

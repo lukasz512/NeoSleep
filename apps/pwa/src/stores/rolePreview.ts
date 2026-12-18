@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { useLocalStorage } from "@vueuse/core";
 import { APP_STORAGE_KEYS } from "../config/storageKeys";
 import type { UserRole } from "./auth";
+import { onSessionReset } from "../utils/sessionReset";
 
 /**
  * Admin-only "view as" toggle — lets an admin see what the sidebar looks like
@@ -18,6 +19,10 @@ export const useRolePreviewStore = defineStore("rolePreview", () => {
   function setPreviewRole(role: UserRole | null): void {
     previewRole.value = role;
   }
+
+  onSessionReset(() => {
+    previewRole.value = null;
+  });
 
   return { previewRole, setPreviewRole };
 });

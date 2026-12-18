@@ -155,7 +155,7 @@ const when = computed(() => `${dayWord.value} · ${fmt({ hour: "numeric", minute
   padding: 1px 0;
   background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
-  font-size: 0.5625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
@@ -181,7 +181,7 @@ const when = computed(() => `${dayWord.value} · ${fmt({ hour: "numeric", minute
 }
 .next-visit__key {
   flex: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

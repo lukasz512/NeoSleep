@@ -7,14 +7,15 @@
 <script setup lang="ts">
 import { animate } from "motion";
 import { useMotionPreferenceStore } from "@stores";
+import { MOTION } from "./motionTokens";
 
 // Phone form dialogs as an M3 bottom sheet (NEO-85): the overlay content
-// slides up from below the screen edge and settles (emphasized decelerate),
-// and leaves faster than it came (emphasized accelerate) — things leaving
-// shouldn't hold the user up. Passed via VDialog's `transition` prop as
+// slides up from below the screen edge and settles without a bounce (a bounce
+// would open a gap under the sheet), and leaves faster than it came — things
+// leaving shouldn't hold the user up. Passed via VDialog's `transition` prop as
 // `sheetDialogTransition` from the sibling module.
-const ENTER = { duration: 0.36, ease: [0.05, 0.7, 0.1, 1] } as const;
-const LEAVE = { duration: 0.2, ease: [0.3, 0, 0.8, 0.15] } as const;
+const ENTER = { duration: MOTION.durationIn, ease: MOTION.easeOut };
+const LEAVE = { duration: MOTION.durationOut, ease: MOTION.easeOut };
 
 const motionPreference = useMotionPreferenceStore();
 

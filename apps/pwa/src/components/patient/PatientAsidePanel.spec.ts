@@ -82,6 +82,24 @@ describe("PatientAsidePanel — the doctor's own name", () => {
   });
 });
 
+describe("PatientAsidePanel — what a rep is told (CORE-572)", () => {
+  const patient = {
+    id: "p-1",
+    intake_forms: [
+      { key: "informedConsent", done: false, waiting_on_patient: true },
+      { key: "medicalHistory", done: true, waiting_on_patient: false },
+    ],
+  };
+
+  it("@CORE-572 AC7 the Next step tab names in full what the patient is missing, without the clinical checklist", async () => {
+    const w = await mountPanel({ canSeeStudies: false, patient });
+    const next = w.get('[data-testid="next-step-missing"]');
+    expect(next.text()).toContain("Waiting on the patient: 1");
+    expect(next.findAll("li").map((li) => li.text())).toEqual(["Patient Informed Consent (MAD)"]);
+    expect(qrButton(w).exists()).toBe(false);
+  });
+});
+
 describe("PatientAsidePanel (NEO-153, NEO-203)", () => {
   it("opens with the next-step card, the QR button inside it", async () => {
     const wrapper = await mountPanel();

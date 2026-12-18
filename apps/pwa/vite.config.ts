@@ -1,3 +1,4 @@
+import { resolveAppVersion } from "./src/boot/appVersion";
 import fs from "fs";
 import { createRequire } from "module";
 import path from "path";
@@ -36,6 +37,18 @@ function appleTouchIconPlugin(href: string): Plugin {
   return {
     name: "neo-apple-touch-icon",
     transformIndexHtml: (html) => html.replace('href="/apple-touch-icon.png"', `href="${href}"`),
+  };
+}
+
+/** Writes /version.json with the same number the bundle and manifest carry, so
+ *  a running page can tell it is behind the deploy (CORE-628, versionCheck.ts).
+ *  Not in the worker's precache (json is not globbed), so it is always live. */
+function versionFilePlugin(number: string): Plugin {
+  return {
+    name: "neo-version-file",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ number }) });
+    },
   };
 }
 
@@ -87,7 +100,6 @@ function neoPwaPlugin(opts: NeoPwaOptions): ReturnType<typeof VitePWA> {
       start_url:        opts.startUrl ?? "/",
       scope:            "/",
       display:          "standalone",
-      orientation:      "portrait",
       theme_color:      opts.themeColor      ?? "#128F83",
       background_color: opts.backgroundColor ?? "#082A27",
       icons: [
@@ -135,10 +147,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8")) as { version: string };
 process.env.VITE_APP_VERSION = pkg.version;
 // Installed-app name + icons: the dev deploy looks different from prod (CORE-178).
+// One resolver for the bundle, the manifest name and version.json (CORE-646):
+// a malformed VITE_APP_BUILD is dropped the same way everywhere.
+const appInfo = resolveAppVersion({ ...process.env });
+const appNumber = appInfo.build === null ? appInfo.version : `${appInfo.version}.${appInfo.build}`;
 const branding: PwaBranding = pwaBranding({
   channel: process.env.VITE_APP_CHANNEL,
   version: pkg.version,
-  build: process.env.VITE_APP_BUILD,
+  build: appInfo.build ?? undefined,
 });
 // Every public Vuetify component entry (vuetify/components/VBtn, …), read
 // from the package's own components/index.js re-export list rather than a
@@ -176,6 +192,7 @@ export default defineConfig(mergeConfig(sharedViteConfig(__dirname), {
       startUrl:    "/",
     }),
     manifestNotPrecachedPlugin(),
+    versionFilePlugin(appNumber),
     vuetify({
       autoImport: true,
       styles: { configFile: "src/styles/vuetify-settings.scss" },

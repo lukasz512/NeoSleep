@@ -1,4 +1,5 @@
 import type { AppAvatarEntityType } from "../types/formField";
+import { onSessionReset } from "../utils/sessionReset";
 
 /**
  * NEO-114: the tapped list row's identity (name + avatar), handed to the
@@ -34,6 +35,10 @@ const ENTITY_BY_VIEW: Record<string, AppAvatarEntityType> = {
 const MAX_AGE_MS = 30_000;
 
 let current: { key: string; preview: RecordPreview; at: number } | null = null;
+
+onSessionReset(() => {
+  current = null;
+});
 
 const keyOf = (routeName: string, id: string) => `${routeName}:${id}`;
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);

@@ -91,7 +91,7 @@
         </div>
       </section>
 
-      <section v-for="(id, i) in order" :id="id" :key="id" class="sec" :class="`sec--${id}`" :aria-labelledby="`${id}-title`">
+      <section v-for="(id, i) in order" :id="id" :key="id" class="sec" :class="[`sec--${id}`, { 'sec--factory': id === 'security' && office, 'sec--studio': id === 'brand' && office }]" :aria-labelledby="`${id}-title`">
         <header v-if="id !== 'onboarding'" class="sec__head">
           <span class="sec__num hand" aria-hidden="true">{{ String(i + 1).padStart(2, "0") }}</span>
           <h2 :id="`${id}-title`" class="sec__title">{{ t(`sections.${id}.title`) }}</h2>
@@ -119,13 +119,14 @@
             </div>
             <p class="fig__hint hand">{{ t("visuals.product.hint") }}</p>
           </div>
+          <div v-else-if="id === 'brand' && office" class="fig fig--studio">
+            <BrandStudio v-model:brand="brand" v-model:lang="lang" />
+          </div>
           <div v-else-if="id === 'brand'" class="fig">
             <!-- one screen, re-skinned by the brand and language picked -->
             <div class="skin" role="group" data-fig :aria-label="t('visuals.brand.alt')">
               <div class="seg" role="group" :aria-label="t('visuals.brand.brandLabel')">
-                <button v-for="n in 3" :key="n" type="button" class="seg__btn" :data-brand="n - 1" :aria-pressed="brand === n - 1" @click="brand = n - 1">
-                  {{ t(`visuals.brand.names.${n - 1}`) }}
-                </button>
+                <button v-for="n in 3" :key="n" type="button" class="swatch" :data-brand="n - 1" :aria-pressed="brand === n - 1" :aria-label="t(`visuals.brand.names.${n - 1}`)" :title="t(`visuals.brand.names.${n - 1}`)" @click="brand = n - 1"><span class="swatch__dot" /></button>
               </div>
               <div class="seg" role="group" :aria-label="t('visuals.brand.langLabel')">
                 <button v-for="n in 3" :key="n" type="button" class="seg__btn" :data-lang="n - 1" :aria-pressed="lang === n - 1" @click="lang = n - 1">
@@ -141,6 +142,9 @@
               </div>
             </div>
             <p class="fig__hint hand">{{ t("visuals.brand.hint") }}</p>
+          </div>
+          <div v-else-if="id === 'security' && office" class="fig fig--factory">
+            <FactoryOffice />
           </div>
           <div v-else-if="id === 'security'" class="fig">
             <!-- each layer is a button; the line below explains the one pressed (the section's first three facts) -->
@@ -306,6 +310,52 @@
         </div>
       </section>
 
+      <section id="services" class="sec sec--services" aria-labelledby="services-title">
+        <header class="sec__head">
+          <h2 id="services-title" class="sec__title">{{ t("services.title") }}</h2>
+          <p class="sec__lead">{{ t("services.lead") }}</p>
+        </header>
+        <div class="sec__body">
+          <ul class="sec__items svc">
+            <li v-for="id in SERVICES" :key="id" class="item svc__card">
+              <h3 class="item__title">{{ t(`services.items.${id}.title`) }}</h3>
+              <p class="item__body">{{ t(`services.items.${id}.body`) }}</p>
+              <p v-if="id === 'onboarding' && fromPrice" class="svc__price" data-from>{{ t("services.from", { price: fromPrice }) }}</p>
+              <button type="button" class="btn btn--small svc__add" :data-service="id" :aria-pressed="brief.includes(id)" @click="brief = toggleService(brief, id)">
+                {{ brief.includes(id) ? t("services.remove") : t("services.add") }}
+              </button>
+            </li>
+          </ul>
+          <p class="sec__note" aria-live="polite" data-brief-note>{{ brief.length ? t("services.picked", { count: brief.length }) : t("services.none") }}</p>
+        </div>
+      </section>
+
+      <section v-if="TEAM.length" id="team" class="sec sec--team" aria-labelledby="team-title">
+        <header class="sec__head">
+          <h2 id="team-title" class="sec__title">{{ t("team.title") }}</h2>
+          <p class="sec__lead">{{ t("team.lead") }}</p>
+        </header>
+        <div class="sec__body">
+          <ul class="sec__items">
+            <li v-for="member in TEAM" :key="member.name" class="item">
+              <img v-if="member.photo && photoUrl(member.photo)" :src="photoUrl(member.photo)" :alt="member.name" class="team__photo" width="96" height="96" loading="lazy" />
+              <h3 class="item__title">{{ member.name }}</h3>
+              <p class="item__body">{{ member.role }}</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="refer" class="sec sec--refer" aria-labelledby="refer-title">
+        <header class="sec__head">
+          <h2 id="refer-title" class="sec__title">{{ t("refer.title") }}</h2>
+          <p class="sec__lead">{{ t("refer.body") }}</p>
+        </header>
+        <div class="sec__body">
+          <a class="btn btn--outline" :href="referLink">{{ t("refer.button") }}</a>
+        </div>
+      </section>
+
       <section id="demo" class="demo" aria-labelledby="demo-title">
         <figure class="demo__photo polaroid">
           <img :src="photoUrl('hands')" :alt="t('photos.demo.alt')" loading="lazy" width="1600" height="1068" />
@@ -318,6 +368,33 @@
           <a class="btn btn--warm is-warm" :class="{ 'is-got': landed }" :href="mailLink">{{ t("contact.email") }}</a>
           <a class="btn btn--outline" :href="whatsappLink(message)" target="_blank" rel="noopener">{{ t("contact.whatsapp") }}</a>
         </p>
+        <div v-if="bookingOn" class="book">
+          <button v-if="!booking.open.value" type="button" class="btn btn--warm" data-book-open @click="booking.show()">{{ t("booking.open") }}</button>
+          <div v-else class="book__panel" role="group" :aria-label="t('booking.title')">
+            <h3 class="book__title">{{ t("booking.title") }}</h3>
+            <p v-if="booking.status.value === 'loading'" class="book__msg" role="status">{{ t("booking.loading") }}</p>
+            <p v-else-if="booking.status.value === 'error'" class="book__msg book__msg--error" role="alert">{{ t("booking.error") }}</p>
+            <p v-else-if="booking.status.value === 'done'" class="book__msg" role="status" data-book-done>
+              {{ t("booking.done") }}
+              <a v-if="booking.meetLink.value" :href="booking.meetLink.value" target="_blank" rel="noopener">{{ t("booking.meet") }}</a>
+            </p>
+            <p v-else-if="booking.days.value.length === 0" class="book__msg">{{ t("booking.none") }}</p>
+            <template v-else>
+              <div class="book__row" role="group" :aria-label="t('booking.days')">
+                <button v-for="day in booking.days.value" :key="day.key" type="button" class="seg__btn book__pick" :aria-pressed="day.key === booking.dayKey.value" @click="booking.pickDay(day.key)">{{ day.label }}</button>
+              </div>
+              <div class="book__row" role="group" :aria-label="t('booking.times')">
+                <button v-for="slot in booking.daySlots.value" :key="slot.start" type="button" class="seg__btn book__pick" :aria-pressed="booking.picked.value?.start === slot.start" @click="booking.picked.value = slot">{{ timeLabel(slot, props.locale) }}</button>
+              </div>
+              <form v-if="booking.picked.value" class="book__form" @submit.prevent="booking.submit()">
+                <label class="book__field">{{ t("booking.name") }}<input v-model="booking.name.value" type="text" name="name" autocomplete="name" required /></label>
+                <label class="book__field">{{ t("booking.email") }}<input v-model="booking.email.value" type="email" name="email" autocomplete="email" required /></label>
+                <label class="book__field">{{ t("booking.company") }}<input v-model="booking.company.value" type="text" name="company" autocomplete="organization" required /></label>
+                <button type="submit" class="btn btn--warm" :disabled="booking.sending.value">{{ t("booking.confirm") }}</button>
+              </form>
+            </template>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -330,10 +407,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import es from "./locales/es.json";
 import LivePaper from "./LivePaper.vue";
+import { SERVICES, briefLine, formatFrom, toggleService, type ServiceId } from "./brief";
+import { apiBase, timeLabel } from "./booking";
+import { useBooking } from "./useBooking";
+import { ONBOARDING_FROM, TEAM } from "../content/neocrmConfig";
+import { canShowOffice } from "./factorySupport";
 import { attachPagePhysics } from "./physics";
 import { ROLES, SECTORS, lensFrom, lensQuery, sectionOrder, type Role, type SectionId, type Sector } from "./lens";
 import { launchStep, passProgress, pinProgress } from "./trail";
@@ -410,8 +492,20 @@ function pickStep(n: number) {
   saved.value = false;
 }
 const brand = ref(0);
+// the picked brand re-themes the whole page: neocrm.css reads data-ncrm-brand on the root element
+watch(brand, (b) => {
+  if (b) document.documentElement.dataset.ncrmBrand = String(b);
+  else delete document.documentElement.dataset.ncrmBrand;
+});
+onBeforeUnmount(() => {
+  delete document.documentElement.dataset.ncrmBrand;
+});
 const lang = ref(props.locale === "en" ? 1 : 0);
 const layer = ref(0);
+/** the 3D office replaces the layers diagram only where motion, data and WebGL allow it */
+const FactoryOffice = defineAsyncComponent(() => import("./FactoryOffice.vue"));
+const BrandStudio = defineAsyncComponent(() => import("./BrandStudio.vue"));
+const office = canShowOffice();
 const tone = ref<(typeof TONES)[number]>("light");
 const measures = ref(true);
 const logOpen = ref(false);
@@ -472,7 +566,19 @@ const SECTOR_ICONS: Record<Sector, string> = {
   comercios: "M4 9l1.5-5h13L20 9M4 9h16M5 9v11h14V9M10 20v-6h4v6",
 };
 
-const message = computed(() => (prospect ? t("contact.messageFor", { name: prospect.name }) : t("contact.message")));
+// The services picked on the cards (CORE-627): they travel in the mail, the WhatsApp text and the booking
+const brief = ref<ServiceId[]>([]);
+const briefLabels = computed(() => brief.value.map((id) => t(`services.items.${id}.title`)));
+const bookingOn = apiBase() !== "";
+const booking = useBooking(props.locale, briefLabels);
+const fromPrice = computed(() => formatFrom(ONBOARDING_FROM, props.locale === "en" ? "en-GB" : "es-ES"));
+const referLink = computed(() => `mailto:${CONTACT.email}?subject=${encodeURIComponent(t("refer.subject"))}&body=${encodeURIComponent(t("refer.message"))}`);
+
+const message = computed(() => {
+  const base = prospect ? t("contact.messageFor", { name: prospect.name }) : t("contact.message");
+  const line = briefLine(briefLabels.value, t("contact.briefLead"));
+  return line ? `${base} ${line}` : base;
+});
 const mailLink = computed(() => {
   const subject = prospect ? t("contact.subjectFor", { name: prospect.name }) : t("contact.subject");
   return `mailto:${CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message.value)}`;
@@ -1103,6 +1209,33 @@ function toggleTheme() {
 }
 .sec:nth-of-type(odd) .fig > [data-fig] {
   transform: rotate(0.8deg);
+}
+/* the factory is not a paper on a desk: full width, level, and nothing above it that breaks the sticky stage */
+.fig--factory {
+  justify-items: stretch;
+  padding: 0;
+}
+.fig--studio {
+  justify-items: stretch;
+  padding: 0;
+  /* the studio grows wider than its column on scroll; it must not stretch the column */
+  min-width: 0;
+  contain: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  /* no glass tile around it: the studio is part of the page */
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.fig--studio > [data-fig],
+.sec:nth-of-type(odd) .fig--studio > [data-fig] {
+  transform: none;
+}
+.fig--factory > [data-fig],
+.sec:nth-of-type(odd) .fig--factory > [data-fig] {
+  transform: none;
 }
 .card {
   display: grid;
@@ -1742,6 +1875,17 @@ function toggleTheme() {
     align-self: start;
   }
 }
+@media (min-width: 900px) {
+  .sec--factory,
+  .sec--studio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .sec--factory .sec__head,
+  .sec--studio .sec__head {
+    position: static;
+  }
+}
 .demo {
   margin: clamp(24px, 5vw, 56px) 0;
   padding: clamp(32px, 6vw, 72px);
@@ -2081,5 +2225,77 @@ function toggleTheme() {
     transition: none;
     animation: none;
   }
+}
+
+/* services, team, refer-us and the demo booking (CORE-627) */
+.svc__card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.svc__price {
+  margin: 0;
+  font-weight: 600;
+}
+.svc__add {
+  justify-self: start;
+  min-height: 44px;
+}
+.svc__add[aria-pressed="true"] {
+  background: var(--warm, #c2410c);
+  color: #fff;
+}
+.team__photo {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.book {
+  display: grid;
+  justify-items: center;
+  margin-top: 16px;
+}
+.book__panel {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 560px);
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  text-align: left;
+}
+.book__title,
+.book__msg {
+  margin: 0;
+}
+.book__msg--error {
+  color: #ffd2c4;
+}
+.book__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.book__pick {
+  min-height: 44px;
+}
+.book__form {
+  display: grid;
+  gap: 12px;
+}
+.book__field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.book__field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  font: inherit;
+  color: inherit;
+  background: transparent;
 }
 </style>

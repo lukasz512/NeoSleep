@@ -95,6 +95,7 @@
             t("app.history.milestones.latestAhi")
           }}</span>
           <span class="entity-history-panel__ahi-value">{{ journey.ahi }}</span>
+          <span v-if="journey.ahiDate" class="entity-history-panel__ahi-label" data-test="history-ahi-date">{{ journey.ahiDate }}</span>
           <span
             v-if="ahiTrend"
             class="entity-history-panel__summary-trend"
@@ -453,6 +454,7 @@ interface EntityHistory {
   summary?: {
     last_visit: string | null;
     latest_ahi: number | null;
+    latest_ahi_date?: string | null;
     previous_ahi: number | null;
     next_visit: string | null;
   } | null;
@@ -528,12 +530,16 @@ interface JourneyStop {
   empty: boolean;
 }
 // Last visit → next visit as a small two-stop path (patients only, when the API sends a summary).
-const journey = computed<{ stops: JourneyStop[]; ahi: number | null } | null>(
+const journey = computed<{ stops: JourneyStop[]; ahi: number | null; ahiDate: string } | null>(
   () => {
     const s = history.value?.summary;
     if (!s) return null;
     return {
       ahi: s.latest_ahi ?? null,
+      // A calendar date, not an instant: read and written in UTC so it never shifts a day.
+      ahiDate: s.latest_ahi_date
+        ? new Intl.DateTimeFormat(dateLocale.value, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(s.latest_ahi_date))
+        : "",
       stops: [
         {
           kind: "last",
@@ -822,11 +828,11 @@ watch(
 }
 
 .entity-history-panel__summary-trend[data-trend="down"] {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .entity-history-panel__summary-trend[data-trend="up"] {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* ── Admin audit filter (44px touch target) ───────────────────────────── */
@@ -951,7 +957,7 @@ watch(
   gap: 4px;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: rgb(var(--v-theme-primary));
@@ -1098,7 +1104,7 @@ watch(
 }
 
 .entity-history-panel__facts dt {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1134,7 +1140,7 @@ watch(
 
 .entity-history-panel__diff-table thead th {
   border-top: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;

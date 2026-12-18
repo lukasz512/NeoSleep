@@ -188,7 +188,7 @@ function run(action: MirroredAction) {
 .record-toolbar-bg {
   z-index: 4;
   /* CORE-444: clear at rest (the sheet is glass); a surface only once the header has docked. */
-  background: rgba(var(--v-theme-surface), calc(0.9 * var(--rh-rule, 0)));
+  background: rgba(var(--v-theme-surface), var(--rh-rule, 0));
 }
 /* The hairline that appears once the header has docked. */
 .record-toolbar-bg::after {
@@ -222,7 +222,7 @@ function run(action: MirroredAction) {
   border-radius: 10px;
   color: rgb(var(--v-theme-primary));
   text-decoration: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -255,7 +255,7 @@ function run(action: MirroredAction) {
   color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
 }
 .record-toolbar__btn--success {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .record-toolbar__btn--primary {
   color: rgb(var(--v-theme-primary));
@@ -299,7 +299,7 @@ function run(action: MirroredAction) {
   display: block;
 }
 .record-toolbar__menu-item--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* NEO-181: driven by the page scroll itself (see useRecordHeaderCollapse):
@@ -319,7 +319,22 @@ function run(action: MirroredAction) {
     opacity: 1;
   }
 }
+@keyframes record-toolbar-surface-in {
+  from {
+    background-color: rgba(var(--v-theme-surface), 0);
+  }
+  to {
+    background-color: rgb(var(--v-theme-surface));
+  }
+}
 @supports (animation-timeline: scroll()) {
+  /* CORE-572: --rh-rule is only set where scroll animations are missing; here the surface follows the scroll itself. */
+  .record-toolbar-bg {
+    animation: record-toolbar-surface-in linear both;
+    animation-timeline: scroll(root block);
+    animation-range: calc(var(--rh-start, 0px) + var(--rh-R, 0px) - 12px)
+      calc(var(--rh-start, 0px) + var(--rh-R, 0px));
+  }
   .record-toolbar__back-label {
     animation: record-toolbar-label-out linear both;
     animation-timeline: scroll(root block);

@@ -80,7 +80,7 @@ const { t } = useI18n();
   min-width: 0;
 }
 .next-visit-empty__key {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

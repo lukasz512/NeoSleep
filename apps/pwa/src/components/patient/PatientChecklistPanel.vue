@@ -130,6 +130,7 @@
       v-model="showSleepStudyAdd"
       :fields="sleepStudyFormFields"
       title-key="app.sleepStudies.form.title"
+      draft-scope="session"
       submit-label-key="app.sleepStudies.form.submit"
       @submit="onSleepStudyAdd"
     />
@@ -138,6 +139,7 @@
       :fields="sleepStudyFormFields"
       :initial-data="editingSleepStudy ?? undefined"
       title-key="app.sleepStudies.form.title"
+      draft-scope="session"
       edit-title-key="app.sleepStudies.form.editTitle"
       submit-label-key="app.sleepStudies.form.submit"
       edit-submit-label-key="app.sleepStudies.form.editSubmit"
@@ -1221,7 +1223,7 @@ watch(() => props.focusItem, (key) => highlightItem(key));
   padding: 1px 8px;
   border-radius: 999px;
   vertical-align: 1px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -1354,7 +1356,7 @@ watch(() => props.focusItem, (key) => highlightItem(key));
 }
 .studies__split-half--done {
   background: rgba(var(--v-theme-success), 0.12);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .studies__split-half--waiting {
   background: rgba(var(--v-theme-warning), 0.14);

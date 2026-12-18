@@ -70,7 +70,8 @@ import { isApiError } from "@api";
 import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
 import WorkLabelChip from "./WorkLabelChip.vue";
-import { MAX_LABEL_LENGTH, WORK_LABEL_COLORS, patchWorkLabel } from "../../composables/useWorkBoard";
+import { useNotifications } from "../../composables/useNotifications";
+import { MAX_LABEL_LENGTH, WORK_LABEL_COLORS, patchWorkLabel, workFailureReason } from "../../composables/useWorkBoard";
 import type { WorkLabel, WorkLabelColor } from "../../types/workBoard";
 
 /**
@@ -126,8 +127,9 @@ async function save(row: Row, patch: { name?: string; color?: WorkLabelColor }):
     if (patch.name !== undefined) row.name = label.name;
     emit("saved", label, previous);
   } catch (err) {
-    // The API answers 400 for a name that is taken, reserved or too long; anything else was already reported.
+    // The API answers 400 for a name that is taken, reserved or too long; anything else is said in a toast (CORE-586).
     if (isApiError(err) && err.status === 400) row.error = t("workBoard.labels.invalid");
+    else useNotifications().show(t("workBoard.saveError.label", { reason: workFailureReason(err, (k, p) => t(k, p ?? {})) }), "error");
   } finally {
     row.saving = false;
   }

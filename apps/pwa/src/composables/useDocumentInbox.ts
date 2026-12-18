@@ -9,6 +9,7 @@ import { ref } from "vue";
 import { apiFetch } from "./useApi";
 import { filesFromTransfer } from "./useWorkAttachments";
 import { putScanFile } from "../utils/scanUpload";
+import { onSessionReset } from "../utils/sessionReset";
 
 /** Mirrors the API (queries/documentInboxMatch.ts); the API checks again. */
 export const INBOX_MAX_BYTES = 10 * 1024 * 1024;
@@ -60,6 +61,14 @@ const rejected = ref<InboxRejection | null>(null);
 const uploading = ref(0);
 const failed = ref(false);
 const busy = ref(false);
+
+onSessionReset(() => {
+  waiting.value = [];
+  rejected.value = null;
+  uploading.value = 0;
+  failed.value = false;
+  busy.value = false;
+});
 
 async function json<T>(path: string, init?: RequestInit): Promise<T | null> {
   const res = await apiFetch(path, init);

@@ -39,7 +39,8 @@ import { addCareTeamMember, releaseCareTeamAfterVisit } from "./careTeam.js";
  *   - managers and the field force book patients inside their territories; admin books anyone
  *   - a booking is confirmed at once; the doctor gets an in-app notification when someone else booked
  *   - default length 60 minutes; clinic's time zone
- *   - completed / no_show: the doctor of the appointment, manager, admin
+ *   - completed / no_show: the doctor of the appointment, manager, admin; a rep once the
+ *     visit is over (CORE-572 D1, 2026-12-18)
  *   - reschedule / cancel: those three plus whoever booked it
  *   - the patient is emailed on book / reschedule / cancel (CORE-25): pass
  *     `effects` and the route sends what it collects after the commit
@@ -121,6 +122,17 @@ export async function GetBookingTimezoneQuery(
 
 function canCloseAppointments(viewer: AppointmentViewer): boolean {
   return viewer.kind !== "field";
+}
+
+/**
+ * Any rep records whether a visit that is over took place, whoever booked it
+ * (CORE-572 D1). Only the outcome: once, and nothing else in the same request.
+ */
+function isRepRecordingOutcome(ctx: TenantContext, before: Appointment, input: UpdateAppointmentInput): boolean {
+  if (ctx.user.role !== "rep") return false;
+  if (before.status !== "scheduled" || new Date(before.end_at).getTime() > Date.now()) return false;
+  const changed = Object.entries(input).filter(([key, value]) => key !== "language" && value !== undefined);
+  return (input.status === "completed" || input.status === "no_show") && changed.length === 1;
 }
 
 async function notifyDoctor(ctx: TenantContext, appointment: Appointment, type: "appointment_booked" | "appointment_rescheduled" | "appointment_cancelled" | "appointment_completed"): Promise<void> {
@@ -260,13 +272,14 @@ export async function UpdateAppointmentCommand(ctx: TenantContext, id: string, i
   await assertCanSeeAppointment(ctx, viewer, before);
 
   const isBooker = before.created_by_user_id === ctx.user.id;
-  if (viewer.kind === "field" && !isBooker) throw new ForbiddenError("Only whoever booked this appointment can change it", "NOT_BOOKER");
+  const repOutcome = isRepRecordingOutcome(ctx, before, input);
+  if (viewer.kind === "field" && !isBooker && !repOutcome) throw new ForbiddenError("Only whoever booked this appointment can change it", "NOT_BOOKER");
 
   const status = input.status as AppointmentStatus | undefined;
   if (status !== undefined && !APPOINTMENT_STATUSES.includes(status)) {
     throw new ValidationError(`Invalid status '${input.status}' — expected one of ${APPOINTMENT_STATUSES.join(", ")}`);
   }
-  if (status && status !== "cancelled" && !canCloseAppointments(viewer)) {
+  if (status && status !== "cancelled" && !canCloseAppointments(viewer) && !repOutcome) {
     throw new ForbiddenError("Only the doctor, a manager or an admin can mark an appointment completed or no-show", "CANNOT_CLOSE");
   }
   const touchesClinical = input.notes !== undefined || input.sleep_study_id !== undefined || input.treatment_plan_id !== undefined;

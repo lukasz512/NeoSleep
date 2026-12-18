@@ -2,6 +2,7 @@ import { isOfflineError, reportCaught, reportFailedResponse } from "@api";
 import { ref } from "vue";
 import { apiFetch } from "./useApi";
 import type { NotificationAction, NotificationResolution } from "../utils/notificationFeed";
+import { onSessionReset, sessionGeneration } from "../utils/sessionReset";
 
 /**
  * Notification Center — in-app inbox (bell + badge). See ADR-012.
@@ -90,7 +91,17 @@ const loadFailure = ref<unknown>(null);
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let pollRefCount = 0;
 
+onSessionReset(() => {
+  items.value = [];
+  total.value = 0;
+  unreadCount.value = 0;
+  loading.value = false;
+  loadError.value = false;
+  loadFailure.value = null;
+});
+
 async function fetchUnreadCount(): Promise<void> {
+  const gen = sessionGeneration();
   try {
     const res = await apiFetch("/api/v1/notification/unread-count", { handleErrors: false });
     if (!res.ok) {
@@ -99,6 +110,7 @@ async function fetchUnreadCount(): Promise<void> {
       return;
     }
     const data = (await res.json()) as { count: number };
+    if (gen !== sessionGeneration()) return;
     unreadCount.value = data.count;
   } catch (err) {
     // The badge just stays stale until the next successful poll. Offline polls are
@@ -108,6 +120,7 @@ async function fetchUnreadCount(): Promise<void> {
 }
 
 async function fetchList(filter: "all" | "unread"): Promise<void> {
+  const gen = sessionGeneration();
   loading.value = true;
   loadError.value = false;
   loadFailure.value = null;
@@ -119,6 +132,7 @@ async function fetchList(filter: "all" | "unread"): Promise<void> {
       return;
     }
     const data = (await res.json()) as { items: NotificationApiRow[]; total: number };
+    if (gen !== sessionGeneration()) return;
     items.value = data.items.map(fromApi);
     total.value = data.total;
   } catch (err) {

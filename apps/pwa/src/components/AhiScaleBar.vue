@@ -113,7 +113,7 @@ const label = computed(() => props.ahi.toLocaleString(intlLocale(locale.value), 
   display: grid;
   grid-template-columns: 5fr 10fr 15fr 15fr;
   margin-top: 4px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 </style>

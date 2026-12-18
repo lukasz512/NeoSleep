@@ -9,7 +9,7 @@
     @update:model-value="(open: boolean) => !open && emit('close')"
     @after-leave="onAfterLeave"
   >
-    <div v-if="shown" class="video-sheet" data-testid="resource-video-sheet">
+    <div v-if="shown" v-sheet-drag="() => emit('close')" class="video-sheet" data-testid="resource-video-sheet">
       <div class="video-sheet__stage" :data-state="state">
         <img
           v-if="shown.posterUrl"
@@ -170,7 +170,7 @@ import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import { VBottomSheet } from "vuetify/components/VBottomSheet";
 import { VDialog } from "vuetify/components/VDialog";
-import { originDialogTransition, sheetDialogTransition } from "@ui";
+import { originDialogTransition, sheetDialogTransition, vSheetDrag } from "@ui";
 import AppButton from "../AppButton.vue";
 import AppIcon from "../AppIcon.vue";
 import PartnerLanguageFlag from "./PartnerLanguageFlag.vue";
@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
 .video-sheet__error-icon {
   width: 32px;
   height: 32px;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* A quiet "working" signal next to the bar, so a long wait never looks frozen. */

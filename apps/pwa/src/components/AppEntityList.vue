@@ -4,7 +4,7 @@
          as the module title (usePageHeader.ts) — on phones too since NEO-113,
          where Filter / + fold into "⋯" when the title would be cut. -->
     <Teleport
-      v-if="!isTrulyEmpty && !loadError && !isInitialLoading"
+      v-if="viewState !== 'empty' && viewState !== 'error'"
       :to="pageHeader.to"
       defer
       :disabled="pageHeader.disabled.value"
@@ -50,7 +50,7 @@
               rounded="pill"
               hide-details
               :clearable="false"
-              :loading="loading ? 'primary' : false"
+              :loading="refreshIndicator ? 'primary' : false"
             >
               <template #prepend-inner>
                 <AppIcon name="search" class="app-entity-list__search-icon" />
@@ -244,7 +244,7 @@
          Their labels are static, so they paint with the skeleton and stay over an empty list; only the
          numbers wait for the counts request (a breathing placeholder of the same size until then). -->
     <div
-      v-if="queues && !loadError"
+      v-if="queues && viewState !== 'error'"
       class="app-entity-list__queues"
       data-testid="entity-list-queues"
     >
@@ -280,10 +280,10 @@
       </AppSegmentedTabs>
     </div>
 
-    <!-- One element at a time (error / empty / skeleton / list), cross-faded
-         so the list never pops in or snaps between states. -->
+    <!-- One element at a time (error / empty / skeleton / no results / list),
+         cross-faded so nothing pops in or snaps between states (CORE-566). -->
     <Transition name="app-entity-list-swap" mode="out-in">
-      <div v-if="loadError" key="error" class="app-entity-list__error-wrap">
+      <div v-if="viewState === 'error'" key="error" class="app-entity-list__error-wrap">
         <AppErrorState
           :error="loadFailure"
           :subtitle="loadError"
@@ -294,7 +294,7 @@
       </div>
 
       <div
-        v-else-if="isTrulyEmpty"
+        v-else-if="viewState === 'empty'"
         key="empty"
         class="app-entity-list__empty-wrap"
       >
@@ -313,11 +313,14 @@
          40 px) and the same 52 px rows at the same bleed, so the green rule
          stays exactly where it is when the real rows arrive. -->
       <div
-        v-else-if="isInitialLoading"
+        v-else-if="viewState === 'pending' || viewState === 'skeleton'"
         key="skeleton"
         :class="[
           'app-entity-list__skeleton',
-          { 'app-entity-list__skeleton--mobile': mobile },
+          {
+            'app-entity-list__skeleton--mobile': mobile,
+            'app-entity-list__skeleton--pending': viewState === 'pending',
+          },
         ]"
         role="status"
         aria-live="polite"
@@ -345,6 +348,17 @@
         </div>
       </div>
 
+      <!-- No rows at all → only the message, never an empty table body. -->
+      <div v-else-if="viewState === 'no-results'" key="no-results">
+        <AppNoResultsState
+          :title="t(i18n.noResultsForCriteria)"
+          :subtitle="t(i18n.noResultsForCriteriaSubtitle)"
+          :clear-label="t(i18n.filtersClear)"
+          :clearing="clearingFilters"
+          @clear="onFiltersClear"
+        />
+      </div>
+
       <div
         v-else
         key="list"
@@ -360,175 +374,150 @@
         ]"
         :style="mobile ? undefined : { '--entity-list-top': `${tableTop}px` }"
       >
-        <!-- No rows at all → only the message, never an empty table body.
-           Stays up while a follow-up search is still loading, so typing into
-           a search that already matched nothing doesn't flash the table. -->
-        <div
-          v-if="total === 0 && hasActiveFiltersOrSearch"
-          class="app-entity-list__no-results-placeholder"
-          role="status"
+        <VDataTableServer
+          v-show="!mobile"
+          v-model:options="tableOptions"
+          :page="tableOptions.page"
+          :items-per-page="tableOptions.itemsPerPage"
+          :sort-by="tableOptions.sortBy"
+          :headers="tableHeaders"
+          :items="items"
+          :items-length="total"
+          :item-value="itemValue"
+          class="app-entity-list__table"
+          fixed-header
+          hover
+          items-per-page-text="app.list.rowsPerPage"
+          :row-props="tableRowProps"
+          @update:options="onOptionsUpdate"
         >
-          <div class="app-entity-list__no-results-icon-wrap" aria-hidden="true">
-            <AppIcon name="search" class="app-entity-list__no-results-icon" />
-          </div>
-          <p class="app-entity-list__no-results-title">
-            {{ t(i18n.noResultsForCriteria) }}
-          </p>
-          <p class="app-entity-list__no-results-subtitle">
-            {{ t(i18n.noResultsForCriteriaSubtitle) }}
-          </p>
-          <AppButton
-            variant="outlined"
-            color="primary"
-            :loading="clearingFilters"
-            class="app-entity-list__no-results-clear"
-            @click="onFiltersClear"
+          <template
+            v-for="(_, name) in $slots"
+            :key="name"
+            #[name]="slotData"
           >
-            {{ t(i18n.filtersClear) }}
-          </AppButton>
-        </div>
-        <template v-else>
-          <VDataTableServer
-            v-show="!mobile"
-            v-model:options="tableOptions"
-            :page="tableOptions.page"
-            :items-per-page="tableOptions.itemsPerPage"
-            :sort-by="tableOptions.sortBy"
-            :headers="tableHeaders"
-            :items="items"
-            :items-length="total"
-            :item-value="itemValue"
-            class="app-entity-list__table"
-            fixed-header
-            hover
-            items-per-page-text="app.list.rowsPerPage"
-            :row-props="tableRowProps"
-            @update:options="onOptionsUpdate"
+            <slot :name="name" v-bind="slotData" />
+          </template>
+          <template #footer.prepend>
+            <button
+              v-if="!isTableAtDefault"
+              type="button"
+              class="app-entity-list__reset-view"
+              data-testid="entity-list-reset-view"
+              @click="onTableReset"
+            >
+              {{ t("app.list.resetView") }}
+            </button>
+          </template>
+          <template
+            v-if="$slots['feed-card-actions']"
+            #item.actions="{ item }"
           >
-            <template
-              v-for="(_, name) in $slots"
-              :key="name"
-              #[name]="slotData"
-            >
-              <slot :name="name" v-bind="slotData" />
-            </template>
-            <template #footer.prepend>
-              <button
-                v-if="!isTableAtDefault"
-                type="button"
-                class="app-entity-list__reset-view"
-                data-testid="entity-list-reset-view"
-                @click="onTableReset"
-              >
-                {{ t("app.list.resetView") }}
-              </button>
-            </template>
-            <template
-              v-if="$slots['feed-card-actions']"
-              #item.actions="{ item }"
-            >
-              <div class="app-entity-list__table-actions" @click.stop>
-                <slot name="feed-card-actions" :item="item" />
-              </div>
-            </template>
-          </VDataTableServer>
-          <div
-            v-show="mobile"
-            ref="feedScrollRef"
-            class="app-entity-list__feed-scroll"
-            @scroll="onFeedScroll"
-            @pointerdown.capture="onFeedPointerDown"
-            @click.capture="onFeedClickCapture"
+            <div class="app-entity-list__table-actions" @click.stop>
+              <slot name="feed-card-actions" :item="item" />
+            </div>
+          </template>
+        </VDataTableServer>
+        <div
+          v-show="mobile"
+          ref="feedScrollRef"
+          class="app-entity-list__feed-scroll"
+          @scroll="onFeedScroll"
+          @pointerdown.capture="onFeedPointerDown"
+          @click.capture="onFeedClickCapture"
+        >
+          <TransitionGroup
+            name="list-stagger"
+            tag="div"
+            class="app-entity-list__feed"
           >
-            <TransitionGroup
-              name="list-stagger"
-              tag="div"
-              class="app-entity-list__feed"
+            <VCard
+              v-for="(item, index) in mobileItems"
+              :key="(item as Record<string, unknown>)[itemValue]"
+              variant="flat"
+              elevation="0"
+              :class="[
+                'app-entity-list__card',
+                'app-entity-list__card--clickable',
+                {
+                  'app-entity-list__card--disabled': isOtherItemLoading(item),
+                },
+              ]"
+              :style="{ '--stagger-delay': `${index * 40}ms` }"
+              :data-page-hero-key="heroKey(item)"
+              @click="onRowClick(item)"
             >
-              <VCard
-                v-for="(item, index) in mobileItems"
-                :key="(item as Record<string, unknown>)[itemValue]"
-                variant="flat"
-                elevation="0"
-                :class="[
-                  'app-entity-list__card',
-                  'app-entity-list__card--clickable',
-                  {
-                    'app-entity-list__card--disabled': isOtherItemLoading(item),
-                  },
-                ]"
-                :style="{ '--stagger-delay': `${index * 40}ms` }"
-                :data-page-hero-key="heroKey(item)"
-                @click="onRowClick(item)"
-              >
-                <div class="app-entity-list__card-body">
-                  <div
-                    v-if="$slots['feed-card-avatar']"
-                    class="app-entity-list__card-avatar"
+              <div class="app-entity-list__card-body">
+                <div
+                  v-if="$slots['feed-card-avatar']"
+                  class="app-entity-list__card-avatar"
+                >
+                  <slot name="feed-card-avatar" :item="item" />
+                </div>
+                <div class="app-entity-list__card-main">
+                  <!-- CORE-562: a button only when the card opens a record. -->
+                  <component
+                    :is="heroKey(item) ? 'button' : 'div'"
+                    :type="heroKey(item) ? 'button' : undefined"
+                    :disabled="heroKey(item) && isOtherItemLoading(item) ? true : undefined"
+                    class="text-body-large font-weight-medium app-entity-list__card-title"
+                    data-page-hero-name
                   >
-                    <slot name="feed-card-avatar" :item="item" />
-                  </div>
-                  <div class="app-entity-list__card-main">
-                    <div
-                      class="text-body-large font-weight-medium app-entity-list__card-title"
-                      data-page-hero-name
-                    >
-                      <slot name="feed-card-title" :item="item">
-                        {{ getCell(item, titleKey) }}
-                      </slot>
-                    </div>
-                    <div
-                      v-if="metaKeys.length"
-                      class="text-body-small text-medium-emphasis app-entity-list__card-meta"
-                    >
-                      <slot name="feed-card-meta" :item="item">
-                        {{ formatMeta(item) }}
-                      </slot>
-                    </div>
-                  </div>
-                  <div class="app-entity-list__card-side">
-                    <div
-                      v-if="$slots['feed-card-status']"
-                      class="app-entity-list__card-status"
-                    >
-                      <slot name="feed-card-status" :item="item" />
-                    </div>
-                    <div
-                      v-if="$slots['feed-card-actions']"
-                      class="app-entity-list__card-actions"
-                      @click.stop
-                    >
-                      <slot name="feed-card-actions" :item="item" />
-                    </div>
+                    <slot name="feed-card-title" :item="item">
+                      {{ getCell(item, titleKey) }}
+                    </slot>
+                  </component>
+                  <div
+                    v-if="metaKeys.length"
+                    class="text-body-small text-medium-emphasis app-entity-list__card-meta"
+                  >
+                    <slot name="feed-card-meta" :item="item">
+                      {{ formatMeta(item) }}
+                    </slot>
                   </div>
                 </div>
-                <VProgressLinear
-                  v-if="isItemLoading(item)"
-                  indeterminate
-                  height="2"
-                  color="primary"
-                  class="app-entity-list__card-loader"
-                />
-              </VCard>
-              <AppInlineAlert
-                v-if="!loading && mobileItems.length === 0"
-                key="_empty"
-                type="info"
-                class="app-entity-list__feed-empty"
-              >
-                {{ t(i18n.tableNoResults) }}
-              </AppInlineAlert>
-              <div
-                v-if="mobileHasMore"
-                key="_load-more"
-                ref="loadMoreSentinelRef"
-                class="app-entity-list__load-more"
-              >
-                <AppSpinner v-if="loadingMore" size="24" width="2" />
+                <div class="app-entity-list__card-side">
+                  <div
+                    v-if="$slots['feed-card-status']"
+                    class="app-entity-list__card-status"
+                  >
+                    <slot name="feed-card-status" :item="item" />
+                  </div>
+                  <div
+                    v-if="$slots['feed-card-actions']"
+                    class="app-entity-list__card-actions"
+                    @click.stop
+                  >
+                    <slot name="feed-card-actions" :item="item" />
+                  </div>
+                </div>
               </div>
-            </TransitionGroup>
-          </div>
-        </template>
+              <VProgressLinear
+                v-if="isItemLoading(item)"
+                indeterminate
+                height="2"
+                color="primary"
+                class="app-entity-list__card-loader"
+              />
+            </VCard>
+            <AppInlineAlert
+              v-if="!loading && mobileItems.length === 0"
+              key="_empty"
+              type="info"
+              class="app-entity-list__feed-empty"
+            >
+              {{ t(i18n.tableNoResults) }}
+            </AppInlineAlert>
+            <div
+              v-if="mobileHasMore"
+              key="_load-more"
+              ref="loadMoreSentinelRef"
+              class="app-entity-list__load-more"
+            >
+              <AppSpinner v-if="loadingMore" size="24" width="2" />
+            </div>
+          </TransitionGroup>
+        </div>
       </div>
     </Transition>
   </div>
@@ -550,6 +539,8 @@ import AppIcon from "./AppIcon.vue";
 import AppMenu from "./AppMenu.vue";
 import AppFilterBar from "./AppFilterBar.vue";
 import AppSpinner from "./AppSpinner.vue";
+import AppNoResultsState from "./AppNoResultsState.vue";
+import { useDelayedLoading } from "../composables/useDelayedLoading";
 import { useEntityList } from "../composables/useEntityList";
 import type { FilterDefinition } from "../composables/useFilters";
 import {
@@ -945,11 +936,13 @@ const itemValue = "id";
 const isInitialLoading = computed(
   () => loading.value && !hasCompletedInitialLoad.value,
 );
+/* CORE-566: nothing for 200 ms, then the skeleton for at least 400 ms. */
+const initialGate = useDelayedLoading(isInitialLoading);
 /* NEO-152: rows that replace the skeleton fill in where they stand — the list
    itself doesn't fade or rise in after it (that nudge moved the header rule). */
 const skeletonWasShown = ref(false);
 watch(
-  isInitialLoading,
+  initialGate.visible,
   (v) => {
     if (v) skeletonWasShown.value = true;
   },
@@ -961,6 +954,31 @@ watch(
 const isRefreshing = computed(
   () => loading.value && hasCompletedInitialLoad.value,
 );
+const searchProgress = useDelayedLoading(isRefreshing);
+const refreshIndicator = searchProgress.visible;
+
+/* Clearing the filters of a search that matched nothing keeps the message up
+   until the rows are back, instead of flashing an empty table in between. */
+const noResults = ref(false);
+watch(
+  [loading, total],
+  () => {
+    if (!loading.value) noResults.value = !loadError.value && total.value === 0 && hasActiveFiltersOrSearch.value;
+  },
+  { immediate: true },
+);
+
+const viewState = computed(() => {
+  if (initialGate.holding.value) return initialGate.visible.value ? "skeleton" : "pending";
+  if (loadError.value) return "error";
+  // Before isTrulyEmpty: a just-cleared search has no filters and no rows until its reload starts.
+  if (noResults.value && total.value === 0) return "no-results";
+  return isTrulyEmpty.value ? "empty" : "list";
+});
+/* Rows coming back after a message fade in again; only the skeleton's rows fill in place. */
+watch(viewState, (state) => {
+  if (state === "empty" || state === "error" || state === "no-results") skeletonWasShown.value = false;
+});
 const SKELETON_ROWS = 10;
 
 /* Row index as a CSS variable drives the staggered row entrance

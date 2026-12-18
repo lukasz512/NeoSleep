@@ -107,6 +107,13 @@ async function mountEntityList(opts: {
   return wrapper;
 }
 
+/** Lets the out-in state swap finish: it waits for animation frames between leave and enter. */
+async function settle() {
+  await flushPromises();
+  for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => r(null)));
+  await flushPromises();
+}
+
 // Minimal manual fetch stub (avoids pulling in vi.stubGlobal timing issues with top-level await in mount()).
 function vi_stubFetch(impl: (url: string) => Promise<Response>) {
   (globalThis as unknown as { fetch: typeof fetch }).fetch = impl as unknown as typeof fetch;
@@ -189,7 +196,15 @@ describe("AppEntityList", () => {
     });
 
     it("the list that replaces the skeleton is marked to swap in place", async () => {
-      const wrapper = await mountEntityList({ items: [{ id: "1", name: "Ana" }] });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      let answer: (r: Response) => void = () => {};
+      const wrapper = await mountEntityList({ fetchImpl: () => new Promise<Response>((r) => (answer = r)) });
+      await vi.advanceTimersByTimeAsync(250);
+      answer(fakeListResponse([{ id: "1", name: "Ana" }]));
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(450);
+      await settle();
+      vi.useRealTimers();
       expect(wrapper.find(".app-entity-list__table-wrap").classes()).toContain("app-entity-list__table-wrap--from-skeleton");
     });
 
@@ -363,6 +378,78 @@ describe("AppEntityList", () => {
       await wrapper.find(".app-entity-list__clear-filters").trigger("click");
       await flushPromises();
       expect((wrapper.find(".app-entity-list__search input").element as HTMLInputElement).value).toBe("");
+    });
+  });
+
+  describe("calm view states (CORE-566)", () => {
+    afterEach(() => vi.useRealTimers());
+    async function search(wrapper: VueWrapper, text: string) {
+      await wrapper.find(".app-entity-list__search input").setValue(text);
+      await new Promise((r) => setTimeout(r, 400));
+      await settle();
+    }
+    const RESULTLESS = ".app-entity-list__no-results-placeholder";
+
+    it("@CORE-566 AC1 AC7 filtering to nothing swaps the rows for the shared state view, and back", async () => {
+      const wrapper = await mountEntityList({ items: [{ id: "1", name: "Ana" }] });
+      vi_stubFetch(() => Promise.resolve(fakeListResponse([])));
+      await search(wrapper, "zzz");
+      expect(wrapper.find(RESULTLESS).classes()).toContain("app-state-view");
+      expect(wrapper.find(".app-entity-list__table-wrap").exists()).toBe(false);
+
+      // Clearing: the message stays until the rows are back — no empty table, no "nothing yet".
+      let answer: (r: Response) => void = () => {};
+      vi_stubFetch(() => new Promise<Response>((r) => (answer = r)));
+      await search(wrapper, "");
+      expect(wrapper.find(RESULTLESS).exists()).toBe(true);
+      expect(wrapper.find(".app-entity-list__empty-wrap").exists()).toBe(false);
+      answer(fakeListResponse([{ id: "1", name: "Ana" }]));
+      await settle();
+      await vi.waitFor(() => expect(wrapper.find(RESULTLESS).exists()).toBe(false));
+      expect(wrapper.text()).toContain("Ana");
+    });
+
+    it("@CORE-566 AC1 after a slow first load, rows coming back from no results still fade in", async () => {
+      let answer: (r: Response) => void = () => {};
+      const slow = () => new Promise<Response>((r) => (answer = r));
+      const wrapper = await mountEntityList({ fetchImpl: slow });
+      const rows = () => fakeListResponse([{ id: "1", name: "Ana" }]);
+      const fromSkeleton = ".app-entity-list__table-wrap--from-skeleton";
+      await new Promise((r) => setTimeout(r, 250));
+      answer(rows());
+      await new Promise((r) => setTimeout(r, 450));
+      await settle();
+      await vi.waitFor(() => expect(wrapper.find(fromSkeleton).exists()).toBe(true));
+
+      vi_stubFetch(() => Promise.resolve(fakeListResponse([])));
+      await search(wrapper, "zzz");
+      vi_stubFetch(() => Promise.resolve(rows()));
+      await search(wrapper, "");
+      await vi.waitFor(() => expect(wrapper.find(".app-entity-list__table-wrap").exists()).toBe(true));
+      expect(wrapper.find(fromSkeleton).exists()).toBe(false);
+    });
+
+    it("@CORE-566 AC2 the skeleton stays hidden while the answer is within 200 ms", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      const wrapper = await mountEntityList({ fetchImpl: () => new Promise<Response>(() => {}) });
+      const skeleton = () => wrapper.find(".app-entity-list__skeleton");
+      expect(skeleton().classes()).toContain("app-entity-list__skeleton--pending");
+      await vi.advanceTimersByTimeAsync(210);
+      expect(skeleton().classes()).not.toContain("app-entity-list__skeleton--pending");
+      vi.useRealTimers();
+    });
+
+    it("@CORE-566 AC4 the toolbar is there before the first answer", async () => {
+      const wrapper = await mountEntityList({ fetchImpl: () => new Promise<Response>(() => {}) });
+      expect(wrapper.find(".app-entity-list__search").exists()).toBe(true);
+    });
+
+    it("@CORE-566 AC5 coming back to a list shows its rows with no loading state", async () => {
+      await mountEntityList({ items: [{ id: "1", name: "Ana" }] });
+      for (const w of mountedWrappers.splice(0)) w.unmount();
+      const back = await mountEntityList({ fetchImpl: () => new Promise<Response>(() => {}) });
+      expect(back.find(".app-entity-list__skeleton").exists()).toBe(false);
+      expect(back.text()).toContain("Ana");
     });
   });
 

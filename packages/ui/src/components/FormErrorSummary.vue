@@ -55,7 +55,7 @@ const emit = defineEmits<{ select: [key: string] }>();
 .form-error-summary__title {
   margin: 0;
   font-weight: 600;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .form-error-summary__list {
@@ -72,7 +72,7 @@ const emit = defineEmits<{ select: [key: string] }>();
   font: inherit;
   font-size: 0.875rem;
   text-align: left;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .form-error-summary__link {

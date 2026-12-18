@@ -398,7 +398,61 @@
           "hello": "Dzień dobry, Marta",
           "action": "Nowa wizyta"
         }
-      ]
+      ],
+      "words": [
+        [
+          [
+            "Vehículos",
+            "Citas",
+            "Piezas"
+          ],
+          [
+            "Vehicles",
+            "Bookings",
+            "Parts"
+          ],
+          [
+            "Pojazdy",
+            "Wizyty",
+            "Części"
+          ]
+        ],
+        [
+          [
+            "Fincas",
+            "Catas",
+            "Pedidos"
+          ],
+          [
+            "Estates",
+            "Tastings",
+            "Orders"
+          ],
+          [
+            "Winnice",
+            "Degustacje",
+            "Zamówienia"
+          ]
+        ],
+        [
+          [
+            "Clientes",
+            "Pedidos",
+            "Obras"
+          ],
+          [
+            "Customers",
+            "Orders",
+            "Job sites"
+          ],
+          [
+            "Klienci",
+            "Zamówienia",
+            "Budowy"
+          ]
+        ]
+      ],
+      "studioHint": "Press a paint can or an arrow on the post."
     },
     "security": {
       "alt": "Layers of protection around your data; each layer can be pressed",
@@ -408,7 +462,74 @@
         "Role and territory · each person sees their own",
         "Access log · who did what"
       ],
-      "core": "Your customers"
+      "core": "Your customers",
+      "office": {
+        "alt": "3D security office: the box comes in through one door, passes three checks and leaves through the other",
+        "hint": "Scroll: the box travels through the office. Press any object.",
+        "replay": "Watch again",
+        "bubbles": [
+          "Is my record in yet?",
+          "Checking my role…",
+          "Kept in my own schema",
+          "It is on the log",
+          "My data is safe"
+        ],
+        "info": {
+          "client": [
+            "Your customer, at the centre",
+            "Everything circles their data: nobody reaches it without passing the checks."
+          ],
+          "helpers": [
+            "Assistants",
+            "They look after the customer while the data is checked."
+          ],
+          "intake": [
+            "Reception",
+            "Every record comes in here."
+          ],
+          "scan": [
+            "Role and territory",
+            "Each person sees only their own."
+          ],
+          "vault": [
+            "Its own schema",
+            "Each company has its own database schema."
+          ],
+          "stamp": [
+            "Access log",
+            "It is noted who did what."
+          ],
+          "glove": [
+            "Exit",
+            "With the checks done, the record goes on its way."
+          ],
+          "sign": [
+            "neoCRM",
+            "alfredjan.com/neoCRM"
+          ],
+          "rack": [
+            "Servers",
+            "The data and its backups live here."
+          ],
+          "plant": [
+            "Plant",
+            "Nobody knows who waters it, but it is always green."
+          ],
+          "clock": [
+            "Clock",
+            "Every step is logged with its time."
+          ]
+        },
+        "stepTitles": [
+          "In through the door",
+          "Role and territory",
+          "Its own schema",
+          "Access log",
+          "Out to the app"
+        ],
+        "stepIn": "A record rolls into the office on the belt. Nothing passes without a check.",
+        "stepOut": "With the three checks done, it leaves through the other door into the rest of the app."
+      }
     },
     "access": {
       "alt": "An example screen that changes theme and shows the size of its button",
@@ -450,7 +571,8 @@
     "subject": "neoCRM demo",
     "subjectFor": "neoCRM demo for {name}",
     "message": "Hello, we would like to see a demo of neoCRM.",
-    "messageFor": "Hello, we are {name} and we would like to see a demo of neoCRM."
+    "messageFor": "Hello, we are {name} and we would like to see a demo of neoCRM.",
+    "briefLead": "We are interested in:"
   },
   "footer": {
     "note": "neoCRM · A CRM under your own brand",
@@ -495,5 +617,62 @@
     "stop": "Stop",
     "soundOn": "Sound on",
     "soundOff": "Sound off"
+  },
+  "services": {
+    "title": "What we do besides the product",
+    "lead": "Pick what interests you and we add it to your demo request.",
+    "from": "From {price}",
+    "add": "Add to the brief",
+    "remove": "Remove from the brief",
+    "picked": "In your brief: {count}.",
+    "none": "You have not picked any yet. It is optional.",
+    "items": {
+      "onboarding": {
+        "title": "Getting started",
+        "body": "We set up the account, the roles and the first users with you."
+      },
+      "import": {
+        "title": "Data import",
+        "body": "We bring your customers and contacts in from spreadsheets."
+      },
+      "branding": {
+        "title": "Your brand",
+        "body": "Your logo, colours and company name inside the application."
+      },
+      "modules": {
+        "title": "New modules",
+        "body": "If your team needs a screen that does not exist yet, we assess it with you."
+      },
+      "hours": {
+        "title": "Monthly hours",
+        "body": "Hours each month for changes and improvements when you need them."
+      }
+    }
+  },
+  "team": {
+    "title": "Who is behind it",
+    "lead": "People with a name and a face, one call away."
+  },
+  "refer": {
+    "title": "Know someone who would use it?",
+    "body": "If a company you know is looking for a CRM under its own brand, write to us and we will tell them what it takes.",
+    "button": "Recommend us",
+    "subject": "neoCRM recommendation",
+    "message": "Hello, I think neoCRM could suit this company: "
+  },
+  "booking": {
+    "open": "Book the demo in the calendar",
+    "title": "Pick a day and a time",
+    "loading": "Looking for free slots…",
+    "error": "We could not load or save the booking. Write to us by email or WhatsApp.",
+    "done": "Booked. We have sent the confirmation to your email.",
+    "meet": "Open Google Meet",
+    "none": "There are no free slots right now. Write to us and we will find one.",
+    "days": "Days",
+    "times": "Times",
+    "name": "Full name",
+    "email": "Email",
+    "company": "Company",
+    "confirm": "Confirm the booking"
   }
 }

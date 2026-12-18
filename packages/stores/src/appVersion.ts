@@ -16,3 +16,8 @@ export interface AppVersionInfo {
  *  tsconfigs include @stores, not @ui). Optional — AuthView renders nothing
  *  when an app doesn't provide it. */
 export const APP_VERSION_KEY: InjectionKey<AppVersionInfo> = Symbol("appVersion");
+
+/** The one number every surface shows: "1.2.0.561" in CI, "1.2.0" locally (CORE-628). */
+export function formatAppNumber({ version, build }: Pick<AppVersionInfo, "version" | "build">): string {
+  return build === null ? version : `${version}.${build}`;
+}

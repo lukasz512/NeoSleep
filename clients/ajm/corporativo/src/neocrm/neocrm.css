@@ -75,6 +75,66 @@
   --ncrm-band-glass: rgba(15, 51, 46, 0.68);
   color-scheme: dark;
 }
+/* "With your brand": the picked brand re-themes the whole page. NeoCrmApp sets data-ncrm-brand on the root
+   element (none = neoCRM's own teal), so the 3D scenes that read these tokens follow too. */
+:root[data-ncrm-brand="1"] {
+  --ncrm-primary: #24324a;
+  --ncrm-primary-hover: #1a2538;
+  --ncrm-on-primary: #ffffff;
+  --ncrm-tint: #dde3ef;
+}
+:root[data-ncrm-brand="2"] {
+  --ncrm-primary: #b85a0c;
+  --ncrm-primary-hover: #9a4a08;
+  --ncrm-on-primary: #ffffff;
+  --ncrm-tint: #f6e3cc;
+}
+:root[data-theme="dark"][data-ncrm-brand="1"] {
+  --ncrm-bg: #0a1222;
+  --ncrm-surface: #101a30;
+  --ncrm-line: #22304f;
+  --ncrm-tint: #14213b;
+  --ncrm-primary: #8fa6d6;
+  --ncrm-primary-hover: #adbfe6;
+  --ncrm-on-primary: #0b1220;
+  --ncrm-band: #101b33;
+}
+:root[data-theme="dark"][data-ncrm-brand="2"] {
+  --ncrm-bg: #1a120a;
+  --ncrm-surface: #241912;
+  --ncrm-line: #46321f;
+  --ncrm-tint: #2e2013;
+  --ncrm-primary: #f0903a;
+  --ncrm-primary-hover: #f6a85e;
+  --ncrm-on-primary: #1b1410;
+  --ncrm-band: #2a1c10;
+}
+/* the three brand dots: each carries its own colour, the same in both themes */
+.swatch {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.swatch__dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--ncrm-surface);
+  box-shadow: 0 0 0 1px var(--ncrm-line);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.swatch[data-brand="0"] .swatch__dot { background: #0b6b62; }
+.swatch[data-brand="1"] .swatch__dot { background: #24324a; }
+.swatch[data-brand="2"] .swatch__dot { background: #d9731a; }
+.swatch:hover .swatch__dot { transform: scale(1.12); }
+.swatch[aria-pressed="true"] .swatch__dot { box-shadow: 0 0 0 3px var(--ncrm-ink); transform: scale(1.12); }
+.swatch:focus-visible { outline: 3px solid var(--ncrm-primary); outline-offset: 1px; }
 /* "Accessibility" draws one screen in each theme, whatever the page's own theme is */
 .ncrm-tone-light {
   --ncrm-surface: #ffffff;

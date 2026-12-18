@@ -9,6 +9,49 @@ import { localeForCountry } from "../utils/patientEmailLocale.js";
 import { ValidationError } from "../errors.js";
 import type { RequestWithId } from "../middleware/requestId.js";
 
+const BRIEF_MAX_ITEMS = 12;
+const BRIEF_MAX_LEN = 60;
+
+/** The services a visitor picked, cleaned: strings only, trimmed, capped. Anything else is dropped. */
+export function cleanBrief(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is string => typeof x === "string")
+    .map((x) => x.trim().slice(0, BRIEF_MAX_LEN))
+    .filter(Boolean)
+    .slice(0, BRIEF_MAX_ITEMS);
+}
+
+/**
+ * CORE-627: a neoCRM demo is a different product, so no NeoSleep lead is written. The calendar
+ * event already succeeded; the notification mails are best-effort and never fail the response.
+ */
+async function notifyNeoCrmBooking(
+  body: { start?: string; phone?: string; lang?: string; brief?: unknown },
+  who: { fullName: string; firstName: string; lastName: string; email: string; institution: string },
+  meetLink: string | undefined
+): Promise<void> {
+  try {
+    const brief = cleanBrief(body.brief);
+    await sendContactEmail(`New neoCRM demo booking — ${who.fullName || who.email}`, [
+      ["Name", who.fullName || "—"],
+      ["Company", who.institution || "—"],
+      ["Phone", body.phone || "—"],
+      ["Email", who.email || "—"],
+      ["Meeting time (CET)", new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "short" }).format(new Date(body.start as string))],
+      ["Brief", brief.length ? brief.join(", ") : "—"],
+    ]);
+    await sendDemoBookingConfirmationEmail(
+      who.email,
+      { start: body.start as string, meetLink },
+      { firstName: who.firstName, lastName: who.lastName, language: body.lang === "en" ? "en" : "mx", region: null },
+      "neocrm"
+    );
+  } catch (err) {
+    console.error("[booking] neoCRM confirmation email failed (booking itself still succeeded):", err);
+  }
+}
+
 /** Public, unauthenticated — powers the booking widget on neosleepcare.com/for-professionals. */
 export const bookingRouter: import("express").Router = Router();
 
@@ -39,7 +82,13 @@ bookingRouter.post(
       institution?: string;
       city?: string;
       countryCode?: string;
+      /** CORE-627: "neocrm" = booked from the neoCRM page; everything else is the NeoSleep widget. */
+      kind?: string;
+      /** neoCRM only: page language ("es" | "en") and the services the visitor picked in the brief. */
+      lang?: string;
+      brief?: unknown;
     };
+    const isNeoCrm = body.kind === "neocrm";
     if (typeof body.start !== "string" || typeof body.end !== "string") {
       throw new ValidationError("start and end are required");
     }
@@ -50,7 +99,13 @@ bookingRouter.post(
     const institution = typeof body.institution === "string" ? body.institution.trim() : "";
     const fullName = `${firstName} ${lastName}`.trim();
 
-    const booked = await bookSlot({ start: body.start, end: body.end, name: fullName, email });
+    const booked = await bookSlot({ start: body.start, end: body.end, name: fullName, email, kind: isNeoCrm ? "neocrm" : undefined });
+
+    if (isNeoCrm) {
+      await notifyNeoCrmBooking(body, { fullName, firstName, lastName, email, institution }, booked.meetLink);
+      res.status(201).json(booked);
+      return;
+    }
 
     // Lead capture + confirmation emails are secondary to the calendar event
     // that already succeeded above — log and move on, never fail the

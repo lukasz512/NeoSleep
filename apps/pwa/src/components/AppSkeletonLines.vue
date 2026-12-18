@@ -1,7 +1,7 @@
 <template>
   <div
     class="app-skeleton-lines"
-    :class="{ 'app-skeleton-lines--shown': shown }"
+    :class="{ 'app-skeleton-lines--shown': shown, 'app-skeleton-lines--instant': instant }"
     role="status"
     aria-live="polite"
     :aria-label="t('layout.loader.label')"
@@ -27,13 +27,13 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-withDefaults(defineProps<{ lines?: number }>(), { lines: 3 });
+const props = withDefaults(defineProps<{ lines?: number; instant?: boolean }>(), { lines: 3, instant: false });
 
 const WIDTHS = [72, 88, 56, 80, 64];
 const SHOW_AFTER_MS = 200;
 
 const { t } = useI18n();
-const shown = ref(false);
+const shown = ref(props.instant);
 let timer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   timer = setTimeout(() => (shown.value = true), SHOW_AFTER_MS);
@@ -53,6 +53,17 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 .app-skeleton-lines--shown {
   opacity: 1;
+}
+
+/* No wait here, but the bars still fade in rather than pop. */
+.app-skeleton-lines--instant {
+  animation: app-skeleton-lines-in var(--pwa-fib-t-xl, 233ms) ease;
+}
+
+@keyframes app-skeleton-lines-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .app-skeleton-lines__bar {

@@ -75,9 +75,9 @@ const ariaLabel = computed(() =>
   text-transform: uppercase;
   text-align: right;
 }
-.sb-gauge__risk--low { color: rgb(var(--v-theme-success)); }
-.sb-gauge__risk--intermediate { color: rgb(var(--v-theme-warning)); }
-.sb-gauge__risk--high { color: rgb(var(--v-theme-error)); }
+.sb-gauge__risk--low { color: rgb(var(--v-theme-success-ink)); }
+.sb-gauge__risk--intermediate { color: rgb(var(--v-theme-warning-ink)); }
+.sb-gauge__risk--high { color: rgb(var(--v-theme-error-ink)); }
 .sb-gauge__risk--pending {
   color: rgba(var(--v-theme-on-surface), 0.6);
   text-transform: none;
@@ -101,7 +101,7 @@ const ariaLabel = computed(() =>
 .sb-gauge__legend {
   display: grid;
   grid-template-columns: 2fr 2fr 4fr;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: rgba(var(--v-theme-on-surface), 0.6);
 }
 .sb-gauge__legend span:nth-child(2) { text-align: center; }

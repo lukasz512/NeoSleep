@@ -2,6 +2,7 @@ import { reportCaught, reportFailedResponse } from "@api";
 import { ref, computed } from "vue";
 import { apiFetch } from "./useApi";
 import { getApiUrl } from "../config/env";
+import { onSessionReset, sessionGeneration } from "../utils/sessionReset";
 
 /**
  * OrthoApnea resources (documents/videos) — ADR-015 discussion. Module-level
@@ -80,12 +81,23 @@ export function playableMediaUrl(path: string, mediaToken: string | undefined): 
 const items = ref<PartnerResourceItem[]>([]);
 const loading = ref(false);
 const loadError = ref(false);
+
 /** The error behind loadError (NEO-81) — lets the error state say offline vs. server problem. */
 const loadFailure = ref<unknown>(null);
 const loadedForLocale = ref<string | null>(null);
 let loadedAt = 0;
 /** Media tokens live 4h (API signMediaToken) — refetch before the cached URLs stop playing. */
 const MEDIA_URL_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+
+// loadedForLocale/loadedAt must reset too: otherwise the next user passes load()'s early return and sees an empty list.
+onSessionReset(() => {
+  items.value = [];
+  loading.value = false;
+  loadError.value = false;
+  loadFailure.value = null;
+  loadedForLocale.value = null;
+  loadedAt = 0;
+});
 
 const documents = computed(() => items.value.filter((r) => r.kind === "document"));
 const videos = computed(() => items.value.filter((r) => r.kind === "video"));
@@ -96,6 +108,7 @@ const videoGroups = computed(() => groupByCategory(videos.value));
 async function load(locale: string): Promise<void> {
   if (loadedForLocale.value === locale && !loadError.value && Date.now() - loadedAt < MEDIA_URL_MAX_AGE_MS) return;
 
+  const gen = sessionGeneration();
   loading.value = true;
   loadError.value = false;
   loadFailure.value = null;
@@ -107,6 +120,7 @@ async function load(locale: string): Promise<void> {
       return;
     }
     const data = (await res.json()) as { resources: PartnerResourceItem[]; mediaToken?: string };
+    if (gen !== sessionGeneration()) return;
     items.value = data.resources.map((r) => ({
       ...r,
       mediaUrl: playableMediaUrl(r.mediaUrl, data.mediaToken),

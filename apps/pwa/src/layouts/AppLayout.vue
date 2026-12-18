@@ -239,8 +239,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
+import { toRef, ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useScreenTitle } from "../composables/useScreenTitle";
 import { navTitleKey, navIconName, navParentName } from "../router/routes";
 import { pageTransitionsSupported } from "../router/pageTransitions";
 import {
@@ -444,6 +445,8 @@ const moduleTitle = computed(() => {
   return t(navTitleKey(name));
 });
 
+useScreenTitle(moduleTitle, toRef(() => route.path));
+
 const backLabel = computed(() => t("layout.backTo", { module: moduleTitle.value }));
 
 // The title's module icon is pulled back by its own glyph margin so the
@@ -521,7 +524,8 @@ const moduleIcon = computed(() => {
    logo on its left edge, the avatar circle on its right edge (the account
    button's end padding subtracted). */
 .layout-root:not(.layout-root--desktop) {
-  --layout-sheet-margin: 8px;
+  --layout-sheet-margin: 16px;
+  --app-shell-mobile-sheet-margin: var(--layout-sheet-margin);
   --app-shell-bar-start-inset: var(--layout-sheet-margin);
   --app-shell-bar-end-inset: calc(var(--layout-sheet-margin) - var(--layout-user-btn-pad-end));
   /* NEO-115 (4 px grid): list rows run 16 px in from the sheet's edge and
@@ -718,7 +722,7 @@ const moduleIcon = computed(() => {
   z-index: 5;
   /* CORE-428: clear at rest; once content scrolls under it, it gets a surface. NEO-311: no blur filter here,
      the sheet has one and a second filter painted a full-width band behind the page title. */
-  background: rgba(var(--v-theme-surface), calc(0.9 * var(--p, 0)));
+  background: rgba(var(--v-theme-surface), var(--p, 0));
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
@@ -911,13 +915,13 @@ const moduleIcon = computed(() => {
    which environment they are in without opening anything. */
 .layout-env-badge {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.06em;
   padding: 4px 6px;
   border-radius: 4px;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   background: rgba(var(--v-theme-warning), 0.14);
 }
 </style>

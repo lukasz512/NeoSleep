@@ -104,7 +104,7 @@
   /* Clears search + every filter at once — the more destructive of the two
      clear actions, so it reads as error/red, distinct from the single-field
      clear inside the search box below. */
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 
   &:hover {
     background: rgba(var(--v-theme-error), 0.12);
@@ -533,7 +533,7 @@
 }
 .app-entity-list__queue-count--attention {
   background: rgba(var(--v-theme-warning), 0.16);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 
 /* Height follows the rows: a short list ends right after its last row with
@@ -593,7 +593,7 @@
   --rule-h: 1.5px;
   background-size: 100% 1.5px;
   animation: app-entity-list-rule-draw 520ms var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1)) both;
-  font-size: 0.65625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -829,9 +829,13 @@
   opacity: 0.45;
 }
 
-.app-entity-list-swap-enter-active,
+/* CORE-566: the shared motion tokens (theme.scss), leaving faster than entering. */
+.app-entity-list-swap-enter-active {
+  transition: opacity var(--menu-dur-in, 420ms) var(--menu-ease-out, ease), transform var(--menu-dur-in, 420ms) var(--menu-ease-out, ease);
+}
+
 .app-entity-list-swap-leave-active {
-  transition: opacity var(--pwa-fib-t-xl, 233ms) ease, transform var(--pwa-fib-t-xl, 233ms) var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: opacity var(--menu-dur-out, 180ms) ease;
 }
 
 .app-entity-list-swap-enter-from {
@@ -860,6 +864,13 @@
 .app-entity-list__skeleton {
   display: flex;
   flex-direction: column;
+  animation: app-entity-list-row-in var(--menu-dur-in, 420ms) var(--menu-ease-out, ease) both;
+}
+
+/* CORE-566: during the first 200 ms the skeleton only holds its place. */
+.app-entity-list__skeleton--pending {
+  visibility: hidden;
+  animation: none;
 }
 
 /* The table's header row without its labels: same 40 px, same rule. */
@@ -929,9 +940,13 @@
     animation: none;
   }
 
-  .app-entity-list-swap-enter-active,
-  .app-entity-list-swap-leave-active {
-    transition: opacity 1ms;
+  /* CORE-566: opacity only. */
+  .app-entity-list-swap-enter-active {
+    transition: opacity var(--menu-dur-in, 420ms) ease;
+  }
+
+  .app-entity-list-swap-enter-from {
+    transform: none;
   }
 }
 
@@ -963,46 +978,6 @@
 .app-entity-list__card--clickable:active::after {
   opacity: 0.1;
   transition-duration: 0.08s;
-}
-
-.app-entity-list__no-results-placeholder {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 48px 24px;
-  text-align: center;
-}
-
-.app-entity-list__no-results-icon-wrap {
-  flex-shrink: 0;
-  margin-bottom: 4px;
-}
-
-.app-entity-list__no-results-icon {
-  width: clamp(72px, 10vw, 96px);
-  height: clamp(72px, 10vw, 96px);
-  opacity: 0.5;
-  color: rgb(var(--v-theme-primary));
-}
-
-.app-entity-list__no-results-title {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
-}
-
-.app-entity-list__no-results-subtitle {
-  margin: 0;
-  font-size: 0.875rem;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-}
-
-.app-entity-list__no-results-clear {
-  margin-top: 8px;
 }
 
 .app-entity-list__table {
@@ -1155,4 +1130,26 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+/* CORE-562: the title is the card's keyboard control; it looks like text, and its ring
+   goes around the whole card. A click or Enter bubbles to the card's own handler. */
+button.app-entity-list__card-title {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.app-entity-list__card-title:focus-visible {
+  outline: none;
+}
+.app-entity-list__card:has(button.app-entity-list__card-title:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }

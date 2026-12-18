@@ -208,8 +208,16 @@ const sections = computed(() => {
   const filtered = out.filter((s) => s.rows.length > 0);
   // CORE-434: with nothing found the empty block carries the one Ask AI button, so no second entry here.
   if (aiRow.value && !emptyResults.value) filtered.push({ group: "ai", title: "", rows: [aiRow.value] });
-  return filtered;
+  // CORE-557: on a phone the field is at the bottom, so the order runs upwards from it
+  // and the quick actions leave the list for the pill row beside the field.
+  if (!isPhone.value) return filtered;
+  return filtered
+    .filter((s) => s.group !== "action")
+    .map((s) => ({ ...s, rows: [...s.rows].reverse() }))
+    .reverse();
 });
+
+const pillRows = computed(() => (isPhone.value && !searching.value ? actionRows.value : []));
 
 const rows = computed(() => sections.value.flatMap((s) => s.rows));
 const activeId = computed(() => (active.value >= 0 ? rows.value[active.value]?.id : undefined));
@@ -343,7 +351,16 @@ async function backToSearch(): Promise<void> {
 function move(delta: number): void {
   const n = rows.value.length;
   if (n === 0) return;
-  active.value = active.value < 0 ? (delta > 0 ? 0 : n - 1) : (active.value + delta + n) % n;
+  // On a phone the best match is the last row, so both arrows start there.
+  if (active.value < 0) active.value = isPhone.value || delta < 0 ? n - 1 : 0;
+  else active.value = (active.value + delta + n) % n;
+  if (isPhone.value) void nextTick(() => document.getElementById(activeId.value ?? "")?.scrollIntoView?.({ block: "nearest" }));
+}
+
+/** The entrance stagger starts at the field: the first row on desktop, the last one on a phone. */
+function staggerIndex(row: (typeof rows.value)[number]): number {
+  const index = rows.value.indexOf(row);
+  return Math.min(isPhone.value ? rows.value.length - 1 - index : index, 8);
 }
 
 function onInputKeydown(e: KeyboardEvent): void {
@@ -402,7 +419,46 @@ function onDialogKeydown(e: KeyboardEvent): void {
 const DRAG_CLOSE_PX = 96;
 const dragY = ref<number | null>(null);
 let dragOrigin: number | null = null;
-const panelStyle = computed(() => (dragY.value === null ? undefined : { transform: `translateY(${dragY.value}px)`, transition: "none" }));
+const panelStyle = computed(() => ({
+  ...(viewportBox.value ? { top: `${viewportBox.value.top}px`, height: `${viewportBox.value.height}px` } : {}),
+  ...(dragY.value === null ? {} : { transform: `translateY(${dragY.value}px)`, transition: "none" }),
+}));
+
+/** CORE-557: iOS does not shrink the layout viewport for the keyboard, so the phone panel follows the visual one. */
+const viewportBox = ref<{ top: number; height: number } | null>(null);
+function syncViewport(): void {
+  const vv = window.visualViewport;
+  viewportBox.value = vv && isPhone.value ? { top: vv.offsetTop, height: vv.height } : null;
+}
+function watchViewport(on: boolean): void {
+  const method = on ? "addEventListener" : "removeEventListener";
+  window.visualViewport?.[method]("resize", syncViewport);
+  window.visualViewport?.[method]("scroll", syncViewport);
+}
+watch(
+  () => props.open,
+  (open) => {
+    watchViewport(open);
+    if (open) syncViewport();
+  },
+  { immediate: true, flush: "post" },
+);
+onBeforeUnmount(() => watchViewport(false));
+
+/** CORE-557: the best match sits at the end of the phone list, so keep the list scrolled to it. */
+const scrollEl = ref<HTMLElement | null>(null);
+function scrollToField(): void {
+  if (isPhone.value && scrollEl.value) scrollEl.value.scrollTop = scrollEl.value.scrollHeight;
+}
+/** A reopened list, a new set of rows, the keyboard and the status lines all move the end of the list. */
+watch(
+  [scrollEl, () => rows.value.map((r) => r.key).join(), () => viewportBox.value?.height, () => voice.state.value, waitingLine],
+  async () => {
+    await nextTick();
+    scrollToField();
+  },
+  { flush: "post" },
+);
 
 function onDragStart(e: PointerEvent): void {
   dragOrigin = e.clientY;
@@ -449,6 +505,7 @@ function onDragEnd(e: PointerEvent): void {
 
           <div v-if="!aiMode" class="gs-search" data-testid="gs-search">
             <div class="gs-field">
+              <div class="gs-box">
               <AppIcon name="search" class="gs-field-icon" aria-hidden="true" />
               <input
                 ref="inputEl"
@@ -479,9 +536,10 @@ function onDragEnd(e: PointerEvent): void {
                 <AppIcon name="mic" aria-hidden="true" />
               </button>
               <kbd class="gs-shortcut" data-testid="gs-shortcut" aria-hidden="true">{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
+              </div>
               <button
                 type="button"
-                class="gs-close"
+                class="gs-close gs-dismiss"
                 data-testid="gs-close"
                 :aria-label="search.term.value !== '' ? t('search.clearInput') : t('search.close')"
                 @click="onCloseClick"
@@ -490,8 +548,15 @@ function onDragEnd(e: PointerEvent): void {
               </button>
             </div>
 
+            <div v-if="pillRows.length" class="gs-pills">
+              <button v-for="row in pillRows" :key="row.key" type="button" class="gs-pill" :data-testid="`gs-${row.key}`" @click="row.go()">
+                <AppIcon :name="row.icon as never" class="gs-option-icon" aria-hidden="true" />
+                <span>{{ row.label }}</span>
+              </button>
+            </div>
+
             <div class="gs-body" data-testid="gs-body" :style="bodyStyle">
-             <div class="gs-body-scroll">
+             <div ref="scrollEl" class="gs-body-scroll">
               <div ref="bodyContentEl" class="gs-body-content">
             <p v-if="voice.state.value === 'denied' || voice.state.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-voice-error">{{ t(`search.voice.${voice.state.value}`) }}</p>
             <button v-if="inboxAllowed && waitingLine" type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-line" @click="onOpenInbox">
@@ -501,7 +566,7 @@ function onDragEnd(e: PointerEvent): void {
             <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
               <TransitionGroup name="gs-row">
               <template v-for="section in sections" :key="section.group">
-                <div v-if="section.group === 'ai'" :key="`${section.group}-sep`" class="gs-ai-sep" role="presentation" data-testid="gs-ai-sep" />
+                <div v-if="section.group === 'ai' && !isPhone" :key="`${section.group}-sep`" class="gs-ai-sep" role="presentation" data-testid="gs-ai-sep" />
                 <div v-if="section.title" :key="`${section.group}-head`" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">
                   <span>{{ section.title }}</span>
                   <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="(active = -1), recents.clear()">
@@ -514,7 +579,7 @@ function onDragEnd(e: PointerEvent): void {
                   :key="row.key"
                   class="gs-option"
                   :class="{ 'gs-option--active': row.id === activeId, 'gs-option--ai': row.group === 'ai' }"
-                  :style="{ '--i': Math.min(rows.indexOf(row), 8) }"
+                  :style="{ '--i': staggerIndex(row) }"
                   role="option"
                   :aria-selected="row.id === activeId ? 'true' : 'false'"
                   :data-testid="row.group === 'ai' ? 'gs-ai-entry' : row.group === 'action' ? `gs-${row.key}` : `gs-option-${row.key}`"
@@ -548,6 +613,7 @@ function onDragEnd(e: PointerEvent): void {
                     <AppIcon name="pin" aria-hidden="true" />
                   </button>
                 </div>
+                <div v-if="section.group === 'ai' && isPhone" :key="`${section.group}-sep`" class="gs-ai-sep" role="presentation" data-testid="gs-ai-sep" />
               </template>
               </TransitionGroup>
             </div>
@@ -628,6 +694,12 @@ function onDragEnd(e: PointerEvent): void {
   transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* CORE-557: the field sits at the bottom edge, so the phone layer goes above the bottom menu (9998). */
+.gs-root--phone {
+  z-index: 9998;
+}
+/* CORE-557: the phone panel is an invisible column; its parts float over the scrim and the
+   field sits at the bottom, under the thumb. */
 .gs-root--phone .gs-panel {
   top: auto;
   bottom: 0;
@@ -637,9 +709,11 @@ function onDragEnd(e: PointerEvent): void {
   transform: none;
   height: 92dvh;
   overflow: hidden;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.08);
+  padding: calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
 }
 /* On arrival the whole border lights up in one soft rainbow that turns once around, with a
    blurred glow just inside the edge, then both fade out: the iOS Apple Intelligence look
@@ -792,6 +866,12 @@ function onDragEnd(e: PointerEvent): void {
   background: rgb(var(--v-theme-on-surface) / 0.24);
   transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+.gs-root--phone .gs-grabber {
+  margin: 0;
+}
+.gs-root--phone .gs-grabber::before {
+  background: rgb(255 255 255 / 0.7);
+}
 .gs-grabber:active::before {
   width: 48px;
 }
@@ -873,6 +953,116 @@ function onDragEnd(e: PointerEvent): void {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
+.gs-box {
+  display: contents;
+}
+.gs-root--phone .gs-search,
+.gs-root--phone .gs-ai {
+  justify-content: flex-start;
+  pointer-events: none;
+}
+.gs-root--phone .gs-search {
+  flex-direction: column-reverse;
+}
+.gs-root--phone .gs-search > *,
+.gs-root--phone .gs-ai,
+.gs-root--phone .gs-grabber {
+  pointer-events: auto;
+}
+.gs-root--phone .gs-ai {
+  flex: 0 1 auto;
+  margin-top: auto;
+  padding: 12px;
+  border-radius: 22px;
+  background: rgb(var(--v-theme-surface));
+}
+.gs-root--phone .gs-field {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+.gs-root--phone .gs-box {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 2px 16px;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background:
+    linear-gradient(rgb(var(--v-theme-surface)), rgb(var(--v-theme-surface))) padding-box,
+    conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #ff7ac8, #ffb46a, #36c9ff) border-box;
+  box-shadow:
+    0 0 18px 1px rgb(106 125 255 / 0.45),
+    0 0 36px 4px rgb(255 122 200 / 0.22);
+  animation: gs-turn 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+.gs-root--phone .gs-panel--busy .gs-box {
+  animation: gs-turn 2200ms linear infinite;
+}
+.gs-root--phone .gs-input {
+  text-overflow: ellipsis;
+}
+
+.gs-root--phone .gs-shortcut {
+  display: none;
+}
+.gs-root--phone .gs-dismiss {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-surface));
+}
+.gs-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gs-pill {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: rgb(var(--v-theme-surface));
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gs-pill .gs-option-icon {
+  color: rgb(var(--v-theme-primary));
+}
+.gs-pill:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+/* The results card hugs its content and is gone when there is nothing to show. */
+.gs-root--phone .gs-body-content {
+  padding: 4px 8px 8px;
+  border-radius: 22px;
+  background: rgb(var(--v-theme-surface));
+}
+.gs-root--phone .gs-body-content {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The status lines sit next to the field, where the list is scrolled to. */
+.gs-root--phone .gs-body-content > :is(.gs-status--error, .gs-inbox-btn) {
+  order: 1;
+}
+
+.gs-root--phone .gs-body-content:not(:has(.gs-option, .gs-empty, .gs-status)) {
+  display: none;
+}
 /* CORE-434: the body eases its height (desktop sets it from the content), the scroller caps it. */
 .gs-body {
   display: flex;
@@ -884,7 +1074,8 @@ function onDragEnd(e: PointerEvent): void {
   transition: height 440ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 .gs-root--phone .gs-body {
-  flex: 1;
+  flex: 0 1 auto;
+  border-radius: 22px;
   max-height: none;
   transition: none;
 }
@@ -1083,7 +1274,7 @@ function onDragEnd(e: PointerEvent): void {
   opacity: 0.8;
 }
 .gs-status--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   opacity: 1;
 }
 .gs-sr {
@@ -1126,7 +1317,7 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
 }
 .gs-ai-counter--over {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .gs-send {
   min-height: 44px;
@@ -1207,7 +1398,8 @@ function onDragEnd(e: PointerEvent): void {
   .gs-panel::before,
   .gs-panel::after,
   .gs-option,
-  .gs-empty {
+  .gs-empty,
+  .gs-root--phone .gs-box {
     animation: none !important;
   }
   .gs-body,

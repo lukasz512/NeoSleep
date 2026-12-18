@@ -3,8 +3,8 @@ import helmet from "helmet";
 import cors from "cors";
 import { REQUEST_ID_HEADER, requestIdMiddleware } from "./middleware/requestId.js";
 import { requestContextMiddleware } from "./context/requestContext.js";
-import { FRONTEND_URLS } from "./env.js";
-import { authRouter, ensureInitialUserPasswords } from "./auth.js";
+import { FRONTEND_URLS, PUBLIC_BOOKING_ORIGINS } from "./env.js";
+import { authRouter } from "./auth.js";
 import { leadsRouter } from "./routes/leads.js";
 import { practitionerRouter } from "./routes/practitioner.js";
 import { organizationRouter } from "./routes/organization.js";
@@ -50,6 +50,7 @@ import { runMigrations, getDb, seedMxDeckForTenants } from "./db.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { apiLimiter, smokePdfLimiter } from "./middleware/rateLimiter.js";
 import { supportAllowlist } from "./middleware/supportAllowlist.js";
+import { passwordChangeGate } from "./middleware/passwordChangeGate.js";
 import { renderHtmlToPdf } from "./services/documentRenderer.js";
 
 // Allow multiple origins (e.g. localhost + LAN IP for phone testing): set FRONTEND_URL="http://localhost:5173,http://192.168.1.x:5173"
@@ -130,14 +131,24 @@ app.use(
     crossOriginEmbedderPolicy: false, // disabled — API is consumed by a separate frontend origin
   })
 );
+const corsOptions = {
+  origin: corsOrigin,
+  credentials: true,
+  // Lets the frontends read the correlation id off error responses and send it
+  // with their diagnostics report (NEO-81) — without this a cross-origin fetch
+  // can't see the header at all.
+  exposedHeaders: [REQUEST_ID_HEADER],
+};
+// CORE-627: the neoCRM page on alfredjan.com books a demo through the public booking routes.
+// Only those routes accept that origin, and without credentials: nothing else is opened to it.
 app.use(
-  cors({
-    origin: corsOrigin,
-    credentials: true,
-    // Lets the frontends read the correlation id off error responses and send it
-    // with their diagnostics report (NEO-81) — without this a cross-origin fetch
-    // can't see the header at all.
-    exposedHeaders: [REQUEST_ID_HEADER],
+  cors((req, cb) => {
+    const origin = req.headers.origin;
+    if (req.url?.startsWith("/api/v1/booking/") && origin && PUBLIC_BOOKING_ORIGINS.includes(origin)) {
+      cb(null, { origin, credentials: false, exposedHeaders: [REQUEST_ID_HEADER] });
+      return;
+    }
+    cb(null, corsOptions);
   })
 );
 // The patient QR submit carries a drawn signature (PNG data URL, ≤ ~400 KB,
@@ -188,6 +199,7 @@ app.use("/api/v1", (_req, res, next) => {
 });
 
 // CORE-197: NeoCRM support reaches only its allowlisted routes, whatever each router's own guard says.
+app.use("/api/v1", passwordChangeGate);
 app.use("/api/v1", supportAllowlist);
 
 // All API routes are versioned under /api/v1 — auth router registers /auth/* paths separately
@@ -293,7 +305,6 @@ if (typeof process.env.VITEST === "undefined") {
 
   async function start() {
     await runMigrationsWithRetry();
-    await ensureInitialUserPasswords(process.env.DEFAULT_TENANT_SLUG ?? "neosleep");
     await seedMxDeckForTenants();
     // Express 5 routes listen errors (e.g. EADDRINUSE) into this callback instead of
     // throwing them as an unhandled 'error' event — without this check the process

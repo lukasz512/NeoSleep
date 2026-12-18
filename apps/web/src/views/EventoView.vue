@@ -1048,7 +1048,7 @@ const speakers: Speaker[] = speakersData as Speaker[];
 }
 
 .ev-speaker__role {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1183,7 +1183,7 @@ const speakers: Speaker[] = speakersData as Speaker[];
 }
 
 .ev-modal__role {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1519,7 +1519,7 @@ const speakers: Speaker[] = speakersData as Speaker[];
 .ev-field__input:not(:placeholder-shown) ~ .ev-field__label {
   top: 0.6rem;
   transform: none;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--website-primary);
@@ -1648,7 +1648,7 @@ const speakers: Speaker[] = speakersData as Speaker[];
 }
 
 .ev-field__optional {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 400;
   opacity: 0.65;
 }

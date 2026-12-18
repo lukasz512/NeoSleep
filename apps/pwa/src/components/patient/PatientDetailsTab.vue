@@ -139,7 +139,10 @@
       <!-- NEO-256: appointments and events in one list, drawn by the calendar's own day list. -->
       <section v-if="visitDays.length" class="patient-details__group patient-details__visits" aria-labelledby="pd-appointments" data-testid="patient-visits">
         <h3 id="pd-appointments" class="patient-details__group-title">{{ t("app.patients.detail.groups.appointments") }}</h3>
-        <CalendarDayList v-for="day in visitDays" :key="day.key" mode="inline" :label="day.label" :events="day.events" @open="openVisit" />
+        <template v-for="group in visitGroups" :key="group.key">
+          <h4 v-if="group.title" class="patient-details__visits-title" :data-testid="`visits-${group.key}`">{{ group.title }}</h4>
+          <CalendarDayList v-for="day in group.days" :key="day.key" mode="inline" :label="day.label" :events="day.events" @open="openVisit" @resolve="resolveVisit" />
+        </template>
       </section>
 
       <!-- CORE-132: every other HCP with access — specialty says who does what; when and how they got it (D1). -->
@@ -281,7 +284,7 @@ import { onPatientChecklistUpdated, type ChecklistCategory } from "../../composa
 import { patientKeys, usePatientPartQuery, useInvalidatePatient } from "../../composables/usePatientQueries";
 import { useEventSave } from "../../composables/useEventSave";
 import type { SubmitDone } from "../../composables/useEntitySubmit";
-import { useAppointments, appointmentResponseState, type Appointment } from "../../composables/useAppointments";
+import { useAppointments, appointmentResponseState, forbiddenMessageKey, type Appointment } from "../../composables/useAppointments";
 import { useNotifications } from "../../composables/useNotifications";
 import NextVisitTile from "./NextVisitTile.vue";
 import NextVisitEmptyTile from "./NextVisitEmptyTile.vue";
@@ -494,24 +497,65 @@ const events = computed(() => {
  * Citas (NEO-256): appointments and events as calendar rows, one day list per
  * day — upcoming days soonest first, then past days most recent first.
  */
+/** The visit whose outcome is being saved: its buttons wait. */
+const resolving = ref<string | null>(null);
 const visitDays = computed(() => {
   const now = Date.now();
   const rows = [
     ...appointmentItems.value.map((a) => appointmentEntry(a)),
     ...eventItems.value.map((e) => encounterEntry(e, t("user.planner.form.fieldTitle"))),
   ]
-    .map((e) => ({ at: new Date(e.start_at).getTime(), row: toGridEvent(e, now) }))
+    .map((e) => ({ at: new Date(e.start_at).getTime(), row: visitRow(toGridEvent(e, now), e.kind === "appointment") }))
     .sort((x, y) => x.at - y.at);
   const byDay = new Map<string, CalendarGridEvent[]>();
   for (const { row } of rows) byDay.set(row.dayKey, [...(byDay.get(row.dayKey) ?? []), row]);
-  const todayKey = dateKey(new Date(now));
-  const days = [...byDay.entries()].map(([key, events]) => ({ key, label: dayLabel(key), events }));
-  return [...days.filter((d) => d.key >= todayKey), ...days.filter((d) => d.key < todayKey).reverse()];
+  return [...byDay.entries()].map(([key, events]) => ({ key, events }));
 });
+/** CORE-572: what is coming and what is behind are two lists; a past day always says its year. */
+const visitGroups = computed(() => {
+  const todayKey = dateKey(new Date());
+  // By whether the visit is over, not by date: a morning visit is behind by the afternoon.
+  const split = (isPast: boolean) => visitDays.value.map((d) => ({ key: d.key, events: d.events.filter((e) => !!e.past === isPast) })).filter((d) => d.events.length);
+  const upcoming = split(false).map((d) => ({ ...d, label: dayLabel(d.key, false) }));
+  const past = split(true).sort((a, b) => b.key.localeCompare(a.key)).map((d) => ({ ...d, label: dayLabel(d.key, d.key !== todayKey) }));
+  return [
+    { key: "upcoming", title: upcoming.length && past.length ? t("app.patients.detail.visits.upcoming") : "", days: upcoming },
+    { key: "past", title: past.length ? t("app.patients.detail.visits.past") : "", days: past },
+  ].filter((g) => g.days.length);
+});
+function visitRow(row: CalendarGridEvent, isAppointment: boolean): CalendarGridEvent {
+  // Only an appointment has an outcome to record; a past event keeps its own status word.
+  const awaiting = isAppointment && !!row.past && row.status === "scheduled";
+  return {
+    ...row,
+    statusLabel: awaiting ? t("app.patients.detail.visits.awaitingOutcome") : t(`user.appointments.status.${row.status}`),
+    resolvable: awaiting && canRecordOutcome.value,
+    resolving: resolving.value === row.id,
+    // "Awaiting a reply" stops meaning anything once the visit is over.
+    responseIcon: row.past ? undefined : row.responseIcon,
+  };
+}
+async function resolveVisit(id: string, status: "completed" | "no_show"): Promise<void> {
+  if (resolving.value) return;
+  resolving.value = id;
+  try {
+    const result = await updateAppointment(id, { status });
+    if (!result.ok || !result.appointment) {
+      notifications.show(t(result.forbidden ? forbiddenMessageKey(result.forbiddenReason) : "user.appointments.form.errorSave"), "error");
+      return;
+    }
+    onAppointmentChanged(result.appointment);
+  } catch (err) {
+    reportCaught(err, { where: "PatientDetailsTab.resolveVisit" });
+    notifications.show(t("user.appointments.form.errorSave"), "error");
+  } finally {
+    resolving.value = null;
+  }
+}
 /** The calendar's day title ("Tuesday, 6 October"), plus the year when it is not this year. */
-function dayLabel(key: string): string {
+function dayLabel(key: string, withYear: boolean): string {
   const [y, m, d] = key.split("-").map(Number);
-  const sameYear = y === new Date().getFullYear();
+  const sameYear = !withYear && y === new Date().getFullYear();
   const format = new Intl.DateTimeFormat(intlLocale(locale.value), { weekday: "long", day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) });
   return capitalizeFirst(format.format(new Date(y, m - 1, d, 12)));
 }
@@ -625,7 +669,10 @@ function onEventFormSubmit(payload: EventSubmitPayload, done: SubmitDone): Promi
 // ── the next-visit tile (CORE-162): what it shows and its two quick actions ──
 
 const appointmentRights = useAppointments();
+const { canClose, update: updateAppointment } = appointmentRights;
 const notifications = useNotifications();
+// Past visits only: a rep records their outcome too (D1), but cannot complete an upcoming one.
+const canRecordOutcome = computed(() => canClose.value || authStore.user?.role === "rep");
 const RESPONSE_COLOR = { confirmed: "success", awaiting: "warning", cannot_attend: "error" } as const;
 
 const nextVisitView = computed(() => {
@@ -783,6 +830,15 @@ const tiles = computed<Tile[]>(() => {
 </script>
 
 <style scoped>
+.patient-details__visits-title {
+  margin: 16px 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
 /* Container queries, not media queries: the tab column is 720px wide next to
    the side panel and full width on a tablet — the layout follows the column.
    One gutter for tiles and groups, so the tile grid lines up with the two
@@ -803,7 +859,7 @@ const tiles = computed<Tile[]>(() => {
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-radius: var(--pwa-radius, 12px);
   background: rgba(var(--v-theme-error), 0.1);
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   font-size: 0.875rem;
 }
 .patient-details__banner-icon {
@@ -851,7 +907,7 @@ const tiles = computed<Tile[]>(() => {
 }
 
 .patient-details__tile-key {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -896,7 +952,7 @@ const tiles = computed<Tile[]>(() => {
 }
 .patient-details__group-title {
   margin: 0 0 var(--space-1, 4px) 2px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
