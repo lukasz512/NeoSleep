@@ -10,6 +10,7 @@
     :folder="isFolder"
     :max-width="isFolder && mdAndUp ? 900 : undefined"
     @update:model-value="onDialogUpdate"
+    confirms-close
     @close="onCancelClick"
     @body-scroll="followScroll"
   >

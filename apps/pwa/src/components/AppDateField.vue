@@ -77,7 +77,7 @@
       v-model="dateOpen"
       v-bind="isPhone ? { class: 'app-date-field-sheet' } : { target: dateTarget, location: 'bottom end', offset: 4, width: dateMenuWidth, closeOnContentClick: false }"
     >
-      <div class="app-date-field__panel" data-testid="date-field-calendar">
+      <div v-sheet-drag="() => (dateOpen = false)" class="app-date-field__panel" data-testid="date-field-calendar">
         <div v-if="quickPicks.length" class="app-date-field__chips">
           <button
             v-for="q in quickPicks"
@@ -118,7 +118,7 @@
       v-model="timeOpen"
       v-bind="isPhone ? { class: 'app-date-field-sheet' } : { target: timeTarget, location: 'bottom start', offset: 4, minWidth: timeTarget?.offsetWidth, closeOnContentClick: false }"
     >
-      <div class="app-date-field__panel app-date-field__panel--times" data-testid="date-field-times">
+      <div v-sheet-drag="() => (timeOpen = false)" class="app-date-field__panel app-date-field__panel--times" data-testid="date-field-times">
         <div ref="slotList" class="app-date-field__slots" role="listbox" :aria-label="t('app.dateField.openTimes')">
           <button
             v-for="s in slots"
@@ -142,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import { vSheetDrag } from "@ui";
 import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
