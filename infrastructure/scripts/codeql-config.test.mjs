@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const config = readFileSync(join(root, ".github/codeql/codeql-config.yml"), "utf-8");
 const ignored = [...config.matchAll(/^\s+-\s+"([^"]+)"/gm)].map((m) => m[1]);
 
-test("the ignore list covers every kind of test file and no app or script code", () => {
+test("@CORE-553 AC1 the ignore list covers every kind of test file and no app or script code", () => {
   const required = ["**/*.spec.ts", "**/*.spec.mjs", "**/*.test.ts", "**/*.test.mjs", "**/__tests__/**", "**/__guards__/**", "apps/pwa/e2e/**", "apps/api/test/**", "apps/pwa/src/test/**", "clients/**/e2e/**"];
   for (const glob of required) assert.ok(ignored.includes(glob), `${glob} is ignored`);
   assert.ok(!ignored.some((p) => /src\/\*\*|scripts|routes/.test(p)), "app and script code is not ignored");
