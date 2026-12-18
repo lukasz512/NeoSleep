@@ -5,6 +5,8 @@ import {
   type Response,
   type NextFunction,
 } from "express";
+import { draftTicket, MAX_NOTE_CHARS } from "../ai/draftTicket.js";
+import { AiUnavailableError } from "../ai/provider.js";
 import {
   createHash,
   randomBytes,
@@ -158,12 +160,12 @@ function requireDoneEvidence(
   },
 ): string {
   const ev = body.evidence as
-    | { ci_sha?: unknown; checklist?: Record<string, unknown> }
-    | undefined;
+    { ci_sha?: unknown; checklist?: Record<string, unknown> } | undefined;
   const refuse = (why: string): never => {
     throw new ForbiddenError(`Done needs evidence: ${why}`);
   };
-  if (!ev || typeof ev !== "object") return refuse("send { ci_sha, checklist }");
+  if (!ev || typeof ev !== "object")
+    return refuse("send { ci_sha, checklist }");
   if (
     typeof ev.ci_sha !== "string" ||
     !/^[0-9a-f]{40}$/.test(ev.ci_sha) ||
@@ -172,13 +174,16 @@ function requireDoneEvidence(
     return refuse("ci_sha must be the ticket's current commit");
   }
   const open = DONE_CHECKLIST_IDS.filter((id) => ev.checklist?.[id] !== true);
-  if (open.length > 0) return refuse(`checklist items open: ${open.join(", ")}`);
-  if (current.verify_state !== "pass") return refuse("verification has not passed");
+  if (open.length > 0)
+    return refuse(`checklist items open: ${open.join(", ")}`);
+  if (current.verify_state !== "pass")
+    return refuse("verification has not passed");
   if (current.labels.some((l) => l.toLowerCase() === "hold"))
     return refuse("the ticket has a hold label");
   if (!current.links.some((l) => l.kind === "artifact"))
     return refuse("no Artifact link");
-  if (!current.before_after?.trim()) return refuse("no before/after on the card");
+  if (!current.before_after?.trim())
+    return refuse("no before/after on the card");
   if (
     !current.ac_map ||
     current.ac_map.length === 0 ||
@@ -305,9 +310,15 @@ function requireBoardActor(
 const boardIsReadOnly = (): boolean => process.env.WORK_BOARD_FROZEN === "1";
 
 workBoardRouter.use("/platform/work", (req, res, next) => {
-  const readOnly = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
+  const readOnly =
+    req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
   if (boardIsReadOnly() && !readOnly) {
-    res.status(503).json({ error: "The work board is frozen on this server; it moved to prod.", code: "WORK_BOARD_READ_ONLY" });
+    res
+      .status(503)
+      .json({
+        error: "The work board is frozen on this server; it moved to prod.",
+        code: "WORK_BOARD_READ_ONLY",
+      });
     return;
   }
   next();
@@ -661,6 +672,42 @@ workBoardRouter.get(
       events,
       attachments: attachments.map(publicAttachment),
     });
+  }),
+);
+
+// POST /api/v1/platform/work/draft { note } — a dictated note becomes a ticket draft (CORE-588).
+// Nothing is created: the admin reviews the draft in the dialog first.
+workBoardRouter.post(
+  "/platform/work/draft",
+  asyncHandler(async (req, res) => {
+    requireHuman(res);
+    const note = field(req.body, "note");
+    if (typeof note !== "string" || !note.trim())
+      throw new ValidationError("note is required", "note");
+    if (note.length > MAX_NOTE_CHARS)
+      throw new ValidationError(
+        `note is longer than ${MAX_NOTE_CHARS} characters`,
+        "note",
+      );
+    try {
+      const draft = await draftTicket(note.trim());
+      res.json({
+        ...draft,
+        problem:
+          `${draft.problem}\n\n> Original note: ${note.trim().replace(/\n+/g, " ")}`.trim(),
+      });
+    } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        res
+          .status(503)
+          .json({
+            error: "The AI draft is unavailable",
+            code: "AI_UNAVAILABLE",
+          });
+        return;
+      }
+      throw err;
+    }
   }),
 );
 
@@ -1434,14 +1481,27 @@ workBoardRouter.delete(
 workBoardRouter.post(
   "/platform/work/error-reports",
   asyncHandler(async (req, res) => {
-    if (actorOf(res).kind !== "agent") throw new ForbiddenError("Only the agent token can report errors");
-    const body = (req.body ?? {}) as { row?: Partial<DiagnosticInsert>; hash?: unknown };
+    if (actorOf(res).kind !== "agent")
+      throw new ForbiddenError("Only the agent token can report errors");
+    const body = (req.body ?? {}) as {
+      row?: Partial<DiagnosticInsert>;
+      hash?: unknown;
+    };
     const row = body.row;
-    if (!row || typeof row.message !== "string" || typeof row.level !== "string") {
+    if (
+      !row ||
+      typeof row.message !== "string" ||
+      typeof row.level !== "string"
+    ) {
       throw new ValidationError("row.message and row.level are required");
     }
-    if (typeof body.hash !== "string" || body.hash.length === 0) throw new ValidationError("hash is required");
-    await syncErrorTicket(row as DiagnosticInsert, { id: "remote", isNew: false, hash: body.hash });
+    if (typeof body.hash !== "string" || body.hash.length === 0)
+      throw new ValidationError("hash is required");
+    await syncErrorTicket(row as DiagnosticInsert, {
+      id: "remote",
+      isNew: false,
+      hash: body.hash,
+    });
     res.status(202).json({ ok: true });
   }),
 );
