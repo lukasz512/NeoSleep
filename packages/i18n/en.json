@@ -3813,5 +3813,21 @@
   "search.voice.start": "Dictate",
   "search.voice.stop": "Stop and search",
   "search.voice.denied": "Microphone access is blocked. You can still type.",
-  "search.voice.error": "Could not understand the recording. Try again or type."
+  "search.voice.error": "Could not understand the recording. Try again or type.",
+  "patientLogin.title": "Sign in to your care",
+  "patientLogin.emailIntro": "Enter the email your clinic has on file. We'll send you a 6-digit code.",
+  "patientLogin.email": "Email",
+  "patientLogin.sendCode": "Send code",
+  "patientLogin.codeIntro": "We sent a 6-digit code to {email}. It works for 10 minutes.",
+  "patientLogin.code": "Code",
+  "patientLogin.wrongCode": "That code didn't work. Check it or ask for a new one.",
+  "patientLogin.verify": "Sign in",
+  "patientLogin.resend": "Send a new code",
+  "patientInvite.title": "Welcome",
+  "patientInvite.working": "Opening your care…",
+  "patientInvite.invalid": "This link is no longer valid. Sign in with your email instead.",
+  "patientInvite.signIn": "Sign in with email",
+  "patientHome.title": "Your care",
+  "patientHome.soon": "Your appointments, tasks and progress will appear here.",
+  "patientHome.signOut": "Sign out"
 }
