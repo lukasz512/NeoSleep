@@ -13,8 +13,20 @@ export function onSessionReset(reset: () => void): () => void {
   return () => resets.delete(reset);
 }
 
+let generation = 0;
+
+/**
+ * Counts resets. An async load captures it before its await and drops its
+ * result when it changed, so a response that lands after sign-out cannot
+ * refill state the reset just emptied.
+ */
+export function sessionGeneration(): number {
+  return generation;
+}
+
 /** Runs every registered reset. One failing reset never blocks the others. */
 export function runSessionReset(): void {
+  generation += 1;
   for (const reset of resets) {
     try {
       reset();

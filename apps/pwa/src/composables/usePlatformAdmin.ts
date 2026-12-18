@@ -1,6 +1,6 @@
-import { onSessionReset } from "../utils/sessionReset";
 import { ref } from "vue";
 import { fetchPlatformAdmin } from "./useIssues";
+import { onSessionReset, sessionGeneration } from "../utils/sessionReset";
 
 /**
  * Whether the signed-in admin is also a platform admin (platform.users: the NeoSleep team,
@@ -18,10 +18,11 @@ onSessionReset(() => {
 
 export function loadPlatformAdmin(userId: string): Promise<boolean> {
   if (cache?.userId === userId) return cache.result;
+  const gen = sessionGeneration();
   const result = fetchPlatformAdmin()
     .catch(() => false)
     .then((ok) => {
-      isPlatformAdminUser.value = ok;
+      if (gen === sessionGeneration()) isPlatformAdminUser.value = ok;
       return ok;
     });
   cache = { userId, result };

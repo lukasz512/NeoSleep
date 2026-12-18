@@ -11,6 +11,7 @@ survived the SPA navigation to /login, so the next person on a shared device cou
 - AC3: After sign-out, the admin "view as" role preview is cleared.
 - AC4: When a different user signs in directly, the previous user's state is gone as well.
 - AC5: A plain page reload (initial user) keeps nothing extra cleared and does not run a reset.
+- AC6: A response that arrives after sign-out does not refill the emptied state, and the next user's first load fetches fresh data instead of reusing the previous user's cache.
 
 ## Notes
 

@@ -5,11 +5,11 @@
  * Module-level state so the drop zone (GlobalSearch.vue), the palette shortcut and the Inbox
  * view share one waiting list.
  */
-import { onSessionReset } from "../utils/sessionReset";
 import { ref } from "vue";
 import { apiFetch } from "./useApi";
 import { filesFromTransfer } from "./useWorkAttachments";
 import { putScanFile } from "../utils/scanUpload";
+import { onSessionReset } from "../utils/sessionReset";
 
 /** Mirrors the API (queries/documentInboxMatch.ts); the API checks again. */
 export const INBOX_MAX_BYTES = 10 * 1024 * 1024;
