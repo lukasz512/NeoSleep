@@ -777,7 +777,7 @@ describe("WorkItemDialog write feedback (CORE-586)", () => {
   function refuse(status: number, body: { error: string; code?: string }, when: (path: string, method: string) => boolean): void {
     const answer = apiFetch.getMockImplementation()!;
     apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (when(path, init?.method ?? "GET")) return { ok: false, status, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) } as unknown as Response;
+      if (when(path, init?.method ?? "GET")) return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
       return answer(path, init);
     });
   }
