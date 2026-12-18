@@ -24,6 +24,8 @@ test("@CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut
   await expect(page.getByTestId("work-board-list")).toBeVisible({
     timeout: 20_000,
   });
+  // On a phone the tokens button lives in the filters sheet.
+  await page.getByTestId("work-board-filters-open").first().click();
   await page.getByTestId("work-board-tokens").click();
   await page
     .getByTestId("work-token-name")
