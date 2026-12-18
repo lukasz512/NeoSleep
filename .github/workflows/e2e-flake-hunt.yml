@@ -65,6 +65,7 @@ jobs:
       browsers: ${{ steps.plan.outputs.browsers }}
       repeat2: ${{ steps.plan.outputs.repeat2 }}
       browsers2: ${{ steps.plan.outputs.browsers2 }}
+      images: ${{ steps.plan.outputs.images }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,8 +77,10 @@ jobs:
       # CORE-554: the nightly hunt skips a night when dev got no commit in the last 25 h.
       - name: Did dev change since the last night?
         id: dev
+        shell: bash # pipefail: a git error fails the step instead of reading as "no change"
         run: |
-          if [ -n "$(git log origin/dev --since='25 hours ago' --format=%h -1)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+          recent="$(git log origin/dev --first-parent --since='25 hours ago' --format=%h -1)"
+          if [ -n "$recent" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
       - name: Pick specs, repeat count and engines
         id: plan
         env:
@@ -98,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [ubuntu-24.04, ubuntu-latest]
+        image: ${{ fromJSON(needs.plan.outputs.images) }}
     runs-on: ${{ matrix.image }}
     continue-on-error: ${{ matrix.image == 'ubuntu-latest' }}
     timeout-minutes: 60

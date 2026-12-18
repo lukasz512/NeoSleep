@@ -61,13 +61,36 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the code-change check diffs the PR or push range
+
+      # CORE-554: a change with no script or app code in it (docs, board notes, markdown) has
+      # nothing new for CodeQL to read. Weekly and manual runs always scan.
+      - name: Does this change touch scannable code?
+        id: code
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] \
+             || [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "scan=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qvE '^(docs/|[^/]+\.md$|.*/[^/]+\.md$)'; then
+            echo "scan=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "scan=false" >> "$GITHUB_OUTPUT"
+            echo "Docs-only change: CodeQL skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: github/codeql-action/init@v3
+        if: steps.code.outputs.scan == 'true'
         with:
           languages: javascript-typescript
           queries: security-extended
           config-file: ./.github/codeql/codeql-config.yml
 
       - uses: github/codeql-action/analyze@v3
+        if: steps.code.outputs.scan == 'true'
         with:
           category: "/language:javascript-typescript"

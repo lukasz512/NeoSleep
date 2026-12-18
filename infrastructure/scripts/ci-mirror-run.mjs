@@ -12,11 +12,11 @@
 import { fileURLToPath } from "node:url";
 
 /** The decision for one poll: "wait" | "pass" | "fail:<why>". */
-export function verdict(runs) {
+export function verdict(runs, branch = "dev") {
   const run = [...runs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
   if (!run) return "wait";
   if (run.status !== "completed") return "wait";
-  return run.conclusion === "success" ? "pass" : `fail:dev run ${run.html_url} ended ${run.conclusion}`;
+  return run.conclusion === "success" ? "pass" : `fail:${branch} run ${run.html_url} ended ${run.conclusion}`;
 }
 
 async function main() {
@@ -28,7 +28,7 @@ async function main() {
   for (let minute = 0; minute <= maxMinutes; minute++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: "application/vnd.github+json" } });
     if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-    const v = verdict((await res.json()).workflow_runs ?? []);
+    const v = verdict((await res.json()).workflow_runs ?? [], branch);
     if (v === "pass") {
       console.log(`${branch} run for ${SHA.slice(0, 7)} is green — this check passes`);
       return 0;

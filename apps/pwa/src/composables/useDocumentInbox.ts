@@ -135,9 +135,14 @@ function getProposals(id: string): Promise<InboxProposals | null> {
 }
 
 async function searchPatients(q: string, birthDate?: string): Promise<InboxPatientHit[]> {
-  const qs = new URLSearchParams({ q });
-  if (birthDate) qs.set("birthDate", birthDate);
-  return (await json<InboxPatientHit[]>(`/api/v1/document-inbox/patient-search?${qs.toString()}`)) ?? [];
+  // POST body, never the URL (CORE-546): a name and birth date must not end up in logs or history.
+  return (
+    (await json<InboxPatientHit[]>("/api/v1/document-inbox/patient-search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(birthDate ? { q, birthDate } : { q }),
+    })) ?? []
+  );
 }
 
 async function attach(id: string, patientId: string): Promise<boolean> {
