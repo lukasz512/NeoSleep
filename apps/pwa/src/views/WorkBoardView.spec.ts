@@ -91,6 +91,7 @@ interface Extra {
   tokens?: WorkSessionToken[];
   /** Label names the catalog refuses on rename (taken or reserved). */
   refusedNames?: string[];
+  readOnly?: boolean;
 }
 
 /** The list endpoint in miniature (CORE-195): closed hidden unless asked, a limit pages one status, counts per status. */
@@ -131,7 +132,7 @@ function serve(items: WorkItem[], teams: WorkTeam[] | "forbidden" = TEAMS, extra
   apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path.endsWith("/platform/work/teams")) {
       if (teams === "forbidden") return refused(403, "Platform admin only");
-      return ok({ items: teams });
+      return ok({ items: teams, read_only: extra.readOnly ?? false });
     }
     if (path.split("?")[0]!.endsWith("/platform/work/items")) return ok(page(items, path));
     if (path.endsWith("/platform/work/labels")) return ok({ items: extra.labels ?? [] });
@@ -977,5 +978,21 @@ describe("useWorkBoard helpers", () => {
     expect(outOfStep(item({ status: "needs_review", git_state: "dev" }))).toBe(false);
     expect(outOfStep(item({ status: "needs_review", git_state: null }))).toBe(false);
     expect(outOfStep(item({ status: "building", git_state: "prod" }))).toBe(false);
+  });
+});
+
+describe("WorkBoardView read-only board (CORE-586)", () => {
+  it("@CORE-586 AC2 says the board is read-only and links the live one", async () => {
+    serve([item({ key: "CORE-1" })], TEAMS, { readOnly: true });
+    await render(375);
+    const notice = inDoc("work-board-read-only")!;
+    expect(notice.textContent).toContain(en["workBoard.readOnly.title"]);
+    expect(notice.querySelector("a")?.getAttribute("href")).toBe("https://pwa.neosleepcare.com/platform/board");
+  });
+
+  it("@CORE-586 AC2 shows no notice on a writable board", async () => {
+    serve([item({ key: "CORE-1" })]);
+    await render();
+    expect(inDoc("work-board-read-only")).toBeNull();
   });
 });
