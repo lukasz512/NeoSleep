@@ -1222,6 +1222,15 @@ body {
   box-shadow: var(--glass-rim), var(--glass-shadow) !important;
 }
 
+/* CORE-592 (P14): the one glass material for panels that are not a v-card (dashboard cards, board cards), so a phone
+   screen never shows a flat white box next to glass. Same tokens as the card rule above; the Transparency slider moves it. */
+.pwa-glass-panel {
+  background: var(--glass-sheen), var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim), var(--glass-sheet-shadow);
+}
+
 /* CORE-541: the menu glass sits on the element that moves (.v-overlay__content), so the blur is
    there from the first frame; its list or card only shows through. */
 .v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content:has(> .v-list, > .v-card) {

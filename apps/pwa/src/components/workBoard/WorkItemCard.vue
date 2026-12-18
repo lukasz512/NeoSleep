@@ -1,6 +1,6 @@
 <template>
   <article
-    class="work-card"
+    class="work-card pwa-glass-panel"
     :class="{ 'work-card--dragging': dragging, 'work-card--dense': dense, 'work-card--urgent': item.priority === 1 }"
     :draggable="draggable"
     :data-testid="`work-card-${item.key}`"
@@ -280,7 +280,6 @@ function onKeydown(event: KeyboardEvent): void {
   flex-direction: column;
   gap: 4px;
   padding: 12px;
-  background: rgb(var(--v-theme-surface));
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
 }
@@ -333,7 +332,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 /* Urgent is the one priority that marks the whole card (CORE-225). */
 .work-card--urgent {
-  box-shadow: inset 3px 0 0 v-bind(WORK_URGENT_COLOR);
+  box-shadow: inset 3px 0 0 v-bind(WORK_URGENT_COLOR), var(--glass-rim), var(--glass-sheet-shadow);
 }
 
 .work-card__progress {
