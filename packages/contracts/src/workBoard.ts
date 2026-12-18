@@ -184,6 +184,8 @@ export interface WorkSessionToken {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  /** `capture` = the Apple Shortcut's create-only token (CORE-589); absent on older servers means `session`. */
+  scope?: "session" | "capture";
 }
 
 /** One answer of the board list (CORE-195): items, the cursor of the next page and per-status totals. */

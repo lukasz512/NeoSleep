@@ -18,6 +18,7 @@ import { asyncHandler } from "../middleware/errorHandler.js";
 import type { DiagnosticInsert } from "../db/diagnostic.js";
 import { syncErrorTicket } from "../services/errorTickets.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { workCaptureLimiter } from "../middleware/rateLimiter.js";
 import {
   WORK_ATTACHMENT_MAX_BYTES,
   WORK_CI_STATES,
@@ -1338,6 +1339,45 @@ workBoardRouter.get(
   }),
 );
 
+/** Uploads the file and records it; undoes the upload when the row cannot be written. */
+async function storeAttachment(
+  itemId: string,
+  file: Express.Multer.File,
+  eventId: string | null,
+  actor: WorkActor,
+): Promise<WorkAttachmentRow> {
+  const filename = sanitiseFilename(file.originalname);
+  const path = `work-board/${itemId}/${randomUUID()}-${filename}`;
+  await uploadPartnerDocument(path, new Uint8Array(file.buffer), file.mimetype);
+  // The path holds the uploader's file name, so it stays out of the log line (CodeQL log-injection).
+  const cleanup = () =>
+    deletePartnerDocument(path).catch((err: unknown) =>
+      console.error("work attachment cleanup failed, item:", itemId, err),
+    );
+  let row: WorkAttachmentRow | null;
+  try {
+    row = await insertWorkAttachment(
+      {
+        item_id: itemId,
+        event_id: eventId,
+        path,
+        filename,
+        mime_type: file.mimetype,
+        size_bytes: file.size,
+      },
+      actor,
+    );
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+  if (!row) {
+    await cleanup();
+    throw new ValidationError("comment not found on this item", "comment");
+  }
+  return row;
+}
+
 // POST /api/v1/platform/work/items/CORE-12/attachments (multipart: file, optional comment = its event id)
 workBoardRouter.post(
   "/platform/work/items/:key/attachments",
@@ -1370,39 +1410,7 @@ workBoardRouter.post(
       throw new ValidationError("comment must be a comment id", "comment");
     }
     const eventId = typeof comment === "string" && comment ? comment : null;
-    const filename = sanitiseFilename(file.originalname);
-    const path = `work-board/${item.id}/${randomUUID()}-${filename}`;
-    await uploadPartnerDocument(
-      path,
-      new Uint8Array(file.buffer),
-      file.mimetype,
-    );
-    // The path holds the uploader's file name, so it stays out of the log line (CodeQL log-injection).
-    const cleanup = () =>
-      deletePartnerDocument(path).catch((err: unknown) =>
-        console.error("work attachment cleanup failed, item:", item.id, err),
-      );
-    let row: WorkAttachmentRow | null;
-    try {
-      row = await insertWorkAttachment(
-        {
-          item_id: item.id,
-          event_id: eventId,
-          path,
-          filename,
-          mime_type: file.mimetype,
-          size_bytes: file.size,
-        },
-        actor,
-      );
-    } catch (err) {
-      await cleanup();
-      throw err;
-    }
-    if (!row) {
-      await cleanup();
-      throw new ValidationError("comment not found on this item", "comment");
-    }
+    const row = await storeAttachment(item.id, file, eventId, actor);
     res.status(201).json({ attachment: publicAttachment(row) });
   }),
 );
@@ -1471,12 +1479,14 @@ workBoardRouter.post(
         "name is required (up to 60 characters)",
         "name",
       );
-    const token = `nbs_${randomBytes(32).toString("base64url")}`;
+    const scope = field(req.body, "scope") === "capture" ? "capture" : "session";
+    const token = `${scope === "capture" ? "nbc" : "nbs"}_${randomBytes(32).toString("base64url")}`;
     const item = await insertSessionToken(
       name,
       sha256Hex(token),
       actor.name,
       platformAuditActor(req, actor.name),
+      scope,
     );
     res.status(201).json({ item, token });
   }),
@@ -1512,5 +1522,74 @@ workBoardRouter.post(
     if (typeof body.hash !== "string" || body.hash.length === 0) throw new ValidationError("hash is required");
     await syncErrorTicket(row as DiagnosticInsert, { id: "remote", isNew: false, hash: body.hash });
     res.status(202).json({ ok: true });
+  }),
+);
+
+const CAPTURE_TOKEN_HEADER = "x-capture-token";
+const CAPTURE_LABEL = "phone";
+const CAPTURE_TITLE_MAX = 120;
+
+/**
+ * POST /api/v1/work-capture (CORE-589): the Apple Shortcut's one door. Multipart or JSON: `text`
+ * (required unless an image comes along), optional `team` (default CORE) and `file` (image or PDF).
+ * A capture token (`X-Capture-Token`) opens only this route: it creates one Backlog ticket labeled
+ * `phone` and attaches the file. It lives outside /platform/work so no other board route sees it.
+ */
+workBoardRouter.post(
+  "/work-capture",
+  workCaptureLimiter,
+  parseFile,
+  asyncHandler(async (req, res) => {
+    const token = req.header(CAPTURE_TOKEN_HEADER);
+    const row = token ? await touchSessionToken(sha256Hex(token), "capture") : null;
+    if (!row) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    if (boardIsReadOnly()) {
+      res.status(503).json({
+        error: "The work board is frozen on this server; it moved to prod.",
+        code: "WORK_BOARD_READ_ONLY",
+      });
+      return;
+    }
+    const actor = { name: `capture:${row.name}`, kind: "session" } satisfies WorkActor;
+    const rawText = field(req.body, "text");
+    const text = typeof rawText === "string" ? rawText.trim() : "";
+    const file = req.file;
+    if (!text && !file) throw new ValidationError("text or a file is required", "text");
+    if (
+      file &&
+      !ATTACHMENT_MIME_RE.test(file.mimetype) &&
+      file.mimetype !== "application/pdf"
+    ) {
+      throw new ValidationError("only images and PDF files can be attached", "file");
+    }
+    const rawTeam = field(req.body, "team");
+    const team = typeof rawTeam === "string" && rawTeam.trim() ? rawTeam.trim().toUpperCase() : "CORE";
+    if (!(await workTeamExists(team))) throw new ValidationError("unknown team", "team");
+    const firstLine = (text.split("\n")[0] ?? "").trim();
+    const title = (firstLine || "Screenshot from phone").slice(0, CAPTURE_TITLE_MAX);
+    const item = await createWorkItem(
+      {
+        team,
+        title,
+        problem: text ? optionalBody(text, "text") : null,
+        status: "backlog",
+        labels: [CAPTURE_LABEL],
+      },
+      actor,
+    );
+    let attached = false;
+    if (file) {
+      try {
+        await storeAttachment(item.id, file, null, actor);
+        attached = true;
+      } catch (err) {
+        console.error("work capture attachment failed, item:", item.id, err);
+      }
+    }
+    const presented = presentWorkItem(item);
+    res.status(201).json({ key: presented.key, attached: file ? attached : null });
   }),
 );

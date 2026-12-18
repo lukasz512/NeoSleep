@@ -5,7 +5,10 @@
     max-width="560"
     @update:model-value="(v: boolean) => !v && emit('close')"
     @close="emit('close')"
-    @after-leave="plaintext = null"
+    @after-leave="
+      plaintext = null;
+      shortcut = false;
+    "
   >
     <div class="work-tokens" data-testid="work-tokens-dialog">
       <p class="work-tokens__hint">{{ t("workBoard.tokens.hint") }}</p>
@@ -20,29 +23,128 @@
           maxlength="60"
           data-testid="work-token-name"
         />
-        <AppButton type="submit" color="primary" variant="flat" :loading="issuing" :disabled="!name.trim()" data-testid="work-token-create">
+        <AppButton
+          type="submit"
+          color="primary"
+          variant="flat"
+          :loading="issuing"
+          :disabled="!name.trim()"
+          data-testid="work-token-create"
+        >
           {{ t("workBoard.tokens.create") }}
         </AppButton>
       </form>
+      <VCheckbox
+        v-model="phone"
+        :label="t('workBoard.tokens.phone')"
+        :hint="t('workBoard.tokens.phoneHint')"
+        persistent-hint
+        density="comfortable"
+        color="primary"
+        data-testid="work-token-phone"
+      />
 
-      <div v-if="plaintext" class="work-tokens__once" data-testid="work-token-plaintext">
-        <p class="work-tokens__once-hint">{{ t("workBoard.tokens.shownOnce") }}</p>
+      <div
+        v-if="plaintext"
+        class="work-tokens__once"
+        data-testid="work-token-plaintext"
+      >
+        <p class="work-tokens__once-hint">
+          {{ t("workBoard.tokens.shownOnce") }}
+        </p>
         <code class="work-tokens__code">{{ plaintext }}</code>
-        <AppButton variant="text" size="small" @click="copy">{{ copied ? t("workBoard.tokens.copied") : t("workBoard.tokens.copy") }}</AppButton>
+        <AppButton variant="text" size="small" @click="copy">{{
+          copied ? t("workBoard.tokens.copied") : t("workBoard.tokens.copy")
+        }}</AppButton>
       </div>
 
+      <section
+        v-if="plaintext && shortcut"
+        class="work-tokens__shortcut"
+        data-testid="work-token-shortcut"
+      >
+        <h3 class="work-tokens__label">{{ t("workBoard.shortcut.title") }}</h3>
+        <ol class="work-tokens__steps">
+          <li>{{ t("workBoard.shortcut.step1") }}</li>
+          <li>{{ t("workBoard.shortcut.step2") }}</li>
+          <li>{{ t("workBoard.shortcut.step3") }}</li>
+          <li>{{ t("workBoard.shortcut.step4") }}</li>
+        </ol>
+        <div class="work-tokens__field">
+          <span class="work-tokens__field-label">{{
+            t("workBoard.shortcut.endpoint")
+          }}</span>
+          <code
+            class="work-tokens__code"
+            data-testid="work-shortcut-endpoint"
+            >{{ endpoint }}</code
+          >
+          <AppButton
+            variant="text"
+            size="small"
+            @click="copyField('endpoint', endpoint)"
+          >
+            {{
+              copiedField === "endpoint"
+                ? t("workBoard.tokens.copied")
+                : t("workBoard.tokens.copy")
+            }}
+          </AppButton>
+        </div>
+        <div class="work-tokens__field">
+          <span class="work-tokens__field-label">{{
+            t("workBoard.shortcut.header")
+          }}</span>
+          <code class="work-tokens__code">{{ CAPTURE_HEADER }}</code>
+          <AppButton
+            variant="text"
+            size="small"
+            @click="copyField('header', CAPTURE_HEADER)"
+          >
+            {{
+              copiedField === "header"
+                ? t("workBoard.tokens.copied")
+                : t("workBoard.tokens.copy")
+            }}
+          </AppButton>
+        </div>
+      </section>
+
       <AppSkeletonLines v-if="loading && !tokens.length" :lines="2" />
-      <AppErrorState v-else-if="failure" :error="failure" :refresh-label="t('app.errorState.refresh')" @refresh="load" />
-      <p v-else-if="!tokens.length" class="work-tokens__empty">{{ t("workBoard.tokens.empty") }}</p>
+      <AppErrorState
+        v-else-if="failure"
+        :error="failure"
+        :refresh-label="t('app.errorState.refresh')"
+        @refresh="load"
+      />
+      <p v-else-if="!tokens.length" class="work-tokens__empty">
+        {{ t("workBoard.tokens.empty") }}
+      </p>
       <template v-else>
         <template v-if="active.length">
-          <h3 class="work-tokens__label">{{ t("workBoard.tokens.active", { n: active.length }) }}</h3>
+          <h3 class="work-tokens__label">
+            {{ t("workBoard.tokens.active", { n: active.length }) }}
+          </h3>
           <ul class="work-tokens__list" data-testid="work-tokens-active">
-            <li v-for="token in active" :key="token.id" class="work-tokens__row">
-              <VIcon class="work-tokens__icon" icon="mdi-key-variant" size="18" />
+            <li
+              v-for="token in active"
+              :key="token.id"
+              class="work-tokens__row"
+            >
+              <VIcon
+                class="work-tokens__icon"
+                icon="mdi-key-variant"
+                size="18"
+              />
               <div class="work-tokens__meta">
                 <span class="work-tokens__name">
                   {{ token.name }}
+                  <span
+                    v-if="token.scope === 'capture'"
+                    class="work-tokens__badge"
+                    data-testid="work-token-phone-badge"
+                    >{{ t("workBoard.tokens.phoneBadge") }}</span
+                  >
                   <span
                     v-if="isLive(token.last_used_at, now)"
                     class="work-tokens__live"
@@ -54,7 +156,13 @@
                 </span>
                 <span class="work-tokens__used">{{ usedLabel(token) }}</span>
               </div>
-              <AppButton variant="text" size="small" color="error" :data-testid="`work-token-revoke-${token.id}`" @click="revoke(token)">
+              <AppButton
+                variant="text"
+                size="small"
+                color="error"
+                :data-testid="`work-token-revoke-${token.id}`"
+                @click="revoke(token)"
+              >
                 {{ t("workBoard.tokens.revoke") }}
               </AppButton>
             </li>
@@ -79,8 +187,16 @@
             :aria-label="t('workBoard.tokens.revoked')"
             data-testid="work-tokens-revoked"
           >
-            <li v-for="token in revoked" :key="token.id" class="work-tokens__row">
-              <VIcon class="work-tokens__icon" icon="mdi-key-remove" size="18" />
+            <li
+              v-for="token in revoked"
+              :key="token.id"
+              class="work-tokens__row"
+            >
+              <VIcon
+                class="work-tokens__icon"
+                icon="mdi-key-remove"
+                size="18"
+              />
               <div class="work-tokens__meta">
                 <span class="work-tokens__name">{{ token.name }}</span>
                 <span class="work-tokens__used">{{ usedLabel(token) }}</span>
@@ -100,7 +216,14 @@ import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
 import AppSkeletonLines from "../AppSkeletonLines.vue";
 import AppErrorState from "../AppErrorState.vue";
-import { fetchSessionTokens, isLive, issueSessionToken, revokeSessionToken, workFailureReason } from "../../composables/useWorkBoard";
+import {
+  fetchSessionTokens,
+  isLive,
+  issueSessionToken,
+  revokeSessionToken,
+  workFailureReason,
+} from "../../composables/useWorkBoard";
+import { getApiUrl } from "../../config/env";
 import { useNotifications } from "../../composables/useNotifications";
 import { useWorkBoardContext } from "./workBoardContext";
 import { formatRelativeTime } from "../../utils/relativeTime";
@@ -123,6 +246,14 @@ const name = ref("");
 const issuing = ref(false);
 const plaintext = ref<string | null>(null);
 const copied = ref(false);
+// CORE-589: a phone token only creates tickets; its plaintext comes with the Apple Shortcut steps.
+const phone = ref(false);
+const shortcut = ref(false);
+const copiedField = ref<string | null>(null);
+const endpoint = computed(
+  () => `${getApiUrl() || window.location.origin}/api/v1/work-capture`,
+);
+const CAPTURE_HEADER = "X-Capture-Token";
 const showRevoked = ref(false);
 const active = computed(() => tokens.value.filter((x) => !x.revoked_at));
 const revoked = computed(() => tokens.value.filter((x) => x.revoked_at));
@@ -145,9 +276,14 @@ async function issue(): Promise<void> {
   if (!name.value.trim() || issuing.value) return;
   issuing.value = true;
   try {
-    const { item, token } = await issueSessionToken(name.value.trim());
+    const { item, token } = await issueSessionToken(
+      name.value.trim(),
+      phone.value ? "capture" : "session",
+    );
     plaintext.value = token;
+    shortcut.value = phone.value;
     copied.value = false;
+    copiedField.value = null;
     tokens.value = [item, ...tokens.value];
     name.value = "";
   } catch (err) {
@@ -160,9 +296,20 @@ async function issue(): Promise<void> {
 async function revoke(token: WorkSessionToken): Promise<void> {
   try {
     await revokeSessionToken(token.id);
-    tokens.value = tokens.value.map((x) => (x.id === token.id ? { ...x, revoked_at: new Date().toISOString() } : x));
+    tokens.value = tokens.value.map((x) =>
+      x.id === token.id ? { ...x, revoked_at: new Date().toISOString() } : x,
+    );
   } catch (err) {
     sayFailure(err);
+  }
+}
+
+async function copyField(field: string, value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value);
+    copiedField.value = field;
+  } catch {
+    copiedField.value = null;
   }
 }
 
@@ -177,12 +324,19 @@ async function copy(): Promise<void> {
 }
 
 function sayFailure(err: unknown): void {
-  useNotifications().show(t("workBoard.saveError.token", { reason: workFailureReason(err, (key, params) => t(key, params ?? {})) }), "error");
+  useNotifications().show(
+    t("workBoard.saveError.token", {
+      reason: workFailureReason(err, (key, params) => t(key, params ?? {})),
+    }),
+    "error",
+  );
 }
 
 function usedLabel(token: WorkSessionToken): string {
   return token.last_used_at
-    ? t("workBoard.tokens.lastUsed", { when: formatRelativeTime(token.last_used_at, locale.value) })
+    ? t("workBoard.tokens.lastUsed", {
+        when: formatRelativeTime(token.last_used_at, locale.value),
+      })
     : t("workBoard.tokens.neverUsed");
 }
 
@@ -239,6 +393,44 @@ watch(
 .work-tokens__code {
   word-break: break-all;
   font-size: 0.8125rem;
+}
+
+.work-tokens__shortcut {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.work-tokens__steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.work-tokens__field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.work-tokens__field-label {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.work-tokens__badge {
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background: rgba(var(--v-theme-primary), 0.12);
 }
 
 /* The field (comfortable, 48px) and the filled button share one row height. */
