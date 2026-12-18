@@ -73,12 +73,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: ".nvmrc"
+      # CORE-554: the nightly hunt skips a night when dev got no commit in the last 25 h.
+      - name: Did dev change since the last night?
+        id: dev
+        run: |
+          if [ -n "$(git log origin/dev --since='25 hours ago' --format=%h -1)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
       - name: Pick specs, repeat count and engines
         id: plan
         env:
           EVENT: ${{ github.event_name }}
           LABEL: ${{ github.event.label.name }}
           INPUT_READY: ${{ github.event.inputs.ready }}
+          DEV_CHANGED: ${{ steps.dev.outputs.changed }}
           INPUT_SPECS: ${{ github.event.inputs.specs }}
           INPUT_REPEAT: ${{ github.event.inputs.repeat }}
           INPUT_BROWSERS: ${{ github.event.inputs.browsers }}
