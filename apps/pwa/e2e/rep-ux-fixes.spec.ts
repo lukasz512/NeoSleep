@@ -49,13 +49,14 @@ test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list'
   const header = page.locator(".layout-main__inner > .layout-page-header").first();
   await expect(header).toBeVisible();
   await scrollDown(page);
-  // CORE-663: the list header is feathered glass, not a slab; scrolled, its tint is nearly solid so rows under it stay unreadable.
+  // CORE-663: scrolled, the list header is a glass card whose fill is nearly solid, so rows under it stay unreadable.
   await expect
     .poll(() =>
       header.evaluate((el) => {
-        const m = /rgba?\(([^)]*)\)/.exec(getComputedStyle(el, "::before").backgroundImage);
+        const cs = getComputedStyle(el, "::after");
+        const m = /rgba?\(([^)]*)\)/.exec(cs.backgroundColor);
         const parts = (m?.[1] ?? "").split(/[ ,/]+/).filter(Boolean);
-        return parts.length > 3 ? Number(parts[3]) : 1;
+        return (parts.length > 3 ? Number(parts[3]) : 1) * Number(cs.opacity);
       }),
     )
     .toBeGreaterThanOrEqual(0.9);

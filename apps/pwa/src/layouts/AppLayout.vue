@@ -759,15 +759,32 @@ const moduleIcon = computed(() => {
   position: absolute;
   z-index: -1;
   inset: calc(-1 * var(--layout-sheet-pad)) 0 -24px;
-  border-radius: calc(var(--pwa-sheet-radius) * (1 - var(--p, 0))) calc(var(--pwa-sheet-radius) * (1 - var(--p, 0))) 0 0;
+  border-radius: var(--pwa-sheet-radius) var(--pwa-sheet-radius) 0 0;
   background: linear-gradient(
     to bottom,
-    rgba(var(--v-theme-surface), calc(0.55 + 0.4 * var(--p, 0))),
-    rgba(var(--v-theme-surface), calc(0.5 + 0.45 * var(--p, 0))) 65%,
+    rgba(var(--v-theme-surface), 0.55),
+    rgba(var(--v-theme-surface), 0.5) 65%,
     rgba(var(--v-theme-surface), 0)
   );
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
   mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  opacity: calc(1 - var(--p, 0));
+  pointer-events: none;
+}
+/* Scrolled (--p to 1): the title and the filters sit in a floating glass card, a little wider than
+   the content and centred, with a lit edge and a soft shadow so rows slide under it. */
+.layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 6px;
+  border-radius: 20px;
+  background: rgba(var(--v-theme-surface), 0.97);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.8),
+    0 0 0 1px rgb(var(--v-theme-on-surface) / 0.08),
+    0 6px 18px rgb(var(--v-theme-on-surface) / 0.12);
+  opacity: var(--p, 0);
   pointer-events: none;
 }
 

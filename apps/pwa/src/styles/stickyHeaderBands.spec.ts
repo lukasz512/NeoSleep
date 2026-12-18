@@ -31,11 +31,14 @@ describe("sticky headers on the glass sheet", () => {
     expect(vue).not.toMatch(/calc\(0\.9 \* var\(--p/);
   });
 
-  it("@CORE-663 AC2 the phone header's glass is a feathered tint layer that deepens with --p and fades out", () => {
+  it("@CORE-663 AC2 the phone header's glass is a feathered tint that closes into an inset rounded glass card as --p grows", () => {
     const vue = read("../layouts/AppLayout.vue");
     const rule = vue.match(/\.layout-page-header::before \{[^}]*\}/)?.[0] ?? "";
-    expect(rule).toMatch(/calc\(0\.55 \+ 0\.4 \* var\(--p, 0\)\)/);
+    expect(rule).toMatch(/opacity: calc\(1 - var\(--p, 0\)\)/);
     expect(rule).toMatch(/mask-image: linear-gradient\(to bottom, #000 65%, transparent\)/);
+    const card = vue.match(/\.layout-page-header::after \{[^}]*\}/)?.[0] ?? "";
+    expect(card).toMatch(/opacity: var\(--p, 0\)/);
+    expect(card).toMatch(/inset: 0 6px/);
     expect(rule).not.toMatch(/backdrop-filter/);
   });
 });

@@ -9,7 +9,7 @@
 ### Acceptance Criteria
 - [ ] AC1: On a phone the page header spans exactly the sheet's width, so the page behind never shows at its sides.
 - [ ] AC2: On a phone the page header is tinted glass at rest (a light feathered tint before any scrolling) and has no hard background band or 1 px line.
-- [ ] AC3: On a phone, scrolling deepens the header's tint (nearly solid at the end of the scroll range) so rows under the title stay unreadable.
+- [ ] AC3: On a phone, scrolled, the title and filters sit in a floating glass card: centred, rounded, slightly inset from the sheet and wider than the content, nearly solid so rows slide under it.
 - [ ] AC4: On a phone the blur behind the bottom nav starts well above the nav (taller than the nav plus its float) and never blocks taps.
 
 ### Decided without asking (test proves it)

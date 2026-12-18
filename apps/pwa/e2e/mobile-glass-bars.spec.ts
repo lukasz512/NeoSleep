@@ -46,15 +46,27 @@ test("@CORE-663 AC2 the header is tinted at rest with no band or line", async ({
   expect(own.shadow).toBe("none");
 });
 
-test("@CORE-663 AC3 scrolling deepens the header's tint", async ({ page }) => {
+test("@CORE-663 AC3 scrolled, the title and filters sit in an inset glass card, a little wider than the content", async ({ page }) => {
   await signInToPatients(page);
   await page.evaluate(() => window.scrollTo(0, 0));
-  const rest = await headerTint(page);
+  const card = (el: Element) => {
+    const cs = getComputedStyle(el, "::after");
+    return { opacity: Number(cs.opacity), radius: parseFloat(cs.borderTopLeftRadius), left: parseFloat(cs.left), width: parseFloat(cs.width) };
+  };
+  const header = page.locator(".layout-main__inner > .layout-page-header");
+  expect((await header.evaluate(card)).opacity).toBe(0);
   await page.evaluate(() => {
     document.body.style.minHeight = "3000px";
-    window.scrollTo(0, 600);
+    window.scrollTo(0, 900);
   });
-  await expect.poll(() => headerTint(page)).toBeGreaterThan(rest + 0.25);
+  await expect.poll(async () => (await header.evaluate(card)).opacity).toBeGreaterThan(0.95);
+  const c = await header.evaluate(card);
+  const head = await header.boundingBox();
+  expect(c.radius).toBeGreaterThanOrEqual(16);
+  // Inset from the sheet's sides, yet wider than the 16 px content padding.
+  expect(c.left).toBeGreaterThan(0);
+  expect(c.left).toBeLessThan(16);
+  expect(c.width).toBeLessThan(head!.width);
 });
 
 test("@CORE-663 AC4 the bottom blur starts above the nav and lets taps through", async ({ page }) => {
