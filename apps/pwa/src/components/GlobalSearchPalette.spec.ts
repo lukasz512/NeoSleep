@@ -500,3 +500,89 @@ describe("GlobalSearchPalette richer rows (CORE-418)", () => {
     expect(y.get('[data-testid="gs-option-patient-p1"]').text()).toContain("Ana Lopez");
   });
 });
+
+describe("GlobalSearchPalette on a phone: field under the thumb (CORE-557)", () => {
+  const original = window.innerWidth;
+  beforeEach(() => {
+    localStorage.clear();
+    window.innerWidth = 375;
+  });
+  afterEach(() => {
+    window.innerWidth = original;
+    vi.unstubAllGlobals();
+  });
+  const css = paletteSource.slice(paletteSource.indexOf("<style"));
+  const optionIds = (w: VueWrapper): string[] => w.findAll('[role="option"]').map((o) => o.attributes("data-testid") ?? "");
+
+  it("@CORE-557 AC1 the field is stacked at the bottom with the close button outside its box", () => {
+    const w = mountPalette();
+    expect(css).toMatch(/\.gs-root--phone \.gs-search \{[^}]*flex-direction: column-reverse/);
+    expect(w.get(".gs-box").find('[data-testid="gs-input"]').exists()).toBe(true);
+    expect(w.get(".gs-box").find('[data-testid="gs-close"]').exists()).toBe(false);
+  });
+
+  it("@CORE-557 AC2 the first patient is nearest the field and Ask AI is farthest", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    const ids = optionIds(w);
+    expect(ids[0]).toBe("gs-ai-entry");
+    expect(ids.at(-1)).toBe("gs-option-patient-p1");
+  });
+
+  it("@CORE-557 AC3 quick actions are pills outside the list and open their page", async () => {
+    const w = mountPalette();
+    const pill = w.get('.gs-pills [data-testid="gs-action-book-appointment"]');
+    expect(w.find('[role="listbox"] [data-testid="gs-action-book-appointment"]').exists()).toBe(false);
+    await pill.trigger("click");
+    expect(push).toHaveBeenCalledWith({ name: "calendar" });
+  });
+
+  it("@CORE-557 AC4 the phone field has a ring that keeps turning while busy", () => {
+    expect(css).toMatch(/\.gs-root--phone \.gs-box \{[^}]*conic-gradient/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box \{[^}]*infinite/);
+  });
+
+  it("@CORE-557 AC5 the panel follows the visible area above the keyboard", async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0 });
+    vi.stubGlobal("visualViewport", viewport);
+    const w = mountPalette();
+    await flushPromises();
+    viewport.height = 420;
+    viewport.dispatchEvent(new Event("resize"));
+    await flushPromises();
+    const style = (w.get(".gs-panel").element as HTMLElement).style;
+    expect(style.height).toBe("420px");
+    expect(style.top).toBe("0px");
+  });
+
+  it("@CORE-557 AC2 the list stays at the field when the keyboard changes the height", async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0 });
+    vi.stubGlobal("visualViewport", viewport);
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    const scroller = w.get(".gs-body-scroll").element;
+    Object.defineProperty(scroller, "scrollHeight", { value: 900, configurable: true });
+    scroller.scrollTop = 0;
+    viewport.height = 420;
+    viewport.dispatchEvent(new Event("resize"));
+    await flushPromises();
+    expect(scroller.scrollTop).toBe(900);
+  });
+
+  it("@CORE-557 AC2 the arrows start at the row next to the field", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    await w.get('[data-testid="gs-input"]').trigger("keydown", { key: "ArrowDown" });
+    expect(w.get('[data-testid="gs-option-patient-p1"]').classes()).toContain("gs-option--active");
+  });
+
+  it("@CORE-557 AC6 desktop keeps the old order, action rows and no pills", async () => {
+    window.innerWidth = 1280;
+    const w = mountPalette();
+    expect(w.find(".gs-pills").exists()).toBe(false);
+    expect(w.find('[role="listbox"] [data-testid="gs-action-book-appointment"]').exists()).toBe(true);
+    await typeTerm(w, "ana");
+    expect(optionIds(w)[0]).toBe("gs-option-patient-p1");
+    expect(optionIds(w).at(-1)).toBe("gs-ai-entry");
+  });
+});
