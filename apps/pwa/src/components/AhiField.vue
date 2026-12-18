@@ -5,7 +5,7 @@
       :model-value="modelValue"
       :label="label"
       :min="0"
-      :max="150"
+      :max="200"
       :step="1"
       :start="0"
       :unit="t('app.patients.form.ahiUnit')"

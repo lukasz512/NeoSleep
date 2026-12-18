@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { PLAUSIBLE_AHI_SQL } from "../utils/ahi.js";
 import { AppError, DatabaseError } from "../errors.js";
 
 /**
@@ -79,7 +80,7 @@ export async function getLatestStudyWithResults(client: PoolClient, patientId: s
     }>(
       `SELECT id, to_char(study_date, 'YYYY-MM-DD') AS study_date, ahi_score, spo2_nadir, odi, diagnosis_code
          FROM sleep_study
-        WHERE patient_id = $1 AND status <> 'cancelled' AND ahi_score IS NOT NULL
+        WHERE patient_id = $1 AND status <> 'cancelled' AND ${PLAUSIBLE_AHI_SQL}
         ORDER BY COALESCE(study_date, results_received_at::date, created_at::date) DESC, created_at DESC
         LIMIT 1`,
       [patientId],
@@ -121,6 +122,7 @@ export async function getNextAppointment(client: PoolClient, patientId: string):
 export interface PatientHistorySummary {
   last_visit: string | null;
   latest_ahi: number | null;
+  latest_ahi_date: string | null;
   previous_ahi: number | null;
   next_visit: string | null;
 }
@@ -136,10 +138,10 @@ export async function getHistorySummary(client: PoolClient, patientId: string): 
         LIMIT 1`,
       [patientId],
     );
-    const ahi = await client.query<{ ahi_score: string }>(
-      `SELECT ahi_score
+    const ahi = await client.query<{ ahi_score: string; study_date: string | null }>(
+      `SELECT ahi_score, to_char(study_date, 'YYYY-MM-DD') AS study_date
          FROM sleep_study
-        WHERE patient_id = $1 AND status <> 'cancelled' AND ahi_score IS NOT NULL
+        WHERE patient_id = $1 AND status <> 'cancelled' AND ${PLAUSIBLE_AHI_SQL}
         ORDER BY COALESCE(study_date, results_received_at::date, created_at::date) DESC, created_at DESC
         LIMIT 2`,
       [patientId],
@@ -148,6 +150,7 @@ export async function getHistorySummary(client: PoolClient, patientId: string): 
     return {
       last_visit: iso(visit.rows[0]?.start_at ?? null),
       latest_ahi: ahi.rows[0] ? Number(ahi.rows[0].ahi_score) : null,
+      latest_ahi_date: ahi.rows[0]?.study_date ?? null,
       previous_ahi: ahi.rows[1] ? Number(ahi.rows[1].ahi_score) : null,
       next_visit: next?.start_at ?? null,
     };

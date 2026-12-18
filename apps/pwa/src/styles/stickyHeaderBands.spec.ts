@@ -18,4 +18,16 @@ describe("sticky headers on the glass sheet", () => {
     expect(rule).toMatch(/var\(--rh-rule, 0\)/);
     expect(rule).not.toMatch(/var\(--pwa-sheet/);
   });
+
+  it("@CORE-572 AC1 the patient card's pinned header ends fully opaque, also where scroll animations run", () => {
+    const vue = read("../components/RecordToolbar.vue");
+    expect(vue).toMatch(/var\(--v-theme-surface\), var\(--rh-rule, 0\)/);
+    expect(vue).toMatch(/\.record-toolbar-bg \{\s*animation: record-toolbar-surface-in/);
+  });
+
+  it("@CORE-572 AC2 the list's pinned header ends fully opaque", () => {
+    const vue = read("../layouts/AppLayout.vue");
+    expect(vue).toMatch(/var\(--v-theme-surface\), var\(--p, 0\)\)/);
+    expect(vue).not.toMatch(/calc\(0\.9 \* var\(--p/);
+  });
 });

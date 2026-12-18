@@ -161,6 +161,34 @@ describe("/api/v1/appointments", () => {
     expect(notifications.rowCount).toBe(0);
   });
 
+  it("@CORE-572 AC6 a rep records the outcome of a past visit in their territory, booked by anyone, and nothing else", async () => {
+    const admin = await staff("admin");
+    const rep = await staff("rep", "PL");
+    const msl = await staff("msl", "PL");
+    const doc = await doctor(false);
+    let hoursAgo = 48;
+    const pastSlot = () => new Date(Date.now() - (hoursAgo += 3) * 3600 * 1000).toISOString();
+    const book = async (region: "PL" | "MX", start_at: string) => {
+      const res = await request(app).post("/api/v1/appointments").set("Authorization", admin.auth).send({ patient_id: await patient(doc.practitionerId, region), start_at });
+      expect(res.status).toBe(201);
+      return res.body.id as string;
+    };
+    const patch = (auth: string, id: string, body: object) => request(app).patch(`/api/v1/appointments/${id}`).set("Authorization", auth).send(body);
+
+    const [past, other, upcoming, abroad] = [await book("PL", pastSlot()), await book("PL", pastSlot()), await book("PL", futureSlot()), await book("MX", pastSlot())];
+
+    expect((await patch(msl.auth, past, { status: "completed" })).status).toBe(403);
+    expect((await patch(rep.auth, upcoming, { status: "completed" })).status).toBe(403);
+    expect((await patch(rep.auth, abroad, { status: "completed" })).body.reason).toBe("OUTSIDE_TERRITORY");
+    expect((await patch(rep.auth, past, { status: "cancelled" })).body.reason).toBe("NOT_BOOKER");
+    expect((await patch(rep.auth, past, { status: "completed", start_at: futureSlot() })).body.reason).toBe("NOT_BOOKER");
+
+    const done = await patch(rep.auth, past, { status: "completed" });
+    expect([done.status, done.body.status]).toEqual([200, "completed"]);
+    expect((await patch(rep.auth, other, { status: "no_show" })).body.status).toBe("no_show");
+    expect((await patch(rep.auth, past, { status: "no_show" })).status).toBe(403);
+  });
+
   it.each(["rep", "kam", "msl"] as const)("%s books inside their territory, never sees notes, and can't book outside it", async (role) => {
     const actor = await staff(role, "PL");
     const admin = await staff("admin");

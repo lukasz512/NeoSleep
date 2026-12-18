@@ -721,7 +721,7 @@ const moduleIcon = computed(() => {
   z-index: 5;
   /* CORE-428: clear at rest; once content scrolls under it, it gets a surface. NEO-311: no blur filter here,
      the sheet has one and a second filter painted a full-width band behind the page title. */
-  background: rgba(var(--v-theme-surface), calc(0.9 * var(--p, 0)));
+  background: rgba(var(--v-theme-surface), var(--p, 0));
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;

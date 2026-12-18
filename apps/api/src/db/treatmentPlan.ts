@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { plausibleAhiOrNull } from "../utils/ahi.js";
 import { patientScopeCondition, type PatientScope } from "./patientScope.js";
 import { AppError, DatabaseError } from "../errors.js";
 import { isoDate } from "../routes/utils.js";
@@ -262,8 +263,8 @@ function serializeListItem(row: TreatmentPlanProgressRow): TreatmentPlanListItem
       next_visit_at: row.next_visit_at ? isoDate(row.next_visit_at) : null,
       delivered_at: row.delivered_at ? isoDate(row.delivered_at) : null,
       advance_level: row.advance_level,
-      ahi_baseline: optNum(row.ahi_baseline),
-      ahi_latest: optNum(row.ahi_latest),
+      ahi_baseline: plausibleAhiOrNull(optNum(row.ahi_baseline)),
+      ahi_latest: plausibleAhiOrNull(optNum(row.ahi_latest)),
     },
   };
 }

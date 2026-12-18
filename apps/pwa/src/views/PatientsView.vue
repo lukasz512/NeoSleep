@@ -92,6 +92,9 @@
              the doctor's own list, when the record last changed. -->
         <span class="patients-view__card-stack">
           <IdentityDetails :details="patientDetails(item as PatientListItem, { withDob: true }).details" />
+          <span v-if="waitingNames(item as PatientListItem)" class="patients-view__card-meta" data-testid="card-missing">
+            {{ t("app.patients.list.waitingFor", { items: waitingNames(item as PatientListItem) }) }}
+          </span>
           <span v-if="isDoctor" class="patients-view__card-meta">
             {{ formatRelativeToNow((item as PatientListItem).updated_at, dateLocale) }}
           </span>
@@ -134,6 +137,7 @@ import PatientIntakeForms from "../components/patient/PatientIntakeForms.vue";
 import PatientNextStep from "../components/patient/PatientNextStep.vue";
 import type { PatientIntakeFormStatus, PatientDeviceOrder } from "../types/patientIntakeForm";
 import EntityLink from "../components/EntityLink.vue";
+import { intakeFormLabel } from "../config/patientIntakeForms";
 import { intlLocale } from "@i18n/language-options";
 import IdentityDetails from "../components/IdentityDetails.vue";
 import { shortPersonName } from "../utils/shortPersonName";
@@ -257,6 +261,14 @@ const tableHeaders = computed(() => [
   { title: t("app.patients.table.studies"),          key: "studies",           sortable: false },
   { title: t("app.patients.table.nextStep"),         key: "next_step",         sortable: false },
 ]);
+
+/** CORE-572: the phone card names what the patient still owes in full — no abbreviations, no hover. */
+function waitingNames(patient: PatientListItem): string {
+  return (patient.intake_forms ?? [])
+    .filter((f) => f.waiting_on_patient)
+    .map((f) => intakeFormLabel(t, f.key))
+    .join(", ");
+}
 
 /** An item without a category (an older API) counts as a document, so nothing disappears mid-deploy. */
 function formsOf(patient: PatientListItem, category: "document" | "study"): PatientIntakeFormStatus[] {

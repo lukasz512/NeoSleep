@@ -13,6 +13,7 @@ import { isStudyQueue } from "../db/clinicalQueues.js";
 import { GetSleepStudyAttachmentsQuery, GetSleepStudyAttachmentDownloadUrlQuery } from "../queries/sleepStudyAttachment.js";
 import { AuditHealthDataReadCommand } from "../commands/healthDataReadAudit.js";
 import { ValidationError } from "../errors.js";
+import { assertPlausibleAhi } from "../utils/ahi.js";
 import { parsePaginationParams, routeParam } from "./utils.js";
 
 // In-memory buffer — attachments are small PDFs (results reports), never
@@ -70,6 +71,7 @@ function obj(v: unknown): Record<string, unknown> | undefined {
 }
 
 function parseBody(body: SleepStudyBody) {
+  assertPlausibleAhi(num(body.ahi_score), "ahi_score");
   return {
     purchase_order_id: str(body.purchase_order_id),
     supplier_id: str(body.supplier_id),

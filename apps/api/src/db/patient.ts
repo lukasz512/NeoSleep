@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { plausibleAhiOrNull } from "../utils/ahi.js";
 import { AppError, DatabaseError } from "../errors.js";
 import { formatDisplayName, formatOptionalDisplayName } from "../utils/personName.js";
 import { careTeamCondition } from "./careTeam.js";
@@ -201,7 +202,7 @@ function serialize(row: PatientRow): Patient & { name: string } {
     date_of_birth: row.date_of_birth,
     practitioner_id: row.practitioner_id,
     diagnosis_code: row.diagnosis_code,
-    ahi_baseline: optNum(row.ahi_baseline),
+    ahi_baseline: plausibleAhiOrNull(optNum(row.ahi_baseline)),
     height_cm: optNum(row.height_cm),
     cpap_device: row.cpap_device,
     medical_record: row.medical_record,

@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { plausibleAhiOrNull } from "../utils/ahi.js";
 import { patientScopeCondition, type PatientScope } from "./patientScope.js";
 import { AppError, DatabaseError } from "../errors.js";
 import { isoDate } from "../routes/utils.js";
@@ -199,7 +200,7 @@ function serialize(row: SleepStudyRow): SleepStudy {
     study_date: row.study_date ? isoDate(row.study_date) : null,
     results_received_at: row.results_received_at ? isoDate(row.results_received_at) : null,
     raw_results: row.raw_results,
-    ahi_score: optNum(row.ahi_score),
+    ahi_score: plausibleAhiOrNull(optNum(row.ahi_score)),
     spo2_nadir: optNum(row.spo2_nadir),
     odi: optNum(row.odi),
     interpreted_by: row.interpreted_by,
