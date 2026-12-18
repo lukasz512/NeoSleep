@@ -56,15 +56,20 @@ describe("setupFormDraftSession", () => {
     expect(draft.load("stopBang")).toBeNull();
   });
 
-  it("@CORE-654 AC3 AC4 keeps the draft with no user (patient phone) and on a reload of a signed-in user", async () => {
+  it("@CORE-654 AC3 keeps the draft when there is no user (patient phone)", async () => {
     auth.user = null;
     setupFormDraftSession();
     const draft = useQuestionnaireDraft(await draftKeyFor("t".repeat(43)));
     draft.save("stopBang", { answers, other: "", cursor: 1 });
     await nextTick();
     expect(draft.load("stopBang")).not.toBeNull();
+  });
 
+  it("@CORE-654 AC4 keeps drafts on a reload of a signed-in user", async () => {
     auth.user = { id: "u1" };
+    const draft = useQuestionnaireDraft(await draftKeyFor("t".repeat(43)));
+    draft.save("stopBang", { answers, other: "", cursor: 1 });
+    setupFormDraftSession();
     await nextTick();
     expect(draft.load("stopBang")).not.toBeNull();
   });
