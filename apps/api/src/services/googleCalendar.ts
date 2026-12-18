@@ -161,6 +161,8 @@ export interface BookSlotInput {
   end: string;
   name: string;
   email: string;
+  /** CORE-627: "neocrm" titles the event for a neoCRM demo instead of a NeoSleep partnership call. */
+  kind?: "neocrm";
 }
 
 export async function bookSlot(input: BookSlotInput): Promise<{ start: string; end: string; meetLink?: string }> {
@@ -199,7 +201,7 @@ export async function bookSlot(input: BookSlotInput): Promise<{ start: string; e
     conferenceDataVersion: 1,
     sendUpdates: "all",
     requestBody: {
-      summary: `NeoSleep partnership call — ${input.name.trim()}`,
+      summary: input.kind === "neocrm" ? `Demo neoCRM — ${input.name.trim()}` : `NeoSleep partnership call — ${input.name.trim()}`,
       start: { dateTime: input.start, timeZone: TIMEZONE },
       end: { dateTime: input.end, timeZone: TIMEZONE },
       attendees: [

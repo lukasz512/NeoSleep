@@ -571,7 +571,8 @@
     "subject": "neoCRM demo",
     "subjectFor": "neoCRM demo for {name}",
     "message": "Hello, we would like to see a demo of neoCRM.",
-    "messageFor": "Hello, we are {name} and we would like to see a demo of neoCRM."
+    "messageFor": "Hello, we are {name} and we would like to see a demo of neoCRM.",
+    "briefLead": "We are interested in:"
   },
   "footer": {
     "note": "neoCRM · A CRM under your own brand",
@@ -616,5 +617,62 @@
     "stop": "Stop",
     "soundOn": "Sound on",
     "soundOff": "Sound off"
+  },
+  "services": {
+    "title": "What we do besides the product",
+    "lead": "Pick what interests you and we add it to your demo request.",
+    "from": "From {price}",
+    "add": "Add to the brief",
+    "remove": "Remove from the brief",
+    "picked": "In your brief: {count}.",
+    "none": "You have not picked any yet. It is optional.",
+    "items": {
+      "onboarding": {
+        "title": "Getting started",
+        "body": "We set up the account, the roles and the first users with you."
+      },
+      "import": {
+        "title": "Data import",
+        "body": "We bring your customers and contacts in from spreadsheets."
+      },
+      "branding": {
+        "title": "Your brand",
+        "body": "Your logo, colours and company name inside the application."
+      },
+      "modules": {
+        "title": "New modules",
+        "body": "If your team needs a screen that does not exist yet, we assess it with you."
+      },
+      "hours": {
+        "title": "Monthly hours",
+        "body": "Hours each month for changes and improvements when you need them."
+      }
+    }
+  },
+  "team": {
+    "title": "Who is behind it",
+    "lead": "People with a name and a face, one call away."
+  },
+  "refer": {
+    "title": "Know someone who would use it?",
+    "body": "If a company you know is looking for a CRM under its own brand, write to us and we will tell them what it takes.",
+    "button": "Recommend us",
+    "subject": "neoCRM recommendation",
+    "message": "Hello, I think neoCRM could suit this company: "
+  },
+  "booking": {
+    "open": "Book the demo in the calendar",
+    "title": "Pick a day and a time",
+    "loading": "Looking for free slots…",
+    "error": "We could not load or save the booking. Write to us by email or WhatsApp.",
+    "done": "Booked. We have sent the confirmation to your email.",
+    "meet": "Open Google Meet",
+    "none": "There are no free slots right now. Write to us and we will find one.",
+    "days": "Days",
+    "times": "Times",
+    "name": "Full name",
+    "email": "Email",
+    "company": "Company",
+    "confirm": "Confirm the booking"
   }
 }

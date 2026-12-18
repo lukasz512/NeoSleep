@@ -503,7 +503,17 @@ export interface DemoBookingMeeting {
   meetLink?: string;
 }
 
-export async function sendDemoBookingConfirmationEmail(to: string, meeting: DemoBookingMeeting, recipient: EmailRecipient): Promise<void> {
+export async function sendDemoBookingConfirmationEmail(
+  to: string,
+  meeting: DemoBookingMeeting,
+  recipient: EmailRecipient,
+  /** CORE-627: "neocrm" swaps the NeoSleep wording for the neoCRM demo wording. */
+  product: "neosleep" | "neocrm" = "neosleep"
+): Promise<void> {
+  const keys =
+    product === "neocrm"
+      ? { title: "email.neocrmBooking.title", body: "email.neocrmBooking.body", cta: "email.neocrmBooking.cta", subject: "email.neocrmBooking.subject" }
+      : { title: "email.demoBooking.title", body: "email.demoBooking.body", cta: "email.demoBooking.cta", subject: "email.demoBooking.subject" };
   const locale = emailLocale(recipient);
   const greetingName = formatGreetingName(recipient, to);
   const intlLocale = INTL_LOCALE[locale ?? "en"] ?? INTL_LOCALE.en;
@@ -518,16 +528,16 @@ export async function sendDemoBookingConfirmationEmail(to: string, meeting: Demo
   }).format(new Date(meeting.start))} CET`;
 
   const bodyHtml = `
-    <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.demoBooking.title"))}</h1>
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, keys.title))}</h1>
     <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.greeting", { name: greetingName }))}</p>
-    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.demoBooking.body"))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, keys.body))}</p>
     <p style="margin:0 0 16px;font-size:17px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(formattedDateTime)}</p>`;
 
   const socials = getSocialsForRegion(recipient.region);
   const html = renderEmailLayout({
-    preheader: emailT(locale, "email.demoBooking.title"),
+    preheader: emailT(locale, keys.title),
     bodyHtml,
-    cta: meeting.meetLink ? { text: emailT(locale, "email.demoBooking.cta"), href: meeting.meetLink } : undefined,
+    cta: meeting.meetLink ? { text: emailT(locale, keys.cta), href: meeting.meetLink } : undefined,
     footerTagline: emailT(locale, "email.footer.tagline"),
     footerCities: emailT(locale, "email.footer.cities"),
     footerCopyright: emailT(locale, "email.footer.copyright", { year: String(new Date().getFullYear()) }),
@@ -537,7 +547,7 @@ export async function sendDemoBookingConfirmationEmail(to: string, meeting: Demo
 
   await sendEmail("demo booking confirmation email", {
     to,
-    subject: emailT(locale, "email.demoBooking.subject"),
+    subject: emailT(locale, keys.subject),
     html,
     attachments: getEmailAttachments(socials),
   });
