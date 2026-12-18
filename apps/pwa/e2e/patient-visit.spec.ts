@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { signInAsPatient } from "./patient-session";
 // Marks this as a real-backend spec (needs globalSetup + API), so the pre-push repeat run leaves it to CI.
-import "./credentials";
+import { ensureE2EPassword } from "./credentials";
+void ensureE2EPassword;
 
 /**
  * NEO-336: the patient's shell, Inicio and Tu cita on the real API and Postgres, as the patient role (no harness page).
