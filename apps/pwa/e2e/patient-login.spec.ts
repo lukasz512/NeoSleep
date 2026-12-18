@@ -15,7 +15,7 @@ test("@NEO-335 AC8 a signed-out visitor who opens /p lands on the patient sign-i
   expect(new URL(page.url()).pathname).toBe("/login");
 });
 
-test("@NEO-335 AC9 email, then code, a wrong code is refused and a new one can be requested", async ({ page }) => {
+test("@NEO-333 @NEO-335 AC9 email, then code, a wrong code is refused and a new one can be requested", async ({ page }) => {
   await page.goto("/p/login");
   await page.getByTestId("patient-login-email").locator("input").fill("nobody-e2e@example.com");
   await page.getByTestId("patient-login-send").click();
