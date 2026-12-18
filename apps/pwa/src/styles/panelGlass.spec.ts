@@ -64,3 +64,13 @@ describe("@CORE-592 AC1 panels use the shared glass", () => {
     expect(readFileSync(path.join(SRC, file), "utf-8")).toContain("pwa-glass-panel");
   });
 });
+
+describe("@CORE-592 AC3 panels stay on the contrast-checked glass", () => {
+  it("@CORE-592 AC3 the shared class paints only the tokens glassTokens.spec checks, no literal colours", () => {
+    const css = readFileSync(path.join(SRC, "styles/theme.scss"), "utf-8");
+    const rule = css.slice(css.indexOf(".pwa-glass-panel:not("));
+    const background = rule.slice(0, rule.indexOf("}")).match(/background:[^;]*;/)?.[0] ?? "";
+    expect(background).toContain("var(--glass-surface)");
+    expect(background).not.toMatch(/rgba?\(|#[0-9a-f]{3,8}/i);
+  });
+});
