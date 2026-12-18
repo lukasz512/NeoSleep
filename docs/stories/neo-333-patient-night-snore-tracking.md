@@ -105,5 +105,9 @@ v9: donut arcs animate around the ring with a minimum visible share for the smal
 - Photos: Avisos still uses illustrated stand-ins; real photos need user-supplied files (credits in CREDITS.md).
 - Open: spare device ordering (default: accessories bought directly, spare device paid in app and made only after dentist approval).
 
+### Acceptance Criteria (prototype hand-off)
+- The story records the final prototype decisions and the development brief for the build thread.
+- The open spare-device ordering question stays visible in the story until it is answered.
+
 ### Development brief (next thread, long run)
 Build the patient panel in apps/pwa on the doctor shell: every screen a real route with its own URL (deep-linkable, back button works, notification links land on the right screen), API + DB behind each action, tenant accent from app_config, i18n keys in en/pl/mx, a tagged test per acceptance criterion and a real-backend e2e per screen, WebKit screenshots and a phone checklist. Prototype source: .claude/local/prototypes/neo-333 (Artifact BrUtoCYYCihsxwXB16SYpN).
