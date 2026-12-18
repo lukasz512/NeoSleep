@@ -23,7 +23,9 @@ test("@CORE-664 AC1 AC2 AC3 AC4 AC5 neutral at rest, glow while loading, counts,
   // AC1: hold the search response, the ring lights up, then fades out once the results are in.
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/api/v1/search", async (route) => {
+  // A delay only: the request still goes on to the real API.
+  const SEARCH_URL = "**/v1/search";
+  await page.route(SEARCH_URL, async (route) => {
     await held;
     await route.continue();
   });
@@ -58,4 +60,9 @@ test("@CORE-664 AC1 AC2 AC3 AC4 AC5 neutral at rest, glow while loading, counts,
   await page.screenshot({ path: process.env.SHOT_RECENT ?? test.info().outputPath("recent.png") });
   await term.click();
   await expect(input).toHaveValue("E2E");
+
+  // The history is kept on the device: it is still there after a reload.
+  await page.reload();
+  await page.getByTestId("gs-trigger").click();
+  await expect(page.locator('[data-testid^="gs-option-term-"]').filter({ hasText: "E2E" })).toBeVisible();
 });
