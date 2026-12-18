@@ -69,6 +69,10 @@ router.beforeEach(async (to) => {
     if (!auth.isAuthenticated) {
       return { path: "/login", query: { redirect: to.fullPath } };
     }
+    // CORE-574: the API refuses everything else until the password is changed.
+    if (auth.user?.forcePasswordChange && to.name !== "change-password") {
+      return { name: "change-password" };
+    }
     // Admin's "view as" preview (rolePreview.ts) is respected here too — only for
     // navigation, so testing as another role actually redirects like the real
     // thing would. It never affects auth.user?.role itself, so every API call

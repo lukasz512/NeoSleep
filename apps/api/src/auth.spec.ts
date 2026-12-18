@@ -271,13 +271,13 @@ describe("Auth routes", () => {
 
     it("200s on success, and invalidates every token issued before the change — including the one just used", async () => {
       const changeEmail = testEmail("change-success");
-      await createLoginUser(changeEmail, { forcePasswordChange: true });
+      // Not a forced change: a pending one answers 403 before the token version is read (CORE-574).
+      await createLoginUser(changeEmail);
       const ip = freshIp();
       const loginRes = await request(app)
         .post("/api/v1/auth/login")
         .set("X-Forwarded-For", ip)
         .send({ email: changeEmail, password: TEST_PASSWORD });
-      expect(loginRes.body.forcePasswordChange).toBe(true);
       const oldToken = loginRes.body.token as string;
 
       const res = await request(app)

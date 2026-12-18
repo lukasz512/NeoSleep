@@ -36,6 +36,7 @@ test("@CORE-545 AC1 a saved note shows a still check", async ({ page }) => {
   await page.locator(".note-composer textarea").first().fill("CORE-545 revert check");
   await page.locator(".note-composer__submit").first().click();
   await expect(page.locator(".notif-toast--success")).toBeVisible();
-  expect(await animationOf(page, ".notif-toast--success .notif-toast__badge", "::after")).toBe("none");
+  expect(await animationOf(page, ".notif-toast--success .notif-toast__icon")).toBe("none");
+  expect(await animationOf(page, ".notif-toast--success .notif-toast__tile", "::after")).toBe("none");
   await expect(page.getByText("CORE-545 revert check").first()).toBeVisible();
 });

@@ -6,16 +6,29 @@
           v-for="n in notifications"
           :key="n.id"
           class="notif-toast"
-          :class="[`notif-toast--${n.type}`, { 'notif-toast--held': heldId === n.id }]"
+          :class="[`notif-toast--${n.type}`, { 'notif-toast--paused': isHeld(n.id), 'notif-toast--held': heldId === n.id }]"
           :role="n.type === 'error' || n.type === 'warning' ? 'alert' : 'status'"
+          @pointerenter="onPointer(n.id, $event, true)"
+          @pointerleave="onPointer(n.id, $event, false)"
+          @focusin="setHeld(n.id, 'focus', true)"
+          @focusout="setHeld(n.id, 'focus', false)"
           @pointerdown="onPointerDown(n.id, $event)"
           @click.capture="onClickCapture"
         >
+          <span class="notif-toast__glow" :style="{ animationDuration: `${lifetimeOf(n)}ms` }" />
           <span class="notif-toast__tile">
-            <AppIcon :name="n.icon ?? DEFAULT_ICON_BY_TYPE[n.type]" class="notif-toast__icon" />
-            <span class="notif-toast__badge">
-              <AppIcon :name="BADGE_BY_TYPE[n.type]" />
-            </span>
+            <svg class="notif-toast__ring" viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="notif-toast__ring-track" cx="24" cy="24" r="22" />
+              <circle
+                class="notif-toast__ring-progress"
+                cx="24"
+                cy="24"
+                r="22"
+                pathLength="1"
+                :style="{ animationDuration: `${lifetimeOf(n)}ms` }"
+              />
+            </svg>
+            <AppIcon :name="iconOf(n)" class="notif-toast__icon" />
           </span>
           <span class="notif-toast__text">
             <span class="notif-toast__msg">{{ messageOf(n) }}</span>
@@ -37,7 +50,6 @@
           >
             <AppIcon name="close" />
           </button>
-          <div class="notif-toast__bar" :style="{ animationDuration: `${lifetimeOf(n)}ms` }" />
         </div>
       </TransitionGroup>
     </div>
@@ -68,20 +80,12 @@ const SWIPE_SLOP = 6;
 /** A flick has to travel at least this far, so a shaky tap is not one. */
 const SWIPE_FLICK_MIN = 16;
 
-/** Tile icon when the caller didn't say what the toast is about. */
+/** Ring icon when the caller didn't say what the toast is about, and always for failures. */
 const DEFAULT_ICON_BY_TYPE: Record<NotificationType, NotificationIcon> = {
   success: "check-circle",
   info: "info-circle",
   warning: "alert-triangle",
   error: "alert-circle",
-};
-
-/** The status itself lives on the small badge in the tile's corner. */
-const BADGE_BY_TYPE: Record<NotificationType, NotificationIcon> = {
-  success: "check",
-  info: "info-mark",
-  warning: "exclamation",
-  error: "close",
 };
 
 const { t } = useI18n();
@@ -99,6 +103,12 @@ function secondsLeft(n: Notification): number {
 
 function lifetimeOf(n: Notification): number {
   return n.countdownMs ?? (n.action ? ACTION_DURATION : DURATION);
+}
+
+/** A warning or error always shows its status shape, so colour is not the only cue (CORE-548). */
+function iconOf(n: Notification): NotificationIcon {
+  const failed = n.type === "warning" || n.type === "error";
+  return failed || !n.icon ? DEFAULT_ICON_BY_TYPE[n.type] : n.icon;
 }
 
 function runAction(n: Notification): void {
@@ -123,31 +133,49 @@ onMounted(() => {
 });
 onUnmounted(() => window.removeEventListener("resize", updateMobile));
 
-// Each toast now has its own lifetime (multiple can be visible at once), so
-// timers are tracked per notification id rather than one shared timer.
-interface Lifetime {
-  /** Null while a finger holds the toast. */
-  timer: ReturnType<typeof setTimeout> | null;
+// Each toast has its own lifetime (several can be visible at once), so timers
+// are tracked per notification id. A held toast (pointer, focus or finger on it)
+// keeps the time it had left (CORE-548).
+type HoldReason = "pointer" | "focus" | "touch";
+interface Countdown {
+  handle: ReturnType<typeof setTimeout> | null;
   startedAt: number;
-  left: number;
+  remaining: number;
 }
-const timers = new Map<number, Lifetime>();
+const timers = new Map<number, Countdown>();
+const holds = ref(new Map<number, Set<HoldReason>>());
 
-function startTimer(id: number, left: number): void {
-  timers.set(id, { timer: setTimeout(() => dismiss(id), left), startedAt: Date.now(), left });
-}
-
-function pauseTimer(id: number): void {
-  const life = timers.get(id);
-  if (!life?.timer) return;
-  clearTimeout(life.timer);
-  life.timer = null;
-  life.left = Math.max(0, life.left - (Date.now() - life.startedAt));
+function isHeld(id: number): boolean {
+  return (holds.value.get(id)?.size ?? 0) > 0;
 }
 
-function resumeTimer(id: number): void {
-  const life = timers.get(id);
-  if (life && life.timer === null) startTimer(id, life.left);
+function start(id: number, timer: Countdown): void {
+  timer.startedAt = Date.now();
+  timer.handle = setTimeout(() => dismiss(id), timer.remaining);
+}
+
+function pause(timer: Countdown): void {
+  if (timer.handle === null) return;
+  clearTimeout(timer.handle);
+  timer.handle = null;
+  timer.remaining -= Date.now() - timer.startedAt;
+}
+
+function setHeld(id: number, reason: HoldReason, held: boolean): void {
+  // A countdown toast counts toward an event that won't wait, so it never pauses.
+  if (!timers.has(id)) return;
+  const reasons = holds.value.get(id) ?? new Set<HoldReason>();
+  if (held) reasons.add(reason);
+  else reasons.delete(reason);
+  holds.value.set(id, reasons);
+  const timer = timers.get(id)!;
+  if (reasons.size) pause(timer);
+  else if (timer.handle === null) start(id, timer);
+}
+
+/** Mouse only: a finger is handled by the drag below. */
+function onPointer(id: number, e: PointerEvent, held: boolean): void {
+  if (e.pointerType === "mouse") setHeld(id, "pointer", held);
 }
 
 // ── Swipe to dismiss (touch and pen; a mouse has the close button) ───────
@@ -162,7 +190,7 @@ interface Drag {
   axis: "x" | "y" | null;
 }
 let drag: Drag | null = null;
-/** The toast under the finger: no transition and no time bar while it is held. */
+/** The toast under the finger: no transition while it is dragged. */
 const heldId = ref<number | null>(null);
 /** Set after a real drag so the click that follows doesn't press a button. */
 let swallowClick = false;
@@ -171,16 +199,21 @@ watch(
   notifications,
   (list) => {
     const liveIds = new Set(list.map((n) => n.id));
-    for (const [id, life] of timers) {
+    for (const [id, timer] of timers) {
       if (!liveIds.has(id)) {
-        if (life.timer) clearTimeout(life.timer);
+        pause(timer);
         timers.delete(id);
+        holds.value.delete(id);
       }
     }
     if (drag && !liveIds.has(drag.id)) endDrag();
     for (const n of list) {
       // A countdown toast stays until what it announces happens (or the user closes it).
-      if (n.countdownMs === undefined && !timers.has(n.id)) startTimer(n.id, lifetimeOf(n));
+      if (n.countdownMs === undefined && !timers.has(n.id)) {
+        const timer: Countdown = { handle: null, startedAt: 0, remaining: lifetimeOf(n) };
+        timers.set(n.id, timer);
+        start(n.id, timer);
+      }
     }
     const counting = list.some((n) => n.countdownMs !== undefined);
     if (counting && !countdownClock) {
@@ -195,7 +228,7 @@ watch(
 );
 onUnmounted(() => {
   endDrag();
-  for (const life of timers.values()) if (life.timer) clearTimeout(life.timer);
+  for (const timer of timers.values()) pause(timer);
   timers.clear();
   if (countdownClock) clearInterval(countdownClock);
 });
@@ -215,7 +248,7 @@ function onPointerDown(id: number, e: PointerEvent) {
   swallowClick = false;
   drag = { id, el: e.currentTarget as HTMLElement, pointerId: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, axis: null };
   heldId.value = id;
-  pauseTimer(id);
+  setHeld(id, "touch", true);
   window.addEventListener("pointermove", onPointerMove);
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("pointercancel", onPointerCancel);
@@ -239,6 +272,7 @@ function endDrag(): Drag | null {
   const ended = drag;
   drag = null;
   heldId.value = null;
+  if (ended) setHeld(ended.id, "touch", false);
   window.removeEventListener("pointermove", onPointerMove);
   window.removeEventListener("pointerup", onPointerUp);
   window.removeEventListener("pointercancel", onPointerCancel);
@@ -247,7 +281,6 @@ function endDrag(): Drag | null {
 
 function springBack(ended: Drag): void {
   ended.el.style.transform = "";
-  resumeTimer(ended.id);
 }
 
 function onPointerUp(e: PointerEvent) {
@@ -311,9 +344,8 @@ function onClickCapture(e: MouseEvent) {
   flex-direction: column-reverse;
 }
 
-/* "Record context" toast (NEO-76): white card; the grey tile says what the
-   toast is about, the colored badge on it says how it went. Status color
-   appears only on the badge, the action button and the time bar. */
+/* Halo toast (CORE-548): a capsule; the time left is a ring around the
+   icon and the status is a tinted glow under the card that fades with it. */
 .notif-toast {
   --notif-status: var(--pwa-toast-info);
   --notif-status-soft: var(--pwa-toast-info-soft);
@@ -321,9 +353,8 @@ function onClickCapture(e: MouseEvent) {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 10px 12px;
-  border-radius: 14px;
-  overflow: hidden;
+  padding: 12px;
+  border-radius: 36px;
   position: relative;
   /* CORE-550: inverted against the theme so a toast cannot blend into the
      sheet under it (replaces the CORE-412 glass). */
@@ -341,47 +372,61 @@ function onClickCapture(e: MouseEvent) {
 }
 
 .notif-toast--held { transition: none; }
-.notif-toast--held .notif-toast__bar { animation-play-state: paused; }
 
 .notif-toast--success { --notif-status: var(--pwa-toast-success); --notif-status-soft: var(--pwa-toast-success-soft); }
 .notif-toast--warning { --notif-status: var(--pwa-toast-warning); --notif-status-soft: var(--pwa-toast-warning-soft); }
 .notif-toast--error   { --notif-status: var(--pwa-toast-error);   --notif-status-soft: var(--pwa-toast-error-soft); }
 
+/* A separate layer, so only its opacity animates (never the shadow itself). */
+.notif-toast__glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 20px 44px -18px var(--notif-status);
+  pointer-events: none;
+  animation: notif-glow linear forwards;
+}
+
 .notif-toast__tile {
   position: relative;
   flex-shrink: 0;
-  align-self: flex-start;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--pwa-toast-tile);
-  color: var(--pwa-toast-tile-icon);
+  width: 48px;
+  height: 48px;
+  color: var(--notif-status);
   display: grid;
   place-items: center;
+}
+
+.notif-toast__ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  /* The progress glow must not be cut off at the svg's square edge. */
+  overflow: visible;
+  fill: none;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.notif-toast__ring-track {
+  stroke: color-mix(in srgb, var(--notif-status) 18%, transparent);
+}
+
+.notif-toast__ring-progress {
+  stroke: var(--notif-status);
+  stroke-dasharray: 1 1;
+  filter: drop-shadow(0 0 3px var(--notif-status));
+  animation: notif-ring linear forwards;
 }
 
 .notif-toast__icon {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
 }
 
-.notif-toast__badge {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--notif-status);
-  color: var(--pwa-toast-badge-fg);
-  border: 2px solid var(--pwa-toast-bg);
-  display: grid;
-  place-items: center;
-}
-
-.notif-toast__badge :deep(.app-icon) {
-  width: 12px;
-  height: 12px;
+.notif-toast--paused .notif-toast__ring-progress,
+.notif-toast--paused .notif-toast__glow {
+  animation-play-state: paused;
 }
 
 .notif-toast__text {
@@ -412,7 +457,7 @@ function onClickCapture(e: MouseEvent) {
   min-height: 36px;
   padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--notif-status-soft);
   color: var(--notif-status);
   font: inherit;
@@ -421,20 +466,34 @@ function onClickCapture(e: MouseEvent) {
   white-space: nowrap;
   cursor: pointer;
 }
+/* 44px touch targets (CORE-548): the hit area grows, the buttons look the same. */
+.notif-toast__action,
+.notif-toast__close {
+  position: relative;
+}
+.notif-toast__action::after,
+.notif-toast__close::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.notif-toast__close::after {
+  inset: -8px;
+}
+
 .notif-toast__action:hover {
   filter: brightness(0.96);
 }
 
 .notif-toast__close {
   flex-shrink: 0;
-  align-self: flex-start;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
   padding: 0;
-  margin: -2px -2px 0 -4px;
+  margin-left: -4px;
   background: none;
   border: none;
   border-radius: 50%;
@@ -449,20 +508,14 @@ function onClickCapture(e: MouseEvent) {
   color: var(--pwa-toast-text);
 }
 
-.notif-toast__bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--notif-status);
-  opacity: 0.55;
-  width: 0;
-  animation: notif-bar linear forwards;
+@keyframes notif-ring {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: 1; }
 }
 
-@keyframes notif-bar {
-  from { width: 0; }
-  to   { width: 100%; }
+@keyframes notif-glow {
+  from { opacity: 0.9; }
+  to   { opacity: 0.15; }
 }
 
 /* CORE-541: the shared motion (--menu-* tokens). Move: toasts sliding to their new slot. */
@@ -497,6 +550,9 @@ function onClickCapture(e: MouseEvent) {
 
 /* Fingers need 44px (CORE-541); the negative margins keep the card compact. */
 @media (pointer: coarse) {
+  /* real 44px boxes here, so the invisible hit areas are not needed */
+  .notif-toast__action::after,
+  .notif-toast__close::after { content: none; }
   .notif-toast__action { min-height: 44px; }
   .notif-toast__close {
     width: 44px;
@@ -507,7 +563,8 @@ function onClickCapture(e: MouseEvent) {
 
 @media (prefers-reduced-motion: reduce) {
   .notif-toast { transition: none; }
-  .notif-toast__bar { animation: none; width: 100%; opacity: 0.25; }
+  .notif-toast__ring-progress { animation: none; }
+  .notif-toast__glow { animation: none; opacity: 0.5; }
   .notif-move,
   .notif-leave-active,
   .notif-enter-active { transition: opacity var(--menu-dur-out, 180ms) linear; }
