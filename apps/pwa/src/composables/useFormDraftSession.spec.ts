@@ -5,6 +5,7 @@ const auth = reactive<{ user: { id: string } | null }>({ user: null });
 vi.mock("../stores/auth", () => ({ useAuthStore: () => auth }));
 
 import { setupFormDraftSession } from "./useFormDraftSession";
+import { useQuestionnaireDraft, draftKeyFor } from "./useQuestionnaireDraft";
 import { formDraftKey, saveFormDraft, loadFormDraft } from "../utils/formDraft";
 
 describe("setupFormDraftSession", () => {
@@ -30,5 +31,41 @@ describe("setupFormDraftSession", () => {
     auth.user = { id: "u3" };
     await nextTick();
     expect(loadFormDraft("local", key)).toBeNull();
+  });
+
+  const answers = { snoring: true };
+
+  it("@CORE-654 AC1 removes questionnaire drafts when the user signs out", async () => {
+    auth.user = { id: "u1" };
+    setupFormDraftSession();
+    const draft = useQuestionnaireDraft(await draftKeyFor("t".repeat(43)));
+    draft.save("stopBang", { answers, other: "", cursor: 1 });
+    auth.user = null;
+    await nextTick();
+    expect(draft.load("stopBang")).toBeNull();
+    expect(Object.keys(localStorage).some((k) => k.startsWith("app-q-draft:"))).toBe(false);
+  });
+
+  it("@CORE-654 AC2 removes questionnaire drafts when another user signs in", async () => {
+    auth.user = { id: "u1" };
+    setupFormDraftSession();
+    const draft = useQuestionnaireDraft(await draftKeyFor("t".repeat(43)));
+    draft.save("stopBang", { answers, other: "", cursor: 1 });
+    auth.user = { id: "u2" };
+    await nextTick();
+    expect(draft.load("stopBang")).toBeNull();
+  });
+
+  it("@CORE-654 AC3 AC4 keeps the draft with no user (patient phone) and on a reload of a signed-in user", async () => {
+    auth.user = null;
+    setupFormDraftSession();
+    const draft = useQuestionnaireDraft(await draftKeyFor("t".repeat(43)));
+    draft.save("stopBang", { answers, other: "", cursor: 1 });
+    await nextTick();
+    expect(draft.load("stopBang")).not.toBeNull();
+
+    auth.user = { id: "u1" };
+    await nextTick();
+    expect(draft.load("stopBang")).not.toBeNull();
   });
 });
