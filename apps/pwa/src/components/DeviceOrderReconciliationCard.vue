@@ -1,5 +1,5 @@
 <template>
-  <section class="dor-card" :class="[`dor-card--${view.state}`, `dor-card--${mode}`]" data-testid="device-order-reconciliation">
+  <section class="dor-card pwa-glass-panel" :class="[`dor-card--${view.state}`, `dor-card--${mode}`]" data-testid="device-order-reconciliation">
     <header class="dor-card__head">
       <div class="dor-card__title-block">
         <h2 class="dor-card__title">{{ t("app.deviceOrderReconciliation.title") }}</h2>
@@ -180,7 +180,6 @@ onMounted(load);
   padding: 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 12px;
-  background: rgb(var(--v-theme-surface));
 }
 
 /* Manager's counter: one quiet line above a list, so it doesn't push the table's pagination off screen. */
