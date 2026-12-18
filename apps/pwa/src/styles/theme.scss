@@ -1222,6 +1222,16 @@ body {
   box-shadow: var(--glass-rim), var(--glass-shadow) !important;
 }
 
+/* CORE-592: one glass panel for every bordered surface that is not a VCard (dashboard cards, status rows).
+   Add the class instead of writing a solid `background` on the panel; panelGlass.spec.ts fails the build otherwise. */
+.pwa-glass-panel:not(.dor-card--counter) {
+  background: var(--glass-sheen), var(--glass-surface) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}
+
 /* CORE-541: the menu glass sits on the element that moves (.v-overlay__content), so the blur is
    there from the first frame; its list or card only shows through. */
 .v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content:has(> .v-list, > .v-card) {
