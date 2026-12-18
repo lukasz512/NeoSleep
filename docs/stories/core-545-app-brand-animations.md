@@ -1,16 +1,13 @@
-## Refined User Story: Brand animations in the app
+## Reverted: brand animations in the app (CORE-545)
 
-**Classification**: visual polish, no data or behaviour change.
-**Raw input**: decision form video-next-r1, D3 "all three" (Łukasz, 2026-12-17), then "make the films and add them into the app".
+**Classification**: visual revert, no data or behavior change.
+**Raw input**: Łukasz, 2026-12-17, after PR #711 was merged: he does not like the result, revert it.
 
-### As a user of the app I want loading, empty and success moments to move in one brand style so that the app feels alive and consistent.
+### As a user of the app I want loading, empty and success moments to look calm and plain, as before.
 
 ### Decisions
-- Code animations (SVG/CSS), not video files: lighter, themeable, safe for every tenant (theme colors, no logo).
-- With "reduce motion" on, every mark stays still.
+- The whole PR #711 is reverted. Later toast work (CORE-541, CORE-550) stays.
 
 ### Acceptance criteria
-- AC1 Every loading spinner shows the two-arc ring, turning.
-- AC2 An empty list, or a search with no results, shows its icon inside a turning ring.
-- AC3 A success toast after saving pops its check with a ripple.
-- AC4 With reduced motion none of the three animates.
+- AC1 An empty list, a search with no results and a success toast show no brand animation.
+- AC2 Every loading spinner is the standard progress circle again.

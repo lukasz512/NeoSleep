@@ -61,20 +61,22 @@ for (const [name, size] of [["laptop", LAPTOP], ["small laptop", { width: 1024, 
     await page.getByTestId("date-field-open-calendar").click();
     const card = page.getByTestId("date-field-calendar");
     await expect(card).toBeVisible();
-    // The card grows out of its right edge, and WebKit can report no running
-    // animation before that starts, so poll until it has its final box.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    // CORE-577: the menu grows in over 420 ms (CORE-541) and WebKit can report no running animation in the frame
+    // before the transition starts. Wait until the card has reached the field's width and stopped growing.
     await expect
       .poll(async () => {
-        const c = await card.boundingBox();
-        const d = await page.locator(".v-dialog .v-card").first().boundingBox();
-        if (!c || !d || !field) return null;
-        return {
-          insideDialog: c.x >= d.x && c.x + c.width <= d.x + d.width + 1,
-          rightEdgesLineUp: Math.abs(c.x + c.width - (field.x + field.width)) <= 2,
-          atLeastAsWideAsField: c.width >= field.width - 1,
-        };
-      })
-      .toEqual({ insideDialog: true, rightEdgesLineUp: true, atLeastAsWideAsField: true });
+        const w1 = (await card.boundingBox())?.width ?? 0;
+        await page.waitForTimeout(100);
+        const w2 = (await card.boundingBox())?.width ?? 0;
+        return field !== null && w1 === w2 && w2 >= field.width - 1;
+      }, { timeout: 5000 })
+      .toBe(true);
+    const c = await card.boundingBox();
+    const d = await page.locator(".v-dialog .v-card").first().boundingBox();
+    expect(c && d && c.x >= d.x && c.x + c.width <= d.x + d.width + 1, "inside the dialog").toBeTruthy();
+    expect(c && field && Math.abs(c.x + c.width - (field.x + field.width)) <= 2, "right edges line up").toBeTruthy();
+    expect(c && field && c.width >= field.width - 1, "at least as wide as the field").toBeTruthy();
   });
 }
 

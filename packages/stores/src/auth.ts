@@ -16,6 +16,8 @@ export interface AuthUser {
   language?: string;
   /** False for accounts that sign in with Google only (NEO-102). */
   hasPassword?: boolean;
+  /** The API answers 403 to everything else until the password is changed (CORE-574). */
+  forcePasswordChange?: boolean;
 }
 
 type ApiFetchFn = (path: string, options?: ApiFetchOptions) => Promise<Response>;
