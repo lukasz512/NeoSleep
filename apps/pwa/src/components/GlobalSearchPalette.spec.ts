@@ -687,6 +687,18 @@ describe("GlobalSearchPalette on a phone: round 2 (CORE-664)", () => {
     expect(w.get('[data-testid="gs-option-practitioner-d1"] mark').text()).toBe("Ruiz");
   });
 
+  it("@CORE-664 AC7 the Ask AI frame has air to the card edge and the dragged sheet fades", async () => {
+    expect(css).toMatch(/\.gs-root--phone \.gs-body-content \{\s*padding: 8px 12px 12px/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-option--ai \{\s*margin: 4px 0/);
+    const w = mountPalette();
+    const grabber = w.get(".gs-grabber");
+    await grabber.trigger("pointerdown", { clientY: 100, pointerId: 1 });
+    await grabber.trigger("pointermove", { clientY: 190, pointerId: 1 });
+    const style = (w.get(".gs-panel").element as HTMLElement).style;
+    expect(Number(style.opacity)).toBeLessThan(1);
+    expect(Number(style.opacity)).toBeGreaterThan(0.3);
+  });
+
   it("@CORE-664 AC6 desktop shows no chips, counts, recent searches or marks", async () => {
     window.innerWidth = 1280;
     const w = mountPalette();

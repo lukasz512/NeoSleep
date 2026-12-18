@@ -497,7 +497,7 @@ const dragY = ref<number | null>(null);
 let dragOrigin: number | null = null;
 const panelStyle = computed(() => ({
   ...(viewportBox.value ? { top: `${viewportBox.value.top}px`, height: `${viewportBox.value.height}px` } : {}),
-  ...(dragY.value === null ? {} : { transform: `translateY(${dragY.value}px)`, transition: "none" }),
+  ...(dragY.value === null ? {} : { transform: `translateY(${dragY.value}px)`, opacity: 1 - Math.min(dragY.value / (DRAG_CLOSE_PX * 3), 0.6), transition: "none" }),
 }));
 
 /** CORE-557: iOS does not shrink the layout viewport for the keyboard, so the phone panel follows the visual one. */
@@ -974,6 +974,7 @@ function onDragEnd(e: PointerEvent): void {
 }
 .gs-grabber:active::before {
   width: 48px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 .gs-search,
 .gs-ai {
@@ -1174,13 +1175,17 @@ function onDragEnd(e: PointerEvent): void {
 }
 /* The results card hugs its content and is gone when there is nothing to show. */
 .gs-root--phone .gs-body-content {
-  padding: 4px 8px 8px;
+  padding: 8px 12px 12px;
   border-radius: 22px;
   background: rgb(var(--v-theme-surface));
 }
 .gs-root--phone .gs-body-content {
   display: flex;
   flex-direction: column;
+}
+/* CORE-664: the green Ask AI frame keeps clear air to the card edge. */
+.gs-root--phone .gs-option--ai {
+  margin: 4px 0;
 }
 
 /* The status lines sit next to the field, where the list is scrolled to. */

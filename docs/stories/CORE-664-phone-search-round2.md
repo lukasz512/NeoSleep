@@ -10,6 +10,7 @@
 - [ ] AC3: with an empty box the last 5 searches are listed (stored on this device, per user); tapping one fills the field.
 - [ ] AC4: with results in two or more groups, type chips (Patients, Doctors, Clinics) sit above the field; tapping one shows only that group, tapping it again shows all.
 - [ ] AC5: the typed text is highlighted inside the result names.
+- [ ] AC7: the Ask AI frame keeps clear space to the card edge, and dragging the sheet down fades it out smoothly instead of cutting it.
 - [ ] AC6: on desktop none of this appears.
 
 ### Out of scope
