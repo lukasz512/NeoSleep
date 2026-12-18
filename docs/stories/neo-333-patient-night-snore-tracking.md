@@ -91,3 +91,10 @@ Still open: does patient ordering cover the spare device (proposed: accessories 
 Feedback: the donut fills around the ring and the smaller parts take real room; yes/no answers coloured (green, not red); notices must not all animate the same way (only one lively card) and carry people in the background; purple/blue background too light (night version preferred); the green road in "Mi camino" is nonsense and must be redrawn.
 
 v9: donut arcs animate around the ring with a minimum visible share for the small parts; Si green, No amber; only the first notice animates, each notice has illustrated people (stand-ins for real photos, which need a licensed source); darker blue/purple sky; "Mi camino" is a vertical stepper with a progress line.
+
+
+## Iteration 8 feedback (prototype v10) and round 4 decisions
+- View 6 (Yes/No) too colourful; Progreso needs more animation; Avisos wants real photos (not silhouettes); Mi camino better but too many colours, bubbles and Demo control should be glass, looked 90s; wants more glass, wow effects, centered elements, not everything 100% wide; build skills first.
+- Round 4 answers: D1 WebGL device and moon (three.js, hero screens only); D2 view-designer skill plus shared glass kit; D3 Unsplash/Pexels for now (credits in CREDITS.md); D4 per-tenant accent from app_config, teal default; D5 WebKit screenshots plus phone checklist.
+- v10: real glass cards, neutral glass Yes/No, floating capsule controls, centered hero ring with count-up and sheen, asymmetric stats, calmer notice headers, stage colours reduced to the accent, CSS 3D tilt medallion. Photos still placeholders: sites block automated download.
+- Open: spare device ordering (default: accessories bought directly, spare device paid in app and made only after dentist approval).
