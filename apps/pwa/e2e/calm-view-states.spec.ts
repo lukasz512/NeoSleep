@@ -77,10 +77,11 @@ test("@CORE-566 AC2 a fast answer never shows a skeleton", async ({ page }) => {
     }
     await route.fulfill({ response: answer, body });
   });
+  // First visit warms the dev server's modules (a cold start can take seconds); only the reload is judged.
   await page.goto("/patients");
-  await expect(page.locator(ROWS).first()).toBeVisible();
+  await expect(page.locator(ROWS).first()).toBeVisible({ timeout: 30_000 });
   await page.reload();
-  await expect(page.locator(ROWS).first()).toBeVisible();
+  await expect(page.locator(ROWS).first()).toBeVisible({ timeout: 30_000 });
   expect((await skeletonTimes(page)).from).toBeNull();
 });
 
