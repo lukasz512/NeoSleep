@@ -1,10 +1,12 @@
 import { computed, inject, type ComputedRef } from "vue";
 import { useI18n } from "vue-i18n";
-import { APP_VERSION_KEY } from "@stores";
+import { APP_VERSION_KEY, formatAppNumber } from "@stores";
 
 export interface AppVersionParts {
   /** "Version 1.1.0.12" — empty when the app provides no APP_VERSION_KEY. */
   version: string;
+  /** Bare number "1.2.0.561" — what diagnostics send; same string as the badge and the window title. */
+  number: string;
   /** "DEV" / "LOCAL" on non-prod builds, null on prod. */
   channel: string | null;
   /** "DEV 1.1.0.12" for the app bar badge (CORE-178), null on prod. */
@@ -18,16 +20,17 @@ export function useAppVersionParts(): ComputedRef<AppVersionParts> {
   const { t } = useI18n();
   const appVersion = inject(APP_VERSION_KEY, undefined);
   return computed(() => {
-    if (!appVersion) return { version: "", channel: null, badge: null };
+    if (!appVersion) return { version: "", number: "", channel: null, badge: null };
     const { version, build, channel } = appVersion;
+    const number = formatAppNumber(appVersion);
     const base = build === null
       ? t("user.login.appVersion", { version })
       : t("user.login.appVersionBuild", { version, build });
-    if (channel === "prod") return { version: base, channel: null, badge: null };
+    if (channel === "prod") return { version: base, number, channel: null, badge: null };
     const channelLabel = channel === "dev" ? t("user.login.appChannelDev") : t("user.login.appChannelLocal");
-    const number = build === null ? version : `${version}.${build}`;
     return {
       version: base,
+      number,
       channel: channelLabel,
       badge: t("user.login.appChannelBadge", { channel: channelLabel, number }),
     };

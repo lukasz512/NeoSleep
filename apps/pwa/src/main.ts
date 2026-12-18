@@ -26,7 +26,7 @@ import { useConfigStore } from "./stores/config";
 import { USER_ROLE_BADGE_OVERRIDES } from "./utils/userRoleBadge";
 import { useNotifications } from "./composables/useNotifications";
 import { getApiUrl } from "./config/env";
-import { resolveInitialThemeMode, useMotionPreferenceStore, useGlassStore, APP_VERSION_KEY } from "@stores";
+import { resolveInitialThemeMode, useMotionPreferenceStore, useGlassStore, APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { resolveAppVersion } from "./boot/appVersion";
 import { activateDeferredStyles } from "./boot/bootSplash";
 import { initInstallPrompt } from "./composables/useInstallPrompt";
@@ -60,12 +60,15 @@ if (typeof document !== "undefined" && document.documentElement) {
 
 vuetify.theme.change(savedTheme === "dark" ? darkTheme : lightTheme);
 
+// The one app number (CORE-628): badge, diagnostics and the version check all read this.
+const appVersionInfo = resolveAppVersion(import.meta.env);
+
 // Before anything can fail: every reportCaught() call (and the global handlers
 // below) logs to the console and reports to POST /api/v1/diagnostics (NEO-81).
 configureErrorReporting({
   getApiBase: getApiUrl,
   app: "pwa",
-  appVersion: (import.meta.env.VITE_APP_VERSION as string | undefined) ?? "dev",
+  appVersion: formatAppNumber(appVersionInfo),
 });
 
 // Catch Chrome's one-shot install event even when it fires on the login
@@ -84,7 +87,7 @@ app.use(router);
 installChunkRecovery(router, browserChunkRecoveryDeps(useNotifications().show));
 // After a deploy the service worker first serves the cached previous build —
 // reload into the new one as soon as it takes over (NEO-125).
-if (import.meta.env.PROD) installServiceWorkerUpdates(router);
+if (import.meta.env.PROD) installServiceWorkerUpdates(router, formatAppNumber(appVersionInfo));
 app.use(i18n);
 
 useMotionPreferenceStore().startListening();
@@ -118,7 +121,7 @@ app.provide("neo:authTokenStorage", authTokenStorage);
 // key as packages/ui's API_URL_KEY (a plain string, like the provides above,
 // so main.ts doesn't pull the whole @ui barrel into the entry chunk).
 app.provide("neo:apiUrl", getApiUrl());
-app.provide(APP_VERSION_KEY, resolveAppVersion(import.meta.env));
+app.provide(APP_VERSION_KEY, appVersionInfo);
 // Lets shared views in packages/ui (e.g. AuthView, which runs before the
 // authenticated shell that owns most of the app's toasts) show a native
 // notification without packages/ui depending on apps/pwa's useNotifications

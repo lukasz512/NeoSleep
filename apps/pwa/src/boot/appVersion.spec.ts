@@ -31,3 +31,18 @@ describe("resolveAppVersion", () => {
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
+
+import { formatAppNumber } from "@stores";
+import { pwaBranding } from "../config/pwaBranding";
+
+// CORE-628 AC2: one number, however it is reached.
+describe("@CORE-628 AC2 one app number", () => {
+  it("formats version.build the same way the installed-app name does", () => {
+    const info = resolveAppVersion({ VITE_APP_VERSION: "1.2.0", VITE_APP_BUILD: "561", VITE_APP_CHANNEL: "dev" });
+    expect(formatAppNumber(info)).toBe("1.2.0.561");
+    expect(pwaBranding({ channel: "dev", version: "1.2.0", build: "561" }).name).toBe(`NeoSleep DEV ${formatAppNumber(info)}`);
+  });
+  it("is the bare version when there is no build", () => {
+    expect(formatAppNumber({ version: "1.2.0", build: null })).toBe("1.2.0");
+  });
+});
