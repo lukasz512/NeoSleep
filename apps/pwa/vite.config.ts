@@ -1,3 +1,4 @@
+import { resolveAppVersion } from "./src/boot/appVersion";
 import fs from "fs";
 import { createRequire } from "module";
 import path from "path";
@@ -146,10 +147,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8")) as { version: string };
 process.env.VITE_APP_VERSION = pkg.version;
 // Installed-app name + icons: the dev deploy looks different from prod (CORE-178).
+// One resolver for the bundle, the manifest name and version.json (CORE-646):
+// a malformed VITE_APP_BUILD is dropped the same way everywhere.
+const appInfo = resolveAppVersion({ ...process.env });
+const appNumber = appInfo.build === null ? appInfo.version : `${appInfo.version}.${appInfo.build}`;
 const branding: PwaBranding = pwaBranding({
   channel: process.env.VITE_APP_CHANNEL,
   version: pkg.version,
-  build: process.env.VITE_APP_BUILD,
+  build: appInfo.build ?? undefined,
 });
 // Every public Vuetify component entry (vuetify/components/VBtn, …), read
 // from the package's own components/index.js re-export list rather than a
@@ -187,7 +192,7 @@ export default defineConfig(mergeConfig(sharedViteConfig(__dirname), {
       startUrl:    "/",
     }),
     manifestNotPrecachedPlugin(),
-    versionFilePlugin(process.env.VITE_APP_BUILD ? `${pkg.version}.${process.env.VITE_APP_BUILD}` : pkg.version),
+    versionFilePlugin(appNumber),
     vuetify({
       autoImport: true,
       styles: { configFile: "src/styles/vuetify-settings.scss" },

@@ -28,7 +28,7 @@ Options -Indexes
 # response") and the old app stayed in place. no-cache makes Cloudflare pass
 # them through (cf-cache-status: DYNAMIC), like index.html.
 <IfModule mod_headers.c>
-  <FilesMatch "^(index\.html|sw\.js|registerSW\.js|manifest\.webmanifest)$">
+  <FilesMatch "^(index\.html|sw\.js|registerSW\.js|manifest\.webmanifest|version\.json)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>
