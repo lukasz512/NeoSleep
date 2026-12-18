@@ -23,7 +23,7 @@ catalog:
   idb: ^8.0.3
   web-push: ^3.6.7
   "@types/web-push": ^3.6.4
-  vite: ^8.3.1
+  vite: ^8.3.8
   typescript: ^5.9.3
   vitest: ^5.0.2
   # Must track vitest's version (CORE-392): coverage provider for the shared preset in vite.shared.ts.
