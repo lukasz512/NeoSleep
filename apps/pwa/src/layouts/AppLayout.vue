@@ -779,11 +779,17 @@ const moduleIcon = computed(() => {
   z-index: -1;
   inset: 0 6px;
   border-radius: 20px;
-  background: rgba(var(--v-theme-surface), 0.97);
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.6), rgba(var(--v-theme-primary), 0.07)),
+    rgba(var(--v-theme-surface), 0.88);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.8),
-    0 0 0 1px rgb(var(--v-theme-on-surface) / 0.08),
-    0 6px 18px rgb(var(--v-theme-on-surface) / 0.12);
+    inset 0 0 0 1px rgb(255 255 255 / 0.85),
+    inset 0 1.5px 0 rgb(255 255 255 / 1),
+    inset 0 -6px 12px rgb(255 255 255 / 0.35),
+    0 0 0 1px rgba(var(--v-theme-primary), 0.22),
+    0 8px 24px rgba(var(--v-theme-primary), 0.2);
   opacity: var(--p, 0);
   pointer-events: none;
 }
