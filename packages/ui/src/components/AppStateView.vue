@@ -1,6 +1,6 @@
 <template>
   <div class="app-state-view" role="status" aria-live="polite">
-    <div class="app-state-view__icon">
+    <div v-if="$slots.icon" class="app-state-view__icon">
       <slot name="icon" />
     </div>
     <p class="app-state-view__title">{{ title }}</p>
@@ -15,8 +15,8 @@
 // Shared shell for full-page "nothing to show" states — not found, load
 // error, empty list — driven entirely by the icon/cta slots and title/
 // subtitle props a caller passes in, so every one of those screens gets the
-// same entrance choreography (icon draws in, text reveals line by line) for
-// free instead of hand-building it per screen. Icon/CTA are slots, not props,
+// same entrance (one fade, CORE-566) for free instead of hand-building it per
+// screen. Icon/CTA are slots, not props,
 // so this package never needs to know about a consuming app's own icon set
 // or button component — see AppEmptyState.vue / AppErrorState.vue /
 // ItemDetailLayout.vue in apps/pwa for how they wire AppIcon/AppButton in.
@@ -39,6 +39,7 @@ defineProps<{
   justify-content: center;
   padding: 32px 24px;
   text-align: center;
+  animation: app-state-view-in var(--menu-dur-in, 420ms) var(--menu-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 .app-state-view__icon {
@@ -47,7 +48,6 @@ defineProps<{
   margin-bottom: 20px;
   opacity: 0.55;
   color: rgb(var(--v-theme-on-surface));
-  animation: app-state-view-icon-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .app-state-view__icon :deep(svg) {
@@ -56,21 +56,11 @@ defineProps<{
   display: block;
 }
 
-/* Relies on pathLength="1" set on every shape in AppIcon.vue's icon
-   registry — normalizes stroke-dasharray/dashoffset to a 0..1 space so this
-   one fixed animation "draws" any icon regardless of its real path length. */
-.app-state-view__icon :deep(svg *) {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: app-state-view-icon-draw 700ms ease-out 120ms forwards;
-}
-
 .app-state-view__title {
   margin: 0 0 8px;
   font-size: clamp(1.125rem, 2vw, 1.25rem);
   font-weight: 500;
   color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
-  animation: app-state-view-fade-up 420ms ease-out 340ms both;
 }
 
 .app-state-view__subtitle {
@@ -78,55 +68,15 @@ defineProps<{
   font-size: 0.9375rem;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   max-width: 360px;
-  animation: app-state-view-fade-up 420ms ease-out 460ms both;
 }
 
-.app-state-view__cta {
-  animation: app-state-view-fade-up 420ms ease-out 580ms both;
-}
-
-@keyframes app-state-view-icon-pop {
+/* Opacity only, so it is also the reduced-motion variant. */
+@keyframes app-state-view-in {
   from {
     opacity: 0;
-    transform: scale(0.6);
-  }
-  to {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-}
-
-@keyframes app-state-view-icon-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes app-state-view-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-state-view__icon,
-  .app-state-view__icon :deep(svg *),
-  .app-state-view__title,
-  .app-state-view__subtitle,
-  .app-state-view__cta {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-    stroke-dashoffset: 0 !important;
-  }
-
-  .app-state-view__icon {
-    opacity: 0.55 !important;
   }
 }
 </style>

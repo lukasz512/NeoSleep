@@ -1305,6 +1305,25 @@ body {
 .text-info { color: rgb(var(--v-theme-info-ink)) !important; }
 .text-error { color: rgb(var(--v-theme-error-ink)) !important; }
 
+/* CORE-566: a page swapping between its states (loading, empty, rows). */
+.app-state-swap-enter-active {
+  transition: opacity var(--menu-dur-in) var(--menu-ease-out);
+}
+
+.app-state-swap-leave-active {
+  transition: opacity var(--menu-dur-out) ease;
+}
+
+.app-state-swap-enter-from,
+.app-state-swap-leave-to {
+  opacity: 0;
+}
+
+/* CORE-566: inside a list the swap transition is the one fade; the state view adds none of its own. */
+.app-entity-list .app-state-view.app-state-view {
+  animation: none;
+}
+
 /* CORE-562: focus lands here after a screen change; it is not a control, so it draws no ring. */
 #main-content:focus,
 #main-content:focus-visible {

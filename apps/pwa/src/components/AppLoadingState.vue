@@ -1,15 +1,16 @@
 <template>
-  <div class="app-loading-state" role="status" aria-live="polite" :aria-label="label ?? t('layout.loader.label')">
-    <AppSpinner size="48" width="4" />
-  </div>
+  <!-- CORE-566: one skeleton for anything that loads in a page — never a full-page spinner. -->
+  <AppSkeletonLines class="app-loading-state" :lines="5" :instant="instant" :aria-label="label ?? t('layout.loader.label')" />
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import AppSpinner from "./AppSpinner.vue";
+import AppSkeletonLines from "./AppSkeletonLines.vue";
 
 defineProps<{
   label?: string;
+  /** The caller already waited out the 200 ms. */
+  instant?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -17,9 +18,9 @@ const { t } = useI18n();
 
 <style scoped>
 .app-loading-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
   padding: 32px 24px;
 }
 </style>
