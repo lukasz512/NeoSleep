@@ -46,4 +46,22 @@ describe("work board freeze", () => {
       .send({});
     expect(write.status).not.toBe(503);
   });
+
+  it("@CORE-586 AC2 tells the client the board is read-only, with a code on the refused write", async () => {
+    process.env.WORK_BOARD_FROZEN = "1";
+    const teams = await request(app).get(`${BASE}/teams`).set("X-Agent-Token", TOKEN);
+    expect(teams.status).toBe(200);
+    expect(teams.body.read_only).toBe(true);
+    const write = await request(app)
+      .post(`${BASE}/items`)
+      .set("X-Agent-Token", TOKEN)
+      .send({ team: "CORE", title: "must not be written" });
+    expect(write.body.code).toBe("WORK_BOARD_READ_ONLY");
+  });
+
+  it("@CORE-586 AC2 reports a writable board as not read-only", async () => {
+    delete process.env.WORK_BOARD_FROZEN;
+    const teams = await request(app).get(`${BASE}/teams`).set("X-Agent-Token", TOKEN);
+    expect(teams.body.read_only).toBe(false);
+  });
 });

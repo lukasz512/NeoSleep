@@ -60,12 +60,17 @@
       'app-shell__main--inset': !mobile,
       'app-shell__main--sheet': sheet && !mobile,
       'app-shell__main--bottom-nav-space': mobile && showBottomNav,
+      'app-shell__main--mobile-corners': mobile,
       ...enterClass,
     }"
     :style="{ '--app-shell-enter-order': 2 }"
   >
     <slot />
   </VMain>
+
+  <!-- CORE-629: content scrolling under the floating pill fades into a blur
+       instead of running sharp to the screen edge. -->
+  <div v-if="mobile && showBottomNav" class="app-shell__bottom-fade" aria-hidden="true" />
 
   <!-- NEO-161: a floating glass pill; "More" opens the other modules in a
        second capsule above it (the same button becomes "Close"). -->
@@ -279,6 +284,60 @@ onMounted(async () => {
     transparent calc(var(--app-shell-card-radius) - 0.5px),
     var(--app-shell-chrome, rgb(var(--v-theme-surface-container-low))) var(--app-shell-card-radius)
   );
+}
+
+/* CORE-629: phone. The sheet scrolls under the fixed bar, so its top corners
+   would scroll away and read square. Two fixed, chrome-coloured masks keep both
+   corners round at any scroll position (desktop does the same for its corners). */
+.app-shell__main--mobile-corners::before,
+.app-shell__main--mobile-corners::after {
+  --app-shell-card-radius: 16px;
+  content: "";
+  position: fixed;
+  top: var(--v-layout-top);
+  width: var(--app-shell-card-radius);
+  height: var(--app-shell-card-radius);
+  z-index: 1003;
+  pointer-events: none;
+}
+.app-shell__main--mobile-corners::before {
+  left: var(--app-shell-mobile-sheet-margin, 0px);
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--app-shell-card-radius) - 0.5px),
+    var(--app-shell-chrome, rgb(var(--v-theme-surface-container-low))) var(--app-shell-card-radius)
+  );
+}
+.app-shell__main--mobile-corners::after {
+  right: var(--app-shell-mobile-sheet-margin, 0px);
+  background: radial-gradient(
+    circle at 0% 100%,
+    transparent calc(var(--app-shell-card-radius) - 0.5px),
+    var(--app-shell-chrome, rgb(var(--v-theme-surface-container-low))) var(--app-shell-card-radius)
+  );
+}
+
+/* CORE-629: progressive blur + desk-coloured fade behind the floating bottom
+   nav. The blur is masked so it ramps in from nothing (no hard band). */
+.app-shell__bottom-fade {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(
+    var(--mobile-bottom-nav-height, 64px) + 2 * var(--mobile-bottom-nav-float, 10px) + 28px + env(safe-area-inset-bottom)
+  );
+  z-index: 9997;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--app-shell-chrome, rgb(var(--v-theme-surface-container-low))) 85%, transparent)
+  );
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 60%);
+  mask-image: linear-gradient(to bottom, transparent, #000 60%);
 }
 
 /* No divider/border above this footer — removed per explicit feedback ("ta linia

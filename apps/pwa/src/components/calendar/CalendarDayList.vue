@@ -28,9 +28,8 @@
     </header>
 
     <p v-if="!events.length" class="cal-dl__empty">{{ t("user.calendar.dayEmpty") }}</p>
+    <template v-for="e in events" :key="e.id">
     <button
-      v-for="e in events"
-      :key="e.id"
       type="button"
       class="cal-dl__row"
       :class="{ 'cal-dl__row--cancelled': e.status === 'cancelled', 'cal-dl__row--past': e.past }"
@@ -50,8 +49,18 @@
           <AppIcon v-if="e.responseIcon" :name="e.responseIcon" class="cal-dl__icon" :style="{ color: e.responseColor }" />
         </span>
         <span v-if="e.meta" class="cal-dl__meta">{{ e.meta }}</span>
+        <span v-if="e.statusLabel" class="cal-dl__meta" data-testid="calendar-row-status">{{ e.statusLabel }}</span>
       </span>
     </button>
+    <div v-if="e.resolvable" class="cal-dl__resolve" :data-resolve="e.id">
+      <AppButton size="large" variant="tonal" color="primary" class="text-none" data-testid="visit-happened" :disabled="e.resolving" @click="emit('resolve', e.id, 'completed')">
+        {{ t("user.appointments.detail.complete") }}
+      </AppButton>
+      <AppButton size="large" variant="tonal" color="warning" class="text-none" data-testid="visit-no-show" :disabled="e.resolving" @click="emit('resolve', e.id, 'no_show')">
+        {{ t("user.appointments.detail.noShow") }}
+      </AppButton>
+    </div>
+    </template>
 
     <button v-if="mode !== 'inline'" type="button" class="cal-dl__open" data-testid="calendar-list-open-day" @click="emit('openDay')">
       {{ t("user.calendar.dayList.openDay") }}
@@ -63,6 +72,7 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import AppIcon from "../AppIcon.vue";
+import AppButton from "../AppButton.vue";
 import type { CalendarGridEvent } from "./calendarTypes";
 
 withDefaults(
@@ -78,6 +88,7 @@ withDefaults(
 
 const emit = defineEmits<{
   open: [id: string];
+  resolve: [id: string, status: "completed" | "no_show"];
   add: [];
   openDay: [];
   close: [];
@@ -93,6 +104,13 @@ function clock(minutes: number): string {
 </script>
 
 <style scoped>
+.cal-dl__resolve {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
 .cal-dl {
   display: grid;
   align-content: start;

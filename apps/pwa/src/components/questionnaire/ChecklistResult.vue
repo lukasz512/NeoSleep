@@ -227,7 +227,7 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
   font-variant-numeric: tabular-nums;
 }
 .tmj-mini__head--on b {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .tmj-mini tbody tr + tr {
   border-top: 1px solid rgba(var(--v-border-color), calc(var(--v-border-opacity) * 0.6));
@@ -242,12 +242,12 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
   width: 24px;
   height: 20px;
   border-radius: 999px;
-  color: rgba(var(--v-theme-on-surface), 0.3);
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 .tmj-mini__mark--on {
   width: 32px;
   background: rgba(var(--v-theme-warning), 0.16);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   font-weight: 700;
 }
 .tmj-mini__opening td {
@@ -311,7 +311,7 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .checklist-result__value {
   margin-left: auto;
@@ -363,7 +363,7 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   border: 1.5px solid rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
@@ -385,7 +385,7 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 .checklist-result__item--yes .checklist-result__state {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   font-weight: 600;
 }
 .checklist-result__other {
@@ -405,7 +405,7 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
 }
 .checklist-result__chip--yes {
   background: rgba(var(--v-theme-warning), 0.14);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   font-weight: 500;
 }
 .checklist-result__score {
@@ -428,15 +428,15 @@ const formatNumber = (value: number) => value.toLocaleString(intlLocale(locale.v
 }
 .checklist-result__pill--low {
   background: rgba(var(--v-theme-success), 0.14);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .checklist-result__pill--intermediate {
   background: rgba(var(--v-theme-warning), 0.16);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .checklist-result__pill--high {
   background: rgba(var(--v-theme-error), 0.14);
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .checklist-result__letters {
   display: inline-flex;

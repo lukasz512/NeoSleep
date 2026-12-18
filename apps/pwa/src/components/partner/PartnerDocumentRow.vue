@@ -90,7 +90,7 @@ const chipColor = computed(() =>
 }
 
 .partner-document-row--done .partner-document-row__icon {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
   background: rgba(var(--v-theme-success), 0.12);
 }
 

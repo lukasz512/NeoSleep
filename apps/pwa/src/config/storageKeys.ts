@@ -16,6 +16,8 @@ export const APP_STORAGE_KEYS = {
   /** Prefix of a patient's unsent questionnaire answers on their own device (composables/useQuestionnaireDraft.ts) —
    *  followed by a hash of the link token, never the token itself; cleared on submit, on an expired link and after 24h. */
   questionnaireDraftPrefix: "app-q-draft:",
+  /** Prefix of unsaved form input (utils/formDraft.ts, CORE-563) — followed by user id, form and record; removed on save, discard, sign-out and after 7 days. */
+  formDraftPrefix: "app-form-draft:",
   /** Work board view choices of this browser: card density and collapsed label lanes (CORE-219). */
   workBoard: "app-work-board",
 } as const;

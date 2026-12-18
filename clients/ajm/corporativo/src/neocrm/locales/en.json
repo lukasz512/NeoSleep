@@ -398,7 +398,61 @@
           "hello": "Dzień dobry, Marta",
           "action": "Nowa wizyta"
         }
-      ]
+      ],
+      "words": [
+        [
+          [
+            "Vehículos",
+            "Citas",
+            "Piezas"
+          ],
+          [
+            "Vehicles",
+            "Bookings",
+            "Parts"
+          ],
+          [
+            "Pojazdy",
+            "Wizyty",
+            "Części"
+          ]
+        ],
+        [
+          [
+            "Fincas",
+            "Catas",
+            "Pedidos"
+          ],
+          [
+            "Estates",
+            "Tastings",
+            "Orders"
+          ],
+          [
+            "Winnice",
+            "Degustacje",
+            "Zamówienia"
+          ]
+        ],
+        [
+          [
+            "Clientes",
+            "Pedidos",
+            "Obras"
+          ],
+          [
+            "Customers",
+            "Orders",
+            "Job sites"
+          ],
+          [
+            "Klienci",
+            "Zamówienia",
+            "Budowy"
+          ]
+        ]
+      ],
+      "studioHint": "Press a paint can or an arrow on the post."
     },
     "security": {
       "alt": "Layers of protection around your data; each layer can be pressed",
@@ -408,7 +462,74 @@
         "Role and territory · each person sees their own",
         "Access log · who did what"
       ],
-      "core": "Your customers"
+      "core": "Your customers",
+      "office": {
+        "alt": "3D security office: the box comes in through one door, passes three checks and leaves through the other",
+        "hint": "Scroll: the box travels through the office. Press any object.",
+        "replay": "Watch again",
+        "bubbles": [
+          "Is my record in yet?",
+          "Checking my role…",
+          "Kept in my own schema",
+          "It is on the log",
+          "My data is safe"
+        ],
+        "info": {
+          "client": [
+            "Your customer, at the centre",
+            "Everything circles their data: nobody reaches it without passing the checks."
+          ],
+          "helpers": [
+            "Assistants",
+            "They look after the customer while the data is checked."
+          ],
+          "intake": [
+            "Reception",
+            "Every record comes in here."
+          ],
+          "scan": [
+            "Role and territory",
+            "Each person sees only their own."
+          ],
+          "vault": [
+            "Its own schema",
+            "Each company has its own database schema."
+          ],
+          "stamp": [
+            "Access log",
+            "It is noted who did what."
+          ],
+          "glove": [
+            "Exit",
+            "With the checks done, the record goes on its way."
+          ],
+          "sign": [
+            "neoCRM",
+            "alfredjan.com/neoCRM"
+          ],
+          "rack": [
+            "Servers",
+            "The data and its backups live here."
+          ],
+          "plant": [
+            "Plant",
+            "Nobody knows who waters it, but it is always green."
+          ],
+          "clock": [
+            "Clock",
+            "Every step is logged with its time."
+          ]
+        },
+        "stepTitles": [
+          "In through the door",
+          "Role and territory",
+          "Its own schema",
+          "Access log",
+          "Out to the app"
+        ],
+        "stepIn": "A record rolls into the office on the belt. Nothing passes without a check.",
+        "stepOut": "With the three checks done, it leaves through the other door into the rest of the app."
+      }
     },
     "access": {
       "alt": "An example screen that changes theme and shows the size of its button",

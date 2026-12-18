@@ -10,9 +10,21 @@
     :folder="isFolder"
     :max-width="isFolder && mdAndUp ? 900 : undefined"
     @update:model-value="onDialogUpdate"
+    confirms-close
     @close="onCancelClick"
     @body-scroll="followScroll"
   >
+    <AppInlineAlert v-if="draftOffer" type="info" class="mb-4" data-testid="form-draft-bar">
+      {{ t("app.formRenderer.draftBanner", { time: draftTime }) }}
+      <template #append>
+        <AppButton variant="text" data-testid="form-draft-restore" @click="restoreDraft">
+          {{ t("app.formRenderer.draftRestore") }}
+        </AppButton>
+        <AppButton variant="text" data-testid="form-draft-discard" @click="discardDraft">
+          {{ t("app.formRenderer.draftDiscard") }}
+        </AppButton>
+      </template>
+    </AppInlineAlert>
     <AppInlineAlert
       v-if="verifyInfoKey"
       type="info"
@@ -199,6 +211,8 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDisplay } from "vuetify";
 import { useIdentity } from "../composables/useIdentity";
+import { useAuthStore } from "../stores/auth";
+import { clearFormDraft, formDraftKey, loadFormDraft, saveFormDraft, type DraftScope, type FormDraft } from "../utils/formDraft";
 import FormFolderSpine, { type FormSpineSection } from "./FormFolderSpine.vue";
 import FormSectionChips from "./FormSectionChips.vue";
 import { VTextField, VSelect, VAutocomplete, VCombobox, VTextarea, VSwitch } from "vuetify/components";
@@ -259,6 +273,8 @@ const props = withDefaults(
     verifyInfoKey?: string;
     /** Shows an AppAvatar in the dialog header, live-previewing first/last name — opt-in, only for identity-based forms (hcp/lead/patient/user). */
     avatarEntityType?: AppAvatarEntityType;
+    /** Where an unsaved draft is kept (CORE-563): "session" dies with the tab (patient data), "local" survives a reload. Defaults to "session" for patient forms. */
+    draftScope?: DraftScope;
   }>(),
   { modelValue: false },
 );
@@ -735,6 +751,7 @@ function onDialogUpdate(value: boolean) {
 
 function confirmDiscard() {
   showDiscardConfirm.value = false;
+  dropDraft();
   emit("update:modelValue", false);
 }
 
@@ -747,6 +764,74 @@ function onCancelClick() {
 }
 
 const notifications = useNotifications();
+
+// --- Unsaved drafts (CORE-563): only changed fields, saved after a typing pause ---
+const DRAFT_PAUSE_MS = 500;
+const authStore = useAuthStore();
+const draftScope = computed<DraftScope>(() => props.draftScope ?? (props.avatarEntityType === "patient" ? "session" : "local"));
+const draftOffer = ref<FormDraft | null>(null);
+const draftTime = computed(() =>
+  draftOffer.value
+    ? new Date(draftOffer.value.savedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "",
+);
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+
+function currentDraftKey(): string | null {
+  const userId = authStore.user?.id;
+  if (!userId) return null;
+  const recordId = isEditMode.value ? String(props.initialData?.id) : null;
+  return formDraftKey(userId, props.titleKey, recordId);
+}
+
+function offerDraft() {
+  const key = currentDraftKey();
+  draftOffer.value = key ? loadFormDraft(draftScope.value, key) : null;
+}
+
+function dropDraft() {
+  clearTimeout(draftTimer);
+  draftOffer.value = null;
+  const key = currentDraftKey();
+  if (key) clearFormDraft(draftScope.value, key);
+}
+
+function restoreDraft() {
+  const stored = draftOffer.value?.values;
+  if (!stored) return;
+  const known = new Set(props.fields.map((f) => f.key));
+  for (const [k, v] of Object.entries(stored)) if (known.has(k)) form.value[k] = v;
+  draftOffer.value = null;
+}
+
+function discardDraft() {
+  dropDraft();
+}
+
+function persistDraft() {
+  if (!props.modelValue) return;
+  const key = currentDraftKey();
+  if (!key) return;
+  const keys = changedKeys.value;
+  if (!keys.length) {
+    // A pending offer is the stored draft: an untouched form must not erase it.
+    if (!draftOffer.value) clearFormDraft(draftScope.value, key);
+    return;
+  }
+  draftOffer.value = null;
+  saveFormDraft(draftScope.value, key, Object.fromEntries(keys.map((k) => [k, form.value[k]])));
+}
+
+watch(
+  form,
+  () => {
+    if (!props.modelValue) return;
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(persistDraft, DRAFT_PAUSE_MS);
+  },
+  { deep: true },
+);
+onBeforeUnmount(() => clearTimeout(draftTimer));
 
 async function onSubmit() {
   attempted.value = true;
@@ -762,6 +847,7 @@ async function onSubmit() {
       emit("submit", payload, (ok, fieldErrors) => resolve({ ok, fieldErrors })),
     );
     if (result.ok) {
+      dropDraft();
       emit("update:modelValue", false);
     } else if (result.fieldErrors) {
       showServerErrors(result.fieldErrors);
@@ -796,6 +882,7 @@ watch(
     if (open && !wasOpen) {
       resetForm();
       resetErrors();
+      offerDraft();
       activeSection.value = sections.value[0]?.id ?? "";
       loadAllAsyncOptions();
     }
@@ -804,7 +891,10 @@ watch(
 
 // Options for an already-open dialog (v-if-gated mount, matching every
 // other form component's usage) must load once on creation too.
-if (props.modelValue) loadAllAsyncOptions();
+if (props.modelValue) {
+  offerDraft();
+  loadAllAsyncOptions();
+}
 </script>
 
 <!-- .pwa-form-dialog__*/.pwa-form-row* are shared, global classes — see styles/theme.scss -->

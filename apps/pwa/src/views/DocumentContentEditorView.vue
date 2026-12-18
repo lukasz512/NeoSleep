@@ -473,7 +473,7 @@ async function onSavePermissions(): Promise<void> {
   padding: 10px 14px;
   border-radius: 8px;
   background: rgba(var(--v-theme-warning), 0.1);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   font-size: 0.875rem;
 }
 
@@ -581,10 +581,10 @@ async function onSavePermissions(): Promise<void> {
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
   background: rgba(var(--v-theme-success), 0.12);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .doc-editor__history-badge--approved {

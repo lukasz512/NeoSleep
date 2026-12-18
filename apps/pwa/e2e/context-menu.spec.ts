@@ -38,14 +38,15 @@ for (const scheme of ["dark", "light"] as const) {
       )
       .toBe(true);
     const look = await panel.evaluate((el) => {
-      const list = el.querySelector(".v-list") as HTMLElement;
       const icon = el.querySelector(
         ".v-list-item__prepend > svg",
       ) as SVGElement;
       const label = el.querySelector(".v-list-item__content") as HTMLElement;
       return {
         border: getComputedStyle(el).borderTopWidth,
-        listBg: getComputedStyle(list).backgroundColor,
+        panelBg: getComputedStyle(el).backgroundColor,
+        panelImage: getComputedStyle(el).backgroundImage,
+        shadow: getComputedStyle(el).boxShadow,
         pageBg: getComputedStyle(document.body).backgroundColor,
         gap:
           label.getBoundingClientRect().left -
@@ -53,7 +54,11 @@ for (const scheme of ["dark", "light"] as const) {
       };
     });
     expect(look.border).toBe("1px");
-    expect(look.listBg).not.toBe(look.pageBg);
+    // The glass sits on the panel itself (CORE-541): a tinted surface under a sheen.
+    expect(look.panelImage).toContain("linear-gradient");
+    expect(look.panelBg).not.toBe(look.pageBg);
+    // The raised drop shadow of CORE-380 survives the glass rule.
+    expect(look.shadow).toContain("rgba(0, 0, 0, 0.35) 0px 8px 24px");
     expect(look.gap).toBeGreaterThanOrEqual(14);
     await page.screenshot({ path: `test-results/context-menu-${scheme}.png` });
   });

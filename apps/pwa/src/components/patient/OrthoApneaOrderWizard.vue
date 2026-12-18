@@ -1551,11 +1551,11 @@ watch(
   flex: none;
 }
 .oa-wizard__scan-icon--done {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .oa-wizard__scan-icon--failed,
 .oa-wizard__scan-error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .oa-wizard__scan-error {
   font-size: 0.875rem;
@@ -1747,6 +1747,6 @@ watch(
   display: block;
   margin-top: 4px;
   font-size: 0.75rem;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 </style>

@@ -11,6 +11,7 @@
 // comments.sendToClaude, which wakes the watching Claude Code session.
 
 export const MAX_QUESTIONS = 5;
+export const MAX_CHECKLIST = 40;
 const KINDS = ["yes", "no", "more"];
 
 export function validateQuestions(questions) {
@@ -52,16 +53,43 @@ export function validateQuestions(questions) {
   return errors;
 }
 
+// CORE-636: a long list of proposals is a checklist, not a round of questions. Each item is one
+// switch that starts on "yes"; Łukasz only flips the ones he refuses. Same answer sheet.
+export function validateChecklist(items) {
+  const errors = [];
+  const need = (cond, msg) => cond || errors.push(msg);
+  if (items == null) return errors;
+  if (!Array.isArray(items)) return ["checklist: must be an array"];
+  need(items.length <= MAX_CHECKLIST, `checklist: max ${MAX_CHECKLIST} items (got ${items.length})`);
+  const ids = new Set();
+  for (const it of items) {
+    need(typeof it === "object" && it !== null, "checklist: each item is an object");
+    if (typeof it !== "object" || it === null) continue;
+    need(/^[A-Za-z0-9.-]{1,8}$/.test(it.id ?? ""), `checklist id "${it.id}": 1-8 chars, letters/digits`);
+    need(!ids.has(it.id), `checklist: duplicate id ${it.id}`);
+    ids.add(it.id);
+    need(typeof it.text === "string" && it.text.length > 0 && it.text.length <= 140, `${it.id}: text required, ≤ 140 chars`);
+    need(!it.detail || it.detail.length <= 240, `${it.id}: detail ≤ 240 chars`);
+    need(!it.group || it.group.length <= 40, `${it.id}: group ≤ 40 chars`);
+    need(!it.tags || (Array.isArray(it.tags) && it.tags.length <= 4 && it.tags.every((t) => typeof t === "string" && t.length <= 24)), `${it.id}: tags ≤ 4 strings of ≤ 24 chars`);
+  }
+  return errors;
+}
+
 // Pure and closure-free: widget() inlines its source into the page, the test calls it directly.
 export function answerSheet(data, state) {
   const lines = [`[decision-form] ${data.id}${data.ticket ? " (" + data.ticket + ")" : ""}: ${data.title}`];
   const skipped = [];
-  for (const q of data.questions) {
+  for (const q of data.questions || []) {
     const kind = state.answers[q.id];
     const note = (state.notes[q.id] || "").trim().replace(/\s+/g, " ");
     if (!kind && !note) { skipped.push(q.id); continue; }
     const o = q.options.find((x) => x.kind === kind);
     lines.push(`${q.id} ${q.short || q.text.slice(0, 50)} → ${o ? `${kind}) ${o.label}` : "—"}${note ? " | " + note : ""}`);
+  }
+  for (const it of data.checklist || []) {
+    const pick = (state.checks || {})[it.id] === "no" ? "no" : "yes";
+    lines.push(`${it.id} ${it.text.slice(0, 50)} → ${pick}`);
   }
   if (skipped.length) lines.push(`Skipped: ${skipped.join(", ")}`);
   if ((state.final || "").trim()) lines.push("", "Notes:", state.final.trim());
@@ -70,7 +98,7 @@ export function answerSheet(data, state) {
 
 const DEFAULT_UI = {
   send: "Send to Claude", copy: "Copy answers", notesTitle: "Notes", notesPlaceholder: "Anything else Claude should know…",
-  yes: "Yes", no: "No", more: "More", before: "Now", after: "After",
+  yes: "Yes", no: "No", more: "More", checklistTitle: "Pick yes or no for each item", before: "Now", after: "After",
   questionNote: "Add a comment", recommended: "recommended", answered: "answered", sending: "Sending…",
   sent: "Sent. Claude continues in the VS Code thread and replies in the comments.",
   copied: "Copied. Paste into the Claude chat.", copyFailed: "Copy was refused. Select the text below and copy it by hand.",
@@ -115,6 +143,24 @@ const CSS = `
 .dw-status{flex-basis:100%;font-size:13.5px}
 .dw-status.ok{color:var(--ok)} .dw-status.err{color:var(--deny)}
 .dw .btn:disabled{opacity:.5;cursor:not-allowed}
+.dw-cl{display:grid;gap:8px}
+.dw-cl h3{margin:10px 0 0;font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.dw-ci{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.dw-ci[data-pick="yes"]{border-color:var(--ok)} .dw-ci[data-pick="no"]{border-color:var(--deny)}
+.dw-ci .dw-text{overflow-wrap:anywhere}
+.dw-cd{grid-column:2/4;font-size:13px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.dw-tags{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px}
+.dw-tag{font:500 11px var(--mono);padding:0 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.dw-sw{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:500 13px var(--mono);cursor:pointer}
+.dw-sw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dw-sw i{position:relative;width:44px;height:26px;border-radius:99px;background:var(--ok);flex:none}
+.dw-sw i::after{content:"";position:absolute;top:3px;left:21px;width:20px;height:20px;border-radius:50%;background:var(--surface)}
+.dw-sw[aria-checked="false"] i{background:var(--deny)}
+.dw-sw[aria-checked="false"] i::after{left:3px}
+.dw-sw span{min-width:2.4em}
+.dw-ci[data-pick="no"] .dw-text{text-decoration:line-through;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.dw-sw i,.dw-sw i::after{transition:left .12s,background .12s}}
+@media (max-width:620px){.dw-ci{grid-template-columns:auto minmax(0,1fr)}.dw-sw{grid-column:1/3}.dw-cd,.dw-tags{grid-column:1/3}}
 @media (prefers-reduced-motion:no-preference){.dw-btn{transition:background .12s,border-color .12s}}
 `;
 
@@ -139,7 +185,7 @@ export function widget(data) {
     kids.flat().forEach((c) => c && n.append(c));
     return n;
   };
-  let state = { answers: {}, notes: {}, final: "" };
+  let state = { answers: {}, notes: {}, checks: {}, final: "" };
   try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
   const KIND = { yes: UI.yes, no: UI.no, more: UI.more };
@@ -174,6 +220,24 @@ export function widget(data) {
       el("div", { class: "dw-ba" }, el("div", {}, el("b", { text: UI.before }), q.before), el("div", {}, el("b", { text: UI.after }), q.after)),
       opts, det));
   }
+  if ((D.checklist || []).length) {
+    const cl = el("div", { class: "dw-cl", role: "group", "aria-label": UI.checklistTitle });
+    let group = null;
+    for (const it of D.checklist) {
+      if (it.group && it.group !== group) { group = it.group; cl.append(el("h3", { text: group })); }
+      const yn = el("button", { type: "button", class: "dw-sw", role: "switch", "aria-checked": String(state.checks[it.id] !== "no"), "aria-label": it.text },
+        el("i", {}), el("span", { class: "dw-swl" }));
+      yn.addEventListener("click", () => {
+        if (state.checks[it.id] === "no") delete state.checks[it.id]; else state.checks[it.id] = "no";
+        save(); refresh();
+      });
+      cl.append(el("div", { class: "dw-ci", "data-ci": it.id },
+        el("span", { class: "dw-id", text: it.id }), el("span", { class: "dw-text", text: it.text }), yn,
+        it.detail ? el("span", { class: "dw-cd", text: it.detail }) : null,
+        (it.tags || []).length ? el("span", { class: "dw-tags" }, it.tags.map((t) => el("span", { class: "dw-tag", text: t }))) : null));
+    }
+    root.append(cl);
+  }
   if (D.finalNotes !== false) {
     const fin = el("textarea", { placeholder: UI.notesPlaceholder, "aria-label": UI.notesTitle, maxlength: "2000" });
     fin.value = state.final || "";
@@ -187,14 +251,22 @@ export function widget(data) {
   root.append(el("div", { class: "dw-bar" }, progress, copy, send, stat));
 
   function refresh() {
-    let n = 0;
+    let n = 0, noCount = 0;
     for (const box of root.querySelectorAll(".dw-q")) {
       const a = state.answers[box.dataset.q];
       if (a) n++;
       box.dataset.answered = String(!!a);
       box.querySelectorAll(".dw-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === a)));
     }
-    progress.textContent = n + "/" + D.questions.length + " " + UI.answered;
+    for (const row of root.querySelectorAll(".dw-ci")) {
+      const off = state.checks[row.dataset.ci] === "no";
+      if (off) noCount++;
+      row.dataset.pick = off ? "no" : "yes";
+      const sw = row.querySelector(".dw-sw");
+      sw.setAttribute("aria-checked", String(!off));
+      sw.querySelector(".dw-swl").textContent = off ? UI.no : UI.yes;
+    }
+    progress.textContent = n + "/" + D.questions.length + " " + UI.answered + ((D.checklist || []).length ? " · " + noCount + " " + UI.no : "");
   }
   refresh();
   const status = (msg, kind) => { stat.hidden = false; stat.textContent = msg; stat.className = "dw-status " + (kind || ""); };

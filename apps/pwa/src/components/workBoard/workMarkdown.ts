@@ -69,3 +69,8 @@ export function attachmentRefs(text: string | null): Set<string> {
 export function rewriteAttachmentRefs(text: string, ids: Readonly<Record<string, string>>): string {
   return text.replace(IMAGE_REF, (whole, ref: string) => (ids[ref] ? whole.replace(`attachment:${ref}`, `attachment:${ids[ref]}`) : whole));
 }
+
+/** Removes images whose upload never happened (`pending-<n>`), so a saved description has no empty frames. */
+export function dropPendingImages(text: string): string {
+  return text.replace(IMAGE_REF, (whole, ref: string) => (ref.startsWith("pending-") ? "" : whole));
+}

@@ -1,4 +1,5 @@
 import type { TenantContext } from "../context/TenantContext.js";
+import { assertPlausibleAhi } from "../utils/ahi.js";
 import {
   insertPatient,
   updatePatient,
@@ -55,6 +56,11 @@ function normalizeDateOfBirth(value: string | null | undefined): string | null |
 // ---------------------------------------------------------------------------
 // CREATE PATIENT
 // ---------------------------------------------------------------------------
+
+function plausibleAhiBaseline(value: number | undefined): number | undefined {
+  assertPlausibleAhi(value, "ahi_baseline");
+  return value;
+}
 
 export interface CreatePatientInput {
   salutation?: string;
@@ -140,7 +146,7 @@ export async function CreatePatientCommand(
     date_of_birth:  dateOfBirth,
     practitioner_id: practitionerId,
     diagnosis_code: input.diagnosis_code,
-    ahi_baseline:   input.ahi_baseline,
+    ahi_baseline:   plausibleAhiBaseline(input.ahi_baseline),
     height_cm:      normalizeHeight(input.height_cm) ?? undefined,
     cpap_device:    input.cpap_device?.trim() || undefined,
     medical_record: input.medical_record?.trim() || undefined,
@@ -284,7 +290,7 @@ export async function UpdatePatientCommand(
     date_of_birth:  dateOfBirth,
     practitioner_id: practitionerId,
     diagnosis_code: input.diagnosis_code,
-    ahi_baseline:   input.ahi_baseline,
+    ahi_baseline:   plausibleAhiBaseline(input.ahi_baseline),
     height_cm:      normalizeHeight(input.height_cm),
     cpap_device:    input.cpap_device !== undefined ? input.cpap_device : undefined,
     medical_record: input.medical_record !== undefined ? input.medical_record : undefined,

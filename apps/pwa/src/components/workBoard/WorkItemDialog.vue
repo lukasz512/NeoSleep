@@ -8,6 +8,13 @@
     @close="emit('close')"
     @after-leave="onAfterLeave"
   >
+    <!-- CORE-586: under the header, outside the scroll, so it shows wherever the form is scrolled. -->
+    <template #header-extra>
+      <div v-if="readOnly || saveFailure" class="work-dialog__feedback">
+        <WorkReadOnlyNotice v-if="readOnly" />
+        <VAlert v-if="saveFailure" type="error" variant="tonal" density="compact" closable data-testid="work-item-save-failure" :text="saveFailure" @click:close="saveFailure = ''" />
+      </div>
+    </template>
     <AppSkeletonLines v-if="!session.creating && !current && !loadFailure" :lines="5" />
     <AppErrorState
       v-else-if="!session.creating && !current"
@@ -35,7 +42,7 @@
         rows="1"
         auto-grow
         hide-details
-        autofocus
+        :autofocus="!readOnly"
         data-testid="work-item-title"
         @keydown.enter.prevent
       />
@@ -433,6 +440,8 @@ import AppButton from "../AppButton.vue";
 import AppSpinner from "../AppSpinner.vue";
 import AppSkeletonLines from "../AppSkeletonLines.vue";
 import AppErrorState from "../AppErrorState.vue";
+import WorkReadOnlyNotice from "./WorkReadOnlyNotice.vue";
+import { useNotifications } from "../../composables/useNotifications";
 import {
   GIT_ICONS,
   VERIFY_ICONS,
@@ -456,6 +465,7 @@ import {
   checklistLines,
   toggleChecklistLine,
   uploadWorkAttachment,
+  workFailureReason,
   type WorkItemDetail,
 } from "../../composables/useWorkBoard";
 import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
@@ -464,7 +474,7 @@ import WorkLabelPicker from "./WorkLabelPicker.vue";
 import WorkStatusGlyph from "./WorkStatusGlyph.vue";
 import WorkPriorityMark from "./WorkPriorityMark.vue";
 import { WORK_STATUS_GROUPS, WORK_URGENT_COLOR, workStatusColor } from "./workGlyphs";
-import { attachmentRefs, rewriteAttachmentRefs } from "./workMarkdown";
+import { attachmentRefs, dropPendingImages, rewriteAttachmentRefs } from "./workMarkdown";
 import { formatRelativeTime } from "../../utils/relativeTime";
 import type { WorkAttachment, WorkItem, WorkItemEvent, WorkItemPatch, WorkLabel, WorkPerson, WorkStatus, WorkTeam } from "../../types/workBoard";
 
@@ -489,8 +499,10 @@ const props = withDefaults(
     initialItem?: WorkItem | null;
     /** The label catalog, for the picker's choices and colours (CORE-219). */
     labels?: readonly WorkLabel[];
+    /** The server takes no writes (CORE-586). */
+    readOnly?: boolean;
   }>(),
-  { initialItem: null, labels: () => [] },
+  { initialItem: null, labels: () => [], readOnly: false },
 );
 const emit = defineEmits<{ close: []; saved: [item: WorkItem] }>();
 const { t, locale } = useI18n();
@@ -511,6 +523,17 @@ const loaded = ref<WorkItemDetail | null>(null);
 /** The item as far as it is known: the full fetch, else the board row. */
 const current = computed(() => loaded.value?.item ?? seed.value);
 const saving = ref(false);
+const { show } = useNotifications();
+/** The last write that did not happen, worded for the screen (CORE-586). */
+const saveFailure = ref("");
+
+function reasonOf(err: unknown): string {
+  return workFailureReason(err, (key, params) => t(key, params ?? {}));
+}
+
+function reportSaveFailure(what: "create" | "save" | "comment" | "upload" | "remove" | "verify", err: unknown): void {
+  saveFailure.value = t(`workBoard.saveError.${what}`, { reason: reasonOf(err) });
+}
 const comment = ref("");
 const commenting = ref(false);
 const people = ref<WorkPerson[]>([]);
@@ -673,8 +696,8 @@ async function rerun(): Promise<void> {
     else seed.value = item;
     showItem(item);
     emit("saved", item);
-  } catch {
-    // benign: useWorkBoard already reported it
+  } catch (err) {
+    reportSaveFailure("verify", err);
   } finally {
     rerunning.value = false;
   }
@@ -735,10 +758,10 @@ const approvedText = computed(() => {
 });
 
 const canSave = computed(() => {
-  if (!form.title.trim() || approvedText.value) return false;
+  if (props.readOnly || !form.title.trim() || approvedText.value) return false;
   return session.creating ? !!form.team : Object.keys(patch.value).length > 0;
 });
-const canComment = computed(() => !!comment.value.trim() || commentQueue.pending.value.length > 0);
+const canComment = computed(() => !props.readOnly && (!!comment.value.trim() || commentQueue.pending.value.length > 0));
 
 function formatDueDate(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString(locale.value === "mx" ? "es-MX" : locale.value, { day: "numeric", month: "short" });
@@ -803,6 +826,7 @@ function reset(): void {
   seed.value = null;
   loaded.value = null;
   loadFailure.value = null;
+  saveFailure.value = "";
   comment.value = "";
   Object.assign(form, blankForm());
   shown.change = false;
@@ -844,22 +868,24 @@ function route(files: File[], target: "item" | "comment"): void {
     return;
   }
   const added = itemQueue.add(files);
-  if (loaded.value) void uploadQueued(loaded.value.item.key, added);
+  if (loaded.value) void uploadNow(loaded.value.item.key, added);
 }
 
 /** Files pasted or dropped into the description: images go inline at the caret, the rest to the strip. */
 function onEditorFiles(files: File[]): void {
   const added = itemQueue.add(files);
   problemEditor.value?.insertImages(added.filter((entry) => entry.preview).map((entry) => ({ ref: pendingRef(entry), alt: entry.file.name })));
-  if (loaded.value) void uploadQueued(loaded.value.item.key, added);
+  if (loaded.value) void uploadNow(loaded.value.item.key, added);
 }
 
 /**
  * Uploads queued item files one by one; each leaves the queue once it is stored. Returns the
- * `pending-<n>` → attachment id map, so a new item's description can be re-pointed after Create.
+ * `pending-<n>` → attachment id map, so a new item's description can be re-pointed after Create,
+ * and the first failure.
  */
-async function uploadQueued(key: string, entries: readonly PendingAttachment[]): Promise<Record<string, string>> {
+async function uploadQueued(key: string, entries: readonly PendingAttachment[]): Promise<{ ids: Record<string, string>; failure: unknown }> {
   const ids: Record<string, string> = {};
+  let failure: unknown = null;
   for (const entry of entries) {
     uploading.add(entry.id);
     try {
@@ -871,13 +897,19 @@ async function uploadQueued(key: string, entries: readonly PendingAttachment[]):
         void signImages(key, [attachment]);
       }
       itemQueue.remove(entry.id);
-    } catch {
-      // benign: useWorkBoard already reported it; the file stays in the queue to remove or retry
+    } catch (err) {
+      failure ??= err; // the file stays in the queue to remove or retry
     } finally {
       uploading.delete(entry.id);
     }
   }
-  return ids;
+  return { ids, failure };
+}
+
+/** Files added to a ticket that already exists upload at once (CORE-586: a failure is said). */
+async function uploadNow(key: string, entries: readonly PendingAttachment[]): Promise<void> {
+  const { failure } = await uploadQueued(key, entries);
+  if (failure) reportSaveFailure("upload", failure);
 }
 
 // The description editor handles its own paste and drop (and prevents the default).
@@ -945,30 +977,53 @@ async function removeAttachment(file: WorkAttachment): Promise<void> {
   try {
     await deleteWorkAttachment(loaded.value.item.key, file.id);
     loaded.value.attachments = loaded.value.attachments.filter((a) => a.id !== file.id);
-  } catch {
-    // benign: useWorkBoard already reported it; the tile stays
+  } catch (err) {
+    reportSaveFailure("remove", err); // the tile stays
   }
+}
+
+/**
+ * The ticket exists from here on, so nothing below may leave the form asking to create it again
+ * (CORE-586): the files and the description's image links are saved on a best-effort basis and a
+ * failure is said together with the key.
+ */
+async function finishCreate(item: WorkItem): Promise<void> {
+  const { ids, failure: uploadFailure } = await uploadQueued(item.key, [...itemQueue.pending.value]);
+  let failure = uploadFailure;
+  let saved = item;
+  const problem = dropPendingImages(rewriteAttachmentRefs(form.problem, ids)).trim() || null;
+  if (problem !== item.problem) {
+    try {
+      saved = await patchWorkItem(item.key, { problem });
+    } catch (err) {
+      failure ??= err;
+    }
+  }
+  if (failure) show(t("workBoard.createdPartial", { key: item.key, reason: reasonOf(failure) }), "warning");
+  else show(t("workBoard.created", { key: item.key }), "success");
+  emit("saved", saved);
 }
 
 async function save(): Promise<void> {
   saving.value = true;
+  saveFailure.value = "";
+  const creating = session.creating;
   try {
-    if (session.creating) {
-      const item = await createWorkItem({
-        team: form.team,
-        title: form.title.trim(),
-        problem: form.problem.trim() || null,
-        change: form.change.trim() || null,
-        done_when: form.done_when.trim() || null,
-        status: form.status,
-        priority: form.priority,
-        assignee: form.assignee,
-        due_date: form.due_date || null,
-        ...(form.labels.length ? { labels: form.labels } : {}),
-      });
-      const ids = await uploadQueued(item.key, [...itemQueue.pending.value]);
-      const problem = rewriteAttachmentRefs(form.problem, ids).trim() || null;
-      emit("saved", problem === item.problem ? item : await patchWorkItem(item.key, { problem }));
+    if (creating) {
+      await finishCreate(
+        await createWorkItem({
+          team: form.team,
+          title: form.title.trim(),
+          problem: form.problem.trim() || null,
+          change: form.change.trim() || null,
+          done_when: form.done_when.trim() || null,
+          status: form.status,
+          priority: form.priority,
+          assignee: form.assignee,
+          due_date: form.due_date || null,
+          ...(form.labels.length ? { labels: form.labels } : {}),
+        }),
+      );
       return;
     }
     if (!current.value) return;
@@ -978,8 +1033,8 @@ async function save(): Promise<void> {
     showItem(item);
     emit("saved", item);
     await load();
-  } catch {
-    // benign: useWorkBoard already reported it; the form stays open with the edits
+  } catch (err) {
+    reportSaveFailure(creating ? "create" : "save", err); // the form stays open with the edits
   } finally {
     saving.value = false;
   }
@@ -989,10 +1044,13 @@ async function sendComment(): Promise<void> {
   if (!loaded.value || !canComment.value) return;
   const key = loaded.value.item.key;
   commenting.value = true;
+  saveFailure.value = "";
+  let sent = false;
   try {
     // Files without text belong to the item itself.
     const event = comment.value.trim() ? await addWorkItemComment(key, comment.value.trim()) : null;
     if (event) loaded.value.events.push(event);
+    sent = true;
     comment.value = "";
     for (const entry of [...commentQueue.pending.value]) {
       const attachment = await uploadWorkAttachment(key, entry.file, event ? String(event.id) : null);
@@ -1000,8 +1058,8 @@ async function sendComment(): Promise<void> {
       commentQueue.remove(entry.id);
     }
     void signImages(key, loaded.value.attachments);
-  } catch {
-    // benign: useWorkBoard already reported it; what was not sent stays in the composer
+  } catch (err) {
+    reportSaveFailure(sent ? "upload" : "comment", err); // what was not sent stays in the composer
   } finally {
     commenting.value = false;
   }
@@ -1029,6 +1087,14 @@ function eventText(event: WorkItemEvent): string {
   outline: 2px dashed transparent;
   outline-offset: 4px;
   transition: outline-color 0.15s ease;
+}
+
+.work-dialog__feedback {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 8px;
+  padding: 0 24px 8px;
 }
 
 .work-dialog--dragging {
@@ -1235,7 +1301,7 @@ function eventText(event: WorkItemEvent): string {
 }
 
 .work-dialog__rejected {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .work-dialog__branch {

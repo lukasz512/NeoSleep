@@ -50,6 +50,10 @@ Ask only what a test can't settle: product, business, legal and priority calls. 
 - Write in Łukasz's language (Polish chat → Polish `ui`, questions and labels). The chrome is English by default.
 - `short` keeps the answer sheet under the 4 KiB comment limit.
 
+## Checklist mode (CORE-636)
+
+A long list of proposals (more than 5 things to approve) is not a round of questions. Add `"checklist": [{"id":"A1","text":"…","detail":"…","group":"Add","tags":["impact high"]}]` (max 40 items, text ≤ 140). Each item is a yes/no toggle; `questions` may be empty. Answers arrive as `A1 <text> → yes|no`, unanswered ids under `Skipped:`. Never publish such a list as a hand-written page or a Claude Docs doc: both are blocked by hooks.
+
 ## Step 2: render + publish
 
 ```bash

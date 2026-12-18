@@ -104,7 +104,7 @@
   /* Clears search + every filter at once — the more destructive of the two
      clear actions, so it reads as error/red, distinct from the single-field
      clear inside the search box below. */
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 
   &:hover {
     background: rgba(var(--v-theme-error), 0.12);
@@ -533,7 +533,7 @@
 }
 .app-entity-list__queue-count--attention {
   background: rgba(var(--v-theme-warning), 0.16);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 
 /* Height follows the rows: a short list ends right after its last row with
@@ -593,7 +593,7 @@
   --rule-h: 1.5px;
   background-size: 100% 1.5px;
   animation: app-entity-list-rule-draw 520ms var(--pwa-ease-out-smooth, cubic-bezier(0.22, 1, 0.36, 1)) both;
-  font-size: 0.65625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1155,4 +1155,26 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+/* CORE-562: the title is the card's keyboard control; it looks like text, and its ring
+   goes around the whole card. A click or Enter bubbles to the card's own handler. */
+button.app-entity-list__card-title {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.app-entity-list__card-title:focus-visible {
+  outline: none;
+}
+.app-entity-list__card:has(button.app-entity-list__card-title:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }

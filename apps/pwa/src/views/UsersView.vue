@@ -311,7 +311,7 @@ async function onSubmit(payload: Record<string, unknown>, done: (ok: boolean) =>
 
 .users-view__status--active {
   background: rgba(var(--v-theme-success), 0.12);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .users-view__status--inactive,

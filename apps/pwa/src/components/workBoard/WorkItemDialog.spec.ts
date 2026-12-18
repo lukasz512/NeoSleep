@@ -7,6 +7,7 @@ import * as vuetifyComponents from "vuetify/components";
 import * as vuetifyDirectives from "vuetify/directives";
 import en from "@i18n/en.json";
 import WorkItemDialog from "./WorkItemDialog.vue";
+import { useNotifications } from "../../composables/useNotifications";
 import type { WorkAttachment, WorkItem, WorkItemEvent, WorkTeam } from "../../types/workBoard";
 
 /** Work item dialog, variant A (CORE-192): chips, sections on demand, paste/drop/pick attachments. */
@@ -110,7 +111,7 @@ beforeAll(() => {
   }
 });
 
-async function render(props: { itemKey: string | null; creating: boolean }) {
+async function render(props: { itemKey: string | null; creating: boolean; readOnly?: boolean }) {
   setActivePinia(createPinia());
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives });
@@ -768,3 +769,116 @@ describe("WorkItemDialog status and priority marks (CORE-225)", () => {
     expect(q("work-item-events")!.textContent).toContain("→");
   });
 });
+
+/** CORE-586: a write that did not happen is said on screen, never swallowed. */
+describe("WorkItemDialog write feedback (CORE-586)", () => {
+  const FROZEN = "The work board is frozen on this server; it moved to prod.";
+
+  function refuse(status: number, body: { error: string; code?: string }, when: (path: string, method: string) => boolean): void {
+    const answer = apiFetch.getMockImplementation()!;
+    apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (when(path, init?.method ?? "GET")) return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      return answer(path, init);
+    });
+  }
+
+  async function type(id: string, value: string): Promise<HTMLTextAreaElement> {
+    const box = q(id)!.querySelector("textarea")!;
+    box.value = value;
+    box.dispatchEvent(new Event("input"));
+    await flushPromises();
+    return box;
+  }
+
+  async function click(id: string): Promise<void> {
+    (q(id) as HTMLButtonElement).click();
+    await flushPromises();
+  }
+
+  const failure = () => q("work-item-save-failure")?.textContent ?? "";
+  const toasts = () => useNotifications().notifications.value;
+
+  afterEach(() => {
+    useNotifications().notifications.value = [];
+  });
+
+  it("@CORE-586 AC1 a failed create shows the reason and keeps the typed title", async () => {
+    serve(null);
+    refuse(400, { error: "Unknown team CORE" }, (path, method) => method === "POST" && path.endsWith("/items"));
+    const wrapper = await render({ itemKey: null, creating: true });
+    const title = await type("work-item-title", "Toast hides the button");
+    await click("work-item-save");
+
+    expect(failure()).toContain("Unknown team CORE");
+    expect(title.value).toBe("Toast hides the button");
+    expect(wrapper.emitted("saved")).toBeUndefined();
+    expect(wrapper.emitted("close")).toBeUndefined();
+  });
+
+  it("@CORE-586 AC1 a 503 from a read-only board is named as read-only", async () => {
+    serve(null);
+    refuse(503, { error: FROZEN, code: "WORK_BOARD_READ_ONLY" }, (_path, method) => method === "POST");
+    await render({ itemKey: null, creating: true });
+    await type("work-item-title", "From the phone");
+    await click("work-item-save");
+
+    expect(failure()).toContain(en["workBoard.readOnly.title"]);
+  });
+
+  it("@CORE-586 AC1 a failed edit and a failed comment say so and keep the text", async () => {
+    serve(item());
+    refuse(500, { error: "boom" }, (_path, method) => method !== "GET");
+    await render({ itemKey: "CORE-9", creating: false });
+    const title = await type("work-item-title", "Paste still does not work");
+    await click("work-item-save");
+    expect(failure()).toContain("Changes were not saved");
+    expect(title.value).toBe("Paste still does not work");
+
+    const comment = await type("work-item-comment", "Seen again");
+    await click("work-item-comment-send");
+    expect(failure()).toContain("The comment was not sent");
+    expect(comment.value).toBe("Seen again");
+  });
+
+  it("@CORE-586 AC1 a failed attachment upload says so and keeps the file", async () => {
+    serve(item());
+    refuse(500, { error: "boom" }, (path, method) => method === "POST" && path.endsWith("/attachments"));
+    await render({ itemKey: "CORE-9", creating: false });
+    await drop(q("work-item-dialog")!, [png("bug.png")]);
+    expect(failure()).toContain("The file was not uploaded");
+    expect(document.querySelectorAll("[data-testid='work-item-pending']")).toHaveLength(1);
+  });
+
+  it("@CORE-586 AC2 a read-only board says so on open, links the live board and blocks Create", async () => {
+    serve(null);
+    await render({ itemKey: null, creating: true, readOnly: true });
+    const notice = q("work-board-read-only")!;
+    expect(notice.textContent).toContain(en["workBoard.readOnly.title"]);
+    expect(notice.querySelector("a")?.getAttribute("href")).toBe("https://pwa.neosleepcare.com/platform/board");
+    await type("work-item-title", "x");
+    expect((q("work-item-save") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("@CORE-586 AC3 confirms the new ticket with its key", async () => {
+    serve(null);
+    await render({ itemKey: null, creating: true });
+    await type("work-item-title", "From the phone");
+    await click("work-item-save");
+    expect(toasts().map((n) => [n.type, n.message])).toEqual([["success", "Created CORE-10."]]);
+  });
+
+  it("@CORE-586 AC3 a created ticket whose file failed is still reported as created, once", async () => {
+    serve(null);
+    refuse(500, { error: "boom" }, (path, method) => method === "POST" && path.endsWith("/attachments"));
+    const wrapper = await render({ itemKey: null, creating: true });
+    await paste(q("work-item-title")!.querySelector("textarea")!, [png()]);
+    await type("work-item-title", "From the phone");
+    await click("work-item-save");
+
+    expect(wrapper.emitted("saved")?.[0]?.[0]).toMatchObject({ key: "CORE-10" });
+    expect(toasts().map((n) => n.type)).toEqual(["warning"]);
+    expect(toasts()[0]!.message).toContain("CORE-10");
+    expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/items"))).toHaveLength(1);
+  });
+});
+

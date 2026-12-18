@@ -58,7 +58,7 @@
   margin: 0;
   padding: 0 4px 12px 24px;
   font-size: 0.8125rem;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   overflow-wrap: anywhere;
 }
 

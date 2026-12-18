@@ -274,7 +274,7 @@ useHead({
 }
 .julio-pill {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 10px;
   border-radius: 999px;

@@ -293,7 +293,7 @@ onMounted(load);
 }
 
 .sync-card__run-error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .sync-card__table :deep(td),

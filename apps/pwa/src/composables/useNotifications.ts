@@ -20,15 +20,15 @@ export interface Notification {
   key?: string;
   /**
    * Countdown toast: `key` is rendered with a live `{seconds}` param counting
-   * down over `countdownMs`, the progress bar spans the same time, and the
+   * down over `countdownMs`, the ring spans the same time, and the
    * toast does not auto-dismiss — whatever it announces (e.g. a reload)
    * happens at zero.
    */
   countdownMs?: number;
   /**
-   * What the toast is about (note, patient, clinic…), drawn on the grey tile.
-   * The status (success/error…) is the small badge on that tile, so without an
-   * icon AppNotifications falls back to a generic one per type.
+   * What the toast is about (note, patient, clinic…), drawn inside the ring.
+   * Success and info only: a warning or error always shows its status icon, as
+   * does a toast without an icon.
    */
   icon?: NotificationIcon;
   /** Second line naming the record, e.g. "Anna Nowak". Display name only — never clinical data. */

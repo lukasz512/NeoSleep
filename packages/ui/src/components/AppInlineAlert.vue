@@ -36,9 +36,9 @@
  * optional action link. Toasts (useNotifications) stay for events that
  * aren't tied to a place on screen.
  *
- * Colours come from the Vuetify theme (warning/error/info/success), so a
- * tenant palette or dark mode flows through. The ink is the tone mixed with
- * on-surface: the old VAlert set orange text on peach (~2.3:1), below WCAG.
+ * Colours come from the Vuetify theme (warning/error/info/success for the
+ * tint, their *-ink twins for edge, glyph and title), so dark mode flows
+ * through and everything read stays above WCAG contrast.
  */
 const {
   type = "info",
@@ -71,14 +71,16 @@ const ICONS: Record<"info" | "warning" | "error" | "success", string> = {
 <style scoped>
 .app-inline-alert {
   --alert-tone: var(--v-theme-info);
+  --alert-ink: var(--v-theme-info-ink);
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(var(--alert-tone), 0.3);
-  background: rgba(var(--alert-tone), 0.08);
-  color: rgba(var(--v-theme-on-surface), 0.87);
+  border: 1px solid rgb(var(--alert-ink));
+  border-inline-start-width: 5px;
+  background: rgba(var(--alert-tone), 0.16);
+  color: rgb(var(--v-theme-on-surface));
   font-size: 0.875rem;
   line-height: 1.45;
   text-align: start;
@@ -90,9 +92,18 @@ const ICONS: Record<"info" | "warning" | "error" | "success", string> = {
     max-width: 640px;
   }
 }
-.app-inline-alert--warning { --alert-tone: var(--v-theme-warning); }
-.app-inline-alert--error { --alert-tone: var(--v-theme-error); }
-.app-inline-alert--success { --alert-tone: var(--v-theme-success); }
+.app-inline-alert--warning {
+  --alert-tone: var(--v-theme-warning);
+  --alert-ink: var(--v-theme-warning-ink);
+}
+.app-inline-alert--error {
+  --alert-tone: var(--v-theme-error);
+  --alert-ink: var(--v-theme-error-ink);
+}
+.app-inline-alert--success {
+  --alert-tone: var(--v-theme-success);
+  --alert-ink: var(--v-theme-success-ink);
+}
 
 .app-inline-alert__dot {
   flex: none;
@@ -101,13 +112,13 @@ const ICONS: Record<"info" | "warning" | "error" | "success", string> = {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: rgb(var(--alert-tone));
+  background: rgb(var(--alert-ink));
 }
 .app-inline-alert__dot svg {
   width: 16px;
   height: 16px;
   fill: none;
-  stroke: #fff;
+  stroke: rgb(var(--v-theme-surface));
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -123,10 +134,10 @@ const ICONS: Record<"info" | "warning" | "error" | "success", string> = {
   overflow-wrap: anywhere;
 }
 
-/* Tone mixed toward the text colour: keeps the hue, reaches body-text contrast in light and dark. */
+/* The status ink: the tone at body-text contrast in light and dark (CORE-550). */
 .app-inline-alert__title,
 .app-inline-alert__action {
-  color: color-mix(in srgb, rgb(var(--alert-tone)) 58%, rgb(var(--v-theme-on-surface)));
+  color: rgb(var(--alert-ink));
   font-weight: 600;
 }
 
@@ -175,7 +186,7 @@ const ICONS: Record<"info" | "warning" | "error" | "success", string> = {
 
 .app-inline-alert__action:focus-visible,
 .app-inline-alert__close:focus-visible {
-  outline: 2px solid rgb(var(--alert-tone));
+  outline: 2px solid rgb(var(--alert-ink));
   outline-offset: 2px;
   border-radius: 4px;
 }

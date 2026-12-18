@@ -5,6 +5,7 @@
     avatar-entity-type="event"
     :avatar-name="form.title"
     @update:model-value="onDialogUpdate"
+    confirms-close
     @close="onCancelClick"
   >
     <VForm ref="formRef" @submit.prevent="onSubmit">

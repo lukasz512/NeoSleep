@@ -144,7 +144,7 @@ function toggleTooth(tooth: string) {
 }
 
 .teeth-diagram__tooth--relieved {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .teeth-diagram__img-wrap {

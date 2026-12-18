@@ -323,7 +323,7 @@ function onLocaleChange(value: string) {
 }
 
 .user-menu__region {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   padding: 0 7px;
@@ -546,7 +546,7 @@ function onLocaleChange(value: string) {
 }
 
 .user-menu__action--logout {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   background: rgba(var(--v-theme-error), 0.08);
 }
 
@@ -566,18 +566,18 @@ function onLocaleChange(value: string) {
   justify-content: space-between;
   gap: 8px;
   padding: 12px 16px 14px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 
 .user-menu__channel {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 1px 6px;
   border-radius: 4px;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   background: rgba(var(--v-theme-warning), 0.14);
 }
 
