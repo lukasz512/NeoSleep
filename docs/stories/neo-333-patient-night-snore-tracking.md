@@ -98,3 +98,12 @@ v9: donut arcs animate around the ring with a minimum visible share for the smal
 - Round 4 answers: D1 WebGL device and moon (three.js, hero screens only); D2 view-designer skill plus shared glass kit; D3 Unsplash/Pexels for now (credits in CREDITS.md); D4 per-tenant accent from app_config, teal default; D5 WebKit screenshots plus phone checklist.
 - v10: real glass cards, neutral glass Yes/No, floating capsule controls, centered hero ring with count-up and sheen, asymmetric stats, calmer notice headers, stage colours reduced to the accent, CSS 3D tilt medallion. Photos still placeholders: sites block automated download.
 - Open: spare device ordering (default: accessories bought directly, spare device paid in app and made only after dentist approval).
+
+## Iterations 9-13 (prototype v11-v19), final prototype decisions
+- v11-v15: glass sphere donut, richer "Tu cita", neutral grey monochrome background, higher contrast for older users, shimmer on the primary CTA only, pulsing and pen icons, unified card whites, faster ease-out entries.
+- v16-v19: "Faltan N dias" is a round glass clock; Yes/No tiles are transparent, selected Si is accent green and selected No is red; big cards enter like liquid (pour and blob with squash and stretch, children follow after 0.35-0.8 s); the consent card has a full-width icon band with a pen that signs; its CTA is centred.
+- Photos: Avisos still uses illustrated stand-ins; real photos need user-supplied files (credits in CREDITS.md).
+- Open: spare device ordering (default: accessories bought directly, spare device paid in app and made only after dentist approval).
+
+### Development brief (next thread, long run)
+Build the patient panel in apps/pwa on the doctor shell: every screen a real route with its own URL (deep-linkable, back button works, notification links land on the right screen), API + DB behind each action, tenant accent from app_config, i18n keys in en/pl/mx, a tagged test per acceptance criterion and a real-backend e2e per screen, WebKit screenshots and a phone checklist. Prototype source: .claude/local/prototypes/neo-333 (Artifact BrUtoCYYCihsxwXB16SYpN).
