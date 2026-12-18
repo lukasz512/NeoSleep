@@ -695,7 +695,9 @@ const moduleIcon = computed(() => {
 }
 
 .layout-root .layout-user-btn--compact.v-btn:not(.v-btn--icon) {
-  min-width: 0;
+  /* CORE-629: the 32px avatar sits in a 40px-high button; search and bell are 44px, so the avatar matches them. */
+  min-height: 44px;
+  min-width: 44px;
   padding-inline: var(--layout-user-btn-pad-end) !important;
 }
 
