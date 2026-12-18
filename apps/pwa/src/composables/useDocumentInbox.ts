@@ -5,6 +5,7 @@
  * Module-level state so the drop zone (GlobalSearch.vue), the palette shortcut and the Inbox
  * view share one waiting list.
  */
+import { onSessionReset } from "../utils/sessionReset";
 import { ref } from "vue";
 import { apiFetch } from "./useApi";
 import { filesFromTransfer } from "./useWorkAttachments";
@@ -60,6 +61,14 @@ const rejected = ref<InboxRejection | null>(null);
 const uploading = ref(0);
 const failed = ref(false);
 const busy = ref(false);
+
+onSessionReset(() => {
+  waiting.value = [];
+  rejected.value = null;
+  uploading.value = 0;
+  failed.value = false;
+  busy.value = false;
+});
 
 async function json<T>(path: string, init?: RequestInit): Promise<T | null> {
   const res = await apiFetch(path, init);

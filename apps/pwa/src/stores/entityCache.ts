@@ -4,6 +4,7 @@
  */
 import { defineStore } from "pinia";
 import { ref } from "vue";
+import { onSessionReset } from "../utils/sessionReset";
 import {
   type CacheableEntity,
   getCachedRecord,
@@ -16,6 +17,10 @@ function createEntityCacheStore(entity: CacheableEntity) {
   return defineStore(`entityCache:${entity}`, () => {
     /** Set on every successful write-through; lets the UI show "last synced at …" when serving from cache. */
     const lastSyncedAt = ref<number | null>(null);
+
+    onSessionReset(() => {
+      lastSyncedAt.value = null;
+    });
 
     async function cacheList(records: Record<string, unknown>[]): Promise<void> {
       await upsertCachedRecords(entity, records);

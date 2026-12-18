@@ -1,3 +1,4 @@
+import { onSessionReset } from "../utils/sessionReset";
 import { ref } from "vue";
 import { apiFetch } from "./useApi";
 
@@ -9,6 +10,11 @@ import { apiFetch } from "./useApi";
 export const doctorPanelEnabled = ref(false);
 
 let cache: { userId: string; result: Promise<boolean> } | null = null;
+
+onSessionReset(() => {
+  cache = null;
+  doctorPanelEnabled.value = false;
+});
 
 export function loadDoctorPanelEnabled(userId: string): Promise<boolean> {
   if (cache?.userId === userId) return cache.result;

@@ -4,6 +4,7 @@
  * helps us reproduce: the page path (no query string or fragment), app version, viewport and the
  * last errors of this session (already scrubbed by reportCaught). No form or request bodies.
  */
+import { onSessionReset } from "../utils/sessionReset";
 import { inject, reactive, ref } from "vue";
 import { APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { getRecentErrors } from "@api";
@@ -37,6 +38,12 @@ const state = reactive<{ open: boolean; prefill: ReportProblemPrefill }>({ open:
  * shows only then (CORE-158). Unknown or a failed check counts as "no".
  */
 const hasReports = ref(false);
+
+onSessionReset(() => {
+  hasReports.value = false;
+  state.open = false;
+  state.prefill = {};
+});
 
 export async function loadHasReports(): Promise<void> {
   try {

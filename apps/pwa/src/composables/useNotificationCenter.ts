@@ -1,3 +1,4 @@
+import { onSessionReset } from "../utils/sessionReset";
 import { isOfflineError, reportCaught, reportFailedResponse } from "@api";
 import { ref } from "vue";
 import { apiFetch } from "./useApi";
@@ -89,6 +90,15 @@ const loadFailure = ref<unknown>(null);
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let pollRefCount = 0;
+
+onSessionReset(() => {
+  items.value = [];
+  total.value = 0;
+  unreadCount.value = 0;
+  loading.value = false;
+  loadError.value = false;
+  loadFailure.value = null;
+});
 
 async function fetchUnreadCount(): Promise<void> {
   try {
