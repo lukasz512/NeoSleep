@@ -1228,7 +1228,7 @@ body {
   background: var(--glass-sheen), var(--glass-surface) !important;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--glass-edge) !important;
   box-shadow: var(--glass-rim), var(--glass-shadow) !important;
 }
 
