@@ -310,6 +310,52 @@
         </div>
       </section>
 
+      <section id="services" class="sec sec--services" aria-labelledby="services-title">
+        <header class="sec__head">
+          <h2 id="services-title" class="sec__title">{{ t("services.title") }}</h2>
+          <p class="sec__lead">{{ t("services.lead") }}</p>
+        </header>
+        <div class="sec__body">
+          <ul class="sec__items svc">
+            <li v-for="id in SERVICES" :key="id" class="item svc__card">
+              <h3 class="item__title">{{ t(`services.items.${id}.title`) }}</h3>
+              <p class="item__body">{{ t(`services.items.${id}.body`) }}</p>
+              <p v-if="id === 'onboarding' && fromPrice" class="svc__price" data-from>{{ t("services.from", { price: fromPrice }) }}</p>
+              <button type="button" class="btn btn--small svc__add" :data-service="id" :aria-pressed="brief.includes(id)" @click="brief = toggleService(brief, id)">
+                {{ brief.includes(id) ? t("services.remove") : t("services.add") }}
+              </button>
+            </li>
+          </ul>
+          <p class="sec__note" aria-live="polite" data-brief-note>{{ brief.length ? t("services.picked", { count: brief.length }) : t("services.none") }}</p>
+        </div>
+      </section>
+
+      <section v-if="TEAM.length" id="team" class="sec sec--team" aria-labelledby="team-title">
+        <header class="sec__head">
+          <h2 id="team-title" class="sec__title">{{ t("team.title") }}</h2>
+          <p class="sec__lead">{{ t("team.lead") }}</p>
+        </header>
+        <div class="sec__body">
+          <ul class="sec__items">
+            <li v-for="member in TEAM" :key="member.name" class="item">
+              <img v-if="member.photo && photoUrl(member.photo)" :src="photoUrl(member.photo)" :alt="member.name" class="team__photo" width="96" height="96" loading="lazy" />
+              <h3 class="item__title">{{ member.name }}</h3>
+              <p class="item__body">{{ member.role }}</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="refer" class="sec sec--refer" aria-labelledby="refer-title">
+        <header class="sec__head">
+          <h2 id="refer-title" class="sec__title">{{ t("refer.title") }}</h2>
+          <p class="sec__lead">{{ t("refer.body") }}</p>
+        </header>
+        <div class="sec__body">
+          <a class="btn btn--outline" :href="referLink">{{ t("refer.button") }}</a>
+        </div>
+      </section>
+
       <section id="demo" class="demo" aria-labelledby="demo-title">
         <figure class="demo__photo polaroid">
           <img :src="photoUrl('hands')" :alt="t('photos.demo.alt')" loading="lazy" width="1600" height="1068" />
@@ -322,6 +368,33 @@
           <a class="btn btn--warm is-warm" :class="{ 'is-got': landed }" :href="mailLink">{{ t("contact.email") }}</a>
           <a class="btn btn--outline" :href="whatsappLink(message)" target="_blank" rel="noopener">{{ t("contact.whatsapp") }}</a>
         </p>
+        <div v-if="bookingOn" class="book">
+          <button v-if="!booking.open.value" type="button" class="btn btn--warm" data-book-open @click="booking.show()">{{ t("booking.open") }}</button>
+          <div v-else class="book__panel" role="group" :aria-label="t('booking.title')">
+            <h3 class="book__title">{{ t("booking.title") }}</h3>
+            <p v-if="booking.status.value === 'loading'" class="book__msg" role="status">{{ t("booking.loading") }}</p>
+            <p v-else-if="booking.status.value === 'error'" class="book__msg book__msg--error" role="alert">{{ t("booking.error") }}</p>
+            <p v-else-if="booking.status.value === 'done'" class="book__msg" role="status" data-book-done>
+              {{ t("booking.done") }}
+              <a v-if="booking.meetLink.value" :href="booking.meetLink.value" target="_blank" rel="noopener">{{ t("booking.meet") }}</a>
+            </p>
+            <p v-else-if="booking.days.value.length === 0" class="book__msg">{{ t("booking.none") }}</p>
+            <template v-else>
+              <div class="book__row" role="group" :aria-label="t('booking.days')">
+                <button v-for="day in booking.days.value" :key="day.key" type="button" class="seg__btn book__pick" :aria-pressed="day.key === booking.dayKey.value" @click="booking.pickDay(day.key)">{{ day.label }}</button>
+              </div>
+              <div class="book__row" role="group" :aria-label="t('booking.times')">
+                <button v-for="slot in booking.daySlots.value" :key="slot.start" type="button" class="seg__btn book__pick" :aria-pressed="booking.picked.value?.start === slot.start" @click="booking.picked.value = slot">{{ timeLabel(slot, props.locale) }}</button>
+              </div>
+              <form v-if="booking.picked.value" class="book__form" @submit.prevent="booking.submit()">
+                <label class="book__field">{{ t("booking.name") }}<input v-model="booking.name.value" type="text" name="name" autocomplete="name" required /></label>
+                <label class="book__field">{{ t("booking.email") }}<input v-model="booking.email.value" type="email" name="email" autocomplete="email" required /></label>
+                <label class="book__field">{{ t("booking.company") }}<input v-model="booking.company.value" type="text" name="company" autocomplete="organization" required /></label>
+                <button type="submit" class="btn btn--warm" :disabled="booking.sending.value">{{ t("booking.confirm") }}</button>
+              </form>
+            </template>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -338,6 +411,10 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, r
 import { useI18n } from "vue-i18n";
 import es from "./locales/es.json";
 import LivePaper from "./LivePaper.vue";
+import { SERVICES, briefLine, formatFrom, toggleService, type ServiceId } from "./brief";
+import { apiBase, timeLabel } from "./booking";
+import { useBooking } from "./useBooking";
+import { ONBOARDING_FROM, TEAM } from "../content/neocrmConfig";
 import { canShowOffice } from "./factorySupport";
 import { attachPagePhysics } from "./physics";
 import { ROLES, SECTORS, lensFrom, lensQuery, sectionOrder, type Role, type SectionId, type Sector } from "./lens";
@@ -489,7 +566,19 @@ const SECTOR_ICONS: Record<Sector, string> = {
   comercios: "M4 9l1.5-5h13L20 9M4 9h16M5 9v11h14V9M10 20v-6h4v6",
 };
 
-const message = computed(() => (prospect ? t("contact.messageFor", { name: prospect.name }) : t("contact.message")));
+// The services picked on the cards (CORE-627): they travel in the mail, the WhatsApp text and the booking
+const brief = ref<ServiceId[]>([]);
+const briefLabels = computed(() => brief.value.map((id) => t(`services.items.${id}.title`)));
+const bookingOn = apiBase() !== "";
+const booking = useBooking(props.locale, briefLabels);
+const fromPrice = computed(() => formatFrom(ONBOARDING_FROM, props.locale === "en" ? "en-GB" : "es-ES"));
+const referLink = computed(() => `mailto:${CONTACT.email}?subject=${encodeURIComponent(t("refer.subject"))}&body=${encodeURIComponent(t("refer.message"))}`);
+
+const message = computed(() => {
+  const base = prospect ? t("contact.messageFor", { name: prospect.name }) : t("contact.message");
+  const line = briefLine(briefLabels.value, t("contact.briefLead"));
+  return line ? `${base} ${line}` : base;
+});
 const mailLink = computed(() => {
   const subject = prospect ? t("contact.subjectFor", { name: prospect.name }) : t("contact.subject");
   return `mailto:${CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message.value)}`;
@@ -2136,5 +2225,77 @@ function toggleTheme() {
     transition: none;
     animation: none;
   }
+}
+
+/* services, team, refer-us and the demo booking (CORE-627) */
+.svc__card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.svc__price {
+  margin: 0;
+  font-weight: 600;
+}
+.svc__add {
+  justify-self: start;
+  min-height: 44px;
+}
+.svc__add[aria-pressed="true"] {
+  background: var(--warm, #c2410c);
+  color: #fff;
+}
+.team__photo {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.book {
+  display: grid;
+  justify-items: center;
+  margin-top: 16px;
+}
+.book__panel {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 560px);
+  padding: 20px;
+  border-radius: 20px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  text-align: left;
+}
+.book__title,
+.book__msg {
+  margin: 0;
+}
+.book__msg--error {
+  color: #ffd2c4;
+}
+.book__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.book__pick {
+  min-height: 44px;
+}
+.book__form {
+  display: grid;
+  gap: 12px;
+}
+.book__field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.book__field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  font: inherit;
+  color: inherit;
+  background: transparent;
 }
 </style>

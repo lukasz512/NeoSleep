@@ -19,11 +19,11 @@ afterEach(() => {
 
 describe("neocrm page › role lens (CORE-215)", () => {
   it("shows every section in the normal order without a role", () => {
-    expect(sectionIds(page())).toEqual(["inicio", ...SECTIONS, "demo"]);
+    expect(sectionIds(page())).toEqual(["inicio", ...SECTIONS, "services", "refer", "demo"]);
   });
   it("?rol=it puts security first, in the DOM itself so screen readers follow", () => {
     const w = page("?rol=it");
-    expect(sectionIds(w)).toEqual(["inicio", ...sectionOrder("it"), "demo"]);
+    expect(sectionIds(w)).toEqual(["inicio", ...sectionOrder("it"), "services", "refer", "demo"]);
     expect(w.find('[data-role="it"]').attributes("aria-pressed")).toBe("true");
   });
   it("the switch reorders the page, announces it and keeps the rest of the link", async () => {

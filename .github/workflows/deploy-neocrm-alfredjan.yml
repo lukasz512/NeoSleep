@@ -51,6 +51,9 @@ jobs:
         run: pnpm --filter @ajm/corporativo test
 
       - name: Build
+        env:
+          # the demo booking on the page talks to our API (CORE-627); without it the page has only the mail button
+          VITE_API_URL: ${{ secrets.API_URL_PROD }}
         run: bash clients/ajm/corporativo/scripts/package-neocrm.sh
 
       - name: Deploy the page to alfredjan.com/neoCRM

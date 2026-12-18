@@ -28,6 +28,14 @@ export const FRONTEND_URL: string = process.env.FRONTEND_URL ?? "http://localhos
  */
 export const FRONTEND_URLS: string[] = FRONTEND_URL.split(",").map((s) => s.trim()).filter(Boolean);
 
+/** Third-party sites allowed to call the public booking routes only (CORE-627: the neoCRM page). */
+export const PUBLIC_BOOKING_ORIGINS: string[] = (
+  process.env.PUBLIC_BOOKING_ORIGINS ?? "https://alfredjan.com,https://www.alfredjan.com"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 /**
  * Which environment this API is (NEO-218). It goes into the environment tag on
  * every device order, so the reconciliation can tell "sent by the other
