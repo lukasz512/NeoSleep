@@ -8,6 +8,7 @@ import { E2E_ADMIN_EMAIL, e2ePassword } from "./credentials";
 test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not browser-engine-dependent");
 
 const LIST_API = /\/api\/v1\/patient(\?|$)/;
+const DOCUMENTS_API = /\/api\/v1\/document-content/;
 const ROWS = ".app-entity-list__table tbody tr .v-data-table__td";
 const SKELETON = ".app-entity-list__skeleton:not(.app-entity-list__skeleton--pending)";
 const NO_RESULTS = ".app-entity-list__no-results-placeholder";
@@ -140,7 +141,7 @@ test("@CORE-566 AC8 reduced motion fades the states without moving them", async 
 
 test("@CORE-566 AC6 a loading page shows the skeleton, not a spinner", async ({ page }) => {
   await signIn(page);
-  await page.route("**/api/v1/document-content", async (route) => {
+  await page.route(DOCUMENTS_API, async (route) => {
     await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
   });
