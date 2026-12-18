@@ -55,7 +55,8 @@ export const routes: RouteRecordRaw[] = [
   // The patient app (ADR-031, NEO-335): its own session and guard (router/index.ts), never the staff one.
   { path: "/patient-app", name: "patient-invite", component: () => import("../views/PatientInviteView.vue"), meta: { layout: "public", public: true } },
   { path: "/p/login", name: "patient-login", component: () => import("../views/PatientLoginView.vue"), meta: { layout: "public", public: true, patientLogin: true } },
-  { path: "/p", name: "patient-home", component: () => import("../views/PatientHomeView.vue"), meta: { layout: "patient", patient: true } },
+  { path: "/p", name: "patient-home", component: () => import("../views/PatientHomeView.vue"), meta: { layout: "patient", patient: true, patientTabs: true } },
+  { path: "/p/cita", name: "patient-visit", component: () => import("../views/PatientVisitView.vue"), meta: { layout: "patient", patient: true, patientTabs: true } },
   { path: "/dev", name: "dev", component: () => import("../views/DevView.vue"), meta: { layout: "app", devOnly: true } },
   { path: "/dashboard", name: "dashboard", component: () => import("../views/DashboardView.vue"), meta: { layout: "app", phoneBarRank: 1, requiresAuth: true, roles: ["admin", "doctor"] } }, // admin + doctor (NEO-233 Panel v2, behind its switch — see router/index.ts); everyone else lands on homePathForRole()
   { path: "/leads", name: "leads", component: () => import("../views/LeadsView.vue"), meta: { layout: "app", phoneBarRank: 2, requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },

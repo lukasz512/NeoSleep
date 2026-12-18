@@ -18,6 +18,9 @@ import type { PoolClient } from "pg";
 import { withTenant, insertStaffUser } from "../src/db.js";
 import { insertPractitioner } from "../src/db/practitioner.js";
 import { insertPatient } from "../src/db/patient.js";
+import { insertPatientInvite } from "../src/db/patientInvite.js";
+import { generateToken } from "../src/utils/generateToken.js";
+import { hashToken } from "../src/utils/hashToken.js";
 import { ensurePartnerDocumentsReady } from "../src/testing/partnerDocumentsFixture.js";
 import { assertLocalDatabase, requireE2EPassword } from "./e2e-seed-guard.js";
 
@@ -26,6 +29,7 @@ export const E2E_ADMIN_EMAIL = "e2e-admin@neosleepcare.com";
 const E2E_PENDING_EMAIL = "e2e-pending@neosleepcare.com";
 const E2E_DOCTOR_EMAIL = "e2e-doctor@neosleepcare.com";
 const E2E_INVITEE_EMAIL = "e2e-invitee@neosleepcare.com";
+const PATIENT_INVITES = 20;
 const E2E_PATIENT_EMAIL = "e2e-patient@neosleepcare.com";
 /** Synthetic values for the fields the patient edit form requires. */
 const PATIENT_REQUIRED = { gender: "male", date_of_birth: "1980-05-01", phone: "+52 55 0000 0000" };
@@ -92,7 +96,31 @@ async function seed(): Promise<void> {
     );
     // A reused local DB: earlier runs' visits are cancelled so the card starts with nothing booked.
     await client.query(`UPDATE appointment SET status = 'cancelled', updated_at = now() WHERE patient_id = $1 AND status = 'scheduled'`, [patientId]);
-    return { practitionerId, patientId, inviteeId };
+    // NEO-335/336: the patient app's e2e signs in through single-use invite links (a code is stored hashed and cannot
+    // be read). One patient per browser project, because the projects run in parallel and a patient may hold only one
+    // pending visit request; a reused DB starts without pending requests or open invites.
+    const patientInvites: Record<string, string[]> = {};
+    for (const browser of ["chromium", "firefox", "webkit"]) {
+      const email = `e2e-patient-${browser}@neosleepcare.com`;
+      const id =
+        (await idByEmail(client, "patient", email)) ??
+        (await insertPatient(client, { first_name: "Pablo", last_name: `E2E ${browser}`, email, practitioner_id: practitionerId, ...PATIENT_REQUIRED })).id;
+      await client.query(`UPDATE appointment_request SET status = 'cancelled', updated_at = now() WHERE patient_id = $1 AND status = 'pending'`, [id]);
+      await client.query(`UPDATE patient_invite SET cancelled_at = now() WHERE patient_id = $1 AND used_at IS NULL AND cancelled_at IS NULL`, [id]);
+      patientInvites[browser] = [];
+      for (let i = 0; i < PATIENT_INVITES; i++) {
+        const token = generateToken();
+        await insertPatientInvite(client, {
+          patientId: id,
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          sentToMasked: "e2e",
+          createdBy: adminUser.rows[0].id,
+        });
+        patientInvites[browser].push(token);
+      }
+    }
+    return { practitionerId, patientId, inviteeId, patientInvites };
   });
   console.log(`E2E_SEED ${JSON.stringify(ids)}`);
 }
