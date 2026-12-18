@@ -28,7 +28,7 @@ An installed web app on iOS loses the microphone when the screen locks (WebKit b
 
 Prototype: https://claude.ai/artifact/BrUtoCYYCihsxwXB16SYpN
 
-### Acceptance Criteria (draft, final after the prototype review)
+### Planned criteria (draft, become tagged AC1..n in the development thread)
 - [ ] AC1: a patient uploads a night report -> patient panel and patient card show the night, also after a reload.
 - [ ] AC2: a patient with baseline and treatment nights sees both averages side by side.
 - [ ] AC3: a patient answers the 3 morning questions -> the clinician sees them on that night.
