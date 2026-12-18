@@ -137,3 +137,14 @@ test("@CORE-566 AC8 reduced motion fades the states without moving them", async 
   );
   expect(moves).toBe(false);
 });
+
+test("@CORE-566 AC6 a loading page shows the skeleton, not a spinner", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/v1/document-content", async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page.goto("/documents");
+  await expect(page.locator(".app-loading-state.app-skeleton-lines--shown")).toBeVisible();
+  await expect(page.locator(".app-spinner")).toHaveCount(0);
+});

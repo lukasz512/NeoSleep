@@ -239,8 +239,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
+import { toRef, ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, type ComponentPublicInstance } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useScreenTitle } from "../composables/useScreenTitle";
 import { navTitleKey, navIconName, navParentName } from "../router/routes";
 import { pageTransitionsSupported } from "../router/pageTransitions";
 import {
@@ -443,6 +444,8 @@ const moduleTitle = computed(() => {
   if (typeof name !== "string") return "";
   return t(navTitleKey(name));
 });
+
+useScreenTitle(moduleTitle, toRef(() => route.path));
 
 const backLabel = computed(() => t("layout.backTo", { module: moduleTitle.value }));
 
@@ -718,7 +721,7 @@ const moduleIcon = computed(() => {
   z-index: 5;
   /* CORE-428: clear at rest; once content scrolls under it, it gets a surface. NEO-311: no blur filter here,
      the sheet has one and a second filter painted a full-width band behind the page title. */
-  background: rgba(var(--v-theme-surface), calc(0.9 * var(--p, 0)));
+  background: rgba(var(--v-theme-surface), var(--p, 0));
   box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;

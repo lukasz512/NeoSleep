@@ -91,7 +91,7 @@ patientRouter.get(
     const slug = tenantSlugFromHost(req.hostname);
     const patient = await withTenant(slug, async (client) => {
       const ctx = await buildContext(req, client, slug);
-      return GetPatientByIdQuery(ctx, id);
+      return GetPatientByIdQuery(ctx, id, { intake: true });
     });
 
     if (!patient) { res.status(404).json({ error: "Patient not found" }); return; }

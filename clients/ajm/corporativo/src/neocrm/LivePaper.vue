@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+import { officeLink } from "./factoryLink";
+import { studioLink } from "./studioLink";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import ScrollTrail from "./ScrollTrail.vue";
 import { startPaper } from "./paper";
@@ -123,6 +125,8 @@ onMounted(() => {
     step: () => step(root),
     over: (on) => (over.value = on),
     hit: (i) => sound.hit(i),
+    office: officeLink,
+    studio: studioLink,
     land: (on) => emit("land", on),
     fail: flat,
   });
@@ -135,7 +139,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* behind the page's content and above its background, so the glass tiles have something to blur */
+/* the dots sit behind the page's content and above its background, so the glass tiles have something to blur */
 .paper__dots,
 .paper__gl {
   position: fixed;
@@ -145,8 +149,8 @@ onBeforeUnmount(() => {
   height: 100%;
   pointer-events: none;
 }
-/* on a phone's margin, and while the plane flies to the button, the parcel is in front */
-.is-over .paper__gl {
+/* the parcel is always in front of the page, panels and the phone included */
+.paper__gl {
   z-index: 5;
 }
 /* stars, the handwritten count and the fan's wind are always in front of the page */

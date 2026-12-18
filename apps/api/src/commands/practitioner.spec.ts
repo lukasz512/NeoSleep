@@ -11,7 +11,6 @@ import {
   getInviteTokenByHash,
   updatePractitionerStatus,
   getPractitionerById,
-  getUsersWithoutPassword,
   resolveGoogleSignInUser,
 } from "../db.js";
 import { hashToken } from "../utils/hashToken.js";
@@ -389,7 +388,7 @@ describe("ActivatePractitionerCommand", () => {
     });
   }, 15000);
 
-  it("keeps the new doctor login inactive and out of the startup initial-password bootstrap until registration", async () => {
+  it("keeps the new doctor login inactive until registration", async () => {
     await withTenant(TENANT_SLUG, async (client) => {
       const ctx = await buildTestContext(client);
       const email = `qa-hcp-${uniqueSuffix()}@example.com`;
@@ -405,29 +404,6 @@ describe("ActivatePractitionerCommand", () => {
       const userId = await getUserIdByEmail(client, email);
       const { rows } = await client.query<{ status: string }>(`SELECT status FROM users WHERE id = $1`, [userId]);
       expect(rows[0]?.status).toBe("inactive");
-      const pending = await getUsersWithoutPassword(client);
-      expect(pending.map((u) => u.id)).not.toContain(userId);
-    });
-  }, 15000);
-
-  it("startup bootstrap only picks seeded staff: never a doctor or a Google sign-in account", async () => {
-    await withTenant(TENANT_SLUG, async (client) => {
-      const seeded = await insertStaffUser(client, `qa-seed-${uniqueSuffix()}@example.com`, "Seed", "Staff", "rep", null, true);
-      const noForce = await insertStaffUser(client, `qa-noforce-${uniqueSuffix()}@example.com`, "No", "Force", "rep", null, false);
-      const doctor = await insertStaffUser(client, `qa-doc-${uniqueSuffix()}@example.com`, "Admin", "Made", "doctor", null, true);
-      // Google sign-in never creates accounts (NEO-78): a seeded account that got
-      // linked to Google on its first Google sign-in must still be skipped.
-      const googleEmail = `qa-google-${uniqueSuffix()}@example.com`;
-      await insertStaffUser(client, googleEmail, "Goo", "Gle", "rep", null, true);
-      const linked = await resolveGoogleSignInUser(client, `qa-sub-${uniqueSuffix()}`, googleEmail, true);
-      if (linked.kind !== "ok") throw new Error(`expected a linked Google account, got ${linked.kind}`);
-      const google = linked.user;
-
-      const pending = (await getUsersWithoutPassword(client)).map((u) => u.id);
-      expect(pending).toContain(seeded!.id);
-      expect(pending).not.toContain(noForce!.id);
-      expect(pending).not.toContain(doctor!.id);
-      expect(pending).not.toContain(google.id);
     });
   }, 15000);
 

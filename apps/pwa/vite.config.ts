@@ -87,7 +87,6 @@ function neoPwaPlugin(opts: NeoPwaOptions): ReturnType<typeof VitePWA> {
       start_url:        opts.startUrl ?? "/",
       scope:            "/",
       display:          "standalone",
-      orientation:      "portrait",
       theme_color:      opts.themeColor      ?? "#128F83",
       background_color: opts.backgroundColor ?? "#082A27",
       icons: [

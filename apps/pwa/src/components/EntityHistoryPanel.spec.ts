@@ -273,6 +273,20 @@ describe("EntityHistoryPanel", () => {
     expect(wrapper.find("[data-test='history-timeline']").exists()).toBe(true);
   });
 
+  it("@CORE-572 AC4 the latest AHI carries the date of the study it comes from", async () => {
+    apiFetch.mockResolvedValueOnce(
+      jsonResponse(true, {
+        entries: [statusChangeEntry],
+        lead_source: null,
+        summary: { last_visit: null, latest_ahi: 8, latest_ahi_date: "2026-09-12", previous_ahi: null, next_visit: null },
+      }),
+    );
+    const wrapper = mountPanel();
+    await vi.waitFor(() => expect(wrapper.find("[data-test='history-ahi-date']").exists()).toBe(true));
+    expect(wrapper.get("[data-test='history-ahi-date']").text()).toContain("2026");
+    expect(wrapper.get("[data-test='history-ahi-date']").text()).toContain("12");
+  });
+
   it("@NEO-292 AC5 one thin summary line shows last visit, latest AHI with trend and the next step", async () => {
     // Relative to the clock, so the "in 3 days" hint does not rot.
     const nextVisit = new Date(
