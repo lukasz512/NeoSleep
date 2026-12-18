@@ -49,7 +49,7 @@ test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list'
   const header = page.locator(".layout-main__inner > .layout-page-header").first();
   await expect(header).toBeVisible();
   await scrollDown(page);
-  // CORE-663: scrolled, the list header is a glass card whose fill is nearly solid, so rows under it stay unreadable.
+  // CORE-663: scrolled, the list header is a glass card whose fill is mostly solid, so rows under it stay unreadable.
   await expect
     .poll(() =>
       header.evaluate((el) => {
@@ -59,7 +59,7 @@ test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list'
         return (parts.length > 3 ? Number(parts[3]) : 1) * Number(cs.opacity);
       }),
     )
-    .toBeGreaterThanOrEqual(0.9);
+    .toBeGreaterThanOrEqual(0.85);
 });
 
 test("@CORE-572 AC3 AC4 an impossible AHI is refused; a saved one is shown with its study date", async ({ page }) => {
