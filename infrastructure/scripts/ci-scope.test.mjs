@@ -60,3 +60,9 @@ test("a work branch with no diff runs everything on Chromium", () => {
   const r = work([]);
   assert.deepEqual([r.runApp, r.browsers, r.specs], [true, "chromium", []]);
 });
+
+test("CORE-554: a work-branch PR copies the push run of its branch instead of re-running everything", () => {
+  const r = scope({ event: "pull_request", branch: "worktree-core-1-x", headRef: "worktree-core-1-x", changed: [] });
+  assert.deepEqual([r.runApp, r.mirror, r.mirrorBranch], [false, true, "worktree-core-1-x"]);
+  assert.equal(scope({ event: "pull_request", branch: "dev", headRef: "dev", changed: [] }).mirrorBranch, "dev");
+});

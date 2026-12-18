@@ -1156,3 +1156,25 @@
   align-items: center;
   justify-content: flex-end;
 }
+
+/* CORE-562: the title is the card's keyboard control; it looks like text, and its ring
+   goes around the whole card. A click or Enter bubbles to the card's own handler. */
+button.app-entity-list__card-title {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+button.app-entity-list__card-title:focus-visible {
+  outline: none;
+}
+.app-entity-list__card:has(button.app-entity-list__card-title:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}

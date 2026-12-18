@@ -21,3 +21,6 @@ export function e2ePassword(): string {
 
 /** CORE-181: the admin the real-backend flow specs log in as (same per-run password). */
 export const E2E_ADMIN_EMAIL = "e2e-admin@neosleepcare.com";
+
+/** CORE-574: a user who still has to change the password. */
+export const E2E_PENDING_EMAIL = "e2e-pending@neosleepcare.com";

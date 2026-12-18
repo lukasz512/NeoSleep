@@ -107,12 +107,13 @@ function git(args) {
 }
 
 /**
- * How long a verdict is reused before GitHub is asked again (CORE-128). A finished
- * run never changes, so success/failure are kept for good; "pending" and "none" are
- * what every waiting session polls, so one answer per minute serves all of them.
+ * How long a verdict is reused before GitHub is asked again (CORE-128). Green is kept for
+ * good. "pending" and "none" are what every waiting session polls, so one answer per minute
+ * serves all of them. Red expires the same way (CORE-549): `gh run rerun` keeps the run id,
+ * so a failed commit can still turn green.
  */
 export const PENDING_TTL_MS = 60_000;
-const ttlFor = (state) => (state === "success" || state === "failure" ? null : PENDING_TTL_MS);
+const ttlFor = (state) => (state === "success" ? null : PENDING_TTL_MS);
 
 /**
  * `gh` and `cachePath` are injectable for tests. `cachePath: null` turns the cache off.
@@ -130,7 +131,7 @@ export function ciStatus({ branch, sha, repo, gh = runGh, cachePath = defaultCac
     if (until) return { branch, sha, state: "rate_limited", until };
   }
   try {
-    const status = fetchStatus({ branch, sha, repo, gh });
+    const status = fetchStatus({ branch, sha, repo, gh, cachePath, now });
     if (cachePath) cacheSet(cachePath, key, status, ttlFor(status.state), now);
     return status;
   } catch (err) {
@@ -140,31 +141,53 @@ export function ciStatus({ branch, sha, repo, gh = runGh, cachePath = defaultCac
   }
 }
 
-function fetchStatus({ branch, sha, repo, gh }) {
+function fetchStatus({ branch, sha, repo, gh, cachePath, now }) {
   const repoArgs = repo ? ["--repo", repo] : [];
   const runs = JSON.parse(
     gh(["run", "list", ...repoArgs, "--workflow", RULES.workflow, "--branch", branch, "--limit", "40",
-      "--json", "databaseId,headSha,status,conclusion,url,event"]),
+      "--json", "databaseId,headSha,status,conclusion,url,event,attempt"]),
   );
   const v = verdict(runs, sha);
-  let failures = [];
-  let failedSteps = [];
+  let details = { failures: [], failedSteps: [] };
   if (v.state === "failure" && v.runId) {
-    try {
-      failures = parseFailures(gh(["run", "view", String(v.runId), ...repoArgs, "--log-failed"]));
-    } catch (err) {
-      if (isRateLimitError(err)) throw err;
-      /* logs can lag a few seconds behind the conclusion */
-    }
-    try {
-      const jobs = JSON.parse(gh(["run", "view", String(v.runId), ...repoArgs, "--json", "jobs"])).jobs ?? [];
-      failedSteps = jobs.flatMap((j) => (j.steps ?? []).filter((s) => s.conclusion === "failure").map((s) => `${j.name} › ${s.name}`));
-    } catch (err) {
-      if (isRateLimitError(err)) throw err;
-      /* same */
+    // One attempt of a run never changes, so its log is read once (it is large).
+    const attempt = runs.find((r) => r.databaseId === v.runId)?.attempt ?? 1;
+    const key = `ci-failure:${repo ?? ""}:${v.runId}/${attempt}`;
+    const cached = cachePath ? cacheGet(cachePath, key, now) : undefined;
+    if (cached) details = cached;
+    else {
+      const { complete, ...read } = fetchFailure({ runId: v.runId, repoArgs, gh });
+      details = read;
+      if (complete && cachePath) cacheSet(cachePath, key, details, null, now);
     }
   }
-  return { branch, sha, ...v, failures, failedSteps, allowedFixScope: RULES.allowedFixScope };
+  return { branch, sha, ...v, ...details, allowedFixScope: RULES.allowedFixScope };
+}
+
+/**
+ * Failing test and step names of a red run. Logs can lag a few seconds behind the conclusion, so
+ * `complete` says whether both reads got an answer. A failure outside tests has no test names.
+ */
+function fetchFailure({ runId, repoArgs, gh }) {
+  let failures = [];
+  let failedSteps = [];
+  let complete = true;
+  try {
+    const log = gh(["run", "view", String(runId), ...repoArgs, "--log-failed"]);
+    complete = log.trim() !== "";
+    failures = parseFailures(log);
+  } catch (err) {
+    if (isRateLimitError(err)) throw err;
+    complete = false;
+  }
+  try {
+    const jobs = JSON.parse(gh(["run", "view", String(runId), ...repoArgs, "--json", "jobs"])).jobs ?? [];
+    failedSteps = jobs.flatMap((j) => (j.steps ?? []).filter((s) => s.conclusion === "failure").map((s) => `${j.name} › ${s.name}`));
+  } catch (err) {
+    if (isRateLimitError(err)) throw err;
+    complete = false;
+  }
+  return { failures, failedSteps, complete };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

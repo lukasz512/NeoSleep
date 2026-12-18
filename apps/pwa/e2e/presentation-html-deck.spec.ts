@@ -143,6 +143,7 @@ test("@CORE-521 AC9 AC10 the deck's :root variables, body font and slide number 
 :root{--ink:#082a27;--paper:#eeefee}
 html,body{width:100%;height:100%;overflow:hidden}
 body{font-family:Georgia,serif;color:var(--ink);position:relative;margin:8px}
+/* page numbers */
 section{background:var(--paper);counter-increment:page}
 section::after{content:counter(page)}
 </style></head><body><section><h1>Light one</h1></section><section><h1>Light two</h1></section></body></html>`;

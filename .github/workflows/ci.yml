@@ -100,9 +100,10 @@ jobs:
         id: scope
         run: node infrastructure/scripts/ci-scope.mjs
 
-      - name: Promote PR — copy the dev run of this commit
+      - name: Copy the push run of this commit (promote PR, work-branch PR)
         if: steps.scope.outputs.mirror == 'true'
         env:
+          BRANCH: ${{ steps.scope.outputs.mirror_branch }}
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: node infrastructure/scripts/ci-mirror-run.mjs

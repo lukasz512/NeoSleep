@@ -11,7 +11,6 @@ import { i18n } from "./plugins/i18n";
 import "./styles/theme.scss";
 import "./styles/app-responsive.scss";
 import "./styles/page-transitions.css";
-import "./styles/brand-motion.css";
 import "./styles/flags.css";
 import "@brand/spacing.css";
 import "@brand/transitions.css";
