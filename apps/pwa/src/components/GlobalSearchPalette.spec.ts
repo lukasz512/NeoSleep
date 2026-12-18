@@ -538,8 +538,8 @@ describe("GlobalSearchPalette on a phone: field under the thumb (CORE-557)", () 
   });
 
   it("@CORE-557 AC4 the phone field has a ring that keeps turning while busy", () => {
-    expect(css).toMatch(/\.gs-root--phone \.gs-box \{[^}]*conic-gradient/);
-    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box \{[^}]*infinite/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-box::before \{[^}]*conic-gradient/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box::before \{[^}]*infinite/);
   });
 
   it("@CORE-557 AC5 the panel follows the visible area above the keyboard", async () => {
@@ -584,5 +584,116 @@ describe("GlobalSearchPalette on a phone: field under the thumb (CORE-557)", () 
     await typeTerm(w, "ana");
     expect(optionIds(w)[0]).toBe("gs-option-patient-p1");
     expect(optionIds(w).at(-1)).toBe("gs-ai-entry");
+  });
+});
+
+describe("GlobalSearchPalette on a phone: round 2 (CORE-664)", () => {
+  const original = window.innerWidth;
+  beforeEach(() => {
+    localStorage.clear();
+    window.innerWidth = 375;
+  });
+  afterEach(() => {
+    window.innerWidth = original;
+  });
+  const css = paletteSource.slice(paletteSource.indexOf("<style"));
+
+  it("@CORE-664 AC1 at rest the field is neutral, the ring and glow come only with a running search", () => {
+    const rest = css.match(/\.gs-root--phone \.gs-box \{[^}]*\}/)?.[0] ?? "";
+    expect(rest).not.toMatch(/conic-gradient|box-shadow/);
+    expect(rest).toMatch(/border: 2px solid rgba\(var\(--v-theme-on-surface\)/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-box::before,\s*\.gs-root--phone \.gs-box::after \{[^}]*opacity: 0/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box::before,\s*\.gs-root--phone \.gs-panel--busy \.gs-box::after \{[^}]*opacity: 1/);
+  });
+
+  it("@CORE-664 AC1 the busy class is on while results load and off at rest", async () => {
+    let finish: (r: Response) => void = () => undefined;
+    vi.mocked(apiFetch).mockImplementation(
+      (url) => new Promise<Response>((resolve) => (String(url).includes("/library/") ? resolve(reply(200, { items: [] })) : (finish = resolve))),
+    );
+    const w = mountPalette();
+    expect(w.get(".gs-panel").classes()).not.toContain("gs-panel--busy");
+    await w.get('[data-testid="gs-input"]').setValue("ana");
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+    expect(w.get(".gs-panel").classes()).toContain("gs-panel--busy");
+    finish(reply(200, groups));
+    await flushPromises();
+    expect(w.get(".gs-panel").classes()).not.toContain("gs-panel--busy");
+  });
+
+  it("@CORE-664 AC2 every group header carries its count and sticks", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    expect(w.get('[data-testid="gs-group-count-patient"]').text()).toBe("1");
+    expect(css).toMatch(/\.gs-root--phone \.gs-group \{[^}]*position: sticky/);
+  });
+
+  it("@CORE-664 AC3 the last 5 searches are listed when idle and a tap fills the field", async () => {
+    const w = mountPalette();
+    for (const term of ["aaa", "bbb", "ccc", "ddd", "eee", "fff"]) {
+      await typeTerm(w, term);
+      await w.get('[data-testid="gs-option-patient-p1"]').trigger("click");
+      push.mockReset();
+      await w.setProps({ open: false });
+      await w.setProps({ open: true });
+    }
+    const rows = w.findAll('[data-testid^="gs-option-term-"]');
+    expect(rows.map((r) => r.text())).toEqual(["fff", "eee", "ddd", "ccc", "bbb"].reverse());
+    await rows.find((r) => r.text() === "ddd")!.trigger("click");
+    expect((w.get('[data-testid="gs-input"]').element as HTMLInputElement).value).toBe("ddd");
+  });
+
+  it("@CORE-664 AC4 chips filter the results to one type and a second tap shows all", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    expect(w.get('[data-testid="gs-chips"]').findAll("button")).toHaveLength(3);
+    await w.get('[data-testid="gs-chip-practitioner"]').trigger("click");
+    const ids = w.findAll('[role="option"]').map((o) => o.attributes("data-testid"));
+    expect(ids).toContain("gs-option-practitioner-d1");
+    expect(ids).not.toContain("gs-option-patient-p1");
+    await w.get('[data-testid="gs-chip-practitioner"]').trigger("click");
+    expect(w.findAll('[role="option"]').map((o) => o.attributes("data-testid"))).toContain("gs-option-patient-p1");
+  });
+
+  it("@CORE-664 AC3 a search that opened nothing is not kept and the list can be cleared", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "zzz");
+    await w.get('[data-testid="gs-option-patient-p1"]').trigger("click");
+    await typeTerm(w, "half");
+    await w.setProps({ open: false });
+    await w.setProps({ open: true });
+    expect(w.findAll('[data-testid^="gs-option-term-"]').map((r) => r.text())).toEqual(["zzz"]);
+    await w.get('[data-testid="gs-term-clear"]').trigger("click");
+    expect(w.find('[data-testid^="gs-option-term-"]').exists()).toBe(false);
+  });
+
+  it("@CORE-664 AC4 a filter whose chip is gone never leaves an empty list", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    await w.get('[data-testid="gs-chip-patient"]').trigger("click");
+    vi.mocked(apiFetch).mockImplementation(async (url) =>
+      String(url).includes("/library/") ? reply(200, { items: [] }) : reply(200, { ...groups, patients: [], organizations: [] }),
+    );
+    await typeTerm(w, "ruiz");
+    expect(w.find('[data-testid="gs-chips"]').exists()).toBe(false);
+    expect(w.find('[data-testid="gs-option-practitioner-d1"]').exists()).toBe(true);
+  });
+
+  it("@CORE-664 AC5 the typed text is marked inside the name, ignoring case and accents", async () => {
+    const w = mountPalette();
+    await typeTerm(w, "LOP");
+    expect(w.get('[data-testid="gs-option-patient-p1"] mark').text()).toBe("Lop");
+    await typeTerm(w, "ruíz");
+    expect(w.get('[data-testid="gs-option-practitioner-d1"] mark').text()).toBe("Ruiz");
+  });
+
+  it("@CORE-664 AC6 desktop shows no chips, counts, recent searches or marks", async () => {
+    window.innerWidth = 1280;
+    const w = mountPalette();
+    await typeTerm(w, "ana");
+    expect(w.find('[data-testid="gs-chips"]').exists()).toBe(false);
+    expect(w.find('[data-testid^="gs-group-count-"]').exists()).toBe(false);
+    expect(w.find("mark").exists()).toBe(false);
+    expect(w.find('[data-testid="gs-group-term"]').exists()).toBe(false);
   });
 });

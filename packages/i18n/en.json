@@ -3427,6 +3427,8 @@
   "search.recent": "Recent",
   "search.recent.clear": "Clear",
   "search.recent.pin": "Pin to top",
+  "search.recentTerms": "Recent searches",
+  "search.typeFilter": "Filter by type",
   "search.recent.unpin": "Unpin",
   "search.goTo": "Go to",
   "search.clearInput": "Clear search",

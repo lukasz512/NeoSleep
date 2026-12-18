@@ -14,6 +14,7 @@ import { useVoiceInput } from "../composables/useVoiceInput";
 import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
 import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
 import { practitionerSpecialtyIcon } from "../utils/hcpLabels";
+import { useRecentTerms } from "../composables/useRecentTerms";
 import { useSearchRecents, type RecentEntry } from "../composables/useSearchRecents";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import { MOBILE_BREAKPOINT } from "../config/layout";
@@ -31,6 +32,7 @@ const { visibleNavItems } = useVisibleNavRoutes();
 const search = useGlobalSearch();
 const ai = useAiConversation();
 const recents = useSearchRecents();
+const recentTerms = useRecentTerms();
 const inbox = useDocumentInbox();
 const voice = useVoiceInput();
 const notifications = useNotifications();
@@ -108,6 +110,7 @@ function hitRows(group: "patients" | "practitioners" | "organizations", kind: Re
       docs,
       go: () => {
         recents.add({ key: `${kind}-${h.id}`, kind, id: h.id, label: h.label, sublabel });
+        recentTerms.add(termText.value);
         void goTo({ name: routeName, params: { id: h.id } });
       },
     };
@@ -144,7 +147,10 @@ const resourceRows = computed<Row[]>(() => {
       sublabel: "",
       group: "resource",
       icon: "nav-resources",
-      go: () => void goTo({ name: "resources" }),
+      go: () => {
+        recentTerms.add(termText.value);
+        void goTo({ name: "resources" });
+      },
     }));
 });
 
@@ -160,6 +166,69 @@ const recentRows = computed<Row[]>(() =>
     go: () => void goTo({ name: KIND_ROUTE[e.kind], params: { id: e.id } }),
   })),
 );
+
+const termRows = computed<Row[]>(() =>
+  recentTerms.terms.value.map((term, i) => ({
+    key: `term-${i}`,
+    id: `${listboxId}-term-${i}`,
+    label: term,
+    sublabel: "",
+    group: "term",
+    icon: "search",
+    go: () => {
+      search.term.value = term;
+      inputEl.value?.focus();
+    },
+  })),
+);
+
+/** CORE-664: type chips above the phone field narrow the results to one group. */
+const typeFilter = ref<"patient" | "practitioner" | "organization" | null>(null);
+const TYPE_CHIPS = [
+  { group: "patient", labelKey: "search.patients" },
+  { group: "practitioner", labelKey: "search.practitioners" },
+  { group: "organization", labelKey: "search.organizations" },
+] as const;
+const chips = computed(() => {
+  if (!isPhone.value || !searching.value) return [];
+  const present = TYPE_CHIPS.map((c) => ({
+    ...c,
+    count: search.groups.value?.[c.group === "patient" ? "patients" : c.group === "practitioner" ? "practitioners" : "organizations"]?.length ?? 0,
+  })).filter((c) => c.count > 0);
+  return present.length >= 2 ? present : [];
+});
+/** The filter only counts while its chip is on screen, so a narrowed search can never leave an empty, unfixable list. */
+const activeFilter = computed(() => (chips.value.some((c) => c.group === typeFilter.value) ? typeFilter.value : null));
+function toggleType(group: (typeof TYPE_CHIPS)[number]["group"]): void {
+  typeFilter.value = activeFilter.value === group ? null : group;
+  active.value = -1;
+}
+watch(searching, (on) => {
+  if (!on) typeFilter.value = null;
+});
+
+/** CORE-664: the typed text, marked inside a result name; accents and case are ignored like the search does. */
+function highlight(text: string): { text: string; hit: boolean }[] {
+  const needle = fold(termText.value);
+  if (!needle) return [{ text, hit: false }];
+  let folded = "";
+  const origin: number[] = [];
+  Array.from(text).forEach((ch, i) => {
+    const f = fold(ch);
+    for (let k = 0; k < f.length; k++) origin.push(i);
+    folded += f;
+  });
+  const chars = Array.from(text);
+  const at = folded.indexOf(needle);
+  if (at < 0) return [{ text, hit: false }];
+  const from = origin[at];
+  const to = origin[at + needle.length - 1] + 1;
+  return [
+    { text: chars.slice(0, from).join(""), hit: false },
+    { text: chars.slice(from, to).join(""), hit: true },
+    { text: chars.slice(to).join(""), hit: false },
+  ].filter((part) => part.text !== "");
+}
 
 const pageRows = computed<Row[]>(() => {
   const needle = termText.value.toLowerCase();
@@ -199,13 +268,15 @@ const sections = computed(() => {
     out.push({ group: "resource", title: t("search.resources"), rows: resourceRows.value });
   }
   if (!searching.value) {
+    // CORE-664: on a phone the last typed searches come first, so they end up next to the field.
+    if (isPhone.value) out.push({ group: "term", title: t("search.recentTerms"), rows: termRows.value });
     out.push({ group: "recent", title: t("search.recent"), rows: recentRows.value });
     out.push({ group: "action", title: t("search.quickActions"), rows: actionRows.value });
     out.push({ group: "page", title: t("search.goTo"), rows: pageRows.value.slice(0, SHORTCUT_COUNT) });
   } else {
     out.push({ group: "page", title: t("search.pages"), rows: pageRows.value });
   }
-  const filtered = out.filter((s) => s.rows.length > 0);
+  const filtered = out.filter((s) => s.rows.length > 0 && (!activeFilter.value || s.group === activeFilter.value));
   // CORE-434: with nothing found the empty block carries the one Ask AI button, so no second entry here.
   if (aiRow.value && !emptyResults.value) filtered.push({ group: "ai", title: "", rows: [aiRow.value] });
   // CORE-557: on a phone the field is at the bottom, so the order runs upwards from it
@@ -218,6 +289,10 @@ const sections = computed(() => {
 });
 
 const pillRows = computed(() => (isPhone.value && !searching.value ? actionRows.value : []));
+/** Rows of one group only, for the count in the phone group header. */
+function countOf(section: { group: string; rows: Row[] }): number | null {
+  return isPhone.value && searching.value && section.group !== "ai" ? section.rows.length : null;
+}
 
 const rows = computed(() => sections.value.flatMap((s) => s.rows));
 const activeId = computed(() => (active.value >= 0 ? rows.value[active.value]?.id : undefined));
@@ -281,6 +356,7 @@ watch(
       inputEl.value?.focus();
     } else {
       search.clear();
+      typeFilter.value = null;
       ai.reset();
       aiMode.value = false;
       active.value = -1;
@@ -548,7 +624,22 @@ function onDragEnd(e: PointerEvent): void {
               </button>
             </div>
 
-            <div v-if="pillRows.length" class="gs-pills">
+            <div v-if="chips.length" class="gs-pills gs-chips" role="group" :aria-label="t('search.typeFilter')" data-testid="gs-chips">
+              <button
+                v-for="chip in chips"
+                :key="chip.group"
+                type="button"
+                class="gs-pill gs-chip"
+                :class="{ 'gs-chip--on': activeFilter === chip.group }"
+                :aria-pressed="activeFilter === chip.group ? 'true' : 'false'"
+                :data-testid="`gs-chip-${chip.group}`"
+                @click="toggleType(chip.group)"
+              >
+                <span>{{ t(chip.labelKey) }}</span>
+                <span class="gs-chip-count">{{ chip.count }}</span>
+              </button>
+            </div>
+            <div v-else-if="pillRows.length" class="gs-pills">
               <button v-for="row in pillRows" :key="row.key" type="button" class="gs-pill" :data-testid="`gs-${row.key}`" @click="row.go()">
                 <AppIcon :name="row.icon as never" class="gs-option-icon" aria-hidden="true" />
                 <span>{{ row.label }}</span>
@@ -569,6 +660,10 @@ function onDragEnd(e: PointerEvent): void {
                 <div v-if="section.group === 'ai' && !isPhone" :key="`${section.group}-sep`" class="gs-ai-sep" role="presentation" data-testid="gs-ai-sep" />
                 <div v-if="section.title" :key="`${section.group}-head`" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">
                   <span>{{ section.title }}</span>
+                  <span v-if="countOf(section) !== null" class="gs-group-count" :data-testid="`gs-group-count-${section.group}`">{{ countOf(section) }}</span>
+                  <button v-if="section.group === 'term'" type="button" class="gs-recent-clear" data-testid="gs-term-clear" @click="(active = -1), recentTerms.clear()">
+                    {{ t("search.recent.clear") }}
+                  </button>
                   <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="(active = -1), recents.clear()">
                     {{ t("search.recent.clear") }}
                   </button>
@@ -589,7 +684,12 @@ function onDragEnd(e: PointerEvent): void {
                   <span class="gs-option-tile">
                     <AppIcon :name="row.icon as never" class="gs-option-icon" aria-hidden="true" />
                   </span>
-                  <span class="gs-option-label">{{ row.label }}</span>
+                  <span class="gs-option-label">
+                    <template v-if="isPhone && searching && row.group !== 'ai'">
+                      <template v-for="(part, i) in highlight(row.label)" :key="i"><mark v-if="part.hit" class="gs-mark">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+                    </template>
+                    <template v-else>{{ row.label }}</template>
+                  </span>
                   <span v-if="row.sublabel" class="gs-option-sub">{{ row.sublabel }}</span>
                   <span
                     v-if="row.docs && !isPhone"
@@ -982,23 +1082,51 @@ function onDragEnd(e: PointerEvent): void {
   background: transparent;
 }
 .gs-root--phone .gs-box {
+  position: relative;
   display: flex;
   flex: 1;
   min-width: 0;
   align-items: center;
   gap: 8px;
   padding: 2px 8px 2px 16px;
-  border: 2px solid transparent;
+  /* CORE-664: at rest the field is one neutral line; the colour only comes with a running search. */
+  border: 2px solid rgba(var(--v-theme-on-surface), 0.24);
   border-radius: 28px;
-  background:
-    linear-gradient(rgb(var(--v-theme-surface)), rgb(var(--v-theme-surface))) padding-box,
-    conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #ff7ac8, #ffb46a, #36c9ff) border-box;
+  background: rgb(var(--v-theme-surface));
+  transition: border-color 360ms ease;
+}
+.gs-root--phone .gs-box::before,
+.gs-root--phone .gs-box::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 28px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 480ms ease;
+}
+.gs-root--phone .gs-box::before {
+  padding: 2px;
+  background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #ff7ac8, #ffb46a, #36c9ff);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.gs-root--phone .gs-box::after {
   box-shadow:
     0 0 18px 1px rgb(106 125 255 / 0.45),
     0 0 36px 4px rgb(255 122 200 / 0.22);
-  animation: gs-turn 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
 }
 .gs-root--phone .gs-panel--busy .gs-box {
+  border-color: transparent;
+}
+.gs-root--phone .gs-panel--busy .gs-box::before,
+.gs-root--phone .gs-panel--busy .gs-box::after {
+  opacity: 1;
+}
+.gs-root--phone .gs-panel--busy .gs-box::before {
   animation: gs-turn 2200ms linear infinite;
 }
 .gs-root--phone .gs-input {
@@ -1127,6 +1255,39 @@ function onDragEnd(e: PointerEvent): void {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   opacity: 0.6;
+}
+.gs-group-count {
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.gs-root--phone .gs-group {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  justify-content: flex-start;
+  background: rgb(var(--v-theme-surface));
+  opacity: 1;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+.gs-root--phone .gs-recent-clear {
+  margin-left: auto;
+}
+.gs-chip {
+  flex: 0 1 auto;
+}
+.gs-chip--on {
+  background: rgba(var(--v-theme-primary), 0.16);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--v-theme-primary));
+}
+.gs-chip-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.gs-mark {
+  background: rgba(var(--v-theme-primary), 0.18);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 1px;
 }
 .gs-option {
   display: flex;
@@ -1399,7 +1560,7 @@ function onDragEnd(e: PointerEvent): void {
   .gs-panel::after,
   .gs-option,
   .gs-empty,
-  .gs-root--phone .gs-box {
+  .gs-root--phone .gs-box::before {
     animation: none !important;
   }
   .gs-body,
