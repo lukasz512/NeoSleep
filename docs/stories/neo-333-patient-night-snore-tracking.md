@@ -72,3 +72,16 @@ Prototype v5 (same link) applies them. Defaults: the night is described as "% ca
 
 ### Hand-off
 -> prototype review, then `/arch assess` and build tickets (on top of NEO-286..296).
+
+## Iteration 6 feedback (2026-12-18) and v8
+
+Feedback: more graphic, card-based screens; a legal-document look for consent with a privacy mark (the user said "MPSR", read as the privacy notice; Mexico's law is LFPDPPP, not GDPR, so the seal says LFPDPPP); stars along the journey; the journey shows only the process of the current moment (no everything-at-once); the question in the picture screen sits lower and vertically centred; "Tu descanso" gets more detail; notices bigger and more graphic; "Mi camino" more graphic; far more interactivity.
+
+v8 changes (prototype only, kept outside git):
+- Tu descanso: Night / Week / Before-and-after switch; night chips, donut with times, tappable timeline, stat tiles, playable demo samples.
+- Avisos: large illustrated cards, one big action button each, dismiss, "all caught up" empty state.
+- Mi camino: winding road with 5 stage nodes and stars; only the current stage's steps are open, past stages show a star, future stages are locked; order tracker appears from the delivery stage on.
+- Documents and consent: paper documents with stamps; consent screen with three earned stars (read, accept, sign), privacy rights list and LFPDPPP seal.
+- Question screen: picture and question centred in the free space.
+
+Still open: does patient ordering cover the spare device (proposed: accessories bought directly; spare device paid in the app, made only after dentist approval).
