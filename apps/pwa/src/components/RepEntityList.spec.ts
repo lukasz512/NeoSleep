@@ -411,6 +411,28 @@ describe("AppEntityList", () => {
       expect(wrapper.text()).toContain("Ana");
     });
 
+    it("@CORE-566 AC1 after a slow first load, rows coming back from no results still fade in", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      let answer: (r: Response) => void = () => {};
+      const slow = () => new Promise<Response>((r) => (answer = r));
+      const wrapper = await mountEntityList({ fetchImpl: slow });
+      const rows = () => fakeListResponse([{ id: "1", name: "Ana" }]);
+      const fromSkeleton = ".app-entity-list__table-wrap--from-skeleton";
+      await vi.advanceTimersByTimeAsync(210);
+      answer(rows());
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+      expect(wrapper.find(fromSkeleton).exists()).toBe(true);
+
+      vi_stubFetch(() => Promise.resolve(fakeListResponse([])));
+      await search(wrapper, "zzz");
+      vi_stubFetch(() => Promise.resolve(rows()));
+      await search(wrapper, "");
+      vi.useRealTimers();
+      expect(wrapper.find(".app-entity-list__table-wrap").exists()).toBe(true);
+      expect(wrapper.find(fromSkeleton).exists()).toBe(false);
+    });
+
     it("@CORE-566 AC2 the skeleton stays hidden while the answer is within 200 ms", async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       const wrapper = await mountEntityList({ fetchImpl: () => new Promise<Response>(() => {}) });

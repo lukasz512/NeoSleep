@@ -38,3 +38,9 @@
 
 ### Hand-off
 → `/dev` in a fresh session; start from `AppEntityList.vue`, `AppStateView.vue` (packages/ui), `AppLoadingState.vue`.
+
+## Notes from delivery
+
+- One-line inline empty texts inside cards and tiles are unchanged.
+- A list that turns out empty or fails to load drops the search toolbar once the answer arrives (as before for those states).
+- Retry on a failed, unfiltered list still shows an empty table while loading (existed before this change).

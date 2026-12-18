@@ -55,7 +55,7 @@ test("@CORE-566 AC1 AC7 searching to nothing fades to the one no-results state a
   await search(page).fill("zzz-nobody-566");
   const empty = page.locator(NO_RESULTS);
   await expect(empty).toBeVisible();
-  await expect(empty).toHaveClass(/app-empty-state|app-entity-list__no-results-placeholder/);
+  await expect(empty).toHaveClass(/app-state-view/);
   await expect(page.locator(ROWS)).toHaveCount(0);
 
   await empty.locator(".app-entity-list__no-results-clear").click();

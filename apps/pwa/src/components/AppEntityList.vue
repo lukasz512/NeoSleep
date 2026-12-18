@@ -959,7 +959,7 @@ const noResults = ref(false);
 watch(
   [loading, total],
   () => {
-    if (!loading.value) noResults.value = total.value === 0 && hasActiveFiltersOrSearch.value;
+    if (!loading.value) noResults.value = !loadError.value && total.value === 0 && hasActiveFiltersOrSearch.value;
   },
   { immediate: true },
 );
@@ -970,6 +970,10 @@ const viewState = computed(() => {
   // Before isTrulyEmpty: a just-cleared search has no filters and no rows until its reload starts.
   if (noResults.value && total.value === 0) return "no-results";
   return isTrulyEmpty.value ? "empty" : "list";
+});
+/* Rows coming back after a message fade in again; only the skeleton's rows fill in place. */
+watch(viewState, (state) => {
+  if (state === "empty" || state === "error" || state === "no-results") skeletonWasShown.value = false;
 });
 const SKELETON_ROWS = 10;
 

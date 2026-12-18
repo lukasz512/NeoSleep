@@ -1302,3 +1302,8 @@ body {
 .app-state-swap-leave-to {
   opacity: 0;
 }
+
+/* CORE-566: inside a list the swap transition is the one fade; the state view adds none of its own. */
+.app-entity-list .app-state-view.app-state-view {
+  animation: none;
+}

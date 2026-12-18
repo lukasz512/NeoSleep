@@ -1,7 +1,7 @@
 <template>
   <div
     class="app-skeleton-lines"
-    :class="{ 'app-skeleton-lines--shown': shown }"
+    :class="{ 'app-skeleton-lines--shown': shown, 'app-skeleton-lines--instant': instant }"
     role="status"
     aria-live="polite"
     :aria-label="t('layout.loader.label')"
@@ -53,6 +53,17 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 .app-skeleton-lines--shown {
   opacity: 1;
+}
+
+/* No wait here, but the bars still fade in rather than pop. */
+.app-skeleton-lines--instant {
+  animation: app-skeleton-lines-in var(--pwa-fib-t-xl, 233ms) ease;
+}
+
+@keyframes app-skeleton-lines-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .app-skeleton-lines__bar {

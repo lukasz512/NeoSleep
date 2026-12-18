@@ -13,8 +13,7 @@
 
 <script setup lang="ts">
 /**
- * Every loading indicator in the app renders through here — AppLoadingState's
- * full-page spinner, AppEntityList's load-more spinner and every AppButton's
+ * Every loading indicator in the app renders through here — AppEntityList's load-more spinner and every AppButton's
  * in-flight state. CORE-545: a two-arc ring (the shape of the brand mark),
  * drawn in the theme color so every tenant gets its own.
  */

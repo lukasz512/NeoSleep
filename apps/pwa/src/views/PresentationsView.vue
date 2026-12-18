@@ -418,12 +418,12 @@ const {
 });
 
 const initialGate = useDelayedLoading(() => loading.value && items.value.length === 0 && !noResults.value);
-const refreshIndicator = useDelayedLoading(() => loading.value && items.value.length > 0).visible;
+const refreshIndicator = useDelayedLoading(() => loading.value && (items.value.length > 0 || noResults.value)).visible;
 const noResults = ref(false);
 watch(
   [loading, total],
   () => {
-    if (!loading.value) noResults.value = total.value === 0 && hasActiveFiltersOrSearch.value;
+    if (!loading.value) noResults.value = !loadError.value && total.value === 0 && hasActiveFiltersOrSearch.value;
   },
   { immediate: true },
 );
