@@ -14,7 +14,9 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { validateQuestions, widget } from "./decisions.mjs";
+import { validateQuestions, validateChecklist, widget } from "./decisions.mjs";
+import { headerLinks } from "./header-links.mjs";
+import { ticketFromBranch } from "../ship-artifact/ticket.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = (() => {
@@ -37,8 +39,14 @@ if (!/^[a-z0-9-]{3,60}$/.test(data.id ?? "")) errors.push("id: kebab-case, 3-60 
 if (typeof data.title !== "string" || data.title.length > 60) errors.push("title: required, ≤ 60 chars");
 if (data.summary && data.summary.length > 320) errors.push("summary: ≤ 320 chars");
 if (data.sections) errors.push("sections: gone (CORE-44) — use a flat `questions` array, max 5");
-if (!Array.isArray(data.questions) || !data.questions.length) errors.push("questions: at least one");
-errors.push(...validateQuestions(data.questions ?? []));
+data.questions ??= [];
+if (!Array.isArray(data.questions) || !(data.questions.length || data.checklist?.length)) errors.push("questions or checklist: at least one");
+errors.push(...validateQuestions(data.questions));
+const branch = (() => { try { return execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf-8" }).trim(); } catch { return ""; } })();
+data.ticket ??= ticketFromBranch(branch) ?? undefined;
+const header = headerLinks({ ticket: data.ticket, sessionId: process.env.CLAUDE_CODE_SESSION_ID ?? "", prUrl: data.prUrl, extra: data.links ?? [] });
+errors.push(...header.errors);
+errors.push(...validateChecklist(data.checklist));
 for (const d of data.defaults ?? []) {
   if (!d.text || !d.test) errors.push(`defaults: each item needs text + test (the test that proves it): ${JSON.stringify(d).slice(0, 60)}`);
 }
@@ -60,7 +68,7 @@ const slots = {
   SUMMARY: esc(data.summary ?? ""),
   CONTEXT: data.context?.length ? `<ul class="context">${data.context.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : "",
   DEFAULTS: defaults,
-  LINKS: (data.links ?? []).map((l) => `<a class="btn" href="${esc(l.url)}">${esc(l.label)}</a>`).join(""),
+  LINKS: header.html,
   WIDGET_CSS: w.css,
   WIDGET_HTML: w.html,
   WIDGET_SCRIPT: w.script,

@@ -125,6 +125,16 @@
             "statusMessage": "Checking the page comes from a skill template..."
           }
         ]
+      },
+      {
+        "matcher": "mcp__claude_ai_Claude_Docs__batch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-docs-guard.sh",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
