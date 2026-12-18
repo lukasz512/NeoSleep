@@ -7,6 +7,9 @@
 //
 // - Promote PR (head dev): runs nothing itself; the job waits for the dev push run of
 //   the same commit and copies its result, so prod only gets a fully tested commit (D2).
+// - PR from a work branch (CORE-554): the push run of the same head commit already tested it
+//   (the session waits for that run before it hands over the PR link), so the PR check copies
+//   its result instead of running every spec on two engines a second time.
 // - Nightly / manual run: everything on Chromium, Firefox and WebKit (D1).
 // - dev / prod push, other PRs (renovate): everything on Chromium + WebKit.
 // - Work branch push: docs/.md/.claude-only → no app tests. Shared code (UI kit, brand,
@@ -63,7 +66,10 @@ function apiSpecs(root) {
 export function scope({ event, branch, headRef = "", changed, root = ROOT }) {
   const full = (browsers, reason) => ({ runApp: true, mirror: false, browsers, specs: [], reason });
   if (event === "pull_request" && headRef === "dev") {
-    return { runApp: false, mirror: true, browsers: "", specs: [], reason: "promote PR: copies the result of the dev push run of this commit" };
+    return { runApp: false, mirror: true, browsers: "", specs: [], mirrorBranch: "dev", reason: "promote PR: copies the result of the dev push run of this commit" };
+  }
+  if (event === "pull_request" && isWorkBranch(headRef)) {
+    return { runApp: false, mirror: true, mirrorBranch: headRef, browsers: "", specs: [], reason: `work-branch PR: copies the ${headRef} push run of this commit` };
   }
   if (event === "schedule" || event === "workflow_dispatch") return full(ALL_BROWSERS, "nightly/manual: every spec, 3 engines");
   if (event !== "push" || !isWorkBranch(branch)) return full(MERGE_BROWSERS, `${event} ${branch || headRef}: every spec, Chromium + WebKit`);
@@ -98,6 +104,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const lines = [
     `run_app=${result.runApp}`,
     `mirror=${result.mirror}`,
+    `mirror_branch=${result.mirrorBranch ?? ""}`,
     `browsers=${result.browsers}`,
     // Playwright filters by path regex relative to apps/pwa.
     `e2e_specs=${result.specs.map((s) => s.replace(/^apps\/pwa\//, "")).join(" ")}`,

@@ -1,7 +1,8 @@
 # Security baseline (CORE-180). The repo is public, so this is free:
 #   gitleaks — every commit a PR or push adds; the full history weekly.
 #              Reviewed false positives live in .gitleaksignore.
-#   CodeQL   — static analysis of the JS/TS code; results in the Security tab.
+#   CodeQL   — static analysis of the JS/TS code, test files excluded (CORE-553,
+#              .github/codeql/codeql-config.yml); results in the Security tab.
 # Secret scanning, push protection and Dependabot alerts are repo settings,
 # not this file.
 name: Security
@@ -65,6 +66,7 @@ jobs:
         with:
           languages: javascript-typescript
           queries: security-extended
+          config-file: ./.github/codeql/codeql-config.yml
 
       - uses: github/codeql-action/analyze@v3
         with:

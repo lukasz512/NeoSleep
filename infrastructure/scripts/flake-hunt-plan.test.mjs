@@ -61,3 +61,9 @@ test("manual inputs that are not spec paths, a sane count or known engines are r
   assert.throws(() => huntPlan({ event: "workflow_dispatch", inputs: { repeat: "500" } }), /repeat/);
   assert.throws(() => huntPlan({ event: "workflow_dispatch", inputs: { browsers: "safari" } }), /browsers/);
 });
+
+test("CORE-554: a quiet night (no new commit on dev) hunts nothing, except the Sunday audit", () => {
+  assert.equal(huntPlan({ event: "schedule", dayOfWeek: 3, devChanged: false }).skip, true);
+  assert.equal(huntPlan({ event: "schedule", dayOfWeek: 3, devChanged: true }).skip, false);
+  assert.equal(huntPlan({ event: "schedule", dayOfWeek: 0, devChanged: false }).skip, false);
+});

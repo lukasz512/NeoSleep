@@ -23,7 +23,7 @@ const none = { skip: true, specs: "", repeat: 0, browsers: "", repeat2: 0, brows
  * @returns {{skip: boolean, specs: string, repeat: number, browsers: string, repeat2: number, browsers2: string}}
  * specs "" = the whole suite; repeat2/browsers2 are the optional second leg.
  */
-export function huntPlan({ event, changed = [], inputs = {}, ready = false, label = "", dayOfWeek = -1 }) {
+export function huntPlan({ event, changed = [], inputs = {}, ready = false, label = "", dayOfWeek = -1, devChanged = true }) {
   // A plain push never hunts: a work-in-progress red test is a test bug, plain CI catches it (CORE-450 D1).
   if (event === "push") return none;
   if (event === "pull_request") {
@@ -40,6 +40,8 @@ export function huntPlan({ event, changed = [], inputs = {}, ready = false, labe
     if (browsers.some((b) => !ENGINES.includes(b))) throw new Error(`browsers: any of ${ENGINES.join(", ")}`);
     return { skip: false, specs: specs.join(" "), repeat, browsers: browsers.join(" ") || "webkit", repeat2: 0, browsers2: "" };
   }
+  // CORE-554: a night with no new commit on dev tests the same code as the night before.
+  if (!devChanged && dayOfWeek !== 0) return none;
   // Sunday: the deep weekly audit, 20× on all three engines (CORE-450 E3). Other nights: WebKit 3×.
   if (dayOfWeek === 0) return { skip: false, specs: "", repeat: 20, browsers: ENGINES.join(" "), repeat2: 0, browsers2: "" };
   return { skip: false, specs: "", repeat: 3, browsers: "webkit", repeat2: 0, browsers2: "" };
@@ -52,7 +54,7 @@ function readyPlan(changed) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { EVENT, LABEL, INPUT_SPECS, INPUT_REPEAT, INPUT_BROWSERS, INPUT_READY, GITHUB_OUTPUT } = process.env;
+  const { EVENT, LABEL, INPUT_SPECS, INPUT_REPEAT, INPUT_BROWSERS, INPUT_READY, DEV_CHANGED, GITHUB_OUTPUT } = process.env;
   const ready = INPUT_READY === "true";
   let changed = [];
   if (EVENT === "pull_request" || ready) {
@@ -65,6 +67,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ready,
     label: LABEL ?? "",
     dayOfWeek: new Date().getUTCDay(),
+    devChanged: DEV_CHANGED !== "false",
     inputs: { specs: INPUT_SPECS, repeat: INPUT_REPEAT, browsers: INPUT_BROWSERS },
   });
   console.log(
