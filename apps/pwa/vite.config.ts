@@ -39,6 +39,18 @@ function appleTouchIconPlugin(href: string): Plugin {
   };
 }
 
+/** Writes /version.json with the same number the bundle and manifest carry, so
+ *  a running page can tell it is behind the deploy (CORE-628, versionCheck.ts).
+ *  Not in the worker's precache (json is not globbed), so it is always live. */
+function versionFilePlugin(number: string): Plugin {
+  return {
+    name: "neo-version-file",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ number }) });
+    },
+  };
+}
+
 interface NeoPwaOptions {
   name: string;
   shortName: string;
@@ -175,6 +187,7 @@ export default defineConfig(mergeConfig(sharedViteConfig(__dirname), {
       startUrl:    "/",
     }),
     manifestNotPrecachedPlugin(),
+    versionFilePlugin(process.env.VITE_APP_BUILD ? `${pkg.version}.${process.env.VITE_APP_BUILD}` : pkg.version),
     vuetify({
       autoImport: true,
       styles: { configFile: "src/styles/vuetify-settings.scss" },
