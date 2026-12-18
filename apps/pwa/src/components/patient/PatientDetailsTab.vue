@@ -529,7 +529,7 @@ function visitRow(row: CalendarGridEvent, isAppointment: boolean): CalendarGridE
   return {
     ...row,
     statusLabel: awaiting ? t("app.patients.detail.visits.awaitingOutcome") : t(`user.appointments.status.${row.status}`),
-    resolvable: awaiting && canClose.value,
+    resolvable: awaiting && canRecordOutcome.value,
     resolving: resolving.value === row.id,
     // "Awaiting a reply" stops meaning anything once the visit is over.
     responseIcon: row.past ? undefined : row.responseIcon,
@@ -671,6 +671,8 @@ function onEventFormSubmit(payload: EventSubmitPayload, done: SubmitDone): Promi
 const appointmentRights = useAppointments();
 const { canClose, update: updateAppointment } = appointmentRights;
 const notifications = useNotifications();
+// Past visits only: a rep records their outcome too (D1), but cannot complete an upcoming one.
+const canRecordOutcome = computed(() => canClose.value || authStore.user?.role === "rep");
 const RESPONSE_COLOR = { confirmed: "success", awaiting: "warning", cannot_attend: "error" } as const;
 
 const nextVisitView = computed(() => {

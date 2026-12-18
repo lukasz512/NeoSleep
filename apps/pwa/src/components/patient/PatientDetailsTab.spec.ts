@@ -295,9 +295,11 @@ describe("PatientDetailsTab — Citas: appointments and events in the calendar's
     expect(statusOf(w, "a-soon")).toBe("Scheduled");
   });
 
-  it("@CORE-572 AC6 who may close appointments marks an awaiting one from the list; a rep gets no buttons", async () => {
+  it("@CORE-572 AC6 who may close appointments and a rep mark an awaiting one from the list; a KAM gets no buttons", async () => {
+    const kam = await mountWith([AWAITING], [], "kam");
+    expect(kam.find('[data-testid="visit-happened"]').exists()).toBe(false);
     const rep = await mountWith([AWAITING], [], "rep");
-    expect(rep.find('[data-testid="visit-happened"]').exists()).toBe(false);
+    expect(rep.find('[data-testid="visit-happened"]').exists()).toBe(true);
     const manager = await mountWith([AWAITING, APPTS[0]], [], "manager");
     expect(manager.findAll('[data-testid="visit-happened"]')).toHaveLength(1);
     await manager.find('[data-testid="visit-no-show"]').trigger("click");

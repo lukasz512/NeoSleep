@@ -95,6 +95,33 @@ test("@CORE-572 AC5 AC6 a past visit reads Awaiting outcome and is closed from t
   }
 });
 
+test("@CORE-572 AC6 a rep closes a past visit that someone else booked", async ({ page }) => {
+  const admin = await login(page, E2E_ADMIN_EMAIL);
+  const booked = await page.request.post("/api/v1/appointments", {
+    headers: admin,
+    data: {
+      patient_id: patientId(),
+      practitioner_id: process.env.E2E_PRACTITIONER_ID,
+      start_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
+      duration_minutes: 30,
+      grant_access: true,
+    },
+  });
+  expect(booked.status()).toBe(201);
+  const { id } = (await booked.json()) as { id: string };
+  try {
+    await page.context().clearCookies();
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await login(page, E2E_EMAIL);
+    await page.goto(`/patients/${patientId()}`);
+    const visits = page.getByTestId("patient-visits");
+    await visits.locator(`[data-resolve="${id}"]`).getByTestId("visit-no-show").click();
+    await expect(visits.locator(`[data-resolve="${id}"]`)).toHaveCount(0);
+  } finally {
+    await page.request.delete(`/api/v1/appointments/${id}`, { headers: admin });
+  }
+});
+
 test("@CORE-572 AC7 a rep reads in full what the patient still owes, in the list and on the card", async ({ page }) => {
   await login(page, E2E_EMAIL);
   await page.goto("/patients");
