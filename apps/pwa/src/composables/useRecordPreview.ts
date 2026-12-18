@@ -1,5 +1,5 @@
-import { onSessionReset } from "../utils/sessionReset";
 import type { AppAvatarEntityType } from "../types/formField";
+import { onSessionReset } from "../utils/sessionReset";
 
 /**
  * NEO-114: the tapped list row's identity (name + avatar), handed to the

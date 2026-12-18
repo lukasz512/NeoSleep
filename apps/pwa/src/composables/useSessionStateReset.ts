@@ -17,6 +17,7 @@ export function setupSessionStateReset(): void {
       if (lastUserId && userId !== lastUserId) runSessionReset();
       lastUserId = userId;
     },
-    { immediate: true },
+    // sync: the reset must land before the router renders the next screen.
+    { immediate: true, flush: "sync" },
   );
 }

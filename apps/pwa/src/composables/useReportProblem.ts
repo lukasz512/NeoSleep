@@ -4,7 +4,6 @@
  * helps us reproduce: the page path (no query string or fragment), app version, viewport and the
  * last errors of this session (already scrubbed by reportCaught). No form or request bodies.
  */
-import { onSessionReset } from "../utils/sessionReset";
 import { inject, reactive, ref } from "vue";
 import { APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { getRecentErrors } from "@api";
@@ -12,6 +11,7 @@ import { browserStorage, getPrefsIdentity, prefsKey, readPref, removePref, write
 import { apiFetch } from "./useApi";
 import { fetchMyReports } from "./useIssues";
 import type { ProblemKind } from "../types/issues";
+import { onSessionReset } from "../utils/sessionReset";
 
 export interface ReportProblemPrefill {
   /** The failing request's X-Request-ID, when the report starts from an error screen. */
