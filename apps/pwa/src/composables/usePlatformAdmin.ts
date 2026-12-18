@@ -1,3 +1,4 @@
+import { onSessionReset } from "../utils/sessionReset";
 import { ref } from "vue";
 import { fetchPlatformAdmin } from "./useIssues";
 
@@ -9,6 +10,11 @@ import { fetchPlatformAdmin } from "./useIssues";
 export const isPlatformAdminUser = ref(false);
 
 let cache: { userId: string; result: Promise<boolean> } | null = null;
+
+onSessionReset(() => {
+  cache = null;
+  isPlatformAdminUser.value = false;
+});
 
 export function loadPlatformAdmin(userId: string): Promise<boolean> {
   if (cache?.userId === userId) return cache.result;

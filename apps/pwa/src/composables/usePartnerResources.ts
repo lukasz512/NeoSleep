@@ -1,3 +1,4 @@
+import { onSessionReset } from "../utils/sessionReset";
 import { reportCaught, reportFailedResponse } from "@api";
 import { ref, computed } from "vue";
 import { apiFetch } from "./useApi";
@@ -80,6 +81,12 @@ export function playableMediaUrl(path: string, mediaToken: string | undefined): 
 const items = ref<PartnerResourceItem[]>([]);
 const loading = ref(false);
 const loadError = ref(false);
+
+onSessionReset(() => {
+  items.value = [];
+  loading.value = false;
+  loadError.value = false;
+});
 /** The error behind loadError (NEO-81) — lets the error state say offline vs. server problem. */
 const loadFailure = ref<unknown>(null);
 const loadedForLocale = ref<string | null>(null);
