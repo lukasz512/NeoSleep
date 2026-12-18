@@ -4,7 +4,8 @@
  * helps us reproduce: the page path (no query string or fragment), app version, viewport and the
  * last errors of this session (already scrubbed by reportCaught). No form or request bodies.
  */
-import { reactive, ref } from "vue";
+import { inject, reactive, ref } from "vue";
+import { APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { getRecentErrors } from "@api";
 import { browserStorage, getPrefsIdentity, prefsKey, readPref, removePref, writePref } from "@prefs";
 import { apiFetch } from "./useApi";
@@ -138,5 +139,8 @@ export function clearReportDraft(): void {
 }
 
 export function useReportProblem() {
-  return { state, hasReports, open: openReportProblem, close: closeReportProblem, submit };
+  // The report carries the one app number (CORE-628), not the localized "Version …" label the dialog passes.
+  const info = inject(APP_VERSION_KEY, undefined);
+  const submitWithNumber = (form: ReportProblemForm) => submit(info ? { ...form, appVersion: formatAppNumber(info) } : form);
+  return { state, hasReports, open: openReportProblem, close: closeReportProblem, submit: submitWithNumber };
 }

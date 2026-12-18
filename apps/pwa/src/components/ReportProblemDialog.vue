@@ -179,7 +179,7 @@ async function onSubmit() {
     kind: kind.value,
     description: description.value,
     file: file.value,
-    appVersion: appVersion.value.number,
+    appVersion: appVersion.value.version,
   });
   sending.value = false;
   if (result.ok) {
