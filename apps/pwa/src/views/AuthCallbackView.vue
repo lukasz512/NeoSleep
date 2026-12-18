@@ -1,6 +1,6 @@
 <template>
   <div class="auth-callback">
-    <AppSpinner v-if="!errored" size="32" width="3" />
+    <VProgressCircular v-if="!errored" indeterminate color="primary" size="32" />
     <p>{{ t(errored ? "user.login.callback.error" : "user.login.callback.loading") }}</p>
     <!-- NEO-81: only when it wasn't the code itself (connection / our side) — an
          expired code is already covered by the message above. -->
@@ -21,7 +21,6 @@ import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { apiFetch } from "../composables/useApi";
 import { useAuthStore, type AuthUser } from "../stores/auth";
-import AppSpinner from "../components/AppSpinner.vue";
 
 /** Landing point for the Google OAuth redirect (see apps/api/src/auth.ts's
  *  /auth/google/callback): exchanges the short-lived, single-claim code Google's
