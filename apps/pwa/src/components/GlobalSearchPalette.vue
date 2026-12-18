@@ -1175,7 +1175,7 @@ function onDragEnd(e: PointerEvent): void {
 }
 /* The results card hugs its content and is gone when there is nothing to show. */
 .gs-root--phone .gs-body-content {
-  padding: 8px 12px 12px;
+  padding: 16px 16px 16px;
   border-radius: 22px;
   background: rgb(var(--v-theme-surface));
 }

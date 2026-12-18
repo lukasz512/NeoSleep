@@ -688,7 +688,7 @@ describe("GlobalSearchPalette on a phone: round 2 (CORE-664)", () => {
   });
 
   it("@CORE-664 AC7 the Ask AI frame has air to the card edge and the dragged sheet fades", async () => {
-    expect(css).toMatch(/\.gs-root--phone \.gs-body-content \{\s*padding: 8px 12px 12px/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-body-content \{\s*padding: 16px 16px 16px/);
     expect(css).toMatch(/\.gs-root--phone \.gs-option--ai \{\s*margin: 4px 0/);
     const w = mountPalette();
     const grabber = w.get(".gs-grabber");
