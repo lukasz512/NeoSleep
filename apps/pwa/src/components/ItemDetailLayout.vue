@@ -89,10 +89,7 @@
       </aside>
     </div>
     <div v-else-if="!loading && loadError" class="view-item__state-wrap">
-      <AppStateView :title="loadErrorTitle" :subtitle="loadErrorSubtitle">
-        <template #icon>
-          <AppIcon name="sad-cloud" />
-        </template>
+      <AppStateView :title="loadErrorTitle" :subtitle="loadErrorSubtitle" mascot="error">
         <template #cta>
           <AppButton color="primary" variant="outlined" size="large" ignore-global-loading class="view-item__state-cta" @click="$emit('retry')">
             <template #prepend>
@@ -104,10 +101,7 @@
       </AppStateView>
     </div>
     <div v-else-if="!loading" class="view-item__state-wrap">
-      <AppStateView :title="notFoundLabel" :subtitle="t('app.common.notFoundSubtitle')">
-        <template #icon>
-          <AppIcon name="search" />
-        </template>
+      <AppStateView :title="notFoundLabel" :subtitle="t('app.common.notFoundSubtitle')" mascot="no-results">
         <template #cta>
           <AppButton color="primary" variant="outlined" size="large" :to="backRoute" ignore-global-loading class="view-item__state-cta">
             <template #prepend>

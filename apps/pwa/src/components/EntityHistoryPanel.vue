@@ -47,11 +47,9 @@
     <AppStateView
       v-else-if="entries.length === 0"
       :title="t('app.history.empty')"
-    >
-      <template #icon>
-        <AppIcon name="file" />
-      </template>
-    </AppStateView>
+      mascot="empty"
+      mascot-size="mini"
+    />
     <template v-else>
       <div
         v-if="journey"

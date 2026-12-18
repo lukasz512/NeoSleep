@@ -30,3 +30,4 @@ export { getDialogOrigin } from "./composables/useDialogOrigin";
 export { default as AppSegmentedTabs, type AppSegmentedTabOption } from "./components/AppSegmentedTabs.vue";
 export { default as AppChipTabs } from "./components/AppChipTabs.vue";
 export { useErrorText, useErrorTextFor } from "./errors/errorMessage";
+export { default as AppMascot, type MascotScene, type MascotTone } from "./components/AppMascot.vue";

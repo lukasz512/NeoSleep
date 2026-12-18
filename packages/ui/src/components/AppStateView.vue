@@ -1,6 +1,9 @@
 <template>
   <div class="app-state-view" role="status" aria-live="polite">
-    <div v-if="$slots.icon" class="app-state-view__icon">
+    <div v-if="mascot" class="app-state-view__mascot">
+      <AppMascot :scene="mascot" :size="mascotSize" />
+    </div>
+    <div v-else-if="$slots.icon" class="app-state-view__icon">
       <slot name="icon" />
     </div>
     <p class="app-state-view__title">{{ title }}</p>
@@ -12,6 +15,8 @@
 </template>
 
 <script setup lang="ts">
+import AppMascot, { type MascotScene } from "./AppMascot.vue";
+
 // Shared shell for full-page "nothing to show" states — not found, load
 // error, empty list — driven entirely by the icon/cta slots and title/
 // subtitle props a caller passes in, so every one of those screens gets the
@@ -25,10 +30,16 @@
 // the pointer, via useMagneticPointer — see AuthView's login orbs) was tried
 // here and pulled per feedback: too visible/green even at low opacity behind
 // a small in-page panel. Revisit with a much lighter treatment if wanted.
-defineProps<{
-  title: string;
-  subtitle?: string;
-}>();
+withDefaults(
+  defineProps<{
+    title: string;
+    subtitle?: string;
+    /** CORE-567: the round smiling character scene; replaces the icon slot when set. */
+    mascot?: MascotScene;
+    mascotSize?: "big" | "mini";
+  }>(),
+  { subtitle: undefined, mascot: undefined, mascotSize: "big" },
+);
 </script>
 
 <style scoped>
@@ -48,6 +59,11 @@ defineProps<{
   margin-bottom: 20px;
   opacity: 0.55;
   color: rgb(var(--v-theme-on-surface));
+}
+
+.app-state-view__mascot {
+  width: 100%;
+  margin-bottom: 12px;
 }
 
 .app-state-view__icon :deep(svg) {
