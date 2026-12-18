@@ -69,6 +69,18 @@ export function purgeExpiredDrafts(now = Date.now()): void {
   }
 }
 
+/** Removes every questionnaire draft of every link (CORE-654: sign-out / user switch on a shared device). */
+export function clearAllQuestionnaireDrafts(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // benign: storage unavailable — nothing to clear.
+  }
+}
+
 export function useQuestionnaireDraft(key: string) {
   return {
     load(step: string, now = Date.now()): QuestionnaireDraft | null {
