@@ -85,3 +85,9 @@ v8 changes (prototype only, kept outside git):
 - Question screen: picture and question centred in the free space.
 
 Still open: does patient ordering cover the spare device (proposed: accessories bought directly; spare device paid in the app, made only after dentist approval).
+
+## Iteration 7 feedback (2026-12-18) and v9
+
+Feedback: the donut fills around the ring and the smaller parts take real room; yes/no answers coloured (green, not red); notices must not all animate the same way (only one lively card) and carry people in the background; purple/blue background too light (night version preferred); the green road in "Mi camino" is nonsense and must be redrawn.
+
+v9: donut arcs animate around the ring with a minimum visible share for the small parts; Si green, No amber; only the first notice animates, each notice has illustrated people (stand-ins for real photos, which need a licensed source); darker blue/purple sky; "Mi camino" is a vertical stepper with a progress line.
