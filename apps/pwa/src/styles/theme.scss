@@ -1288,3 +1288,17 @@ body {
 .text-success { color: rgb(var(--v-theme-success-ink)) !important; }
 .text-info { color: rgb(var(--v-theme-info-ink)) !important; }
 .text-error { color: rgb(var(--v-theme-error-ink)) !important; }
+
+/* CORE-566: a page swapping between its states (loading, empty, rows). */
+.app-state-swap-enter-active {
+  transition: opacity var(--menu-dur-in) var(--menu-ease-out);
+}
+
+.app-state-swap-leave-active {
+  transition: opacity var(--menu-dur-out) ease;
+}
+
+.app-state-swap-enter-from,
+.app-state-swap-leave-to {
+  opacity: 0;
+}

@@ -22,8 +22,6 @@
 /* The wrap is otherwise as wide as the column; the ring needs a square. */
 .app-entity-list__no-results-icon-wrap {
   display: flex;
-  margin-top: 12px;
-  margin-bottom: 16px;
 }
 
 @keyframes app-empty-ring {

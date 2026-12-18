@@ -27,13 +27,13 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-withDefaults(defineProps<{ lines?: number }>(), { lines: 3 });
+const props = withDefaults(defineProps<{ lines?: number; instant?: boolean }>(), { lines: 3, instant: false });
 
 const WIDTHS = [72, 88, 56, 80, 64];
 const SHOW_AFTER_MS = 200;
 
 const { t } = useI18n();
-const shown = ref(false);
+const shown = ref(props.instant);
 let timer: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   timer = setTimeout(() => (shown.value = true), SHOW_AFTER_MS);
