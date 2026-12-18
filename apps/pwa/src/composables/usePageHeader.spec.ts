@@ -1,5 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { isPageHeaderVisible } from "./usePageHeader";
+import { isPageHeaderVisible, pageHeaderProgress } from "./usePageHeader";
+
+describe("pageHeaderProgress (CORE-413)", () => {
+  it("@CORE-413 AC3 grows from 0 at the top to 1 after the scroll range and never leaves 0..1", () => {
+    expect(pageHeaderProgress(0)).toBe(0);
+    expect(pageHeaderProgress(24)).toBe(0.5);
+    expect(pageHeaderProgress(48)).toBe(1);
+    expect(pageHeaderProgress(400)).toBe(1);
+    expect(pageHeaderProgress(-30)).toBe(0);
+  });
+
+  it("@CORE-413 AC2 is back at 0 when the user returns to the top, so the subtitle shows again", () => {
+    expect(pageHeaderProgress(300)).toBe(1);
+    expect(pageHeaderProgress(0)).toBe(0);
+  });
+});
 
 describe("isPageHeaderVisible (CORE-129)", () => {
   it("shows the row by default, on desktop and phone", () => {

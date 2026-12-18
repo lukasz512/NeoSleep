@@ -137,18 +137,12 @@
       </template>
     </ItemDetailLayout>
 
-    <AppConfirmDialog
+    <EntityDeleteDialog
       v-model="showDeleteConfirm"
       :text="t('app.patients.actions.deleteConfirmText')"
-      :secondary-label="t('app.common.cancel')"
-      :secondary-color="null"
-      :primary-label="t('app.patients.actions.delete')"
-      primary-color="error"
-      primary-variant="text"
+      :label="t('app.patients.actions.delete')"
       :loading="deleteLoading"
-      max-width="360"
-      @secondary="showDeleteConfirm = false"
-      @primary="onDelete"
+      @confirm="onDelete"
     />
   </div>
 </template>
@@ -164,9 +158,10 @@ import { apiFetch } from "../composables/useApi";
 import { useNotifications } from "../composables/useNotifications";
 import { useEntitySubmit } from "../composables/useEntitySubmit";
 import { useAsyncAction } from "../composables/useAsyncAction";
+import { useEntityDelete } from "../composables/useEntityDelete";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
-import AppConfirmDialog from "../components/AppConfirmDialog.vue";
+import EntityDeleteDialog from "../components/EntityDeleteDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import DetailViewTabs from "../components/DetailViewTabs.vue";
 import { useIdentity } from "../composables/useIdentity";
@@ -263,7 +258,6 @@ const showAppointmentDialog = ref(false);
 const appointmentPatient = computed(() =>
   patient.value ? { id: patient.value.id, name: patient.value.name, practitioner_id: patient.value.practitioner_id ?? null } : null,
 );
-const showDeleteConfirm = ref(false);
 
 const ALL_PATIENT_TABS = [
   { value: "details", labelKey: "app.patients.detail.tabs.details" },
@@ -363,19 +357,15 @@ async function onPatientSubmit(data: Record<string, unknown>, done: (ok: boolean
   );
 }
 
-const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {
-  const id = patient.value?.id;
-  if (!id) return;
-  const res = await apiFetch(`/api/v1/patient/${id}`, {
-    method: "DELETE",
-  });
-  if (res.ok) {
-    showDeleteConfirm.value = false;
-    notifications.show(t("app.patients.actions.deleteSuccess"), "success", undefined, { icon: "nav-patients", context: patient.value?.name });
-    // The list refetches when it mounts; drop this patient's cached queries (CORE-181).
-    void invalidatePatient(id);
-    router.push({ name: "patients" });
-  }
+const { showConfirm: showDeleteConfirm, loading: deleteLoading, run: onDelete } = useEntityDelete({
+  endpoint: () => (patient.value?.id ? `/api/v1/patient/${patient.value.id}` : undefined),
+  successMessage: () => t("app.patients.actions.deleteSuccess"),
+  icon: "nav-patients",
+  name: () => patient.value?.name,
+  listRoute: "patients",
+  onDeleted: () => {
+    void invalidatePatient(patient.value!.id);
+  },
 });
 
 // The record never came (404 / offline): no Documentos tab to fill the QR loader, so close it.

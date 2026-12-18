@@ -70,6 +70,9 @@ export interface NotificationListRow extends Notification {
   subject_phone: string | null;
   /** The appointment's start, for appointment events. */
   subject_at: Date | null;
+  /** The appointment's live status and the patient's answer (CORE-437), for the resolution. */
+  subject_status: string | null;
+  subject_response: string | null;
 }
 
 export interface GetNotificationsPaginatedResult {
@@ -88,6 +91,8 @@ const SUBJECT_JOIN = `
       WHEN 'Appointment'          THEN (SELECT pa.identity_id FROM appointment a JOIN patient pa ON pa.id = a.patient_id WHERE a.id = n.entity_id)
       WHEN 'TreatmentPlan'        THEN (SELECT pa.identity_id FROM treatment_plan t JOIN patient pa ON pa.id = t.patient_id WHERE t.id = n.entity_id)
       WHEN 'QuestionnaireRequest' THEN (SELECT pa.identity_id FROM questionnaire_request q JOIN patient pa ON pa.id = q.patient_id WHERE q.id = n.entity_id)
+      WHEN 'Patient'              THEN (SELECT pa.identity_id FROM patient pa WHERE pa.id = n.entity_id)
+      WHEN 'SleepStudy'           THEN (SELECT pa.identity_id FROM sleep_study s JOIN patient pa ON pa.id = s.patient_id WHERE s.id = n.entity_id)
       WHEN 'Practitioner'         THEN (SELECT pr.identity_id FROM practitioner pr WHERE pr.id = n.entity_id)
     END AS identity_id
   ) subj ON true
@@ -97,17 +102,20 @@ const SUBJECT_JOIN = `
 const SUBJECT_COLS = `
   NULLIF(concat_ws(' ', si.title, si.first_name, si.last_name), '') AS subject_name,
   si.phone AS subject_phone,
-  sa.start_at AS subject_at`;
+  sa.start_at AS subject_at,
+  sa.status AS subject_status,
+  sa.patient_response AS subject_response`;
 
 export async function getNotificationsPaginated(
   client: PoolClient,
   identityId: string,
   filter: "all" | "unread",
   page: number,
-  limit: number
+  limit: number,
+  hiddenTypes: readonly string[] = []
 ): Promise<GetNotificationsPaginatedResult> {
   try {
-    const conditions = ["n.identity_id = $1"];
+    const conditions = ["n.identity_id = $1", "NOT (n.type = ANY($4::text[]))"];
     if (filter === "unread") conditions.push("n.read_at IS NULL");
     const where = conditions.join(" AND ");
     const offset = (page - 1) * limit;
@@ -122,11 +130,11 @@ export async function getNotificationsPaginated(
        FROM notification n ${SUBJECT_JOIN}
        WHERE ${where}
        ORDER BY n.created_at DESC LIMIT $2 OFFSET $3`,
-      [identityId, limit, offset]
+      [identityId, limit, offset, [...hiddenTypes]]
     );
     const { rows: countRows } = await client.query<{ count: string }>(
-      `SELECT COUNT(*) FROM notification n WHERE ${where}`,
-      [identityId]
+      `SELECT COUNT(*) FROM notification n WHERE ${where.replace("$4", "$2")}`,
+      [identityId, [...hiddenTypes]]
     );
 
     return { rows, total: Number(countRows[0]?.count ?? 0) };
@@ -135,11 +143,11 @@ export async function getNotificationsPaginated(
   }
 }
 
-export async function getUnreadNotificationCount(client: PoolClient, identityId: string): Promise<number> {
+export async function getUnreadNotificationCount(client: PoolClient, identityId: string, hiddenTypes: readonly string[] = []): Promise<number> {
   try {
     const { rows } = await client.query<{ count: string }>(
-      "SELECT COUNT(*) FROM notification WHERE identity_id = $1 AND read_at IS NULL",
-      [identityId]
+      "SELECT COUNT(*) FROM notification WHERE identity_id = $1 AND read_at IS NULL AND NOT (type = ANY($2::text[]))",
+      [identityId, [...hiddenTypes]]
     );
     return Number(rows[0]?.count ?? 0);
   } catch (err) {
@@ -173,11 +181,11 @@ export async function markNotificationRead(
   }
 }
 
-export async function markAllNotificationsRead(client: PoolClient, identityId: string): Promise<number> {
+export async function markAllNotificationsRead(client: PoolClient, identityId: string, hiddenTypes: readonly string[] = []): Promise<number> {
   try {
     const { rowCount } = await client.query(
-      "UPDATE notification SET read_at = now() WHERE identity_id = $1 AND read_at IS NULL",
-      [identityId]
+      "UPDATE notification SET read_at = now() WHERE identity_id = $1 AND read_at IS NULL AND NOT (type = ANY($2::text[]))",
+      [identityId, [...hiddenTypes]]
     );
     return rowCount ?? 0;
   } catch (err) {

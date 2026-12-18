@@ -335,7 +335,7 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() });
   right: -4px;
   min-width: 20px;
   padding: 0 4px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 20px;

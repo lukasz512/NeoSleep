@@ -94,6 +94,15 @@ export const publicQuestionnaireSubmitLimiter = rateLimit({
   message: { error: "Too many requests, please try again later" },
 });
 
+/** NEO-295: redeeming a patient invite token. 43-char random tokens are unguessable; this only caps probing per IP. */
+export const publicPatientInviteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
 /**
  * Applied to GET /health/pdf — public, unauthenticated, and each call launches
  * a real Chromium render. One shared bucket for all callers (not per IP), so
@@ -191,7 +200,8 @@ export const aiChatLimiter = rateLimit({
 /** POST /api/v1/search (CORE-292): 30 searches per 10 minutes per user. Mount after requireAuth. */
 export const searchLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  limit: 30,
+  // Raised only by playwright.config.ts's API webServer (repeated multi-browser runs share one user); unset elsewhere.
+  limit: Number(process.env.SEARCH_RATE_LIMIT_MAX) || 30,
   keyGenerator: (req) => `search:${req.user?.sub ?? "anonymous"}`,
   standardHeaders: true,
   legacyHeaders: false,

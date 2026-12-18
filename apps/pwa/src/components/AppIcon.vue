@@ -86,6 +86,12 @@ const ICONS = {
     paths: `<line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />`,
   },
+  "mic": {
+    strokeWidth: 2,
+    paths: `<rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0" />
+            <line x1="12" y1="18" x2="12" y2="21" />`,
+  },
   "minus": {
     strokeWidth: 2,
     paths: `<line x1="5" y1="12" x2="19" y2="12" />`,
@@ -317,6 +323,11 @@ const ICONS = {
     paths: `<rect x="2" y="3" width="20" height="14" rx="2" />
             <line x1="8" y1="21" x2="16" y2="21" />
             <line x1="12" y1="17" x2="12" y2="21" />`,
+  },
+  "nav-inbox": {
+    strokeWidth: 2,
+    paths: `<polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+            <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />`,
   },
   "nav-resources": {
     strokeWidth: 2,
@@ -736,16 +747,6 @@ const ICONS = {
   "check": {
     strokeWidth: 2.6,
     paths: `<path d="M5.5 12.5l4 4L18.5 8" />`,
-  },
-  "info-mark": {
-    strokeWidth: 2.6,
-    paths: `<line x1="12" y1="10.5" x2="12" y2="17.5" />
-            <circle cx="12" cy="6.5" r="1.3" fill="currentColor" stroke="none" />`,
-  },
-  "exclamation": {
-    strokeWidth: 2.6,
-    paths: `<line x1="12" y1="5.5" x2="12" y2="13.5" />
-            <circle cx="12" cy="18" r="1.3" fill="currentColor" stroke="none" />`,
   },
 } as const;
 </script>

@@ -150,7 +150,7 @@ const emit = defineEmits<{ select: [id: string] }>();
 
 .form-spine__fact dt {
   align-self: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;

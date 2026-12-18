@@ -9,7 +9,7 @@ vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../composables/useVisibleNavRoutes", () => ({
   useVisibleNavRoutes: () => ({ visibleNavItems: ref([]) }),
 }));
-const state = ref<"idle" | "intro" | "breath">("idle");
+const state = ref<"idle" | "intro">("idle");
 vi.mock("../composables/useSearchHint", () => ({ useSearchHint: () => ({ state }) }));
 
 import { useAuthStore } from "../stores/auth";
@@ -50,15 +50,12 @@ describe("GlobalSearch trigger", () => {
     expect(document.body.querySelector("[role=dialog]")?.contains(chip)).toBe(true);
   });
 
-  it("@CORE-351 AC2 intro and breath are exposed as a state class on the trigger", () => {
+  it("@CORE-351 AC2 the intro is exposed as a state class on the trigger", async () => {
     const w = mountSearch();
     const trigger = w.get("[data-testid=gs-trigger]");
     expect(trigger.classes()).not.toContain("gs-trigger--intro");
     state.value = "intro";
-    return w.vm.$nextTick().then(() => {
-      expect(trigger.classes()).toContain("gs-trigger--intro");
-      state.value = "breath";
-      return w.vm.$nextTick().then(() => expect(trigger.classes()).toContain("gs-trigger--breath"));
-    });
+    await w.vm.$nextTick();
+    expect(trigger.classes()).toContain("gs-trigger--intro");
   });
 });

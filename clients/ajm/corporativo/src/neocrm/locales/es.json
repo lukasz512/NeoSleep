@@ -398,7 +398,61 @@
           "hello": "Dzień dobry, Marta",
           "action": "Nowa wizyta"
         }
-      ]
+      ],
+      "words": [
+        [
+          [
+            "Vehículos",
+            "Citas",
+            "Piezas"
+          ],
+          [
+            "Vehicles",
+            "Bookings",
+            "Parts"
+          ],
+          [
+            "Pojazdy",
+            "Wizyty",
+            "Części"
+          ]
+        ],
+        [
+          [
+            "Fincas",
+            "Catas",
+            "Pedidos"
+          ],
+          [
+            "Estates",
+            "Tastings",
+            "Orders"
+          ],
+          [
+            "Winnice",
+            "Degustacje",
+            "Zamówienia"
+          ]
+        ],
+        [
+          [
+            "Clientes",
+            "Pedidos",
+            "Obras"
+          ],
+          [
+            "Customers",
+            "Orders",
+            "Job sites"
+          ],
+          [
+            "Klienci",
+            "Zamówienia",
+            "Budowy"
+          ]
+        ]
+      ],
+      "studioHint": "Pulsad un bote de pintura o una flecha del poste."
     },
     "security": {
       "alt": "Capas de protección alrededor de vuestros datos; cada capa se puede pulsar",
@@ -408,7 +462,74 @@
         "Rol y territorio · cada persona ve lo suyo",
         "Registro de accesos · quién hizo qué"
       ],
-      "core": "Vuestros clientes"
+      "core": "Vuestros clientes",
+      "office": {
+        "alt": "Oficina de seguridad en 3D: la caja entra por una puerta, pasa por tres controles y sale por la otra",
+        "hint": "Desplazad: la caja recorre la oficina. Pulsad cualquier objeto.",
+        "replay": "Ver otra vez",
+        "bubbles": [
+          "¿Ya entró mi ficha?",
+          "Comprobando mi rol…",
+          "Guardada en mi esquema",
+          "Quedó anotado",
+          "Mis datos están a salvo"
+        ],
+        "info": {
+          "client": [
+            "Vuestro cliente, en el centro",
+            "Todo gira alrededor de sus datos: nadie llega a ellos sin pasar por los controles."
+          ],
+          "helpers": [
+            "Asistentes",
+            "Atienden al cliente mientras sus datos se revisan."
+          ],
+          "intake": [
+            "Recepción",
+            "Aquí entra cada registro."
+          ],
+          "scan": [
+            "Rol y territorio",
+            "Cada persona ve solo lo suyo."
+          ],
+          "vault": [
+            "Esquema propio",
+            "Cada empresa tiene su propio esquema de base de datos."
+          ],
+          "stamp": [
+            "Registro de accesos",
+            "Queda anotado quién hizo qué."
+          ],
+          "glove": [
+            "Salida",
+            "Con los controles hechos, el registro sigue su camino."
+          ],
+          "sign": [
+            "neoCRM",
+            "alfredjan.com/neoCRM"
+          ],
+          "rack": [
+            "Servidores",
+            "Aquí viven los datos y sus copias de seguridad."
+          ],
+          "plant": [
+            "Planta",
+            "Nadie sabe quién la riega, pero siempre está verde."
+          ],
+          "clock": [
+            "Reloj",
+            "Cada paso se anota con su hora."
+          ]
+        },
+        "stepTitles": [
+          "Entra por la puerta",
+          "Rol y territorio",
+          "Esquema propio",
+          "Registro de accesos",
+          "Sale a la aplicación"
+        ],
+        "stepIn": "Un registro llega a la oficina por la cinta. Nada pasa sin control.",
+        "stepOut": "Con los tres controles hechos, sale por la otra puerta hacia el resto de la aplicación."
+      }
     },
     "access": {
       "alt": "Una pantalla de ejemplo que cambia de tema y enseña la medida de su botón",
@@ -489,5 +610,11 @@
       "alt": "Dos manos que se estrechan",
       "caption": "Treinta minutos y lo vemos"
     }
+  },
+  "motion": {
+    "play": "Ver el recorrido",
+    "stop": "Parar",
+    "soundOn": "Sonido activado",
+    "soundOff": "Sonido desactivado"
   }
 }

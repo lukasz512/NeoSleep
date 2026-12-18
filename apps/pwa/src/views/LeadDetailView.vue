@@ -289,18 +289,12 @@
       </template>
     </ItemDetailLayout>
 
-    <AppConfirmDialog
+    <EntityDeleteDialog
       v-model="showDeleteConfirm"
       :text="t('user.leads.actions.deleteConfirmText')"
-      :secondary-label="t('app.common.cancel')"
-      :secondary-color="null"
-      :primary-label="t('user.leads.actions.delete')"
-      primary-color="error"
-      primary-variant="text"
+      :label="t('user.leads.actions.delete')"
       :loading="deleteLoading"
-      max-width="360"
-      @secondary="showDeleteConfirm = false"
-      @primary="onDelete"
+      @confirm="onDelete"
     />
 
     <AppConfirmDialog
@@ -333,9 +327,11 @@ import { useEntityCacheStore } from "../stores/entityCache";
 import { useNotifications } from "../composables/useNotifications";
 import { useEntitySubmit } from "../composables/useEntitySubmit";
 import { useAsyncAction } from "../composables/useAsyncAction";
+import { useEntityDelete } from "../composables/useEntityDelete";
 import ItemDetailLayout from "../components/ItemDetailLayout.vue";
 import AppButton from "../components/AppButton.vue";
 import AppConfirmDialog from "../components/AppConfirmDialog.vue";
+import EntityDeleteDialog from "../components/EntityDeleteDialog.vue";
 import AppIcon from "../components/AppIcon.vue";
 import GenderIcon from "../components/GenderIcon.vue";
 import { getGenderFromName } from "../utils/genderFromName";
@@ -396,7 +392,6 @@ const showMoveToDoctorsModal = ref(false);
 const showInviteModal = ref(false);
 const showConvertToPatientModal = ref(false);
 const showEventForm = ref(false);
-const showDeleteConfirm = ref(false);
 const showResendOfferConfirm = ref(false);
 const eventFormInitial = ref<{ start_at: string; end_at: string } | undefined>(
   undefined,
@@ -685,18 +680,12 @@ function onSendOffer() {
   showResendOfferConfirm.value = true;
 }
 
-const { loading: deleteLoading, run: onDelete } = useAsyncAction(async () => {
-  const id = lead.value?.id;
-  if (!id) return;
-  const res = await apiFetch(`/api/v1/lead/${id}`, {
-    method: "DELETE",
-  });
-  if (res.ok) {
-    showDeleteConfirm.value = false;
-    notifications.show(t("user.leads.actions.deleteSuccess"), "success", undefined, { icon: "nav-leads", context: lead.value?.name });
-    window.dispatchEvent(new Event("entity-list-refresh"));
-    router.push({ name: "leads" });
-  }
+const { showConfirm: showDeleteConfirm, loading: deleteLoading, run: onDelete } = useEntityDelete({
+  endpoint: () => (lead.value?.id ? `/api/v1/lead/${lead.value.id}` : undefined),
+  successMessage: () => t("user.leads.actions.deleteSuccess"),
+  icon: "nav-leads",
+  name: () => lead.value?.name,
+  listRoute: "leads",
 });
 
 async function loadLead() {

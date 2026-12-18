@@ -27,6 +27,7 @@ import {
   GetQuestionnaireRequestStatusQuery,
 } from "../commands/questionnaireRequest.js";
 import { SendHistoriaClinicaEmailCommand } from "../commands/historiaClinicaEmail.js";
+import { SendPatientInviteCommand, GetPatientInviteStatusQuery } from "../commands/patientInvite.js";
 import { AuditHealthDataReadCommand } from "../commands/healthDataReadAudit.js";
 import { resolveFrontendOrigin } from "../utils/frontendOrigin.js";
 import { GetPatientEmailSendsQuery } from "../queries/patientEmailSend.js";
@@ -442,6 +443,32 @@ patientRouter.post(
       return SendQuestionnaireEmailCommand(ctx, id, origin, (req.body ?? {}) as { items?: unknown; copy_to_me?: unknown; language?: unknown });
     });
     res.status(201).json({ ...result.request, sent_to: result.sent_to, url: result.url });
+  })
+);
+
+// NEO-295: one-time link that opens the patient app (ADR-030 rule 3), plus the status the patient card shows.
+patientRouter.post(
+  "/patient/:id/app-invite",
+  requireStudyRole,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = uuidParam(req, "id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const origin = resolveFrontendOrigin(req);
+    const result = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return SendPatientInviteCommand(ctx, id, origin, (req.body ?? {}) as { language?: unknown });
+    });
+    res.status(201).json(result);
+  })
+);
+
+patientRouter.get(
+  "/patient/:id/app-invite",
+  requireStudyRole,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = uuidParam(req, "id");
+    const slug = tenantSlugFromHost(req.hostname);
+    res.json(await withTenant(slug, async (client) => GetPatientInviteStatusQuery(await buildContext(req, client, slug), id)));
   })
 );
 

@@ -26,7 +26,7 @@ describe("apps/api/Dockerfile", () => {
   });
 
   // NEO-321: apneadock.es omits its intermediate certificate; without it every OrthoApnea call fails.
-  it("trusts the OrthoApnea intermediate certificate, which must be a valid, unexpired PEM", () => {
+  it("@NEO-321 AC1 trusts the OrthoApnea intermediate certificate, which must be a valid, unexpired PEM", () => {
     const dockerfile = readFileSync(path.join(repoRoot, "apps/api/Dockerfile"), "utf-8");
     expect(dockerfile).toMatch(/^ENV NODE_EXTRA_CA_CERTS=\/app\/certs\/oa-intermediate\.pem$/m);
     expect(dockerfile).toMatch(/^COPY apps\/api\/certs\/oa-intermediate\.pem \.\/certs\/oa-intermediate\.pem$/m);

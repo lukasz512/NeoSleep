@@ -33,7 +33,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { Material, Object3D } from "three";
-import { STORY, arc, clamp, eventX, fractionAt, lerp } from "./trail";
+import { KICK_ST, STAMP_GONE_ST, STORY, arc, clamp, eventX, fractionAt, lerp } from "./trail";
 import type { Plan } from "./trail";
 
 export type Layout = Plan & {
@@ -56,6 +56,8 @@ export type Shadow = { x: number; y: number; rx: number; ry: number; a: number }
 export type Pose = {
   /** the packing story, 0 to STORY.sealed (trail.ts) */
   g: number;
+  /** the postmark's stamp, 0..1: it comes down once the parcel is back from the factory */
+  stamp?: number;
   /** how far down its route the parcel is; at 0 the note is still the hero's */
   f: number;
   /** parcel into plane, 0 to 1, on time */
@@ -74,6 +76,8 @@ export type Pose = {
   sway: number;
   ptr: { x: number; y: number; on: number };
   now: number;
+  /** scales the whole parcel (the swap with the office box); 1 when absent */
+  zoom?: number;
 };
 export type Parcel3d = {
   resize(layout: Layout): void;
@@ -479,9 +483,9 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
   const Zup = new Vector3(0, 0, 1);
   const basis = new Matrix4();
   const inverse = new Quaternion();
-  // at rest the plane points 45 degrees up towards the top right corner, one wing lifted
+  // at rest the plane points 45 degrees up towards the top left corner, its nose at the C of "correo", one wing lifted
   const rest = new Quaternion()
-    .setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 4)
+    .setFromAxisAngle(new Vector3(0, 0, 1), (Math.PI * 3) / 4)
     .multiply(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, -1, 0))))
     .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.5));
 
@@ -497,7 +501,7 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
     // while the window is at the top, the note is still the hero's own
     const out = p.f > 0;
     T.position.set(p.x, -p.y + p.lift, LIFT + 6 + p.lift * 0.4);
-    T.scale.setScalar(k);
+    T.scale.setScalar(k * (p.zoom ?? 1));
     const boxIn = seg(g, STORY.boxIn[0], STORY.boxIn[1]);
     const tiltP = E.io(boxIn);
     const tr = seg(g, 0.86, 0.92);
@@ -530,6 +534,9 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
     scribble.visible = !!scribbleMat.map && !L.note.keep && ink > 0.01;
     scribbleMat.opacity = ink;
     // the plain lines come in as the handwriting goes
+    // the flat note has no outline, so the 3D one starts without and draws it as it peels off
+    const edge = n1.children[1];
+    if (edge) edge.visible = L.note.keep || peel > 0.5;
     n1.children.forEach((c, i) => {
       if (i >= 2) c.visible = L.note.keep || !scribbleMat.map || ink < 0.6;
     });
@@ -600,7 +607,9 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
     box.visible = out && g >= STORY.boxIn[0];
     box.position.copy(tmp.set(way.x / k, -way.y / k, (1 - boxIn) * 40).applyQuaternion(inverse.copy(rig.quaternion).invert()));
     box.position.z -= press * 3;
-    box.rotation.y = side * Math.pow(1 - boxIn, 2) * Math.PI * 3 + gust * 2.4 * Math.sin(p.now / 420);
+    // it arrives open to the left, turned 45 degrees; it snatches the first note, spins once more to the left, and only the balloon's note stops it
+    const grab = E.io(seg(g, 0.1, 0.17));
+    box.rotation.y = -side * (Math.pow(1 - boxIn, 2) * Math.PI * 3 + (Math.PI / 4) * boxIn) + grab * side * (Math.PI / 4 - Math.PI * 2) + gust * 2.4 * Math.sin(p.now / 420);
     box.scale.set(pop * (1 + 0.07 * hit), pop * (1 - 0.12 * hit), pop * (1 + 0.07 * hit) * (1 - 0.1 * press));
 
     // the fan blows the loose notes out of the open box; they flutter and settle again
@@ -655,17 +664,19 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
     label.scale.setScalar(lerp(1.9, 1, le));
     label.rotation.z = lerp(-0.4, 0, le);
     lines.forEach((line, i) => (line.visible = i < p.steps));
-    // a big stamp comes down hard: it is the page's second event, and knocks the parcel back across
-    stamp.visible = st > 0 && st < 1;
-    stamp.position.set(-9, 6.5, st < 0.5 ? lerp(120, 13.6, E.in(seg(st, 0, 0.48))) : lerp(13.6, 120, E.io(seg(st, 0.56, 1))));
-    stamp.scale.setScalar(Math.max(0.001, 1.7 * Math.min(1, st * 7, (1 - st) * 7)));
+    // the sealed parcel is kicked into the factory first; the big stamp comes down hard once it is back, and presses the postmark
+    const sp = p.stamp ?? 0;
+    stamp.visible = sp > 0 && sp < 1;
+    stamp.position.set(-9, 6.5, sp < 0.5 ? lerp(120, 13.6, E.in(seg(sp, 0, 0.48))) : lerp(13.6, 120, E.io(seg(sp, 0.52, 1))));
+    stamp.scale.setScalar(Math.max(0.001, 1.7 * Math.min(1, sp * 7, (1 - sp) * 7)));
+    if (stamp.visible) alive = true;
     // the leg swings in and kicks once; it is gone right after, and a bubble marks the hit
-    const swing = seg(st, 0.5, 0.64);
-    leg.visible = st > 0.45 && st < 0.72 && inWindow(p.y);
+    const swing = seg(st, STAMP_GONE_ST, KICK_ST);
+    leg.visible = st > STAMP_GONE_ST && st < KICK_ST + 0.08 && inWindow(p.y);
     const wasBubble = bubble.visible;
-    bubble.visible = st >= 0.635 && st < 0.84 && inWindow(p.y);
+    bubble.visible = st >= KICK_ST - 0.005 && st < 0.88 && inWindow(p.y);
     if (leg.visible) {
-      const back = seg(st, 0.64, 0.72);
+      const back = seg(st, KICK_ST, KICK_ST + 0.08);
       leg.position.set(p.x + lerp(34, 170, back > 0 ? E.in(back) : 1 - E.out(swing)) * k, -p.y + 4 * k, LIFT + 14 * k);
       leg.scale.setScalar(k);
       alive = true;
@@ -673,14 +684,14 @@ export function buildParcel(canvas: HTMLCanvasElement): Parcel3d {
     if (bubble.visible) {
       // the sound word is pinned where the glove landed; only the parcel flies on
       if (!wasBubble) pow.set(p.x + 8 * k, -p.y + 40 * k);
-      const pop = E.back(seg(st, 0.635, 0.665)) * (1 - E.in(seg(st, 0.78, 0.84)));
+      const pop = E.back(seg(st, KICK_ST - 0.005, KICK_ST + 0.025)) * (1 - E.in(seg(st, 0.82, 0.88)));
       bubble.position.set(pow.x, pow.y, LIFT + 40 * k);
       bubble.scale.setScalar(Math.max(0.001, k * pop));
       bubble.rotation.z = rad(-8);
       alive = true;
     }
-    mark.visible = st >= 0.5;
-    mark.scale.setScalar(Math.max(0.001, 1.25 * E.back(seg(g, STORY.stamp, 0.85))));
+    mark.visible = sp >= 0.5;
+    mark.scale.setScalar(Math.max(0.001, 1.25 * E.back(seg(sp, 0.5, 0.7))));
 
     // the spring waits on the way down: the parcel lands on it, squashes it, and is thrown high
     const bounce = L.route.events.find((e) => e.kind === "spring");

@@ -163,7 +163,7 @@ const segments = computed(() => {
 
 .dp-donut__caption {
   margin-top: 4px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));

@@ -32,7 +32,7 @@
     </VMenu>
   </div>
 
-  <div class="auth-chrome__logo-wrap" :class="{ 'auth-chrome__logo-wrap--visible': logoVisible }">
+  <div ref="logoWrapEl" class="auth-chrome__logo-wrap" :class="{ 'auth-chrome__logo-wrap--visible': logoVisible }">
     <!-- Both below are separate from this entrance-transition element: this
          one owns the mount/exit transform (translateY + opacity transition),
          each of them owns its own continuous per-frame magnetic transform
@@ -48,7 +48,7 @@
     <div ref="haloMagnetEl" class="auth-chrome__halo">
       <AuthHalo :dark="theme === 'dark'" />
     </div>
-    <div ref="logoMagnetEl" class="auth-chrome__logo-magnet">
+    <div ref="logoMagnetEl" class="auth-chrome__logo-magnet" :class="{ 'auth-chrome__logo-magnet--flown': logoFlies }">
       <BrandLogo
         :dark="theme !== 'dark'"
         :light-src="configStore.config.logo_url"
@@ -73,6 +73,7 @@ import ThemeLocaleSwitcher from "./ThemeLocaleSwitcher.vue";
 import BrandLogo from "./BrandLogo.vue";
 import AuthHalo from "./AuthHalo.vue";
 import AuthDotGridBackground from "./AuthDotGridBackground.vue";
+import { centeredBox, flyLogoTo, hasFlyingLogo, markLogoSettling } from "../composables/flyingLogo";
 
 // Card no longer moves at all (see AuthView) — only the logo does, which
 // floats more than the halo behind it (nearly still, "leciutko"/lightly).
@@ -140,6 +141,16 @@ const LOGO_ENTER_DURATION = 400;
 const LOGO_EXIT_DURATION = 300;
 
 const logoVisible = ref(false);
+// CORE-498: the boot splash's logo is still on screen — it flies to this
+// spot instead of this one fading in, so the real one stays out of sight.
+const logoFlies = hasFlyingLogo();
+const logoWrapEl = ref<HTMLElement | null>(null);
+const WRAP_ENTER_OFFSET = 28;
+const LOGO_WIDTH = 260;
+const LOGO_FLIGHT_MS = 1000;
+const CENTRE_FLIGHT_MS = 1100;
+// A soft start and a soft stop, like something heavy being lowered: it leaves slowly, speeds up, settles.
+const CENTRE_EASE = "cubic-bezier(0.5, 0, 0.25, 1)";
 const prefersReducedMotion =
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -161,13 +172,37 @@ onMounted(() => {
   if (autoPlay) playEnter();
 });
 
+/** The splash logo glides up to the spot above the card as the card appears (CORE-498). */
+function flyLogoHome(): Promise<void> {
+  const wrap = logoWrapEl.value;
+  if (!logoFlies || !wrap) return Promise.resolve();
+  const rect = wrap.getBoundingClientRect();
+  const centreY = rect.top + rect.height / 2 - (logoVisible.value ? 0 : WRAP_ENTER_OFFSET);
+  const height = (LOGO_WIDTH * 90) / 536;
+  return flyLogoTo(
+    { left: rect.left + (rect.width - LOGO_WIDTH) / 2, top: centreY - height / 2, width: LOGO_WIDTH },
+    { ms: prefersReducedMotion ? 1 : LOGO_FLIGHT_MS },
+  );
+}
+
+/**
+ * On sign-in (CORE-510): while the card melts away the logo grows and glides to the middle
+ * of the screen, where it rests until the orbs have gone; the app layout then sends it on to
+ * the corner. Marked first so a fast sign-in cannot start that landing mid-flight.
+ */
+async function flyLogoToCentre(): Promise<void> {
+  if (!logoFlies || prefersReducedMotion) return;
+  markLogoSettling();
+  await flyLogoTo(centeredBox(Math.min(300, window.innerWidth * 0.7), 0.46), { ms: CENTRE_FLIGHT_MS, ease: CENTRE_EASE });
+}
+
 async function playExit(): Promise<void> {
   if (prefersReducedMotion) return;
   logoVisible.value = false;
   await wait(LOGO_EXIT_DURATION);
 }
 
-defineExpose({ playEnter, playExit });
+defineExpose({ playEnter, playExit, flyLogoHome, flyLogoToCentre });
 </script>
 
 <style scoped>
@@ -246,6 +281,10 @@ defineExpose({ playEnter, playExit });
 .auth-chrome__logo-magnet {
   display: flex;
   will-change: transform;
+}
+
+.auth-chrome__logo-magnet--flown {
+  visibility: hidden;
 }
 
 .auth-chrome__logo {

@@ -5,9 +5,6 @@ import {
   useSearchHint,
   HINT_START_DELAY_MS,
   INTRO_DURATION_MS,
-  BREATH_DURATION_MS,
-  IDLE_BEFORE_BREATH_MS,
-  BREATH_MIN_GAP_MS,
 } from "./useSearchHint";
 
 let wrapper: VueWrapper | undefined;
@@ -68,55 +65,22 @@ describe("useSearchHint", () => {
     expect(hint.state.value).toBe("idle");
   });
 
-  it("@CORE-351 AC3 one breath after 30 s of idle", () => {
+  it("@NEO-309 AC1 no idle repeat: after the intro the magnifier stays calm", () => {
     const hint = mountHint();
     vi.advanceTimersByTime(HINT_START_DELAY_MS + INTRO_DURATION_MS);
-    vi.advanceTimersByTime(IDLE_BEFORE_BREATH_MS - 1);
-    expect(hint.state.value).toBe("idle");
-    vi.advanceTimersByTime(1);
-    expect(hint.state.value).toBe("breath");
-    vi.advanceTimersByTime(BREATH_DURATION_MS);
-    expect(hint.state.value).toBe("idle");
-  });
-
-  it("@CORE-351 AC3 activity anywhere in the app resets the idle timer", () => {
-    const hint = mountHint();
-    vi.advanceTimersByTime(HINT_START_DELAY_MS + INTRO_DURATION_MS);
-    vi.advanceTimersByTime(IDLE_BEFORE_BREATH_MS - 1000);
     window.dispatchEvent(new Event("pointerdown"));
-    vi.advanceTimersByTime(IDLE_BEFORE_BREATH_MS - 1);
+    vi.advanceTimersByTime(60 * 60 * 1000);
     expect(hint.state.value).toBe("idle");
-    vi.advanceTimersByTime(1);
-    expect(hint.state.value).toBe("breath");
   });
 
-  it("@CORE-351 AC3 never more than one breath per 5 minutes", () => {
-    const hint = mountHint();
-    vi.advanceTimersByTime(HINT_START_DELAY_MS + INTRO_DURATION_MS + IDLE_BEFORE_BREATH_MS);
-    expect(hint.state.value).toBe("breath");
-    vi.advanceTimersByTime(BREATH_DURATION_MS);
-    // Activity restarts the 30 s idle window, but the 5 min gap still holds.
-    window.dispatchEvent(new Event("keydown"));
-    vi.advanceTimersByTime(IDLE_BEFORE_BREATH_MS);
-    expect(hint.state.value).toBe("idle");
-    // The gap is counted from the first breath's start; 1.2 s + 30 s have already passed.
-    vi.advanceTimersByTime(BREATH_MIN_GAP_MS - BREATH_DURATION_MS - IDLE_BEFORE_BREATH_MS - 1);
-    expect(hint.state.value).toBe("idle");
-    vi.advanceTimersByTime(1);
-    expect(hint.state.value).toBe("breath");
+  it("@NEO-309 AC1 starts only after the orbs exit and the shell entrance (>= 2.6 s)", () => {
+    expect(HINT_START_DELAY_MS).toBeGreaterThanOrEqual(2600);
   });
 
-  it("@CORE-351 AC3 no breath under reduced motion or while the palette is open", () => {
-    reduced.value = true;
-    const hint = mountHint();
-    vi.advanceTimersByTime(HINT_START_DELAY_MS + IDLE_BEFORE_BREATH_MS + 10);
-    expect(hint.state.value).toBe("idle");
-
-    wrapper?.unmount();
-    reduced.value = false;
+  it("@CORE-351 AC3 no intro while the palette is open", () => {
     paused.value = true;
     const open = mountHint("u2");
-    vi.advanceTimersByTime(HINT_START_DELAY_MS + INTRO_DURATION_MS + IDLE_BEFORE_BREATH_MS + 10);
+    vi.advanceTimersByTime(HINT_START_DELAY_MS + 10);
     expect(open.state.value).toBe("idle");
   });
 });

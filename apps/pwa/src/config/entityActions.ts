@@ -48,10 +48,12 @@ export function entityActionTone(key: EntityActionKey): EntityActionTone {
   return ENTITY_ACTIONS[key].tone;
 }
 
-/** Class for the bare AppIcon inside a list-item context menu (AppListItemMenu). */
+/**
+ * Class for the bare AppIcon inside a context menu. Menu icons are monochrome
+ * (CORE-387): they take the item's text colour; only a destructive action is red.
+ */
 export function entityActionMenuIconClass(key: EntityActionKey): string {
-  const tone = ENTITY_ACTIONS[key].tone;
-  return tone === "neutral" ? "pwa-action-icon" : `pwa-action-icon pwa-action-icon--${tone}`;
+  return ENTITY_ACTIONS[key].tone === "error" ? "pwa-action-icon pwa-action-icon--error" : "pwa-action-icon";
 }
 
 /** Class for the header-action AppButton in ItemDetailLayout's #header-actions slot. */

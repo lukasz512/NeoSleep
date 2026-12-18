@@ -123,12 +123,19 @@ test("dialog surfaces are the white card in the light theme, dark in the dark th
   for (const dialog of ["form", "event", "wizard", "confirm", "clinical"]) {
     await open(page, dialog, VIEWPORTS[0]);
     const bg = await page.locator(".v-dialog .v-card").first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    // NEO-236: Vuetify light surface #FFFFFF.
-    expect(bg, `${dialog} light`).toBe("rgb(255, 255, 255)");
+    // NEO-236: the light surface is white. CORE-412: it is the translucent glass tint of white,
+    // serialised as rgba() or color(srgb …) depending on the engine; channels stay white, alpha is partial.
+    const nums = (bg.match(/[\d.]+/g) ?? []).map(Number);
+    const scale = bg.startsWith("color(") ? 255 : 1;
+    const [r, g, b] = nums.slice(0, 3).map((n) => Math.round(n * scale));
+    const alpha = nums[3] ?? 1;
+    expect([r, g, b], `${dialog} light ${bg}`).toEqual([255, 255, 255]);
+    expect(alpha, `${dialog} light alpha`).toBeGreaterThan(0.2);
   }
   await open(page, "form", VIEWPORTS[0], "dark");
   const dark = await page.locator(".v-dialog .v-card").first().evaluate((el) => getComputedStyle(el).backgroundColor);
-  const [r, g, b] = (dark.match(/\d+/g) ?? []).map(Number);
+  const darkScale = dark.startsWith("color(") ? 255 : 1;
+  const [r, g, b] = (dark.match(/[\d.]+/g) ?? []).slice(0, 3).map((n) => Number(n) * darkScale);
   expect(r + g + b, `dark surface ${dark}`).toBeLessThan(3 * 64);
 });
 

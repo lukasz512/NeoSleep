@@ -16,6 +16,17 @@
     ]
   },
   "hooks": {
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/session-end-close.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
@@ -86,6 +97,21 @@
             "command": "bash .claude/hooks/pre-tool-main-tree-guard.sh",
             "timeout": 10,
             "statusMessage": "Checking edit target is inside a worktree..."
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-migration-guard.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/pre-tool-bash-guard.sh",
+            "timeout": 10
           }
         ]
       },
@@ -116,7 +142,8 @@
   },
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "115000"
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000",
+    "BASH_MAX_OUTPUT_LENGTH": "10000"
   },
   "cleanupPeriodDays": 30,
   "enabledPlugins": {

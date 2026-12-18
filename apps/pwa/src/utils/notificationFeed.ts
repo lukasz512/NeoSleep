@@ -7,6 +7,9 @@
 
 export type NotificationActionKind = "call" | "reschedule";
 
+/** Why a "needs action" event was closed by the visit's live state (CORE-437). */
+export type NotificationResolution = "confirmed" | "rescheduled" | "cancelled" | "past";
+
 export interface NotificationAction {
   kind: NotificationActionKind;
   href: string;
@@ -20,37 +23,64 @@ export interface FeedItem {
   actions: NotificationAction[];
 }
 
-export type FeedGroupKey = "needsAction" | "today" | "yesterday" | "earlier";
+/** A day section of the bell: Today, Yesterday, then one section per older calendar day. */
+export type FeedGroupKind = "today" | "yesterday" | "date";
 
 export interface FeedGroup<T extends FeedItem> {
-  key: FeedGroupKey;
+  /** Stable per local day ("2026-12-12"), so a section keeps its identity while rows come and go. */
+  key: string;
+  kind: FeedGroupKind;
+  /** Noon of that local day, for the date heading. */
+  date: Date;
   items: T[];
 }
 
-const GROUP_ORDER: readonly FeedGroupKey[] = ["needsAction", "today", "yesterday", "earlier"];
-
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-const DAY_MS = 86_400_000;
+const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Needs action (unread, with quick actions — CORE-4 D2) on top, then Today,
- * Yesterday and Earlier by the user's local day. Empty groups are left out;
- * each group lists the newest first.
+ * One section per local day (NEO-322): Today, Yesterday, then each older day by its
+ * date. A day without a notification has no section; each lists the newest first.
  */
 export function groupNotifications<T extends FeedItem>(items: readonly T[], now: Date = new Date()): FeedGroup<T>[] {
   const today = startOfDay(now);
-  const buckets = new Map<FeedGroupKey, T[]>(GROUP_ORDER.map((k) => [k, []]));
+  // A calendar step back, not `today - 24 h`: a daylight-saving day is 23 or 25 hours long.
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
   const sorted = [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const groups: FeedGroup<T>[] = [];
   for (const item of sorted) {
-    let key: FeedGroupKey;
-    if (!item.readAt && item.actions.length > 0) key = "needsAction";
-    else {
-      const day = startOfDay(new Date(item.createdAt));
-      key = day >= today ? "today" : day >= today - DAY_MS ? "yesterday" : "earlier";
+    const created = new Date(item.createdAt);
+    if (Number.isNaN(created.getTime())) continue;
+    const key = `${created.getFullYear()}-${pad(created.getMonth() + 1)}-${pad(created.getDate())}`;
+    let group = groups.find((g) => g.key === key);
+    if (!group) {
+      const day = startOfDay(created);
+      const kind: FeedGroupKind = day >= today ? "today" : day >= yesterday ? "yesterday" : "date";
+      group = { key, kind, date: new Date(created.getFullYear(), created.getMonth(), created.getDate(), 12), items: [] };
+      groups.push(group);
     }
-    buckets.get(key)!.push(item);
+    group.items.push(item);
   }
-  return GROUP_ORDER.filter((k) => buckets.get(k)!.length > 0).map((key) => ({ key, items: buckets.get(key)! }));
+  return groups;
+}
+
+/** "Today", "Yesterday", then "Fri 12 Dec" (with the year when it differs from now's). */
+export function formatGroupLabel(
+  group: { kind: FeedGroupKind; date: Date },
+  now: Date,
+  bcp47: string,
+  labels: { today: string; yesterday: string },
+): string {
+  if (group.kind === "today") return labels.today;
+  if (group.kind === "yesterday") return labels.yesterday;
+  return group.date
+    .toLocaleDateString(bcp47, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...(group.date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+    })
+    .replace(/[.,]/g, "");
 }
 
 export interface TimeLabels {
@@ -63,13 +93,14 @@ export interface TimeLabels {
  * of today, then a short date ("3 Oct"; with the year when it differs).
  * `bcp47` is the Intl locale (e.g. "es-MX" for the app's `mx`).
  */
-export function formatNotificationTime(iso: string, now: Date, bcp47: string, labels: TimeLabels): string {
+export function formatNotificationTime(iso: string, now: Date, bcp47: string, labels: TimeLabels, opts: { clockOnly?: boolean } = {}): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const diffMin = Math.floor((now.getTime() - d.getTime()) / 60_000);
   if (diffMin < 1) return labels.now;
   if (diffMin < 60) return labels.minutes(diffMin);
-  if (startOfDay(d) === startOfDay(now)) {
+  // Under a day heading the date is already on the section, so older rows show the clock only.
+  if (opts.clockOnly || startOfDay(d) === startOfDay(now)) {
     return d.toLocaleTimeString(bcp47, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   }
   return d.toLocaleDateString(bcp47, {

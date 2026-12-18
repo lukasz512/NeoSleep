@@ -28,6 +28,16 @@ async function open(page: Page, width: number) {
   await page.goto("/e2e/harness/dialog-header.html?dialog=tokens");
   await expect(page.getByTestId("work-tokens-revoked-toggle")).toBeVisible();
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+  // Rest means the height has stopped moving, not only that no animation runs: late
+  // layout (fonts, the list settling) made `from` a stale height, so the animation's
+  // midpoint fell outside from..to on a loaded runner (CORE-58 flake hunt).
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __restH?: { h: number; since: number } };
+    const h = document.querySelector(".v-dialog .v-card")!.getBoundingClientRect().height;
+    const now = performance.now();
+    if (!w.__restH || w.__restH.h !== h) w.__restH = { h, since: now };
+    return now - w.__restH.since > 300;
+  }, undefined, { polling: 50 });
 }
 
 /**

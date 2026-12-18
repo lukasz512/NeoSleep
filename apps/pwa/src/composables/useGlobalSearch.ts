@@ -11,9 +11,22 @@ export interface SearchHit {
   region: string;
 }
 
+/** Patient row extras (CORE-418): never the date of birth, and the diagnosis only for a doctor. */
+export interface PatientHit extends SearchHit {
+  gender: string | null;
+  age: number | null;
+  docs: { done: number; total: number } | null;
+  diagnosis: string | null;
+}
+
+export interface PractitionerHit extends SearchHit {
+  specialty: string;
+  institution: string;
+}
+
 export interface SearchGroups {
-  patients: SearchHit[];
-  practitioners: SearchHit[];
+  patients: PatientHit[];
+  practitioners: PractitionerHit[];
   organizations: SearchHit[];
 }
 

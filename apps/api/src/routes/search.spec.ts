@@ -15,20 +15,25 @@ const TENANT_SLUG = process.env.DEFAULT_TENANT_SLUG ?? "test";
 const SUFFIX = Math.random().toString(36).slice(2, 8).replace(/[^a-z0-9]/g, "x");
 const EMAIL_TAG = `${Date.now()}-${SUFFIX}`;
 
-interface Account { id: string; auth: string }
+interface Account { id: string; auth: string; practitionerId?: string }
 
 async function account(role: StaffRole): Promise<Account> {
   return withTenant(TENANT_SLUG, async (client) => {
     const email = `qa-search-${role}-${EMAIL_TAG}@neosleepcare.com`;
     const hash = await bcrypt.hash("irrelevant-not-logged-in-with", 4);
     // A doctor login is only valid when a practitioner shares its email (CORE-173).
-    if (role === "doctor") await insertPractitioner(client, { first_name: "QA", last_name: `Doctor${SUFFIX}`, email });
+    let practitionerId: string | undefined;
+    if (role === "doctor") practitionerId = (await insertPractitioner(client, { first_name: "QA", last_name: `Doctor${SUFFIX}`, email })).id;
     const user = await insertStaffUser(client, email, "QA", `Search ${role}`, role, hash, false);
-    return { id: user!.id, auth: `Bearer ${signAuthToken({ id: user!.id, email, role, token_version: 0 })}` };
+    return { practitionerId, id: user!.id, auth: `Bearer ${signAuthToken({ id: user!.id, email, role, token_version: 0 })}` };
   });
 }
 
-interface Hit { id: string; label: string; sublabel: string | null; region: string | null }
+interface Hit {
+  id: string; label: string; sublabel: string | null; region: string | null;
+  gender?: string | null; age?: number | null; diagnosis?: string | null; docs?: { done: number; total: number } | null;
+  specialty?: string; institution?: string;
+}
 interface SearchBody { patients: Hit[]; practitioners: Hit[]; organizations: Hit[] }
 
 const search = (who: Account, term: unknown) =>
@@ -48,7 +53,11 @@ describe("POST /api/v1/search", () => {
     await withTenant(TENANT_SLUG, async (client) => {
       const p = await insertPatient(client, { first_name: "José", last_name: `Quirós${SUFFIX}` });
       patientId = p.id;
-      const d = await insertPractitioner(client, { first_name: "Żółć", last_name: `Lekarz${SUFFIX}`, email: `qa-search-prac-${EMAIL_TAG}@neosleepcare.com` });
+      // 40 years old on any day this test runs; the exact date is never returned.
+      const dob = new Date(Date.UTC(new Date().getUTCFullYear() - 40, 0, 1)).toISOString().slice(0, 10);
+      await client.query("UPDATE identities SET gender = 'female', date_of_birth = $2 WHERE id = (SELECT identity_id FROM patient WHERE id = $1)", [p.id, dob]);
+      await client.query("UPDATE patient SET diagnosis_code = $2::jsonb, practitioner_id = $3 WHERE id = $1", [p.id, JSON.stringify({ code: "G47.3" }), accounts.doctor.practitionerId]);
+      const d = await insertPractitioner(client, { first_name: "Żółć", last_name: `Lekarz${SUFFIX}`, email: `qa-search-prac-${EMAIL_TAG}@neosleepcare.com`, primary_specialty: "Neumología", institution: "Hospital Ángeles" });
       practitionerId = d.id;
       const o = await insertOrganization(client, { name: `Clínica Ñandú ${SUFFIX}` });
       orgId = o.id;
@@ -78,15 +87,45 @@ describe("POST /api/v1/search", () => {
     await request(app).get("/api/v1/search").set("Authorization", accounts.admin.auth).expect(404);
   });
 
-  it("finds all three groups for an admin, with only id, label, sublabel and region", async () => {
+  it("finds all three groups for an admin, with only the documented fields", async () => {
     const res = await search(accounts.admin, `quiros${SUFFIX}`).expect(200);
     const body = res.body as SearchBody;
     expect(body.patients.map((h) => h.id)).toContain(patientId);
-    for (const hit of body.patients) expect(Object.keys(hit).sort()).toEqual(["id", "label", "region", "sublabel"]);
+    for (const hit of body.patients) expect(Object.keys(hit).sort()).toEqual(["age", "diagnosis", "docs", "gender", "id", "label", "region", "sublabel"]);
     const doc = (await search(accounts.admin, `lekarz${SUFFIX}`)).body as SearchBody;
     expect(doc.practitioners.map((h) => h.id)).toContain(practitionerId);
     const org = (await search(accounts.admin, `nandu ${SUFFIX}`)).body as SearchBody;
     expect(org.organizations.map((h) => h.id)).toContain(orgId);
+  });
+
+  it("@CORE-418 AC1 a patient hit carries gender and age but never the date of birth or a diagnosis for sales roles", async () => {
+    for (const role of ["admin", "rep", "manager"] as const) {
+      const hit = ((await search(accounts[role], `quiros${SUFFIX}`)).body as SearchBody).patients.find((h) => h.id === patientId);
+      if (!hit) continue; // a rep outside the territory does not see the row at all
+      expect({ role, gender: hit.gender, age: hit.age, diagnosis: hit.diagnosis, sublabel: hit.sublabel }).toEqual({ role, gender: "female", age: 40, diagnosis: null, sublabel: "" });
+    }
+    const admin = ((await search(accounts.admin, `quiros${SUFFIX}`)).body as SearchBody).patients.find((h) => h.id === patientId);
+    expect(admin).toBeDefined();
+    expect(JSON.stringify(admin)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  it("@CORE-418 AC2 the doctor sees the diagnosis code on their own patient", async () => {
+    const hit = ((await search(accounts.doctor, `quiros${SUFFIX}`)).body as SearchBody).patients.find((h) => h.id === patientId);
+    expect(hit?.diagnosis).toBe("G47.3");
+    expect(hit?.sublabel).toBe("G47.3");
+  });
+
+  it("@CORE-418 AC3 a patient hit carries the delivered-documents count", async () => {
+    const hit = ((await search(accounts.admin, `quiros${SUFFIX}`)).body as SearchBody).patients.find((h) => h.id === patientId);
+    expect(hit).toBeDefined();
+    expect(hit && "docs" in hit).toBe(true);
+    const docs = hit?.docs ?? null;
+    if (docs) expect(docs.total).toBeGreaterThanOrEqual(docs.done);
+  });
+
+  it("@CORE-418 AC4 a practitioner hit carries specialty and institution", async () => {
+    const hit = ((await search(accounts.admin, `lekarz${SUFFIX}`)).body as SearchBody).practitioners.find((h) => h.id === practitionerId);
+    expect(hit).toMatchObject({ specialty: expect.any(String), institution: expect.any(String) });
   });
 
   it("is accent-insensitive and treats NFC and NFD alike", async () => {
@@ -141,11 +180,13 @@ describe("POST /api/v1/search", () => {
   });
 
   it("a doctor never finds a patient who is not theirs", async () => {
-    const body = (await search(accounts.doctor, `quiros${SUFFIX}`)).body as SearchBody;
-    expect(body.patients.map((h) => h.id)).not.toContain(patientId);
+    const strangerId = await withTenant(TENANT_SLUG, async (client) => (await insertPatient(client, { first_name: "Ajeno", last_name: `Extrano${SUFFIX}` })).id);
+    const body = (await search(accounts.doctor, `extrano${SUFFIX}`)).body as SearchBody;
+    expect(body.patients.map((h) => h.id)).not.toContain(strangerId);
+    expect(((await search(accounts.admin, `extrano${SUFFIX}`)).body as SearchBody).patients.map((h) => h.id)).toContain(strangerId);
   });
 
-  it("audits the term length and per-group counts, never the term or a name", async () => {
+  it("@CORE-418 AC7 audits the term length and per-group counts, never the term or a name", async () => {
     const term = `quiros${SUFFIX}`;
     await search(accounts.manager, term).expect(200);
     const rows = await withTenant(TENANT_SLUG, async (client) => {

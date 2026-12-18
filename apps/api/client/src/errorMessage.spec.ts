@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { ApiError, type ApiErrorKind } from "./errors";
 import { describeErrorInline, errorBodyKeyOr, errorClassOf, errorMessageKeys, isFieldErrorStatus, messageKeyForCode, shortRequestId } from "./errorMessage";
 import en from "../../../../packages/i18n/en.json";
@@ -11,7 +11,6 @@ function apiError(kind: ApiErrorKind, status: number | null = null, requestId: s
 
 describe("errorClassOf — which message the user sees", () => {
   it.each([
-    [apiError("network"), "network"],
     [apiError("timeout"), "timeout"],
     [apiError("server", 500), "server"],
     [apiError("bad_response", 200), "server"],
@@ -34,16 +33,20 @@ describe("errorClassOf — which message the user sees", () => {
   });
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("errorMessageKeys", () => {
   it("adds a short support reference only for failures on our side", () => {
     const id = "3f2a9c1e-7b4d-4e21-9a0f-5c8d2e6b1a47";
     expect(errorMessageKeys(apiError("server", 500, id)).reference).toBe("3f2a9c1e");
+    vi.stubGlobal("navigator", { onLine: false });
     expect(errorMessageKeys(apiError("network", null, id)).reference).toBeNull();
+    vi.unstubAllGlobals();
     expect(errorMessageKeys(apiError("client", 404, id)).reference).toBeNull();
   });
 
   it("every key it can produce exists in en, pl and mx", () => {
-    const classes = ["network", "timeout", "server", "notFound", "forbidden", "invalid", "rateLimited", "unexpected"];
+    const classes = ["network", "unavailable", "timeout", "server", "notFound", "forbidden", "invalid", "rateLimited", "unexpected"];
     const keys = classes.flatMap((c) => [`common.error.${c}.title`, `common.error.${c}.body`]).concat("common.error.reference");
     for (const dict of [en, pl, mx] as Record<string, string>[]) {
       for (const key of keys) expect(dict[key], key).toBeTruthy();
@@ -53,7 +56,9 @@ describe("errorMessageKeys", () => {
 
 describe("errorBodyKeyOr", () => {
   it("prefers the class body for connection/server/rate-limit, else keeps the form's own key", () => {
+    vi.stubGlobal("navigator", { onLine: false });
     expect(errorBodyKeyOr(apiError("network"), "user.login.error.network")).toBe("common.error.network.body");
+    vi.unstubAllGlobals();
     expect(errorBodyKeyOr(apiError("server", 500), "user.login.error.network")).toBe("common.error.server.body");
     expect(errorBodyKeyOr(apiError("rate_limited", 429), "f")).toBe("common.error.rateLimited.body");
     expect(errorBodyKeyOr(apiError("client", 400), "f")).toBe("f");
@@ -119,5 +124,35 @@ describe("CORE-173 doctor login not linked to a practitioner", () => {
 
   it("any other 403 keeps the generic message", () => {
     expect(errorMessageKeys(new ApiError({ kind: "client", message: "x", status: 403, code: "FORBIDDEN" })).title).toBe("common.error.forbidden.title");
+  });
+});
+
+describe("an unreachable API is not the user's connection (CORE-435)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // @CORE-435 AC1
+  it("AC1: a network error while the browser is online is 'unavailable' with the API-UNREACHABLE code", () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    const keys = errorMessageKeys(apiError("network"));
+    expect(keys.cls).toBe("unavailable");
+    expect(keys.title).toBe("common.error.unavailable.title");
+    expect(keys.reference).toBe("API-UNREACHABLE");
+    expect(errorBodyKeyOr(apiError("network"), "fallback")).toBe("common.error.unavailable.body");
+  });
+
+  // @CORE-435 AC2
+  it("AC2: a network error while the browser is offline keeps the check-your-connection message", () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    expect(errorClassOf(apiError("network"))).toBe("network");
+    expect(errorMessageKeys(apiError("network")).title).toBe("common.error.network.title");
+  });
+
+  // @CORE-435 AC3
+  it("AC3: the unavailable copy exists in en, pl and mx, and never mentions the connection", () => {
+    for (const dict of [en, pl, mx] as Record<string, string>[]) {
+      expect(dict["common.error.unavailable.title"]).toBeTruthy();
+      expect(dict["common.error.unavailable.body"]).toBeTruthy();
+    }
+    expect((en as Record<string, string>)["common.error.unavailable.body"].toLowerCase()).not.toContain("internet");
   });
 });

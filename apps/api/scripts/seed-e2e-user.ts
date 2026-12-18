@@ -23,6 +23,7 @@ import { assertLocalDatabase, requireE2EPassword } from "./e2e-seed-guard.js";
 
 export const E2E_USER_EMAIL = "e2e-auth@neosleepcare.com";
 export const E2E_ADMIN_EMAIL = "e2e-admin@neosleepcare.com";
+const E2E_PENDING_EMAIL = "e2e-pending@neosleepcare.com";
 const E2E_DOCTOR_EMAIL = "e2e-doctor@neosleepcare.com";
 const E2E_INVITEE_EMAIL = "e2e-invitee@neosleepcare.com";
 const E2E_PATIENT_EMAIL = "e2e-patient@neosleepcare.com";
@@ -45,10 +46,11 @@ async function seed(): Promise<void> {
   const ids = await withTenant(slug, async (client) => {
     await insertStaffUser(client, E2E_USER_EMAIL, "E2E", "Auth", "rep", hash, false);
     await insertStaffUser(client, E2E_ADMIN_EMAIL, "E2E", "Admin", "admin", hash, false);
+    await insertStaffUser(client, E2E_PENDING_EMAIL, "E2E", "Pending", "rep", hash, true);
     await client.query(
       `UPDATE users SET password_hash = $1, updated_at = now()
        FROM identities WHERE users.identity_id = identities.id AND identities.email = ANY($2)`,
-      [hash, [E2E_USER_EMAIL, E2E_ADMIN_EMAIL]],
+      [hash, [E2E_USER_EMAIL, E2E_ADMIN_EMAIL, E2E_PENDING_EMAIL]],
     );
     // CORE-329: the work board is platform staff only; the e2e admin opens it to check the AC map.
     await client.query(

@@ -5,6 +5,7 @@ import {
   publicSpecialistsLimiter,
   publicQuestionnaireReadLimiter,
   publicQuestionnaireSubmitLimiter,
+  publicPatientInviteLimiter,
   publicAppointmentReadLimiter,
   publicAppointmentWriteLimiter,
 } from "../middleware/rateLimiter.js";
@@ -23,6 +24,7 @@ import {
   OptOutPublicAppointmentCommand,
   type PublicAppointmentMeta,
 } from "../commands/appointmentPatient.js";
+import { RedeemPatientInviteCommand } from "../commands/patientInvite.js";
 import { parseUserAgent } from "../utils/parseUserAgent.js";
 import { DownloadPublicDocumentCommand } from "../commands/historiaClinicaEmail.js";
 import { ValidationError } from "../errors.js";
@@ -84,6 +86,16 @@ function bodyToken(req: Request): string {
   const token = (req.body as { token?: unknown } | undefined)?.token;
   return typeof token === "string" ? token.trim() : "";
 }
+
+/** NEO-295: trades the emailed one-time invite token for a patient access token (ADR-030 rule 3). */
+publicRouter.post(
+  "/public/patient-invite/redeem",
+  publicPatientInviteLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const slug = tenantSlugFromHost(req.hostname);
+    res.json(await withTenant(slug, (client) => RedeemPatientInviteCommand(client, slug, bodyToken(req))));
+  })
+);
 
 publicRouter.post(
   "/public/questionnaire/lookup",

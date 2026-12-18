@@ -361,6 +361,52 @@ export async function sendQuestionnaireLinkEmail(
 }
 
 /**
+ * NEO-295: the one-time link that opens the patient app (ADR-030 rule 3). Names nothing clinical. The raw token sits in the
+ * link's fragment. Returns the provider id, or null when the email was not handed to Resend.
+ */
+export async function sendPatientInviteEmail(
+  to: string,
+  link: string,
+  recipient: EmailRecipient,
+  clinic: { name: string | null; email: string | null },
+  tags?: EmailTags,
+  validDays?: number
+): Promise<string | null> {
+  const locale = emailLocale(recipient);
+  const greetingName = formatGreetingName(recipient, to);
+  const clinicName = clinic.name ?? emailT(locale, "email.patientInvite.yourClinic");
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 16px;font-size:20px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(emailT(locale, "email.patientInvite.title"))}</h1>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.greeting", { name: greetingName }))}</p>
+    <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, "email.patientInvite.body", { clinic: clinicName }))}</p>
+    <p style="margin:0 0 16px;font-size:13px;color:#7a827e;">${escapeHtml(emailT(locale, "email.patientInvite.expiryDays", { days: String(validDays ?? 7) }))}</p>
+    <p style="margin:0;font-size:13px;color:#7a827e;">${escapeHtml(emailT(locale, "email.patientInvite.ignore"))}</p>`;
+
+  const socials = getSocialsForRegion(recipient.region);
+  const html = renderEmailLayout({
+    preheader: emailT(locale, "email.patientInvite.title"),
+    bodyHtml,
+    cta: { text: emailT(locale, "email.patientInvite.cta"), href: link },
+    footerTagline: emailT(locale, "email.footer.tagline"),
+    footerCities: emailT(locale, "email.footer.cities"),
+    footerCopyright: emailT(locale, "email.footer.copyright", { year: String(new Date().getFullYear()) }),
+    supportLeadIn: emailT(locale, "email.footer.support"),
+    socials,
+  });
+
+  return sendEmail("patient invite email", {
+    to,
+    subject: emailT(locale, "email.patientInvite.subject", { clinic: clinicName }),
+    html,
+    attachments: getEmailAttachments(socials),
+    ...(clinic.email ? { replyTo: clinic.email } : {}),
+    fromName: clinicFromName(clinic.name),
+    ...(tags ? { tags } : {}),
+  });
+}
+
+/**
  * NEO-258 D1: a link to the patient's signed Historia clínica, valid `validDays`, never the PDF itself — an inbox keeps an
  * attachment forever. Like the questionnaire link, the email names nothing clinical; replies go to the clinic.
  */

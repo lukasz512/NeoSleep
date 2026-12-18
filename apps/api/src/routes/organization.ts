@@ -258,7 +258,7 @@ organizationRouter.patch(
 );
 
 // ---------------------------------------------------------------------------
-// DELETE /api/v1/organization/:id — soft delete (admin-only, matches frontend gating)
+// DELETE /api/v1/organization/:id — soft delete (admin and manager, matches frontend gating)
 // ---------------------------------------------------------------------------
 organizationRouter.delete(
   "/organization/:id",

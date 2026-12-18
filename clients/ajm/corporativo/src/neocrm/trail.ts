@@ -102,6 +102,96 @@ export const STORY = {
   sealed: 0.86,
 } as const;
 
+// ---- the impact runs on a clock (CORE-511) ----
+
+/** The story point where the stamp comes down, and where the parcel is sealed: the impact lives between them. */
+export const IMPACT_FROM = 0.8;
+export const IMPACT_TO = STORY.sealed;
+/** Time (ms) against how far through its window (0..1) the kick is: the sealed parcel gets its blow first, the stamp comes after the factory. */
+const IMPACT_KNOTS: ReadonlyArray<readonly [number, number]> = [
+  [0, 0.56],
+  [500, 0.58],
+  [1100, 0.7],
+  [1900, 1],
+];
+export const IMPACT_MS = 1900;
+/** The leg is ready at this time on the impact clock; the clock waits here until the page reaches the line where the parcel is kicked. */
+export const IMPACT_HOLD_MS = 500;
+/** How long the stamp takes, once the parcel is back from the factory (ms): it presses at 48 %, lifts away, is gone. */
+export const STAMP_MS = 1100;
+/** The leg starts to swing at this point of the window, and lands at the next one. */
+export const STAMP_GONE_ST = 0.58;
+export const KICK_ST = 0.7;
+
+/** How far the kick has sent the parcel across (0..1): it stays under the stamp until the glove lands. `past` is true when no clock is running but the page is already beyond the impact. */
+export function kickShare(ms: number | null, past: boolean): number {
+  if (ms === null) return past ? 1 : 0;
+  if (ms >= IMPACT_MS) return 1;
+  const u = clamp((impactSt(ms) - KICK_ST) / (1 - KICK_ST));
+  return u * u * (3 - 2 * u);
+}
+
+/** How far through the stamp window (0..1) the impact is `ms` after it started. */
+export function impactSt(ms: number): number {
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  if (ms >= IMPACT_MS) return 1;
+  for (let i = 1; i < IMPACT_KNOTS.length; i++) {
+    const [t0, v0] = IMPACT_KNOTS[i - 1] ?? [0, 0];
+    const [t1, v1] = IMPACT_KNOTS[i] ?? [IMPACT_MS, 1];
+    if (ms <= t1) return v0 + ((v1 - v0) * (ms - t0)) / (t1 - t0);
+  }
+  return 1;
+}
+
+/** The story point to show: while the impact clock runs it decides, whatever the scroll says; afterwards the scroll does again. */
+export function impactG(g: number, ms: number | null): number {
+  if (ms === null || ms >= IMPACT_MS) return g;
+  return IMPACT_FROM + (IMPACT_TO - IMPACT_FROM) * impactSt(ms);
+}
+
+// ---- no dead stretch in the story (CORE-511 AC2) ----
+
+/** Every stretch of the story (g) where something happens; the new ones carry the motion between the old events. */
+export const MOTION: ReadonlyArray<{ name: string; from: number; to: number }> = [
+  { name: "boxIn", from: STORY.boxIn[0], to: STORY.boxIn[1] },
+  ...STORY.pickups.map((at, i) => ({ name: `pickup${i}`, from: at, to: at + 0.05 })),
+  { name: "lean", from: 0.17, to: 0.27 },
+  { name: "gust", from: STORY.gust[0], to: STORY.gust[1] },
+  { name: "windDown", from: STORY.gust[1], to: 0.39 },
+  { name: "tapePull", from: 0.5, to: 0.62 },
+  { name: "string", from: 0.62, to: 0.72 },
+  { name: "settle", from: 0.72, to: IMPACT_FROM },
+  { name: "impact", from: IMPACT_FROM, to: STORY.sealed },
+  { name: "wind", from: STORY.sealed, to: 1 },
+];
+
+/** The longest run of the story (g, from the box's arrival to the end) with no motion in it. */
+export function longestStill(): number {
+  const sorted = [...MOTION].sort((a, b) => a.from - b.from);
+  let reach: number = STORY.boxIn[0];
+  let worst = 0;
+  for (const m of sorted) {
+    worst = Math.max(worst, m.from - reach);
+    reach = Math.max(reach, m.to);
+  }
+  return Math.max(worst, 1 - reach);
+}
+
+/**
+ * What the new in-between beats do to the parcel, in parcel sizes: sideways (`x`, positive towards the fan) and up (`lift`).
+ * `tail` is how far the parcel is down the run after sealing (0..1).
+ */
+export function beatMotion(g: number, tail: number): { x: number; lift: number } {
+  const u = (a: number, b: number) => clamp((g - a) / (b - a));
+  const lean = Math.sin(Math.PI * u(0.17, 0.27));
+  const pull = Math.sin(Math.PI * u(0.5, 0.62));
+  const wobble = Math.sin(Math.PI * u(0.62, 0.72)) * Math.sin(u(0.62, 0.72) * Math.PI * 3);
+  const settle = Math.abs(Math.sin(u(0.72, IMPACT_FROM) * Math.PI * 2));
+  const t = clamp(tail);
+  const gusts = Math.sin(Math.PI * t) * Math.sin(t * Math.PI * 4);
+  return { x: 0.3 * lean + 0.14 * wobble + 0.22 * gusts, lift: 0.22 * pull + 0.1 * Math.sin(Math.PI * u(STORY.gust[1], 0.39)) + 0.1 * settle * (g < IMPACT_FROM ? 1 : 0) + 0.1 * Math.abs(gusts) };
+}
+
 /** How many notes are in the box at `g` of the story. */
 export function collected(g: number): number {
   return STORY.pickups.filter((at) => g >= at).length;
@@ -153,13 +243,15 @@ export function eventLift(y: number, route: Route): number {
 export type Anchors = { fan: number; stamp: number; pad: number };
 
 /** The fan stands at the first of the two page heights `a`, `b`, the stamp at the second; a page without them still gets both. */
-export function anchors(start: number, end: number, a: number, b: number): Anchors {
+export function anchors(start: number, end: number, a: number, b: number, sealY = Number.NaN): Anchors {
   const len = Math.max(1, end - start);
   const ys = [a, b].filter((y) => Number.isFinite(y)).sort((p, q) => p - q);
   const [first, second] = ys;
   // the four notes need room before the fan
   const fan = clamp(first === undefined ? 0.22 : (first - start) / len, Math.min(0.3, 520 / len), 0.6);
   const stamp = clamp(second === undefined ? 0.6 : (second - start) / len, fan + 0.12, 0.92);
+  // the glove waits for the end of the stamp's section: the sealing takes that whole section's length
+  if (Number.isFinite(sealY) && sealY > stamp * len + start + 200) return { fan, stamp, pad: clamp((sealY - start) / len - stamp, 0.02, (1 - stamp) / 2) };
   return { fan, stamp, pad: Math.min(0.05, 240 / len, (1 - stamp) / 2) };
 }
 
@@ -210,6 +302,8 @@ export type Page = {
   /** tops of the sections where the fan and the stamp stand (NaN when missing) */
   fanY: number;
   stampY: number;
+  /** the bottom of the stamp's section, where the glove strikes (NaN when unknown) */
+  sealY?: number;
   /** tile edges the parcel bounces off */
   edges: number[];
 };
@@ -227,7 +321,7 @@ export function planRoute(page: Page): Plan {
   const margin = Math.max(0, (width - COLUMN) / 2) + gutter;
   const left = inWindow(wide ? Math.max(margin / 2, size * 0.6) : Math.max(gutter * 0.5, size * 0.42));
   const right = wide ? inWindow(width - left) : left;
-  const a = anchors(start, end, page.fanY, page.stampY);
+  const a = anchors(start, end, page.fanY, page.stampY, page.sealY);
   const yAt = (g: number) => start + fractionAt(g, a) * len;
   const free = Number.isFinite(page.channel) && page.gap >= size + 12 && page.channel > size / 2 && page.channel < width - size / 2;
   const lane = wide ? (free ? page.channel : inWindow(left + size * 1.1)) : left;
@@ -308,4 +402,17 @@ export function star(age: number, i: number, n: number): { x: number; y: number;
     scale: 0.7 + 0.3 * ((i * 5) % 3) * 0.5 + 0.4 * Math.sin(Math.PI * clamp(age / 0.9)),
     alpha: clamp((0.9 - age) / 0.4),
   };
+}
+
+// ---- the play button (CORE-511 AC6) ----
+
+/** The play button walks the page from `from` to `to` (px) in `ms`: eased at both ends, never overshooting. */
+export function playScroll(elapsed: number, from: number, to: number, ms: number): number {
+  const t = clamp(ms > 0 ? elapsed / ms : 1);
+  return from + (to - from) * t * t * (3 - 2 * t);
+}
+
+/** How long the whole journey takes: about 300 px a second, between 20 and 60 s. */
+export function playDuration(distance: number): number {
+  return clamp(Math.abs(distance) / 0.3, 20000, 60000);
 }

@@ -305,13 +305,14 @@ describe("AuthView — sign in", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("says to check the connection when the request never reached the server", async () => {
+  // CORE-435: an online browser whose request got no answer is our outage, not the user's connection.
+  it("says the service is unavailable when the request never reached the server", async () => {
     apiFetch.mockRejectedValue(new ApiError({ kind: "network", message: "Failed to fetch" }));
     const { wrapper, notify } = await mountAuthView(apiFetch);
 
     await fillAndSubmit(wrapper, "rep@neosleepcare.com", "correcthorse");
 
-    expect(notify).toHaveBeenCalledWith(en["common.error.network.body"], "error", "common.error.network.body");
+    expect(notify).toHaveBeenCalledWith(en["common.error.unavailable.body"], "error", "common.error.unavailable.body");
   });
 
   it("shows a generic network error message via the native notification when the request throws", async () => {

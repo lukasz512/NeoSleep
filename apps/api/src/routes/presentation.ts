@@ -5,6 +5,9 @@ import { withTenant, tenantSlugFromHost } from "../db.js";
 import { buildContext } from "../context/TenantContext.js";
 import { CreatePresentationCommand, UpdatePresentationCommand } from "../commands/presentation.js";
 import { GetPresentationListQuery, GetPresentationByIdQuery } from "../queries/presentation.js";
+import { RecordPresentationShowingCommand, GetPresentationShowingsQuery, type RecordShowingInput } from "../commands/presentationShowing.js";
+import { CreatePresentationDeckCommand, SavePresentationDeckCommand, GetPresentationDeckQuery } from "../commands/presentationDeck.js";
+import { requireRole } from "../middleware/requireRole.js";
 import { ValidationError } from "../errors.js";
 import { parsePaginationParams, routeParam } from "./utils.js";
 
@@ -140,5 +143,87 @@ presentationRouter.patch(
 
     if (!presentation) { res.status(404).json({ error: "Presentation not found" }); return; }
     res.json(presentation);
+  })
+);
+
+// ---------------------------------------------------------------------------
+// POST/GET /api/v1/presentation/:id/showing — time + silent 0-10 rating per slide (CORE-440)
+// Admin only for now; widen to reps once the module ships to the field.
+// ---------------------------------------------------------------------------
+presentationRouter.post(
+  "/presentation/:id/showing",
+  requireRole("admin"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = routeParam(req, "id")?.trim();
+    if (!id) throw new ValidationError("Missing presentation id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const showing = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return RecordPresentationShowingCommand(ctx, id, req.body as RecordShowingInput);
+    });
+    res.status(201).json(showing);
+  })
+);
+
+presentationRouter.get(
+  "/presentation/:id/showing",
+  requireRole("admin"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = routeParam(req, "id")?.trim();
+    if (!id) throw new ValidationError("Missing presentation id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const items = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return GetPresentationShowingsQuery(ctx, id);
+    });
+    res.json({ items });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// HTML deck source (CORE-519). Writes are admin only; any signed-in user may read the deck they present.
+// ---------------------------------------------------------------------------
+presentationRouter.post(
+  "/presentation-deck",
+  requireRole("admin"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const slug = tenantSlugFromHost(req.hostname);
+    const body = (req.body ?? {}) as { title?: unknown; html?: unknown; locale?: unknown };
+    const presentation = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return CreatePresentationDeckCommand(ctx, body);
+    });
+    res.status(201).json(presentation);
+  })
+);
+
+presentationRouter.put(
+  "/presentation/:id/deck",
+  requireRole("admin"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = routeParam(req, "id")?.trim();
+    if (!id) throw new ValidationError("Missing presentation id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const presentation = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return SavePresentationDeckCommand(ctx, id, (req.body ?? {}) as { html?: unknown });
+    });
+    res.json(presentation);
+  })
+);
+
+presentationRouter.get(
+  "/presentation/:id/deck.html",
+  requireAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = routeParam(req, "id")?.trim();
+    if (!id) throw new ValidationError("Missing presentation id");
+    const slug = tenantSlugFromHost(req.hostname);
+    const html = await withTenant(slug, async (client) => {
+      const ctx = await buildContext(req, client, slug);
+      return GetPresentationDeckQuery(ctx, id);
+    });
+    if (html === null) { res.status(404).json({ error: "Deck not found" }); return; }
+    res.type("text/plain; charset=utf-8").send(html);
   })
 );

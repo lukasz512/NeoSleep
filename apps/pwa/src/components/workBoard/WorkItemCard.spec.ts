@@ -250,3 +250,62 @@ describe("WorkItemCard AC map (CORE-329)", () => {
     expect(plain.find("[data-testid='work-card-missing-tests']").exists()).toBe(false);
   });
 });
+
+/** Every mark and icon on a card explains itself, by hover and by keyboard focus. */
+describe("WorkItemCard tooltips", () => {
+  const NOW = Date.parse("2026-11-16T12:00:00Z");
+
+  function full(dense: boolean) {
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
+    const vuetify = createVuetify({ components: vuetifyComponents });
+    const base = item("- [x] One\n- [ ] Two");
+    return mount(WorkItemCard, {
+      props: {
+        item: {
+          ...base,
+          status: "needs_review", priority: 1, labels: ["session", "hold", "api", "billing", "frontend", "infra", "ux"], assignee: "Anna Nowak",
+          due_date: "2026-11-10", status_changed_at: new Date(NOW - 3 * 24 * 3600_000).toISOString(), session_active_at: new Date(NOW - 60_000).toISOString(),
+          git_state: "dev", verify_state: "pending", ac_map: [{ ac: "AC1", tests: [] }, { ac: "AC2", tests: [{ file: "a.spec.ts", name: "t", status: "pass" }] }],
+          missing_tests: ["AC1"],
+          links: [{ kind: "pr", url: "https://example.com/pr" }, { kind: "ci", url: "https://example.com/ci", state: "passed" }],
+        } as WorkItem,
+      },
+      global: {
+        plugins: [i18n, vuetify],
+        provide: { [WORK_BOARD_CONTEXT as symbol]: { colors: ref({}), dense: ref(dense), now: ref(NOW) } },
+      },
+    });
+  }
+
+  const MARKS = [
+    "work-card-priority", "work-card-progress", "work-card-labels-more", "work-card-assignee", "work-card-due", "work-card-days",
+    "work-card-link-pr", "work-card-link-ci", "work-card-session", "work-card-git", "work-card-verify", "work-card-hold",
+    "work-card-ac-map", "work-card-missing-tests", "work-card-no-artifact",
+  ];
+  const DENSE_MARKS = ["work-card-git", "work-card-verify", "work-card-hold", "work-card-no-artifact", "work-card-days"];
+
+  it.each([
+    [false, MARKS],
+    [true, DENSE_MARKS],
+  ])("@CORE-405 AC1 dense=%s: each mark has a tooltip with text, is focusable and has no native title", (dense, ids) => {
+    const wrapper = full(dense);
+    for (const id of ids) {
+      const mark = wrapper.get(`[data-testid='${id}']`);
+      const tip = mark.findComponent(vuetifyComponents.VTooltip);
+      expect(tip.exists(), id).toBe(true);
+      expect(String(tip.props("text")).length, id).toBeGreaterThan(1);
+      expect(mark.attributes("title"), id).toBeUndefined();
+    }
+    expect(wrapper.findAll("[title]").map((e) => e.html().slice(0, 120)).join(" || ")).toBe("");
+  });
+
+  it("@CORE-405 AC1 the tooltip names the mark and its state", () => {
+    const wrapper = full(false);
+    const text = (id: string) => wrapper.get(`[data-testid='${id}']`).findComponent(vuetifyComponents.VTooltip).props("text");
+    expect(text("work-card-git")).toBe("Git: On dev");
+    expect(text("work-card-verify")).toBe("Verification: Tests queued");
+    expect(text("work-card-ac-map")).toBe("Acceptance criteria with a test: 1 of 2");
+    expect(text("work-card-labels-more")).toBe("More labels: frontend, infra, ux");
+    expect(text("work-card-assignee")).toBe("Assigned to Anna Nowak");
+  });
+});

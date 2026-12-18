@@ -59,16 +59,40 @@ export function releaseLock(file, pid = process.pid) {
   if (holder(file) === pid) rmSync(file, { force: true });
 }
 
+/** CORE-497: a green CI is written into the ship marker by the tool, not typed by the session. */
+export function recordCi(markerFile, status, sha) {
+  if (status.state !== "success") return;
+  let marker = {};
+  try {
+    marker = JSON.parse(readFileSync(markerFile, "utf-8"));
+  } catch {
+    // benign: no marker yet
+  }
+  writeFileSync(markerFile, JSON.stringify({ ...marker, testsGreen: true, ciGreen: true, ciSha: sha }, null, 2));
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Polls `check()` until the state is final. `wait` and `clock` are injectable for tests.
  * A rate-limit answer waits until GitHub's cooldown ends instead of retrying sooner.
  */
+export const MAX_CONSECUTIVE_ERRORS = 5;
+
 export async function waitForCi({ check, maxMs = 45 * 60_000, pollMs = POLL_MS, wait = sleep, clock = Date.now }) {
   const start = clock();
+  let errors = 0;
   for (;;) {
-    const status = check();
+    let status;
+    try {
+      status = check();
+      errors = 0;
+    } catch (err) {
+      // CORE-497: a GitHub network error is not a red CI; retry, and give up as "error" (exit 2), never "failure".
+      errors += 1;
+      status = { state: "error", error: err instanceof Error ? err.message : String(err) };
+      if (errors >= MAX_CONSECUTIVE_ERRORS) return status;
+    }
     if (status.state === "success" || status.state === "failure") return status;
     const elapsed = clock() - start;
     if (elapsed >= maxMs) return status;
@@ -97,6 +121,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.on("exit", () => releaseLock(file));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
   const status = await waitForCi({ check: () => ciStatus({ branch, sha }), maxMs });
+  const ticket = /(?:^|[-/])(core|neo)-(\d+)/i.exec(branch ?? git("rev-parse", "--abbrev-ref", "HEAD"));
+  if (ticket) {
+    const artifacts = join(git("rev-parse", "--show-toplevel"), ".claude/local/artifacts");
+    mkdirSync(artifacts, { recursive: true });
+    recordCi(join(artifacts, `${ticket[1].toUpperCase()}-${ticket[2]}.json`), status, git("rev-parse", sha ?? "HEAD"));
+  }
   process.stdout.write(JSON.stringify(status) + "\n");
   process.exit(status.state === "success" ? 0 : status.state === "failure" ? 1 : 2);
 }

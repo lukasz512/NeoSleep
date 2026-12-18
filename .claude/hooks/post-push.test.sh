@@ -23,8 +23,9 @@ ok "a mix with one .vue is full"    "$(change_shape $'docs/a.md\napps/pwa/src/Ap
 ok "nothing changed is full"       "$(change_shape '')" full
 
 echo "post-push.sh"
+EMPTY_MARKERS="$(mktemp -d)"
 hook() {
-  local out; out="$(printf '%s' "$1" | bash "$DIR/post-push.sh")"
+  local out; out="$(printf '%s' "$1" | POST_PUSH_ARTIFACTS_DIR="${MARKER_DIR_FOR_TEST:-$EMPTY_MARKERS}" bash "$DIR/post-push.sh")"
   [ -z "$out" ] && { echo none; return; }
   printf '%s' "$out" | jq -r '.hookSpecificOutput.additionalContext // "none"'
 }
@@ -35,6 +36,16 @@ case "$OUT" in *"before/after"*) ok "it asks for before/after on the card" yes y
 # This test runs on any branch, so both CI answers are valid; a CI branch must get the one wait.
 if on_ci_branch "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"; then
   case "$OUT" in *"ci-wait.mjs --branch"*) ok "a CI branch is told to start one background wait" yes yes ;; *) ok "a CI branch is told to start one background wait" no yes ;; esac
+fi
+# CORE-497: with a handover already on record, a push says only "wait for CI".
+TEST_KEY="$(git rev-parse --abbrev-ref HEAD 2>/dev/null | grep -oiE '(core|neo)-[0-9]+' | head -1 | tr '[:lower:]' '[:upper:]')"
+if [ -n "$TEST_KEY" ]; then
+  MARKER_DIR_FOR_TEST="$(mktemp -d)"
+  printf '{"indexed":true}' > "$MARKER_DIR_FOR_TEST/${TEST_KEY}.json"
+  FOLLOW="$(hook '{"tool_name":"Bash","tool_input":{"command":"git push"},"tool_response":{"stderr":""}}')"
+  case "$FOLLOW" in *"handover already exists"*) ok "a follow-up push after the handover says only: wait for CI" yes yes ;; *) ok "a follow-up push after the handover says only: wait for CI" "$FOLLOW" "handover already exists" ;; esac
+  case "$FOLLOW" in *"/clear"*) ok "the follow-up message has no handover list" no yes ;; *) ok "the follow-up message has no handover list" yes yes ;; esac
+  unset MARKER_DIR_FOR_TEST
 fi
 ok "a non-push command is silent" "$(hook '{"tool_name":"Bash","tool_input":{"command":"git status"},"tool_response":{}}')" none
 ok "git push --dry-run is silent" "$(hook '{"tool_name":"Bash","tool_input":{"command":"git push --dry-run origin x"},"tool_response":{}}')" none

@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import AppIcon from "./AppIcon.vue";
 import { MAX_AI_QUESTION_CHARS } from "../composables/useAiChat";
 import { useAiConversation } from "../composables/useAiConversation";
 import { canUseAi } from "../composables/canUseAi";
-import { useGlobalSearch, SEARCH_MIN_CHARS, type SearchHit } from "../composables/useGlobalSearch";
+import { useGlobalSearch, SEARCH_MIN_CHARS, type PatientHit, type PractitionerHit, type SearchHit } from "../composables/useGlobalSearch";
+import { useNotifications } from "../composables/useNotifications";
+import { useLibrary } from "../composables/useLibrary";
+import { useDocumentInbox, canUseInbox } from "../composables/useDocumentInbox";
+import { useVoiceInput } from "../composables/useVoiceInput";
+import { useSpecialtyLabel } from "../composables/useSpecialtyLabel";
+import { SPOTLIGHT_ACTIONS } from "../config/spotlightActions";
+import { practitionerSpecialtyIcon } from "../utils/hcpLabels";
+import { useSearchRecents, type RecentEntry } from "../composables/useSearchRecents";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import { MOBILE_BREAKPOINT } from "../config/layout";
 import { useAuthStore } from "../stores/auth";
@@ -22,12 +30,22 @@ const rolePreviewStore = useRolePreviewStore();
 const { visibleNavItems } = useVisibleNavRoutes();
 const search = useGlobalSearch();
 const ai = useAiConversation();
+const recents = useSearchRecents();
+const inbox = useDocumentInbox();
+const voice = useVoiceInput();
+const notifications = useNotifications();
+
+/** NEO-309: the empty palette keeps only this many page shortcuts under the recents. */
+const SHORTCUT_COUNT = 3;
+const KIND_ROUTE = { patient: "patient-detail", practitioner: "hcp-detail", organization: "hco-detail" } as const;
+const KIND_ICON = { patient: "nav-patients", practitioner: "nav-hcp", organization: "nav-hco" } as const;
 
 const listboxId = `gs-list-${useId()}`;
 const COUNTER_FROM = 400;
 
 const role = computed(() => rolePreviewStore.previewRole ?? authStore.user?.role);
 const aiAllowed = computed(() => canUseAi(role.value));
+const inboxAllowed = computed(() => canUseInbox(role.value));
 
 const isMac = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform ?? "");
 const aiMode = ref(false);
@@ -39,23 +57,109 @@ const inputEl = ref<HTMLInputElement | null>(null);
 const aiEl = ref<HTMLTextAreaElement | null>(null);
 const dialogEl = ref<HTMLElement | null>(null);
 
-type Row = { key: string; id: string; label: string; sublabel: string; group: string; icon: string; go: () => void };
+type Row = {
+  key: string;
+  id: string;
+  label: string;
+  sublabel: string;
+  group: string;
+  icon: string;
+  /** Documents done/total, shown as trailing meta on desktop only (CORE-418). */
+  docs?: { done: number; total: number } | null;
+  go: () => void;
+  /** Set on a recent row: the pin button toggles this entry. */
+  recent?: { pinned: boolean };
+};
 
 const termText = computed(() => search.term.value.trim());
 const searching = computed(() => termText.value.length >= SEARCH_MIN_CHARS);
 
-function hitRows(group: "patients" | "practitioners" | "organizations", kind: string, routeName: string): Row[] {
-  const hits: SearchHit[] = search.groups.value?.[group] ?? [];
-  return hits.map((h) => ({
-    key: `${kind}-${h.id}`,
-    id: `${listboxId}-${kind}-${h.id}`,
-    label: h.label,
-    sublabel: h.sublabel,
-    group: kind,
-    icon: group === "patients" ? "nav-patients" : group === "practitioners" ? "nav-hcp" : "nav-hco",
-    go: () => void goTo({ name: routeName, params: { id: h.id } }),
-  }));
+const specialtyLabel = useSpecialtyLabel();
+const library = useLibrary();
+
+function patientSub(h: PatientHit): string {
+  const sex = h.gender === "female" || h.gender === "male" ? t(`app.patients.sexShort.${h.gender}`) : "";
+  const age = h.age === null || h.age === undefined ? "" : t("app.patients.ageShort", { age: h.age });
+  return [[sex, age].filter(Boolean).join(" · "), h.diagnosis ?? ""].filter(Boolean).join(" · ");
 }
+
+function hitRows(group: "patients" | "practitioners" | "organizations", kind: RecentEntry["kind"], routeName: string): Row[] {
+  const hits: SearchHit[] = search.groups.value?.[group] ?? [];
+  return hits.map((h) => {
+    let sublabel = h.sublabel;
+    let icon: string = KIND_ICON[kind];
+    let docs: Row["docs"];
+    if (kind === "patient") {
+      const p = h as PatientHit;
+      sublabel = patientSub(p);
+      docs = p.docs;
+    } else if (kind === "practitioner") {
+      const d = h as PractitionerHit;
+      sublabel = [specialtyLabel(d.specialty), d.institution].filter(Boolean).join(" · ");
+      icon = practitionerSpecialtyIcon(d.specialty);
+    }
+    return {
+      key: `${kind}-${h.id}`,
+      id: `${listboxId}-${kind}-${h.id}`,
+      label: h.label,
+      sublabel,
+      group: kind,
+      icon,
+      docs,
+      go: () => {
+        recents.add({ key: `${kind}-${h.id}`, kind, id: h.id, label: h.label, sublabel });
+        void goTo({ name: routeName, params: { id: h.id } });
+      },
+    };
+  });
+}
+
+const actionRows = computed<Row[]>(() =>
+  SPOTLIGHT_ACTIONS.filter((a) => !a.roles || (role.value && a.roles.includes(role.value))).map((a) => ({
+    key: `action-${a.id}`,
+    id: `${listboxId}-action-${a.id}`,
+    label: t(a.labelKey),
+    sublabel: "",
+    group: "action",
+    icon: a.icon,
+    go: () => void goTo(a.target),
+  })),
+);
+
+/** Library titles are matched in the browser, so the typed term never leaves it for Resources (CORE-418 AC5). */
+const MAX_RESOURCE_ROWS = 3;
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+const resourceRows = computed<Row[]>(() => {
+  const needle = fold(termText.value);
+  return library.items.value
+    .map((i) => ({ id: i.id, title: i.title ?? (i.titleKey ? t(i.titleKey) : "") }))
+    .filter((i) => i.title && fold(i.title).includes(needle))
+    .slice(0, MAX_RESOURCE_ROWS)
+    .map((i) => ({
+      key: `resource-${i.id}`,
+      id: `${listboxId}-resource-${i.id}`,
+      label: i.title,
+      sublabel: "",
+      group: "resource",
+      icon: "nav-resources",
+      go: () => void goTo({ name: "resources" }),
+    }));
+});
+
+const recentRows = computed<Row[]>(() =>
+  recents.recents.value.map((e) => ({
+    key: e.key,
+    id: `${listboxId}-recent-${e.key}`,
+    label: e.label,
+    sublabel: e.sublabel,
+    group: "recent",
+    icon: KIND_ICON[e.kind],
+    recent: { pinned: e.pinned },
+    go: () => void goTo({ name: KIND_ROUTE[e.kind], params: { id: e.id } }),
+  })),
+);
 
 const pageRows = computed<Row[]>(() => {
   const needle = termText.value.toLowerCase();
@@ -92,10 +196,18 @@ const sections = computed(() => {
     out.push({ group: "patient", title: t("search.patients"), rows: hitRows("patients", "patient", "patient-detail") });
     out.push({ group: "practitioner", title: t("search.practitioners"), rows: hitRows("practitioners", "practitioner", "hcp-detail") });
     out.push({ group: "organization", title: t("search.organizations"), rows: hitRows("organizations", "organization", "hco-detail") });
+    out.push({ group: "resource", title: t("search.resources"), rows: resourceRows.value });
   }
-  out.push({ group: "page", title: t("search.pages"), rows: pageRows.value });
+  if (!searching.value) {
+    out.push({ group: "recent", title: t("search.recent"), rows: recentRows.value });
+    out.push({ group: "action", title: t("search.quickActions"), rows: actionRows.value });
+    out.push({ group: "page", title: t("search.goTo"), rows: pageRows.value.slice(0, SHORTCUT_COUNT) });
+  } else {
+    out.push({ group: "page", title: t("search.pages"), rows: pageRows.value });
+  }
   const filtered = out.filter((s) => s.rows.length > 0);
-  if (aiRow.value) filtered.push({ group: "ai", title: "", rows: [aiRow.value] });
+  // CORE-434: with nothing found the empty block carries the one Ask AI button, so no second entry here.
+  if (aiRow.value && !emptyResults.value) filtered.push({ group: "ai", title: "", rows: [aiRow.value] });
   return filtered;
 });
 
@@ -103,15 +215,33 @@ const rows = computed(() => sections.value.flatMap((s) => s.rows));
 const activeId = computed(() => (active.value >= 0 ? rows.value[active.value]?.id : undefined));
 
 const resultCount = computed(() => (searching.value ? search.total.value + pageRows.value.length : pageRows.value.length));
+const loadingResults = computed(() => searching.value && search.status.value === "loading");
+const emptyResults = computed(() => searching.value && search.status.value === "ok" && resultCount.value === 0);
+/** NEO-309: loading shows no text, only the dim glow; empty has its own centred block. */
 const statusKey = computed(() => {
   if (!searching.value) return "";
-  if (search.status.value === "loading") return "search.loading";
   if (search.status.value === "rate_limited") return "search.rate_limited";
   if (search.status.value === "error") return "search.error";
-  if (search.status.value === "ok" && resultCount.value === 0) return "search.empty";
   return "";
 });
 const liveText = computed(() => (search.status.value === "ok" || !searching.value ? t("search.count", { n: resultCount.value }, resultCount.value) : ""));
+
+/** CORE-434: on desktop the panel body eases to its content height instead of jumping. */
+const bodyContentEl = ref<HTMLElement | null>(null);
+const bodyHeight = ref<number | null>(null);
+let bodyObserver: ResizeObserver | null = null;
+watch(bodyContentEl, (el) => {
+  bodyObserver?.disconnect();
+  bodyObserver = null;
+  bodyHeight.value = null;
+  if (!el || isPhone.value || typeof ResizeObserver === "undefined") return;
+  bodyObserver = new ResizeObserver(() => {
+    bodyHeight.value = el.offsetHeight;
+  });
+  bodyObserver.observe(el);
+});
+onBeforeUnmount(() => bodyObserver?.disconnect());
+const bodyStyle = computed(() => (bodyHeight.value === null || isPhone.value ? undefined : { height: `${bodyHeight.value}px` }));
 
 const aiLength = computed(() => ai.question.value.length);
 const aiOver = computed(() => aiLength.value > MAX_AI_QUESTION_CHARS);
@@ -126,12 +256,19 @@ watch(
   },
 );
 
+// The library list is fetched once, the first time someone searches (CORE-418).
+watch(searching, (on) => {
+  if (on && library.items.value.length === 0) void library.load();
+});
+
 watch(
   () => props.open,
   async (open) => {
     if (open) {
       keyboardNav.value = false;
       isPhone.value = typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT;
+      if (inboxAllowed.value) void inbox.loadWaiting();
+      void voice.loadStatus();
       await nextTick();
       inputEl.value?.focus();
     } else {
@@ -148,7 +285,45 @@ function close(): void {
   emit("update:open", false);
 }
 
-async function goTo(target: { name: string; params: { id: string } } | { path: string }): Promise<void> {
+/** CORE-484: the microphone fills the search box with the transcript; denial leaves typing intact. */
+async function onMic(): Promise<void> {
+  if (voice.state.value === "listening") {
+    const text = await voice.stop();
+    if (text) search.term.value = text;
+    return;
+  }
+  await voice.start();
+}
+
+/** CORE-512: one standing line under the box; the files themselves are assigned in the Inbox view. */
+const waitingLine = computed(() => {
+  const n = inbox.waiting.value.length;
+  if (!n) return "";
+  const soonest = inbox.waiting.value.reduce((a, b) => (a.expiresAt <= b.expiresAt ? a : b));
+  return t("search.inbox.waitingLine", { n, date: new Date(soonest.expiresAt).toLocaleDateString() });
+});
+function onOpenInbox(): void {
+  void goTo({ name: "inbox" });
+}
+
+/** NEO-309: the X clears what was typed first and closes only when the input is already empty. */
+function onCloseClick(): void {
+  if (search.term.value !== "") {
+    search.term.value = "";
+    active.value = -1;
+    inputEl.value?.focus();
+    return;
+  }
+  close();
+}
+
+/** NEO-309: three glow strengths: a small one at the start, a middle one while searching, the full one for the AI. */
+const glowLevel = computed(() => (aiMode.value ? "ai" : searching.value ? "search" : "start"));
+const glowBusy = computed(() => loadingResults.value || (aiMode.value && ai.loading.value));
+
+async function goTo(
+  target: { name: string; params: { id: string } } | { name: string; query?: Record<string, string> } | { path: string },
+): Promise<void> {
   close();
   await router.push(target);
 }
@@ -185,7 +360,9 @@ function onInputKeydown(e: KeyboardEvent): void {
       openAi();
       return;
     }
-    rows.value[active.value]?.go();
+    const row = rows.value[active.value];
+    if (row) row.go();
+    else if (emptyResults.value && aiAllowed.value) openAi();
   }
 }
 
@@ -253,6 +430,7 @@ function onDragEnd(e: PointerEvent): void {
         <div
           ref="dialogEl"
           class="gs-panel"
+          :class="[`gs-panel--${glowLevel}`, { 'gs-panel--busy': glowBusy }]"
           :style="panelStyle"
           role="dialog"
           aria-modal="true"
@@ -288,24 +466,58 @@ function onDragEnd(e: PointerEvent): void {
                 :placeholder="t('search.placeholder')"
                 @keydown="onInputKeydown"
               />
+              <button
+                v-if="voice.enabled.value"
+                type="button"
+                class="gs-close gs-add"
+                :class="{ 'gs-mic--on': voice.state.value === 'listening' }"
+                data-testid="gs-mic"
+                :aria-pressed="voice.state.value === 'listening'"
+                :aria-label="t(voice.state.value === 'listening' ? 'search.voice.stop' : 'search.voice.start')"
+                @click="onMic"
+              >
+                <AppIcon name="mic" aria-hidden="true" />
+              </button>
               <kbd class="gs-shortcut" data-testid="gs-shortcut" aria-hidden="true">{{ isMac ? "⌘K" : "Ctrl K" }}</kbd>
-              <button type="button" class="gs-close" :aria-label="t('search.close')" @click="close">
+              <button
+                type="button"
+                class="gs-close"
+                data-testid="gs-close"
+                :aria-label="search.term.value !== '' ? t('search.clearInput') : t('search.close')"
+                @click="onCloseClick"
+              >
                 <AppIcon name="close" aria-hidden="true" />
               </button>
             </div>
 
-            <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')">
+            <div class="gs-body" data-testid="gs-body" :style="bodyStyle">
+             <div class="gs-body-scroll">
+              <div ref="bodyContentEl" class="gs-body-content">
+            <p v-if="voice.state.value === 'denied' || voice.state.value === 'error'" class="gs-status gs-status--error" role="alert" data-testid="gs-voice-error">{{ t(`search.voice.${voice.state.value}`) }}</p>
+            <button v-if="inboxAllowed && waitingLine" type="button" class="gs-option gs-inbox-btn" data-testid="gs-inbox-line" @click="onOpenInbox">
+              <span class="gs-option-tile"><AppIcon name="file" class="gs-option-icon" aria-hidden="true" /></span>
+              <span class="gs-option-label">{{ waitingLine }}</span>
+            </button>
+            <div :id="listboxId" class="gs-list" role="listbox" :aria-label="t('search.dialog')" :aria-busy="loadingResults ? 'true' : 'false'">
+              <TransitionGroup name="gs-row">
               <template v-for="section in sections" :key="section.group">
-                <div v-if="section.title" class="gs-group" role="presentation">{{ section.title }}</div>
+                <div v-if="section.group === 'ai'" :key="`${section.group}-sep`" class="gs-ai-sep" role="presentation" data-testid="gs-ai-sep" />
+                <div v-if="section.title" :key="`${section.group}-head`" class="gs-group" role="presentation" :data-testid="`gs-group-${section.group}`">
+                  <span>{{ section.title }}</span>
+                  <button v-if="section.group === 'recent'" type="button" class="gs-recent-clear" data-testid="gs-recent-clear" @click="(active = -1), recents.clear()">
+                    {{ t("search.recent.clear") }}
+                  </button>
+                </div>
                 <div
                   v-for="row in section.rows"
                   :id="row.id"
                   :key="row.key"
                   class="gs-option"
-                  :class="{ 'gs-option--active': row.id === activeId }"
+                  :class="{ 'gs-option--active': row.id === activeId, 'gs-option--ai': row.group === 'ai' }"
+                  :style="{ '--i': Math.min(rows.indexOf(row), 8) }"
                   role="option"
                   :aria-selected="row.id === activeId ? 'true' : 'false'"
-                  :data-testid="row.group === 'ai' ? 'gs-ai-entry' : `gs-option-${row.key}`"
+                  :data-testid="row.group === 'ai' ? 'gs-ai-entry' : row.group === 'action' ? `gs-${row.key}` : `gs-option-${row.key}`"
                   @click="row.go()"
                   @mousemove="active = rows.indexOf(row)"
                 >
@@ -314,11 +526,42 @@ function onDragEnd(e: PointerEvent): void {
                   </span>
                   <span class="gs-option-label">{{ row.label }}</span>
                   <span v-if="row.sublabel" class="gs-option-sub">{{ row.sublabel }}</span>
+                  <span
+                    v-if="row.docs && !isPhone"
+                    class="gs-option-docs"
+                    role="img"
+                    :data-testid="`gs-docs-${row.key}`"
+                    :aria-label="t('search.docs', { done: row.docs.done, total: row.docs.total })"
+                  >
+                    <AppIcon name="file" class="gs-option-docs-icon" aria-hidden="true" />{{ row.docs.done }}/{{ row.docs.total }}
+                  </span>
+                  <button
+                    v-if="row.recent"
+                    type="button"
+                    class="gs-pin"
+                    :class="{ 'gs-pin--on': row.recent.pinned }"
+                    :data-testid="`gs-pin-${row.key}`"
+                    :aria-pressed="row.recent.pinned ? 'true' : 'false'"
+                    :aria-label="row.recent.pinned ? t('search.recent.unpin') : t('search.recent.pin')"
+                    @click.stop="(active = -1), recents.togglePin(row.key)"
+                  >
+                    <AppIcon name="pin" aria-hidden="true" />
+                  </button>
                 </div>
               </template>
+              </TransitionGroup>
             </div>
 
+            <div v-if="emptyResults" class="gs-empty" data-testid="gs-empty">
+              <AppIcon name="search" class="gs-empty-icon" aria-hidden="true" />
+              <p class="gs-empty-title">{{ t("search.empty.title", { term: termText }) }}</p>
+              <p class="gs-empty-hint">{{ t("search.empty.hint") }}</p>
+              <button v-if="aiAllowed" type="button" class="gs-empty-ai" data-testid="gs-empty-ai" @click="openAi">{{ t("search.empty.askAi") }}</button>
+            </div>
             <p v-if="statusKey" class="gs-status" data-testid="gs-status">{{ t(statusKey) }}</p>
+              </div>
+             </div>
+            </div>
             <p class="gs-sr" aria-live="polite">{{ liveText }}</p>
           </div>
 
@@ -381,8 +624,7 @@ function onDragEnd(e: PointerEvent): void {
   border-radius: 22px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.24);
-  overflow: hidden;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.12);
   transform: translateX(-50%);
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -394,11 +636,14 @@ function onDragEnd(e: PointerEvent): void {
   max-height: none;
   transform: none;
   height: 92dvh;
+  overflow: hidden;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
-  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.16);
+  box-shadow: 0 -8px 32px rgb(0 0 0 / 0.08);
 }
-/* One slow, faint rainbow turn around the desktop panel once it has arrived (CORE-351). */
+/* On arrival the whole border lights up in one soft rainbow that turns once around, with a
+   blurred glow just inside the edge, then both fade out: the iOS Apple Intelligence look
+   (CORE-390). The glow is clipped to the panel shape, so nothing is cut off mid-air. */
 @property --gs-a {
   syntax: "<angle>";
   inherits: false;
@@ -410,29 +655,90 @@ function onDragEnd(e: PointerEvent): void {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  clip-path: inset(0 round 22px);
   pointer-events: none;
   opacity: 0;
-  background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #36c9ff);
-  animation: gs-turn 2800ms 520ms cubic-bezier(0.37, 0, 0.63, 1) both;
+  background: conic-gradient(
+    from var(--gs-a),
+    #36c9ff,
+    #6a7dff,
+    #b66cff,
+    #ff7ac8,
+    #ffb46a,
+    #36c9ff
+  );
+  animation: var(--gs-dur, 1800ms) cubic-bezier(0.37, 0, 0.63, 1) both;
+  filter: opacity(var(--gs-op, 1));
 }
+/* NEO-309: three glow strengths. Start is small, a normal search is in the middle, the AI is full. */
+.gs-panel--start {
+  --gs-op: 0.35;
+  --gs-ring: 1.5px;
+  --gs-dur: 1800ms;
+}
+.gs-panel--search {
+  --gs-op: 0.55;
+  --gs-ring: 2px;
+  --gs-dur: 3500ms;
+}
+.gs-panel--ai {
+  --gs-op: 1;
+  --gs-ring: 3.5px;
+  --gs-dur: 2200ms;
+}
+/* While results or the answer load, the same glow keeps turning instead of any text. */
+.gs-root:not(.gs-root--phone) .gs-panel--busy::before,
+.gs-root:not(.gs-root--phone) .gs-panel--busy::after {
+  animation-iteration-count: infinite;
+}
+/* The panel gets one crisp 1.5px border, and a glow that starts exactly on that border and fades
+   inward, so there is no gap or second line. Both turn once while they light up and fade out. */
 .gs-root:not(.gs-root--phone) .gs-panel::before {
-  padding: 2px;
+  padding: var(--gs-ring, 1.5px);
   mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
   -webkit-mask-composite: xor;
-  animation-name: gs-turn, gs-lit1;
+  animation-name: gs-turn, gs-lit-border;
+}
+/* The glow depth is uneven like firelight: blobs of different size drift along each edge, so the
+   light is deep in some places and thin in others, and it moves while it turns. */
+@property --gs-p1 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 10%;
+}
+@property --gs-p2 {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 80%;
 }
 .gs-root:not(.gs-root--phone) .gs-panel::after {
-  filter: blur(28px);
   mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
-  padding: 24px;
-  animation-name: gs-turn, gs-lit2;
+    linear-gradient(to bottom, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    linear-gradient(to top, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    linear-gradient(to right, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    linear-gradient(to left, rgba(0,0,0,0.95), rgba(0,0,0,0.5) 4px, rgba(0,0,0,0.18) 10px, rgba(0,0,0,0.04) 16px, transparent 20px),
+    radial-gradient(ellipse 150px 30px at var(--gs-p1) 0, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 90px 22px at var(--gs-p2) 0, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 140px 28px at var(--gs-p2) 100%, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 80px 20px at var(--gs-p1) 100%, rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 30px 100px at 0 var(--gs-p1), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 20px 64px at 0 var(--gs-p2), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 32px 110px at 100% var(--gs-p2), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent),
+    radial-gradient(ellipse 22px 70px at 100% var(--gs-p1), rgba(0,0,0,0.9), rgba(0,0,0,0.5) 35%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0.02) 88%, transparent);
+  animation-name: gs-turn, gs-lit-shadow, gs-wander;
+}
+@keyframes gs-wander {
+  from {
+    --gs-p1: 6%;
+    --gs-p2: 92%;
+  }
+  to {
+    --gs-p1: 86%;
+    --gs-p2: 14%;
+  }
 }
 @keyframes gs-turn {
   from {
@@ -442,17 +748,31 @@ function onDragEnd(e: PointerEvent): void {
     --gs-a: 360deg;
   }
 }
-@keyframes gs-lit1 {
+@keyframes gs-lit-border {
   0% { opacity: 0; }
-  25% { opacity: 0.7; }
-  70% { opacity: 0.5; }
+  15% { opacity: 1; }
+  70% { opacity: 0.9; }
   100% { opacity: 0; }
 }
-@keyframes gs-lit2 {
+@keyframes gs-lit-shadow {
   0% { opacity: 0; }
-  25% { opacity: 0.35; }
-  70% { opacity: 0.25; }
+  10% { opacity: 0; }
+  30% { opacity: 1; }
+  42% { opacity: 0.7; }
+  55% { opacity: 0.95; }
+  65% { opacity: 0.6; }
+  82% { opacity: 0.22; }
   100% { opacity: 0; }
+}
+/* A coloured halo outside the panel edge, so the colours are visible on any backdrop. */
+.gs-root:not(.gs-root--phone) .gs-panel {
+  animation: gs-halo 1800ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+@keyframes gs-halo {
+  0% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 0 0 rgb(106 125 255 / 0); }
+  30% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 22px 2px rgb(106 125 255 / 0.55), 0 0 56px 6px rgb(255 122 200 / 0.3); }
+  60% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 26px 2px rgb(255 180 106 / 0.4), 0 0 60px 6px rgb(182 108 255 / 0.28); }
+  100% { box-shadow: 0 16px 48px rgb(0 0 0 / 0.12), 0 0 0 0 rgb(106 125 255 / 0); }
 }
 .gs-grabber {
   align-self: stretch;
@@ -505,6 +825,17 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
   opacity: 0.7;
 }
+.gs-inbox-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.gs-inbox-btn:hover:not(:disabled) {
+  background: rgb(var(--v-theme-on-surface) / 0.06);
+}
 .gs-field-icon {
   flex: none;
   width: 20px;
@@ -534,18 +865,71 @@ function onDragEnd(e: PointerEvent): void {
   color: inherit;
   cursor: pointer;
 }
+.gs-mic--on {
+  color: var(--v-theme-error, #b3261e);
+}
 .gs-close:focus-visible,
 .gs-send:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: 2px;
 }
-.gs-list {
+/* CORE-434: the body eases its height (desktop sets it from the content), the scroller caps it. */
+.gs-body {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  max-height: calc(min(480px, 100dvh - 18dvh - 32px) - 24px - 52px - 8px);
+  transition: height 440ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.gs-root--phone .gs-body {
+  flex: 1;
+  max-height: none;
+  transition: none;
+}
+.gs-body-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.gs-body-content {
+  /* Room for the rounded rows and the active ring, so the scroller never clips their corners. */
+  padding: 2px;
+}
+.gs-list {
+  overflow: visible;
+}
+.gs-row-move {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gs-row-leave-active {
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.gs-row-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+/* The Ask AI entry is its own zone: a hairline above it and a tinted ground (CORE-434). */
+.gs-ai-sep {
+  height: 1px;
+  margin: 10px 8px 6px;
+  background: rgba(var(--v-theme-on-surface), 0.16);
+}
+.gs-option--ai {
+  background: rgba(var(--v-theme-primary), 0.12);
+}
+.gs-option--ai.gs-option--active {
+  background: rgba(var(--v-theme-primary), 0.18);
+  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.4);
+}
 .gs-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 12px 8px 4px;
   font-size: 12px;
   font-weight: 600;
@@ -561,7 +945,8 @@ function onDragEnd(e: PointerEvent): void {
   padding: 10px 12px;
   border-radius: 16px;
   cursor: pointer;
-  animation: gs-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gs-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(200ms + var(--i, 0) * 28ms);
 }
 .gs-option--active {
   background: rgb(var(--v-theme-on-surface) / 0.06);
@@ -585,7 +970,7 @@ function onDragEnd(e: PointerEvent): void {
 @keyframes gs-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
 }
 .gs-option-label {
@@ -596,9 +981,100 @@ function onDragEnd(e: PointerEvent): void {
   white-space: nowrap;
 }
 .gs-option-sub {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   opacity: 0.6;
+}
+.gs-option-docs {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.gs-option-docs-icon {
+  width: 14px;
+  height: 14px;
+}
+.gs-recent-clear {
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.gs-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+}
+.gs-pin--on {
+  opacity: 1;
+  color: rgb(var(--v-theme-primary));
+}
+.gs-recent-clear:focus-visible,
+.gs-pin:focus-visible,
+.gs-empty-ai:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+.gs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  animation: gs-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.gs-empty-icon {
+  width: 32px;
+  height: 32px;
+  opacity: 0.4;
+}
+.gs-empty-title {
+  margin: 0;
+  font-weight: 600;
+}
+.gs-empty-hint {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.7;
+}
+.gs-empty-ai {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font: inherit;
+  cursor: pointer;
 }
 .gs-status {
   margin: 0;
@@ -607,7 +1083,7 @@ function onDragEnd(e: PointerEvent): void {
   opacity: 0.8;
 }
 .gs-status--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   opacity: 1;
 }
 .gs-sr {
@@ -650,7 +1126,7 @@ function onDragEnd(e: PointerEvent): void {
   font-size: 12px;
 }
 .gs-ai-counter--over {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .gs-send {
   min-height: 44px;
@@ -674,23 +1150,30 @@ function onDragEnd(e: PointerEvent): void {
   line-height: 1.5;
 }
 
+/* No visible change on the root itself; the duration only tells Vue how long to keep it mounted. */
 .gs-enter-active,
 .gs-leave-active {
-  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 320ms;
 }
-.gs-enter-active .gs-panel,
-.gs-leave-active .gs-panel {
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+/* The blur and the dim ease in on the same curve and clock as the panel, so the
+   backdrop and the palette arrive as one motion (CORE-371). */
+.gs-scrim {
+  transition:
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-backdrop-filter 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.gs-enter-from,
-.gs-leave-to {
-  opacity: 0;
+.gs-enter-from .gs-scrim,
+.gs-leave-to .gs-scrim {
+  background-color: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  -webkit-backdrop-filter: blur(0);
 }
 .gs-enter-active .gs-panel,
 .gs-leave-active .gs-panel {
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .gs-enter-from .gs-panel,
 .gs-leave-to .gs-panel {
@@ -701,17 +1184,36 @@ function onDragEnd(e: PointerEvent): void {
 .gs-root--phone.gs-leave-to .gs-panel {
   transform: translateY(100%);
 }
+/* Closing is quick: the app behind recovers its brightness and loses the blur at once, instead of
+   staying blurred after the panel has gone (CORE-390). Opening keeps the slower 320ms. */
+.gs-leave-active {
+  transition-duration: 140ms;
+}
+.gs-leave-active .gs-scrim {
+  transition-duration: 100ms, 60ms, 60ms;
+  transition-timing-function: ease-out;
+}
+.gs-leave-active .gs-panel {
+  transition-duration: 140ms, 100ms;
+  transition-timing-function: ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
-  .gs-enter-active,
-  .gs-leave-active,
+  .gs-scrim,
   .gs-enter-active .gs-panel,
   .gs-leave-active .gs-panel {
     transition: opacity 80ms linear;
   }
+  .gs-root .gs-panel,
   .gs-panel::before,
   .gs-panel::after,
-  .gs-option {
+  .gs-option,
+  .gs-empty {
     animation: none !important;
+  }
+  .gs-body,
+  .gs-row-move,
+  .gs-row-leave-active {
+    transition: none;
   }
   .gs-enter-from .gs-panel,
   .gs-leave-to .gs-panel,

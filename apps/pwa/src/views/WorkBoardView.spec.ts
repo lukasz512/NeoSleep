@@ -8,6 +8,7 @@ import * as vuetifyDirectives from "vuetify/directives";
 import { createRouter, createMemoryHistory, type Router } from "vue-router";
 import en from "@i18n/en.json";
 import WorkBoardView from "./WorkBoardView.vue";
+import { useNotifications } from "../composables/useNotifications";
 import {
   WORK_BOARD_COLUMNS,
   daysInColumn,
@@ -302,6 +303,28 @@ describe("WorkBoardView", () => {
     expect(patch[0]).toBe("/api/v1/platform/work/items/CORE-4");
     expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ status: "to_spec" });
     expect(wrapper.get("[data-testid='work-column-to_spec']").text()).toContain("CORE-4");
+  });
+
+  it("@CORE-405 AC4 a move offers Undo that puts the card back in its old column", async () => {
+    serve([item({ key: "CORE-4", status: "backlog" })]);
+    const { wrapper } = await render();
+    const { notifications } = useNotifications();
+    notifications.value = [];
+    await wrapper.get("[data-testid='work-card-CORE-4'] button").trigger("keydown", { key: "]" });
+    await flushPromises();
+    expect(notifications.value).toHaveLength(1);
+    const toast = notifications.value[0]!;
+    expect(toast.message).toBe("CORE-4 moved to To spec");
+    expect(toast.action?.labelKey).toBe("notification.action.undo");
+
+    await toast.action!.run();
+    await flushPromises();
+    const bodies = apiFetch.mock.calls
+      .filter(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")
+      .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    expect(bodies).toEqual([{ status: "to_spec" }, { status: "backlog" }]);
+    expect(wrapper.get("[data-testid='work-column-backlog']").text()).toContain("CORE-4");
+    expect(notifications.value).toHaveLength(1);
   });
 
   describe("Approved rule (CORE-234)", () => {

@@ -18,6 +18,12 @@ ACTION="$(printf '%s' "$INPUT" | jq -r '.tool_input.action // "publish"')"
 
 FILE_PATH="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')"
 [ -z "$FILE_PATH" ] && exit 0
+# Only a page (.html/.htm/.md) is checked; a typed artifact's data files (a Slides deck.json,
+# its .css) are not pages and pass (CORE-431).
+case "$(printf '%s' "$FILE_PATH" | tr '[:upper:]' '[:lower:]')" in
+  *.html|*.htm|*.md) ;;
+  *) exit 0 ;;
+esac
 
 if [ -f "$FILE_PATH" ] && head -c 4096 "$FILE_PATH" | grep -q '<!-- built-by: skill-template -->'; then
   exit 0

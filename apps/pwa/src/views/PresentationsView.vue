@@ -81,6 +81,23 @@
         </template>
         <span>{{ t("user.presentations.add") }}</span>
       </VTooltip>
+      <VTooltip v-if="isAdmin" location="bottom">
+        <template #activator="{ props: tooltipProps }">
+          <AppButton
+            v-bind="tooltipProps"
+            icon
+            variant="flat"
+            size="large"
+            class="app-entity-list__add app-entity-list__add--no-border"
+            data-testid="presentation-new-deck"
+            :aria-label="t('user.presentations.deck.newTitle')"
+            @click="onNewDeck"
+          >
+            <AppIcon name="nav-document-content" class="app-entity-list__icon" />
+          </AppButton>
+        </template>
+        <span>{{ t("user.presentations.deck.newTitle") }}</span>
+      </VTooltip>
     </div>
 
     <div v-if="loadError" class="app-entity-list__error-wrap">
@@ -105,6 +122,9 @@
         :add-label="t('user.presentations.add')"
         @add="onAdd"
       />
+      <AppButton v-if="isAdmin" variant="text" data-testid="presentation-new-deck-empty" @click="onNewDeck">
+        {{ t("user.presentations.deck.newTitle") }}
+      </AppButton>
     </div>
 
     <div
@@ -217,6 +237,42 @@
             >
               <AppIcon name="pencil" class="app-entity-list__icon" />
             </AppButton>
+            <AppButton
+              v-if="isAdmin && ['pdf', 'html', 'htm'].includes(fileTypeOf(p))"
+              icon
+              variant="flat"
+              size="small"
+              class="view-presentations__edit-btn view-presentations__present-btn"
+              data-testid="presentation-present"
+              :aria-label="t('user.presentations.present.start')"
+              @click.stop="onPresent(p)"
+            >
+              <AppIcon name="play" class="app-entity-list__icon" />
+            </AppButton>
+            <AppButton
+              v-if="isAdmin && fileTypeOf(p) === 'html' && p.url.startsWith('/api/v1/presentation/')"
+              icon
+              variant="flat"
+              size="small"
+              class="view-presentations__edit-btn view-presentations__deck-btn"
+              data-testid="presentation-edit-deck"
+              :aria-label="t('user.presentations.deck.editTitle')"
+              @click.stop="onEditDeck(p)"
+            >
+              <AppIcon name="nav-document-content" class="app-entity-list__icon" />
+            </AppButton>
+            <AppButton
+              v-if="isAdmin"
+              icon
+              variant="flat"
+              size="small"
+              class="view-presentations__edit-btn view-presentations__showings-btn"
+              data-testid="presentation-showings"
+              :aria-label="t('user.presentations.summary.open')"
+              @click.stop="onShowings(p)"
+            >
+              <AppIcon name="clock" class="app-entity-list__icon" />
+            </AppButton>
           </div>
 
           <!-- Card body -->
@@ -245,6 +301,22 @@
       v-if="selectedPresentation"
       v-model="viewerOpen"
       :presentation="selectedPresentation"
+    />
+
+    <PresentationPresenter
+      v-if="presenterItem"
+      v-model="presenterOpen"
+      :presentation="presenterItem"
+      @saved="onShowingSaved"
+      @failed="onPresenterFailed"
+    />
+    <PresentationShowingSummary v-if="summaryLoaded" v-model="summaryOpen" :showing="summaryShowing" />
+
+    <PresentationDeckEditor
+      v-if="deckEditorLoaded"
+      v-model="deckEditorOpen"
+      :presentation="deckEditorItem"
+      @saved="onDeckSaved"
     />
 
     <FormRenderer
@@ -279,8 +351,12 @@ import { useNotifications } from "../composables/useNotifications";
 import { useEntityList } from "../composables/useEntityList";
 import type { FilterDefinition } from "../composables/useFilters";
 import { presentationFormFields } from "../config/forms/presentationForm";
+import type { SavedShowing } from "../components/PresentationPresenter.vue";
 
 const PresentationViewer = defineAsyncComponent(() => import("../components/PresentationViewer.vue"));
+const PresentationPresenter = defineAsyncComponent(() => import("../components/PresentationPresenter.vue"));
+const PresentationShowingSummary = defineAsyncComponent(() => import("../components/PresentationShowingSummary.vue"));
+const PresentationDeckEditor = defineAsyncComponent(() => import("../components/PresentationDeckEditor.vue"));
 const FormRenderer = defineAsyncComponent(() => import("../components/FormRenderer.vue"));
 
 interface PresentationViewerItem {
@@ -295,6 +371,11 @@ const authStore = useAuthStore();
 const notifications = useNotifications();
 const isAdmin = computed(() => authStore.user?.role === "admin");
 
+const presenterOpen = ref(false);
+const presenterItem = ref<{ id: string; title: string; url: string } | null>(null);
+const summaryOpen = ref(false);
+const summaryLoaded = ref(false);
+const summaryShowing = ref<SavedShowing | null>(null);
 const viewerOpen = ref(false);
 const selectedPresentation = ref<PresentationViewerItem | null>(null);
 const showForm = ref(false);
@@ -371,6 +452,10 @@ function coverVariant(id: string): number {
 }
 
 function openViewer(p: Record<string, unknown>) {
+  if (fileTypeOf(p) === "html" && isAdmin.value) {
+    onPresent(p);
+    return;
+  }
   selectedPresentation.value = {
     id: idOf(p),
     title: titleOf(p),
@@ -378,6 +463,62 @@ function openViewer(p: Record<string, unknown>) {
     file_type: fileTypeOf(p),
   };
   viewerOpen.value = true;
+}
+
+const deckEditorLoaded = ref(false);
+const deckEditorOpen = ref(false);
+const deckEditorItem = ref<{ id: string; title: string; url: string } | null>(null);
+
+function onNewDeck() {
+  deckEditorItem.value = null;
+  deckEditorLoaded.value = true;
+  deckEditorOpen.value = true;
+}
+
+function onEditDeck(p: Record<string, unknown>) {
+  deckEditorItem.value = { id: idOf(p), title: titleOf(p), url: fileUrlOf(p) };
+  deckEditorLoaded.value = true;
+  deckEditorOpen.value = true;
+}
+
+function onDeckSaved() {
+  notifications.show(t("user.presentations.deck.saved"), "success", undefined, { icon: "nav-presentations" });
+  window.dispatchEvent(new Event("entity-list-refresh"));
+}
+
+function onPresent(p: Record<string, unknown>) {
+  presenterItem.value = { id: idOf(p), title: titleOf(p), url: fileUrlOf(p) };
+  presenterOpen.value = true;
+}
+
+function onShowingSaved(showing: SavedShowing) {
+  summaryShowing.value = showing;
+  summaryLoaded.value = true;
+  summaryOpen.value = true;
+}
+
+/** The PDF could not be rendered for presenting: fall back to the plain viewer. */
+function onPresenterFailed() {
+  presenterOpen.value = false;
+  if (presenterItem.value) {
+    selectedPresentation.value = { ...presenterItem.value, file_type: "pdf" };
+    viewerOpen.value = true;
+  }
+}
+
+/** Opens the latest saved showing of a presentation (survives a reload: it is read from the API). */
+async function onShowings(p: Record<string, unknown>) {
+  try {
+    const res = await apiFetch(`/api/v1/presentation/${idOf(p)}/showing`);
+    if (!res.ok) return;
+    const body = (await res.json()) as { items: SavedShowing[] };
+    summaryShowing.value = body.items[0] ?? null;
+    summaryLoaded.value = true;
+    summaryOpen.value = true;
+  } catch (err) {
+    reportCaught(err);
+    showErrorToast(t("user.presentations.present.saveError"));
+  }
 }
 
 function onAdd() {
@@ -448,8 +589,10 @@ async function onSubmit(payload: Record<string, unknown>, done: SubmitDone) {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
 }
 
 .view-presentations__grid {
@@ -534,7 +677,7 @@ async function onSubmit(payload: Record<string, unknown>, done: SubmitDone) {
   right: 8px;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   padding: 2px 6px;
@@ -549,6 +692,19 @@ async function onSubmit(payload: Record<string, unknown>, done: SubmitDone) {
   background: rgba(0, 0, 0, 0.45) !important;
   color: #fff !important;
   backdrop-filter: blur(4px);
+}
+
+/* Admin actions sit in a row next to the edit button: 8px gap on the 4px grid (40px button + 8px). */
+.view-presentations__present-btn {
+  left: 56px;
+}
+
+.view-presentations__showings-btn {
+  left: 104px;
+}
+
+.view-presentations__deck-btn {
+  left: 152px;
 }
 
 /* --------------------------------------------------------------------------- */

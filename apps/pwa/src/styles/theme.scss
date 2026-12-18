@@ -180,7 +180,7 @@ $pwa-avatar-patient-tints: (
      teal-tinted outline, no dividers, on the view's own background. Rows
      reuse the Vuetify surface color so they match every other card. */
   --pwa-list-row-bg: rgb(var(--v-theme-surface));
-  --pwa-list-row-outline: rgba(14, 22, 21, 0.1);
+  --pwa-list-row-outline: rgba(14, 22, 21, 0.2);
   --pwa-list-row-radius: 14px;
   --pwa-list-row-gap: 8px;
   /* Identity tints (NEO-57 "wristband"): every person/place carries its
@@ -200,23 +200,21 @@ $pwa-avatar-patient-tints: (
   /* Doctor specialty badge: the doctor family's own graphite, a step darker. */
   --pwa-avatar-doctor-badge: hsl(210 20% 40%);
   @include pwa-avatar-tokens($pwa-avatar-light);
-  /* Toasts (AppNotifications.vue, NEO-76 "record context"): white card, the
-     entity icon on a neutral grey tile, status only on the small badge and
-     the action button. Semantic colors, deliberately not the brand teal. */
-  --pwa-toast-bg: #FFFFFF;
-  --pwa-toast-border: #e3e6e5;
-  --pwa-toast-shadow: 0 6px 24px rgba(8, 42, 39, 0.12), 0 1px 3px rgba(8, 42, 39, 0.08);
-  --pwa-toast-tile: #eef0f0;
-  --pwa-toast-tile-icon: #5b6664;
-  --pwa-toast-badge-fg: #ffffff;
-  --pwa-toast-success: #1f7a4d;
-  --pwa-toast-success-soft: #e5f3eb;
-  --pwa-toast-info: #1f5fa8;
-  --pwa-toast-info-soft: #e5eef9;
-  --pwa-toast-warning: #a35f00;
-  --pwa-toast-warning-soft: #fcf0da;
-  --pwa-toast-error: #b42323;
-  --pwa-toast-error-soft: #fbe6e6;
+  /* Toasts (AppNotifications.vue): a card inverted against the theme (CORE-550);
+     status colours the ring, icon, glow and action button (CORE-548). */
+  --pwa-toast-bg: #1B2523;
+  --pwa-toast-text: #F4F7F6;
+  --pwa-toast-text-secondary: #B9C6C3;
+  --pwa-toast-border: #1B2523;
+  --pwa-toast-shadow: 0 8px 28px rgba(8, 42, 39, 0.32), 0 2px 6px rgba(8, 42, 39, 0.2);
+  --pwa-toast-success: #5BC48C;
+  --pwa-toast-success-soft: #16291F;
+  --pwa-toast-info: #8FBDF2;
+  --pwa-toast-info-soft: #14223A;
+  --pwa-toast-warning: #F0B35A;
+  --pwa-toast-warning-soft: #2E2210;
+  --pwa-toast-error: #F59393;
+  --pwa-toast-error-soft: #331616;
   /* Buttons: desktop default; mobile/tablet use larger touch targets */
   --pwa-btn-min-height: #{$pwa-touch-target-desktop};
   --pwa-btn-min-width: #{$pwa-touch-target-desktop};
@@ -245,7 +243,7 @@ $pwa-avatar-patient-tints: (
   --pwa-table-header-text: #e0e0e0;
   --pwa-table-border: #3a3a3a;
   --pwa-table-row-hover: color-mix(in srgb, #{brand.$pwa-brand-primary-on-dark} 12%, transparent);
-  --pwa-list-row-outline: rgba(142, 214, 206, 0.09);
+  --pwa-list-row-outline: rgba(142, 214, 206, 0.22);
   --pwa-identity-patient: #{brand.$pwa-brand-primary-on-dark};
   --pwa-identity-patient-soft: rgba(23, 181, 165, 0.14);
   --pwa-identity-doctor: #7fb4ff;
@@ -257,20 +255,19 @@ $pwa-avatar-patient-tints: (
   --pwa-identity-lead: hsl(172 55% 62%);
   --pwa-avatar-doctor-badge: hsl(210 22% 66%);
   @include pwa-avatar-tokens($pwa-avatar-dark, true);
-  --pwa-toast-bg: #1e1e1e;
-  --pwa-toast-border: #333333;
+  --pwa-toast-bg: #EEF2F1;
+  --pwa-toast-text: #0E1615;
+  --pwa-toast-text-secondary: #46524F;
+  --pwa-toast-border: #EEF2F1;
   --pwa-toast-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
-  --pwa-toast-tile: #2a2c2c;
-  --pwa-toast-tile-icon: #b3bdbb;
-  --pwa-toast-badge-fg: #111111;
-  --pwa-toast-success: #5bc48c;
-  --pwa-toast-success-soft: #16291f;
-  --pwa-toast-info: #7fb1ee;
-  --pwa-toast-info-soft: #14223a;
-  --pwa-toast-warning: #f0b35a;
-  --pwa-toast-warning-soft: #2e2210;
-  --pwa-toast-error: #f08080;
-  --pwa-toast-error-soft: #331616;
+  --pwa-toast-success: #1B6E3C;
+  --pwa-toast-success-soft: #DDF0E5;
+  --pwa-toast-info: #0D5CAB;
+  --pwa-toast-info-soft: #E0ECF9;
+  --pwa-toast-warning: #8A5000;
+  --pwa-toast-warning-soft: #FBEBD0;
+  --pwa-toast-error: #A11D1D;
+  --pwa-toast-error-soft: #FAE0E0;
 }
 
 /*
@@ -289,7 +286,7 @@ $pwa-avatar-patient-tints: (
   --pwa-desk: color-mix(in srgb, var(--pwa-primary) 2%, #E9EDEC);
   --pwa-sheet: rgb(var(--v-theme-surface));
   --pwa-sheet-radius: 16px;
-  --pwa-sheet-edge: rgb(14 22 21 / 0.1);
+  --pwa-sheet-edge: rgb(14 22 21 / 0.2);
   --pwa-sheet-ring: rgb(14 22 21 / 0.08);
   --pwa-sheet-soft: 0 1px 1px rgb(14 22 21 / 0.06), 0 10px 28px -12px rgb(14 22 21 / 0.2), 0 36px 24px -24px rgb(14 22 21 / 0.16);
   --pwa-dialog-soft: 0 2px 6px rgb(14 22 21 / 0.08), 0 28px 64px -16px rgb(14 22 21 / 0.38);
@@ -333,18 +330,32 @@ $pwa-avatar-patient-tints: (
  * surface). The labels on it use --glass-ink, darker than the regular
  * secondary text so they stay AA over a busy backdrop (glassTokens.spec.ts).
  */
+/* CORE-412: alpha runs from --glass-alpha-max (t=0) down to --glass-alpha-min (t=1); --glass-t is set on <html> by useGlassStore. */
 :root {
-  --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 58%, transparent);
+  --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) calc((var(--glass-alpha-max) - var(--glass-t) * (var(--glass-alpha-max) - var(--glass-alpha-min))) * 1%), transparent);
+  --glass-t: 0.6;
+  --glass-alpha-max: 100;
+  --glass-alpha-min: 24;
   /* CORE-358: the bottom nav sits over scrolling lists, so it needs a mostly opaque surface; at 58% row text showed through the labels. */
   --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 94%, transparent);
   --glass-solid: rgb(var(--v-theme-surface));
-  --glass-blur: blur(28px) saturate(190%) brightness(1.05);
-  --glass-edge: rgb(255 255 255 / 0.95);
-  --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.45), inset 0 -1px 0 rgb(255 255 255 / 0.35);
-  --glass-sheen: radial-gradient(120% 90% at 18% -20%, rgb(255 255 255 / 0.5), transparent 55%),
-    radial-gradient(80% 70% at 100% 130%, rgb(255 255 255 / 0.25), transparent 60%);
-  --glass-ink: #4d4d4d;
-  --glass-shadow: 0 0 0 0.5px rgb(16 48 45 / 0.1), 0 16px 36px -12px rgb(16 48 45 / 0.35);
+  --glass-blur: blur(24px) saturate(200%) brightness(1.1);
+  --glass-edge: rgb(255 255 255 / 0.55);
+  /* CORE-456: the glass lives in the corners: a lit top-left edge and a softer bottom-right one, so a rounded corner catches light. */
+  --glass-corner-light: inset 1.5px 1.5px 1px -1px rgb(255 255 255 / 0.9), inset -1px -1px 1px -0.5px rgb(255 255 255 / 0.45);
+  --glass-rim: var(--glass-corner-light), inset 0 0 0 1px rgb(255 255 255 / 0.3);
+  /* CORE-432: the big content sheet gets a hairline, not the dialog rim: a thin top highlight and a faint ring. */
+  --glass-sheet-rim: var(--glass-corner-light), inset 0 0 0 0.5px rgb(255 255 255 / 0.35);
+  --glass-sheet-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0) 40%);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 40%);
+  --glass-ink: #262626;
+  --glass-shadow: 0 6px 20px -4px rgb(10 20 50 / 0.12);
+  /* CORE-456: the sheet sits 12px off the desk edge; this shadow dies inside that 12px (no upward reach), so it never meets the bar or the screen edge as a hard line. */
+  --glass-sheet-shadow: 0 6px 12px -6px rgb(10 20 50 / 0.1);
+  /* CORE-420/432: the colour the blur has to show. Soft, edgeless washes only: hard-edged discs read as stray dots. */
+  --glass-backdrop: radial-gradient(120% 90% at 0% 100%, rgb(106 92 255 / 0.1), transparent 62%), radial-gradient(90% 80% at 100% 0%, rgb(255 170 120 / 0.1), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(63 208 201 / 0.08), transparent 60%);
+  /* CORE-428: the edit dialog stays light: a high floor, not the transparency slider. */
+  --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 82%, transparent);
   --mobile-nav-scrim: rgb(8 20 19 / 0.28);
   --menu-dur-in: 420ms;
   --menu-dur-out: 180ms;
@@ -358,13 +369,22 @@ $pwa-avatar-patient-tints: (
   }
 }
 [data-theme="dark"] {
-  --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 76%, transparent);
+  --glass-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) calc((var(--glass-alpha-max) - var(--glass-t) * (var(--glass-alpha-max) - var(--glass-alpha-min))) * 1%), transparent);
+  --glass-alpha-max: 100;
+  --glass-alpha-min: 66;
   --mobile-bottom-nav-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
-  --glass-edge: rgb(255 255 255 / 0.16);
-  --glass-rim: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(255 255 255 / 0.04);
-  --glass-sheen: radial-gradient(120% 90% at 18% -20%, rgb(255 255 255 / 0.1), transparent 55%);
-  --glass-ink: #d0d0d0;
-  --glass-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 14px 36px -10px rgb(0 0 0 / 0.6);
+  --glass-edge: rgb(255 255 255 / 0.22);
+  --glass-corner-light: inset 1.5px 1.5px 1px -1px rgb(255 255 255 / 0.28), inset -1px -1px 1px -0.5px rgb(255 255 255 / 0.1);
+  --glass-rim: var(--glass-corner-light), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  /* CORE-432: dark sheet = a barely-there ring and no sheen, so no artificial white glow. */
+  --glass-sheet-rim: var(--glass-corner-light), inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  --glass-sheet-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.02), rgb(255 255 255 / 0) 45%);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%);
+  --glass-ink: #f2f2f2;
+  --glass-shadow: 0 6px 20px -4px rgb(0 0 0 / 0.35);
+  --glass-sheet-shadow: 0 6px 12px -6px rgb(0 0 0 / 0.3);
+  --glass-backdrop: radial-gradient(120% 90% at 0% 100%, rgb(106 92 255 / 0.1), transparent 62%), radial-gradient(90% 80% at 100% 0%, rgb(255 140 110 / 0.06), transparent 60%), radial-gradient(80% 70% at 100% 100%, rgb(63 208 201 / 0.06), transparent 60%);
+  --glass-dialog-surface: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 
@@ -374,16 +394,55 @@ body {
   color: var(--pwa-text);
 }
 
-/* Keyboard/screen reader: visible focus ring. Don't rely on outline alone for mouse users. */
+/*
+ * CORE-389: one focus ring, one token. WCAG 1.4.11 / 2.4.7: the ring is
+ * primary on white (3.98:1), 2px, and never relies on color alone in forced
+ * colors (the transparent `:focus` outline is repainted by the browser).
+ * Outset by default; elements that sit flush in a clipped or tight container
+ * use the inset variant so the ring is not cut off or doubled.
+ */
+:root {
+  --focus-ring-color: var(--pwa-primary, #128F83);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-inset: -2px;
+}
 :focus {
-  outline: 2px solid transparent;
+  outline: var(--focus-ring-width) solid transparent;
 }
 :focus-visible {
-  outline: 2px solid var(--pwa-primary, #128F83);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
-[data-theme="dark"] :focus-visible {
-  outline-color: var(--pwa-primary, #17b5a5);
+/* Inset ring: flush rows, table headers, scroll containers, nav pills, cards. */
+.v-list-item:focus-visible,
+.v-data-table th:focus-visible,
+.v-data-table tr:focus-visible,
+.v-table__wrapper:focus-visible,
+.entity-link:focus-visible,
+.work-card__open:focus-visible,
+.view-documents__row:focus-visible,
+.issue-counters__tile:focus-visible,
+.issue-counters__all:focus-visible,
+.next-step__qr:focus-visible {
+  outline-offset: var(--focus-ring-inset);
+}
+/* Vuetify's own focus overlay doubles the ring on list items. */
+.v-list-item:focus-visible > .v-list-item__overlay {
+  opacity: 0;
+}
+/* …and so does its ::after border (a grey 4px-radius square under our rounded ring). */
+.v-list-item:focus-visible::after,
+.v-list-item--focus-visible::after {
+  opacity: 0;
+}
+/* Filled chips: inset ring in the text color, so it contrasts with the fill and never sits on the page. */
+.work-label:focus-visible,
+.app-chip-tabs__chip:focus-visible,
+.view-resources__chip:focus-visible,
+.view-resources__layout-option:focus-visible {
+  outline-color: currentColor;
+  outline-offset: var(--focus-ring-inset);
 }
 /*
  * …except on the native <input>/<textarea> inside a Vuetify field: the field
@@ -397,6 +456,12 @@ body {
 .v-field input:focus-visible,
 .v-field textarea:focus-visible {
   outline: none;
+}
+
+/* NEO-311: the desk is plain again. The colour washes live inside the sheet (AppLayout .layout-main__inner::before),
+   so nothing coloured shows outside the sheet's outline. */
+.v-application.layout-root {
+  background: rgb(var(--v-theme-background)) !important;
 }
 
 /* Use design font in Vuetify components (they default to Roboto) */
@@ -538,7 +603,13 @@ body {
 /* M3 error state: the border goes `error` too (focused or not). The rule
    above used to win over Vuetify's own, leaving only the label red (NEO-109). */
 .v-field--variant-outlined.v-field--error .v-field__outline {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
+}
+/* CORE-550: the label and message of a field in error are text, same ink as the border. */
+.v-field--error:not(.v-field--disabled) .v-label.v-field-label,
+.v-input--error:not(.v-input--disabled) .v-label,
+.v-input--error:not(.v-input--disabled) .v-messages {
+  color: rgb(var(--v-theme-error-ink));
 }
 /* NEO-85: a soft brand halo around the focused field, fading in with it. */
 .v-field--variant-outlined {
@@ -648,15 +719,15 @@ body {
 }
 .pwa-lead-status-chip--contacted {
   background: rgba(var(--v-theme-warning), 0.2);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .pwa-lead-status-chip--qualified {
   background: rgba(var(--v-theme-success), 0.2);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .pwa-lead-status-chip--inactive {
   background: rgba(var(--v-theme-error), 0.2);
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .pwa-lead-status-chip--converted {
   background: rgba(var(--v-theme-primary), 0.2);
@@ -664,15 +735,15 @@ body {
 }
 .pwa-lead-status-chip--follow_up_needed {
   background: rgba(var(--v-theme-warning), 0.2);
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .pwa-lead-status-chip--meeting_scheduled {
   background: rgba(var(--v-theme-success), 0.2);
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 .pwa-lead-status-chip--declined {
   background: rgba(var(--v-theme-error), 0.2);
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* Entity-action icon colors (list-item context menus) — kept in sync with
@@ -683,15 +754,11 @@ body {
   width: 20px;
   height: 20px;
   display: block;
-}
-.pwa-action-icon--success {
-  color: rgb(var(--v-theme-success));
-}
-.pwa-action-icon--primary {
-  color: rgb(var(--v-theme-primary));
+  /* Monochrome (CORE-387): the icon is the item's text colour, light and dark. */
+  color: inherit;
 }
 .pwa-action-icon--error {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 /* Shared context-menu panel (AppMenu.vue, CORE-380). The panel must read as raised
@@ -792,9 +859,11 @@ body {
   max-height: 100%;
   border-radius: var(--pwa-modal-radius, 16px) !important;
   overflow: hidden;
-  background: rgb(var(--v-theme-surface)) !important;
-  /* NEO-85: a single paper sheet lifted off the desk (theme tokens above). */
-  box-shadow: var(--pwa-dialog-shadow) !important;
+  /* CORE-412: Tahoe liquid glass; the scrim behind already separates it from the page. CORE-428: lighter than other cards. */
+  background: var(--glass-sheen), var(--glass-dialog-surface) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
 }
 :is(.pwa-form-dialog__card, .pwa-confirm-dialog__card) > * {
   flex: 0 0 auto;
@@ -949,7 +1018,7 @@ body {
   font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   background: rgba(var(--v-theme-error), 0.1);
 }
 .pwa-form-section__title::after {
@@ -1118,6 +1187,36 @@ body {
   z-index: 10002 !important;
 }
 
+/* CORE-412: Tahoe glass on context menus (popover lists) and plain cards, driven by
+   the same --glass-* tokens as dialogs, so the Transparency slider moves them too.
+   Dialog cards keep their own rule above. */
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content:has(> .v-list, > .v-card),
+.v-card.v-card--variant-elevated:not(.pwa-form-dialog__card, .pwa-confirm-dialog__card, [class*="bg-"]) {
+  background: var(--glass-sheen), var(--glass-surface) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}
+
+/* CORE-541: the menu glass sits on the element that moves (.v-overlay__content), so the blur is
+   there from the first frame; its list or card only shows through. */
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content:has(> .v-list, > .v-card) {
+  border-radius: var(--pwa-radius);
+}
+.v-menu:not(.v-select__content, .v-autocomplete__content, .v-combobox__content) > .v-overlay__content > :is(.v-list, .v-card) {
+  background: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none !important;
+}
+.v-menu > .v-overlay__content.app-menu:has(> .v-list) {
+  border-color: rgba(var(--v-theme-on-surface), 0.16);
+  box-shadow: var(--glass-rim), 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
 /* Same stack problem for tooltips: a VTooltip inside a form dialog got
    ~2400 and painted behind the 10000 dialog — the info icons in the device
    order wizard showed nothing. Above menus too, so a tooltip in a menu shows. */
@@ -1175,3 +1274,10 @@ body {
   cursor: pointer;
   color: rgb(var(--v-theme-primary));
 }
+
+/* CORE-550: Vuetify paints status text and icons with the fill color
+   (amber on white is 2.4:1). Text and glyphs take the ink; fills stay. */
+.text-warning { color: rgb(var(--v-theme-warning-ink)) !important; }
+.text-success { color: rgb(var(--v-theme-success-ink)) !important; }
+.text-info { color: rgb(var(--v-theme-info-ink)) !important; }
+.text-error { color: rgb(var(--v-theme-error-ink)) !important; }

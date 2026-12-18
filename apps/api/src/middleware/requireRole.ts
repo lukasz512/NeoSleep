@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { AuthError, ForbiddenError } from "../errors.js";
-import { getBearerToken, verifyAuthToken } from "../utils/jwt.js";
+import { getBearerToken, isPatientToken, verifyAuthToken } from "../utils/jwt.js";
 import type { StaffRole } from "../db/users.js";
 
 /** No/invalid token → 401 (AuthError). Valid token but wrong role → 403 (ForbiddenError).
@@ -18,7 +18,7 @@ export function requireRole(...roles: StaffRole[]) {
       try {
         req.user = verifyAuthToken(token);
       } catch {
-        next(new AuthError("Authentication required"));
+        next(isPatientToken(token) ? new ForbiddenError("Insufficient permissions") : new AuthError("Authentication required"));
         return;
       }
     }

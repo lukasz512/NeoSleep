@@ -83,7 +83,7 @@ function answerText(value: boolean | null | undefined): string {
   font-size: 1.0625rem;
 }
 .questionnaire-checklist__row--missing .questionnaire-checklist__label {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 .questionnaire-checklist__label {
   flex: 1;

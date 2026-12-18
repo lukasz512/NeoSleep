@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { ref } from "vue";
+import { describe, it, expect, afterEach } from "vitest";
+import { ref, TransitionGroup } from "vue";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { createVuetify } from "vuetify";
@@ -177,5 +177,33 @@ describe("Missing artifact flag (CORE-233)", () => {
     expect(wrapper.get("[data-testid='work-card-CORE-1'] [data-testid='work-card-no-artifact']").text()).toBe("No artifact");
     expect(wrapper.find("[data-testid='work-card-CORE-2'] [data-testid='work-card-no-artifact']").exists()).toBe(false);
     expect(wrapper.find("[data-testid='work-card-CORE-3'] [data-testid='work-card-no-artifact']").exists()).toBe(true);
+  });
+});
+
+/** A moved card animates into its column; reduced motion switches the transitions off (CORE-405). */
+describe("card motion (CORE-405)", () => {
+  const original = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+  const reduce = (matches: boolean) => {
+    window.matchMedia = ((query: string) => ({ matches, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+  };
+
+  it("@CORE-405 AC2 animates cards entering, leaving and shifting inside a column", async () => {
+    reduce(false);
+    const wrapper = render([item("CORE-1", { status: "backlog" })], "backlog");
+    const group = wrapper.findComponent(TransitionGroup);
+    expect(group.exists()).toBe(true);
+    expect(group.props("css")).toBe(true);
+    expect(group.props("name")).toBe("work-card");
+    await wrapper.setProps({ items: [item("CORE-2", { status: "backlog" }), item("CORE-1", { status: "backlog" })] });
+    expect(keys(wrapper)).toEqual(["CORE-2", "CORE-1"]);
+  });
+
+  it("@CORE-405 AC3 runs a move or a refresh without transitions when the user prefers reduced motion", () => {
+    reduce(true);
+    const wrapper = render([item("CORE-1", { status: "backlog" })], "backlog");
+    expect(wrapper.findComponent(TransitionGroup).props("css")).toBe(false);
   });
 });

@@ -202,8 +202,7 @@ usersRouter.get(
 );
 
 // ---------------------------------------------------------------------------
-// DELETE /api/v1/users/:id — soft delete (admin-only — manager has full read/
-// write access elsewhere in this router but never delete, per the RBAC model)
+// DELETE /api/v1/users/:id — soft delete (admin and manager, CORE-387)
 // ---------------------------------------------------------------------------
 usersRouter.delete(
   "/users/:id",

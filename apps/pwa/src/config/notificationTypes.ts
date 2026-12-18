@@ -26,6 +26,7 @@ export const NOTIFICATION_TYPE_VIEWS: Readonly<Record<string, NotificationTypeVi
   appointment_patient_cannot_attend: { icon: "user-x", tone: "attention" },
   appointment_patient_unconfirmed: { icon: "alert-triangle", tone: "attention" },
   appointment_patient_no_email: { icon: "mail", tone: "appointment" },
+  patient_email_bounced: { icon: "mail", tone: "attention" },
   partner_order_status_changed: { icon: "nav-treatment-plans", tone: "order" },
   device_order_placed: { icon: "nav-treatment-plans", tone: "order" },
   questionnaire_submitted: { icon: "form-screening", tone: "form" },
@@ -34,6 +35,12 @@ export const NOTIFICATION_TYPE_VIEWS: Readonly<Record<string, NotificationTypeVi
   problem_report_new: { icon: "feedback", tone: "attention" },
   problem_report_in_progress: { icon: "feedback", tone: "neutral" },
   problem_report_closed: { icon: "check-circle", tone: "neutral" },
+  appointment_completed: { icon: "check-circle", tone: "appointment" },
+  patient_assigned: { icon: "nav-patients", tone: "person" },
+  sleep_study_added: { icon: "moon", tone: "form" },
+  sleep_study_result_ready: { icon: "check-circle", tone: "form" },
+  treatment_plan_changed: { icon: "nav-treatment-plans", tone: "order" },
+  patient_document_added: { icon: "file", tone: "form" },
 };
 
 const FALLBACK: NotificationTypeView = { icon: "bell", tone: "neutral" };

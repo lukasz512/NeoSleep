@@ -1,17 +1,29 @@
 import { describe, expect, it } from "vitest";
+import { HIT_STOP_MS, hitBetween } from "./effects";
 import {
   FLIGHT_MS,
+  IMPACT_FROM,
+  IMPACT_HOLD_MS,
+  IMPACT_MS,
+  KICK_ST,
+  STAMP_GONE_ST,
+  kickShare,
+  MOTION,
   ROUTE_WIDE,
   STORY,
   anchors,
   arc,
+  beatMotion,
   collected,
   eventLift,
   eventX,
   fractionAt,
   glide,
+  impactG,
+  impactSt,
   launchAt,
   launchStep,
+  longestStill,
   packAt,
   paperStrength,
   parcelSize,
@@ -264,5 +276,105 @@ describe("neocrm page › the route comes from the page (CORE-215 round 11)", ()
       expect(end - launchTop).toBeCloseTo(height * 0.55);
     }
     expect(launchAt(100, 0, 800)).toBe(0.97);
+  });
+});
+
+describe("neocrm page › the impact plays on a clock (CORE-511)", () => {
+  it("@CORE-511 AC1 the sealed parcel is kicked first: the leg is ready at 0.5 s and lands at 1.1 s, nothing is left to scroll speed", () => {
+    expect(impactSt(0)).toBe(0);
+    expect(impactSt(1)).toBeCloseTo(0.56, 2);
+    expect(impactSt(500)).toBeCloseTo(0.58, 5);
+    expect(impactSt(1100)).toBeCloseTo(0.7, 5);
+    expect(impactSt(IMPACT_MS)).toBe(1);
+    expect(impactSt(IMPACT_MS * 4)).toBe(1);
+    expect(impactSt(-50)).toBe(0);
+  });
+
+  it("@CORE-511 AC1 the clock, not the scroll, decides where the story is while the impact plays", () => {
+    // the reader has already flown to the end, the story still sits at the start of the impact
+    expect(impactG(0.95, 0)).toBeCloseTo(IMPACT_FROM, 5);
+    // halfway through the press
+    expect(impactG(0.95, 600)).toBeCloseTo(IMPACT_FROM + 0.06 * impactSt(600), 5);
+    // when the clock is done the scroll takes over again
+    expect(impactG(0.95, IMPACT_MS)).toBe(0.95);
+    // before the impact, or with no clock running, nothing changes
+    expect(impactG(0.5, null)).toBe(0.5);
+    expect(impactG(0.95, null)).toBe(0.95);
+  });
+});
+
+/** The impact-clock time (ms) at which the stamp window has reached `st`. */
+function impactMsAt(st: number): number {
+  let ms = 0;
+  while (impactSt(ms) < st - 1e-9) ms += 1;
+  return ms;
+}
+
+describe("neocrm page › the blow moves the parcel (CORE-511)", () => {
+  it("@CORE-511 AC1 the parcel stays under the stamp until the glove lands, then the blow sends it across", () => {
+    expect(kickShare(0, false)).toBe(0);
+    expect(kickShare(impactMsAt(STAMP_GONE_ST), false)).toBe(0);
+    expect(kickShare(impactMsAt(KICK_ST), false)).toBe(0);
+    expect(kickShare(IMPACT_MS - 200, false)).toBeGreaterThan(0.5);
+    expect(kickShare(IMPACT_MS, false)).toBe(1);
+    expect(kickShare(null, true)).toBe(1);
+    expect(kickShare(null, false)).toBe(0);
+  });
+  it("@CORE-511 AC1 the stamp is gone before the glove starts to swing", () => {
+    expect(STAMP_GONE_ST).toBeLessThan(KICK_ST);
+  });
+});
+
+describe("neocrm page › the glove waits for the next section (CORE-511)", () => {
+  it("@CORE-511 AC1 the sealing runs to the bottom of the stamp's section, so the glove strikes at the line between 04 and 05", () => {
+    const a = anchors(0, 10000, 2000, 6000, 7200);
+    expect(a.stamp + a.pad).toBeCloseTo(0.72, 5);
+    expect(packAt(0.72, a)).toBeCloseTo(STORY.sealed, 5);
+    // no known section end: the old short pad
+    expect(anchors(0, 10000, 2000, 6000).pad).toBeLessThanOrEqual(0.05);
+  });
+  it("@CORE-511 AC1 the clock never rewinds on a hit, so the stamp presses once", () => {
+    // the window only ever moves forward on the clock
+    for (let ms = 0; ms < IMPACT_MS; ms += 20) expect(impactSt(ms + 20)).toBeGreaterThanOrEqual(impactSt(ms));
+  });
+});
+
+describe("neocrm page › hits have weight (CORE-511)", () => {
+  it("@CORE-511 AC3 a hit is found once on the impact clock, and freezes it for at most 120 ms", () => {
+    // the stamp has its own clock now (after the factory): only the kick lands on the impact clock
+    expect(hitBetween(1000, 1110)).toBe(1);
+    expect(hitBetween(1110, 1300)).toBe(-1);
+    expect(hitBetween(0, 1000)).toBe(-1);
+    expect(HIT_STOP_MS).toBeGreaterThan(0);
+    expect(HIT_STOP_MS).toBeLessThanOrEqual(120);
+  });
+});
+
+describe("neocrm page › no dead stretch in the story (CORE-511)", () => {
+  it("@CORE-511 AC2 no stretch of the story longer than 0.04 has neither an event nor motion", () => {
+    expect(longestStill()).toBeLessThanOrEqual(0.04 + 1e-9);
+    // the three stretches that used to be empty each have a beat now
+    const covered = (g: number) => MOTION.some((m) => g >= m.from && g <= m.to);
+    for (const g of [0.24, 0.46, 0.55, 0.9]) expect(covered(g)).toBe(true);
+  });
+  it("@CORE-511 AC2 the in-between beats really move the parcel, and end where they began", () => {
+    expect(beatMotion(0.22, 0).x).toBeGreaterThan(0.1);
+    expect(beatMotion(0.56, 0).lift).toBeGreaterThan(0.1);
+    expect(Math.abs(beatMotion(0.17, 0).x)).toBeLessThan(1e-9);
+    expect(Math.abs(beatMotion(0.9, 0.15).x) + beatMotion(0.9, 0.15).lift).toBeGreaterThan(0.05);
+    expect(beatMotion(0.9, 0).x).toBeCloseTo(0, 9);
+    expect(beatMotion(0.9, 0).lift).toBeCloseTo(0, 9);
+    expect(Math.abs(beatMotion(0.9, 1).x)).toBeLessThan(1e-9);
+  });
+});
+
+describe("neocrm page › the phone gets the same story, lighter (CORE-511)", () => {
+  const route = (width: number) =>
+    planRoute({ width, gutter: Math.min(48, Math.max(16, width * 0.05)), x0: width * 0.58, channel: Number.NaN, gap: 0, start: 380, end: 9000, fanY: 2300, stampY: 5200, edges: [6400, 6700, 7000] });
+  it("@CORE-511 AC5 under 700 px the parcel has the same big events as on a computer", () => {
+    const kinds = (w: number) => route(w).route.events.map((e) => e.kind).filter((k) => k !== "bounce");
+    expect(390).toBeLessThan(ROUTE_WIDE);
+    expect(kinds(390)).toEqual(kinds(1280));
+    expect(kinds(390)).toEqual(expect.arrayContaining(["catch", "fan", "stamp", "spring"]));
   });
 });

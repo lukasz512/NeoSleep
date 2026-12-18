@@ -50,6 +50,7 @@ COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=build /app/apps/api/migrations ./apps/api/migrations
+COPY --from=build /app/apps/api/seed ./apps/api/seed
 
 COPY --from=build /app/packages/documents/package.json ./packages/documents/package.json
 COPY --from=build /app/packages/documents/dist ./packages/documents/dist

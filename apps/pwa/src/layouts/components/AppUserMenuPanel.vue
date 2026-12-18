@@ -107,6 +107,41 @@
       {{ t(`layout.install.title.${device.form}`) }}
     </button>
 
+    <!-- CORE-412: how see-through the glass is. Stays open while dragging so the
+         change can be seen on the card itself. -->
+    <div
+      v-if="accountActions"
+      class="user-menu__row user-menu__row--slider"
+      data-motion="row"
+      data-testid="user-menu-transparency"
+    >
+      <AppIcon name="circle-half" class="user-menu__action-icon" />
+      <span :id="transparencyLabelId" class="user-menu__setting-name">{{ t('user.settings.transparency') }}</span>
+      <input
+        type="range"
+        class="user-menu__slider"
+        min="0"
+        max="100"
+        step="1"
+        :value="glassTransparency"
+        :aria-label="t('user.settings.transparency')"
+        :aria-valuetext="`${glassTransparency}%`"
+        @input="onTransparencyInput"
+      >
+    </div>
+
+    <button
+      v-if="accountActions && role === 'admin'"
+      type="button"
+      class="user-menu__row"
+      data-motion="row"
+      data-testid="user-menu-app-theme"
+      @click="$emit('open-theme'); $emit('close')"
+    >
+      <AppIcon name="circle-half" class="user-menu__action-icon" />
+      {{ t('user.settings.appTheme') }}
+    </button>
+
     <button
       v-if="accountActions"
       type="button"
@@ -165,7 +200,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import { useI18n } from "vue-i18n";
-import type { ThemePreference } from "@stores";
+import { GLASS_TRANSPARENCY_DEFAULT, type ThemePreference } from "@stores";
 import { LANGUAGE_OPTIONS } from "@i18n/language-options";
 import AppIcon, { type AppIconName } from "../../components/AppIcon.vue";
 import AppFlag from "../../components/AppFlag.vue";
@@ -195,14 +230,18 @@ withDefaults(defineProps<{
   accountActions?: boolean;
   /** The user has sent at least one report — "My reports" is hidden until then (CORE-158). */
   hasReports?: boolean;
-}>(), { email: undefined, region: undefined, role: null, avatarSize: 56, accountActions: true, hasReports: false });
+  /** 0 (most opaque) – 100 (most transparent) glass, CORE-412. */
+  glassTransparency?: number;
+}>(), { email: undefined, region: undefined, role: null, avatarSize: 56, accountActions: true, hasReports: false, glassTransparency: GLASS_TRANSPARENCY_DEFAULT });
 
 const emit = defineEmits<{
   "set-theme": [preference: ThemePreference];
+  "set-glass-transparency": [value: number];
   "change-locale": [lang: string];
   "change-password": [];
   "report-problem": [];
   "my-reports": [];
+  "open-theme": [];
   logout: [];
   close: [];
 }>();
@@ -211,6 +250,11 @@ const { t } = useI18n();
 const { device, method: installMethod, cardOpen } = useInstallPrompt();
 const themeLabelId = useId();
 const languageLabelId = useId();
+const transparencyLabelId = useId();
+
+function onTransparencyInput(event: Event) {
+  emit("set-glass-transparency", Number((event.target as HTMLInputElement).value));
+}
 
 // Theme stays open on change so it can be seen and undone in place.
 const themeOptions = computed<{ value: ThemePreference; icon: AppIconName; label: string }[]>(() => [
@@ -279,7 +323,7 @@ function onLocaleChange(value: string) {
 }
 
 .user-menu__region {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   padding: 0 7px;
@@ -396,6 +440,68 @@ function onLocaleChange(value: string) {
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
+/* CORE-412: the transparency slider row — same track as the choice groups
+   (tinted, 12px radius), the thumb is the same lifted glass tile. */
+.user-menu__row--slider {
+  cursor: default;
+}
+
+.user-menu__row--slider:hover {
+  background: none;
+}
+
+.user-menu__slider {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.user-menu__slider::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.user-menu__slider::-moz-range-track {
+  height: 12px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.user-menu__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 20px;
+  margin-top: -4px;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.55));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), var(--glass-rim, none);
+}
+
+.user-menu__slider::-moz-range-thumb {
+  width: 26px;
+  height: 18px;
+  border: 1px solid var(--glass-edge, rgba(255, 255, 255, 0.55));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22), var(--glass-rim, none);
+}
+
+.user-menu__slider:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
 /* The two account actions: same shape, size and icon style — log out differs
    only in colour. One full-width button when there's no password to change. */
 .user-menu__actions {
@@ -440,7 +546,7 @@ function onLocaleChange(value: string) {
 }
 
 .user-menu__action--logout {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
   background: rgba(var(--v-theme-error), 0.08);
 }
 
@@ -460,18 +566,18 @@ function onLocaleChange(value: string) {
   justify-content: space-between;
   gap: 8px;
   padding: 12px 16px 14px;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 
 .user-menu__channel {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 1px 6px;
   border-radius: 4px;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   background: rgba(var(--v-theme-warning), 0.14);
 }
 

@@ -18,7 +18,7 @@
     <AppShell
       :rail-collapsed="sidebarCollapsed"
       :rail-width="64"
-      :nav-items="visibleNavItems"
+      :nav-items="phoneNavItems"
       :menu-label="t('layout.nav.modules')"
       :more-label="t('layout.nav.more')"
       :close-label="t('layout.nav.close')"
@@ -110,16 +110,19 @@
             :avatar-size="MENU_AVATAR_SIZE"
             :region="user.region"
             :theme-preference="themePreference"
+            :glass-transparency="glassTransparency"
             :locale="(locale as string)"
             :can-change-password="user.canChangePassword"
             :version="appVersion.version"
             :channel="appVersion.channel"
             :has-reports="hasReports"
             @set-theme="setThemePreference"
+            @set-glass-transparency="setGlassTransparency"
             @change-locale="(lang) => setLocale(lang as 'en' | 'pl' | 'mx')"
             @change-password="router.push({ name: 'change-password', query: { from: CHANGE_PASSWORD_FROM_MENU } })"
             @report-problem="openReportProblem({ where: String(route.name ?? '') })"
             @my-reports="router.push({ name: 'my-reports' })"
+            @open-theme="router.push({ name: 'theme' })"
             @logout="onLogout"
             @close="menuOpen = false"
           />
@@ -157,6 +160,7 @@
           v-show="pageHeaderVisible"
           class="layout-page-header"
           :class="{ 'layout-page-header--search': pageHeaderRow.searchTakesRow.value, 'layout-page-header--child': !!parentRoute }"
+          :style="{ '--p': headerProgress }"
         >
           <AppButton
             v-if="parentRoute"
@@ -244,6 +248,7 @@ import {
   providePageHeaderRow,
   provideRecordHeaderClaim,
   isPageHeaderVisible,
+  pageHeaderProgress,
   PAGE_HEADER_ACTIONS_ID,
 } from "../composables/usePageHeader";
 import { useGlyphInset } from "../composables/useGlyphInset";
@@ -251,7 +256,7 @@ import { useBarLogoFit } from "../composables/useBarLogoFit";
 import { useThemeColorMeta } from "../composables/useThemeColorMeta";
 import { MENU_AVATAR_SIZE } from "../composables/useGlassPopoverMotion";
 import { useI18n } from "vue-i18n";
-import { AppShell, useAppVersionParts, CHANGE_PASSWORD_FROM_MENU } from "@ui";
+import { AppShell, useAppVersionParts, CHANGE_PASSWORD_FROM_MENU, hasFlyingLogo, flyLogoTo, boxOf, markLogoLanded, whenLogoSettled, removeLogo, LOGO_FLIGHT_ATTR } from "@ui";
 import { useLayoutState } from "../composables/useLayoutState";
 import { useVisibleNavRoutes } from "../composables/useVisibleNavRoutes";
 import {
@@ -298,6 +303,7 @@ const useViewTransitions = pageTransitionsSupported();
 
 const {
   theme, themePreference, setThemePreference,
+  glassTransparency, setGlassTransparency,
   sidebarCollapsed, toggleSidebar,
   isMobile,
   user,
@@ -311,7 +317,7 @@ const {
 // manifest's teal, so the top of the window reads as one surface.
 useThemeColorMeta(() => "var(--pwa-desk)");
 
-const { visibleNavItems } = useVisibleNavRoutes();
+const { phoneNavItems } = useVisibleNavRoutes();
 
 // AppLayout is mounted for the whole authenticated session, so it — not
 // AppNotificationCenter.vue, which now only renders on DashboardView — owns
@@ -320,6 +326,18 @@ const { visibleNavItems } = useVisibleNavRoutes();
 const { unreadCount, startPolling, stopPolling } = useNotificationCenter();
 onMounted(startPolling);
 onUnmounted(stopPolling);
+
+// CORE-413: the page header is sticky; its --p variable (0 at the top, 1 once
+// scrolled) drives the title shrink, subtitle fold and background in CSS.
+const headerProgress = ref(0);
+function updateHeaderProgress() {
+  headerProgress.value = pageHeaderProgress(window.scrollY);
+}
+onMounted(() => {
+  updateHeaderProgress();
+  window.addEventListener("scroll", updateHeaderProgress, { passive: true });
+});
+onUnmounted(() => window.removeEventListener("scroll", updateHeaderProgress));
 
 // CORE-67: device order statuses refresh from the lab every 15 min while the
 // app is open; a scheduled job covers the rest of the day (4 runs).
@@ -339,6 +357,45 @@ onAppReady(() => void loadPartnerResources(locale.value));
 // "My reports" in the account menu shows only once the user has sent one (CORE-158).
 onAppReady(() => void loadHasReports());
 onMounted(markAppReady);
+
+// CORE-498: the one logo from the splash and the login lands in the bar here.
+// The bar's own logo stays hidden (see the unscoped style below) until the
+// flying one sits exactly on it, then the flying one is dropped in that frame.
+const LOGO_LAND_MS = 1000;
+// A short beat in the middle once the orbs have gone, before the logo goes home.
+const LOGO_REST_MS = 300;
+const BAR_SETTLE_CAP_MS = 1800;
+/**
+ * CORE-510: the app bar rises 14 px into place while it enters (AppShell). Measuring the
+ * logo's landing spot mid-rise lands it low, and the bar logo then hops up when it takes
+ * over. Wait until the entrance has finished (capped) before measuring.
+ */
+function whenBarSettled(): Promise<void> {
+  const started = performance.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      const entering = document.querySelector(".app-shell__enter") !== null;
+      if (!entering || performance.now() - started > BAR_SETTLE_CAP_MS) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+onMounted(async () => {
+  if (!hasFlyingLogo()) return;
+  document.documentElement.setAttribute(LOGO_FLIGHT_ATTR, "1");
+  await whenLogoSettled(LOGO_REST_MS);
+  const target = document.querySelector(".layout-app__bar-logo-link > *");
+  if (!target || target.getBoundingClientRect().width === 0) return removeLogo();
+  // The bar is still held back (AppShell waits for the landing) with its 14 px entrance offset;
+  // aim at where the logo will rest, then let the app appear around it.
+  const box = boxOf(target);
+  const lift = parseFloat(getComputedStyle(target.closest(".app-shell__enter") ?? target).translate.split(" ")[1] ?? "0");
+  await flyLogoTo({ ...box, top: box.top - (Number.isFinite(lift) ? lift : 0) }, { ms: LOGO_LAND_MS, surface: true });
+  markLogoLanded();
+  await whenBarSettled();
+  removeLogo();
+});
 
 const menuOpen = ref(false);
 const appVersion = useAppVersionParts();
@@ -522,7 +579,11 @@ const moduleIcon = computed(() => {
 .layout-page-header__subtitle {
   display: flex;
   align-items: center;
-  height: 18px;
+  /* CORE-413: folds away with the scroll (--p 0..1) */
+  max-height: calc(18px * (1 - var(--p, 0)));
+  opacity: calc(1 - var(--p, 0));
+  overflow: hidden;
+  margin-top: calc(-4px * var(--p, 0));
   font-size: 0.8125rem;
   line-height: 18px;
   white-space: nowrap;
@@ -539,8 +600,8 @@ const moduleIcon = computed(() => {
 }
 
 .layout-appbar__icon {
-  width: var(--appbar-row, 28px);
-  height: var(--appbar-row, 28px);
+  width: calc(28px - 6px * var(--p, 0));
+  height: calc(28px - 6px * var(--p, 0));
   flex-shrink: 0;
   color: rgb(var(--v-theme-primary));
 }
@@ -584,7 +645,7 @@ const moduleIcon = computed(() => {
 /* NEO-152: a list's name is the page's heading — 28 px bold on desktop
    (phones: 24 px, below), clearly above the 14 px table text. */
 .layout-appbar__title {
-  font-size: 28px;
+  font-size: calc(28px - 8px * var(--p, 0));
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 32px;
@@ -651,7 +712,14 @@ const moduleIcon = computed(() => {
 .layout-main__inner > .layout-page-header {
   /* NEO-152: the containing block of a list's open icon search, which
      covers this whole row (AppEntityList's overlay). */
-  position: relative;
+  /* CORE-413: sticky below the app bar; sticky is also a containing block. */
+  position: sticky;
+  top: var(--v-layout-top);
+  z-index: 5;
+  /* CORE-428: clear at rest; once content scrolls under it, it gets a surface. NEO-311: no blur filter here,
+     the sheet has one and a second filter painted a full-width band behind the page title. */
+  background: rgba(var(--v-theme-surface), calc(0.9 * var(--p, 0)));
+  box-shadow: 0 1px 0 rgba(var(--v-theme-on-surface), calc(0.08 * var(--p, 0)));
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -672,14 +740,14 @@ const moduleIcon = computed(() => {
 
 /* NEO-115 title steps on phones: 1 — a main page title, 24 px bold. */
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__title {
-  font-size: 24px;
+  font-size: calc(24px - 7px * var(--p, 0));
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 32px;
 }
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__icon {
-  width: 24px;
-  height: 24px;
+  width: calc(24px - 4px * var(--p, 0));
+  height: calc(24px - 4px * var(--p, 0));
 }
 /* 2 — on an item page "← Module" is the way back, not a heading: a small
    grey link (the record name below is the heading, ItemDetailLayout). */
@@ -783,11 +851,28 @@ const moduleIcon = computed(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: var(--pwa-sheet);
+  /* CORE-432: the sheet is liquid glass, driven by the same --glass-* tokens (and Transparency slider) as dialogs. */
+  background: var(--glass-sheet-sheen), var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--pwa-sheet-radius);
-  box-shadow: var(--pwa-sheet-shadow);
+  box-shadow: var(--glass-sheet-rim), var(--glass-sheet-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
   view-transition-name: pwa-page;
+  position: relative;
+  isolation: isolate;
+}
+/* NEO-311: the colour the glass bends lives inside the sheet's own outline, never on the desk around it.
+   It fades with the Transparency slider: at 0 (solid) it is gone. */
+.layout-main__inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-backdrop);
+  opacity: var(--glass-t);
+  pointer-events: none;
 }
 /* Phone: the sheet is inset on both sides; the bottom nav already reserves
    its own space (AppShell .app-shell__main--bottom-nav-space). */
@@ -826,13 +911,20 @@ const moduleIcon = computed(() => {
    which environment they are in without opening anything. */
 .layout-env-badge {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.06em;
   padding: 4px 6px;
   border-radius: 4px;
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   background: rgba(var(--v-theme-warning), 0.14);
+}
+</style>
+
+<style>
+/* CORE-498: while the flying logo is on its way, the bar's own logo waits. */
+:root[data-logo-flight] .layout-app__bar-logo-link {
+  visibility: hidden;
 }
 </style>

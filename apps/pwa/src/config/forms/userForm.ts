@@ -90,8 +90,13 @@ export const userFormFields: FormFieldDef[] = [
     // admin/support roles (the backend, commands/users.ts, is the real
     // enforcement boundary — this only hides options a manager can't use).
     hidden: () => !["admin", "manager"].includes(useAuthStore().user?.role ?? ""),
-    optionFilter: (option) =>
-      useAuthStore().user?.role === "admin" || !["admin", "support"].includes(String(option.value)),
+    // Doctor is offered to an admin only (NEO-310) — or kept while it is the user's
+    // current value, so a doctor's edit still shows it. The API checks the practitioner
+    // record and the signed agreement and answers with a field message when missing.
+    optionFilter: (option, form) =>
+      useAuthStore().user?.role === "admin" ||
+      !["admin", "support", "doctor"].includes(String(option.value)) ||
+      (option.value === "doctor" && form.role === "doctor"),
     cols: 6,
   },
   {

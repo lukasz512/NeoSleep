@@ -52,20 +52,22 @@ export const routes: RouteRecordRaw[] = [
   // The patient's signed Historia clínica from the emailed link (NEO-258). Same /d#<token> rule as /q.
   { path: "/d", name: "patient-document", component: () => import("../views/PatientDocumentView.vue"), meta: { layout: "public", public: true } },
   { path: "/dev", name: "dev", component: () => import("../views/DevView.vue"), meta: { layout: "app", devOnly: true } },
-  { path: "/dashboard", name: "dashboard", component: () => import("../views/DashboardView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "doctor"] } }, // admin + doctor (NEO-233 Panel v2, behind its switch — see router/index.ts); everyone else lands on homePathForRole()
-  { path: "/leads", name: "leads", component: () => import("../views/LeadsView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
+  { path: "/dashboard", name: "dashboard", component: () => import("../views/DashboardView.vue"), meta: { layout: "app", phoneBarRank: 1, requiresAuth: true, roles: ["admin", "doctor"] } }, // admin + doctor (NEO-233 Panel v2, behind its switch — see router/index.ts); everyone else lands on homePathForRole()
+  { path: "/leads", name: "leads", component: () => import("../views/LeadsView.vue"), meta: { layout: "app", phoneBarRank: 2, requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/leads/:id", name: "lead-detail", component: () => import("../views/LeadDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
-  { path: "/hcp", name: "hcp", component: () => import("../views/HCPView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
+  { path: "/hcp", name: "hcp", component: () => import("../views/HCPView.vue"), meta: { layout: "app", phoneBarRank: 4, requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/hcp/:id", name: "hcp-detail", component: () => import("../views/HCPDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/hco", name: "hco", component: () => import("../views/HCOView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
   { path: "/hco/:id", name: "hco-detail", component: () => import("../views/HCODetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
-  { path: "/patients", name: "patients", component: () => import("../views/PatientsView.vue"), meta: { layout: "app", requiresAuth: true, roles: ALL_STAFF_ROLES } },
+  { path: "/patients", name: "patients", component: () => import("../views/PatientsView.vue"), meta: { layout: "app", phoneBarRank: 3, requiresAuth: true, roles: ALL_STAFF_ROLES } },
   { path: "/patients/:id", name: "patient-detail", component: () => import("../views/PatientDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ALL_STAFF_ROLES } },
   // Calendario (CORE-117) — right after patients so a doctor has it in the phone bottom bar. Replaces
   // the separate Planificador (encounters) and Citas (appointments) screens/calendars with one union
   // list; what each role sees within it (own / territory / redacted) is still decided by the API
   // (queries/encounter.ts + queries/appointment.ts, merged in queries/calendar.ts).
   { path: "/calendar", name: "calendar", component: () => import("../views/CalendarView.vue"), meta: { layout: "app", requiresAuth: true, roles: STAFF_AND_SUPPORT, phoneOwnHeader: true } },
+  // CORE-512: files dropped on the app wait here to be assigned to a patient (same roles as the patient Documents tab).
+  { path: "/inbox", name: "inbox", component: () => import("../views/InboxView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "doctor", "manager"] } },
   // Old routes, kept so bookmarks/links still work — no `layout: "app"` meta, so appNavRoutes (below)
   // never lists them in the sidebar/bottom bar.
   { path: "/planner", redirect: "/calendar" },
@@ -73,8 +75,8 @@ export const routes: RouteRecordRaw[] = [
   // Cross-patient clinical aggregates — rep excluded (sees studies/orders only inside their own patient's tabs, not this tenant-wide list).
   { path: "/sleep-studies", name: "sleep-studies", component: () => import("../views/SleepStudiesView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["doctor", "manager", "admin"] } }, // health data: admin + doctor (2026-09-25) + manager (NEO-83)
   { path: "/treatment-plans", name: "treatment-plans", component: () => import("../views/TreatmentPlansView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["doctor", "manager", "admin"] } },
-  // Hidden from nav while the OrthoApnea resources module ships (not deleted — see the `hidden` filter in appNavRoutes below).
-  { path: "/presentations", name: "presentations", component: () => import("../views/PresentationsView.vue"), meta: { layout: "app", requiresAuth: true, roles: ALL_STAFF_ROLES, hidden: true } },
+  // CORE-489: admin-only for now (the presenter with silent rating, CORE-440); reps use /resources until it is widened.
+  { path: "/presentations", name: "presentations", component: () => import("../views/PresentationsView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin"] } },
   { path: "/resources", name: "resources", component: () => import("../views/ResourcesView.vue"), meta: { layout: "app", requiresAuth: true, roles: STAFF_AND_SUPPORT, partner: "orthoapnea" } },
   { path: "/users", name: "users", component: () => import("../views/UsersView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "manager"] } },
   { path: "/users/:id", name: "user-detail", component: () => import("../views/UserDetailView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "manager"] } },
@@ -96,6 +98,8 @@ export const routes: RouteRecordRaw[] = [
   // Admin: reports from users (tenant admin) and grouped production errors (platform admin, second tab).
   // Every signed-in user: their own reports and what happened to them. Opened from the user menu, not the nav.
   { path: "/my-reports", name: "my-reports", component: () => import("../views/MyReportsView.vue"), meta: { layout: "app", requiresAuth: true, hidden: true } },
+  // Admin: try the tenant's primary/secondary colors (CORE-449). Opened from the user menu, not the nav.
+  { path: "/theme", name: "theme", component: () => import("../views/ThemeStudioView.vue"), meta: { layout: "app", requiresAuth: true, hidden: true, roles: ["admin"] } },
   { path: "/issues", name: "issues", component: () => import("../views/IssuesView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "support"] } },
   // Platform work board (CORE-177): every team's tickets, platform admins only (`platformOnly` hides the nav
   // entry from tenant admins; the API answers them 403 anyway).
@@ -125,7 +129,21 @@ export const appNavRoutes = routes
     name: (r as { name: string }).name,
     roles: (r.meta as { roles?: UserRole[] } | undefined)?.roles,
     platformOnly: (r.meta as { platformOnly?: boolean } | undefined)?.platformOnly === true,
+    phoneBarRank: (r.meta as { phoneBarRank?: number } | undefined)?.phoneBarRank,
   }));
+
+/**
+ * CORE-359: order for the phone bottom bar (its first 4 entries show, the rest go under "More").
+ * Routes with a `phoneBarRank` meta come first by rank, the others keep nav order after them, so the
+ * sidebar order is untouched and the bar is decided by route config, not by a hardcoded list.
+ */
+export function phoneBarOrder<T extends { phoneBarRank?: number }>(items: T[]): T[] {
+  const rank = (i: T) => i.phoneBarRank ?? Number.POSITIVE_INFINITY;
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
+    .map((x) => x.item);
+}
 
 /** Undefined `roles` means "visible/allowed to all". admin always bypasses — sees every view. */
 export function isRoleAllowed(roles: UserRole[] | undefined, role: UserRole | undefined | null): boolean {

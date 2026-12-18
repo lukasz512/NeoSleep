@@ -205,7 +205,7 @@ function fullDate(day: Date): string {
   background: none;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -250,7 +250,7 @@ function fullDate(day: Date): string {
   background: none;
   color: var(--cal-muted);
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -286,7 +286,7 @@ function fullDate(day: Date): string {
 .cal-mo--compact .cal-mo__wd {
   padding: calc(var(--cal-top, 72px) + 2px) 0 6px;
   text-align: center;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .cal-mo--compact .cal-mo__cell {

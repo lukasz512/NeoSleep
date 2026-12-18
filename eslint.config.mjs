@@ -10,7 +10,8 @@ export default [
   // augmentation (Vuetify module augmentation, Vite's DefineComponent<{},{},any>
   // boilerplate) — excluded from the TypeScript rule block below, not from
   // linting generally.
-  { ignores: ["**/dist/**"] },
+  // Third-party agent skills (e.g. remotion-dev/skills) ship sample assets we do not own (CORE-538).
+  { ignores: ["**/dist/**", ".claude/skills/remotion-*/**"] },
   ...pluginVue.configs["flat/recommended"],
   {
     files: ["**/*.vue"],

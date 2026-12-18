@@ -771,10 +771,14 @@ describe("NEO-197: device_order_placed notification", () => {
   it("201: the dentist, an uninvolved admin and a manager each get exactly one unread item; the placer gets none; an unrelated dentist gets none", async () => {
     const s = await setup();
     const unrelated = await setup();
-    const { otherAdminId, managerId } = await withTenant(TENANT_SLUG, async (client) => {
+    const { otherAdminId, managerId, foreignManagerId } = await withTenant(TENANT_SLUG, async (client) => {
       const admin = await insertStaffUser(client, `qa-notify-admin-${uniqueSuffix()}@neosleepcare.com`, "QA", "Admin", "admin", null, false);
       const manager = await insertStaffUser(client, `qa-notify-manager-${uniqueSuffix()}@neosleepcare.com`, "QA", "Manager", "manager", null, false);
-      return { otherAdminId: admin!.id, managerId: manager!.id };
+      const foreign = await insertStaffUser(client, `qa-notify-manager-fx-${uniqueSuffix()}@neosleepcare.com`, "QA", "Manager", "manager", null, false);
+      // NEO-326: managers are notified only in the patient's region.
+      await client.query("UPDATE identities SET region = 'PL' WHERE id = $1 OR id = (SELECT identity_id FROM patient WHERE id = $2)", [manager!.identity_id, s.patientId]);
+      await client.query("UPDATE identities SET region = 'MX' WHERE id = $1", [foreign!.identity_id]);
+      return { otherAdminId: admin!.id, managerId: manager!.id, foreignManagerId: foreign!.id };
     });
 
     const res = await request(app)
@@ -787,6 +791,7 @@ describe("NEO-197: device_order_placed notification", () => {
     expect(await dentistNotifications(s.dentistId, s.planId)).toEqual(["device_order_placed"]);
     expect(await userNotifications(otherAdminId, s.planId)).toEqual(["device_order_placed"]);
     expect(await userNotifications(managerId, s.planId)).toEqual(["device_order_placed"]);
+    expect(await userNotifications(foreignManagerId, s.planId)).toEqual([]);
     // The admin who placed the order is the actor — notify() never notifies the actor about their own action.
     expect(await userNotifications(s.userId, s.planId)).toEqual([]);
     // A dentist unconnected to this order sees nothing.

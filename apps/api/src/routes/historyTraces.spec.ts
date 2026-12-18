@@ -148,6 +148,23 @@ describe("History traces (CORE-133)", () => {
     const entries = await history(admin, `/api/v1/patient/${s.patientId}/history`);
     expect(entries.map((e) => e.action)).not.toContain("read");
   });
+
+  it("@NEO-292 AC5 the patient's History carries the key moments for the milestones strip", async () => {
+    const admin = await staff("admin");
+    const s = await doctorAndPatient();
+    const empty = await request(app).get(`/api/v1/patient/${s.patientId}/history`).set("Authorization", admin);
+    expect(empty.body.summary).toEqual({ last_visit: null, latest_ahi: null, previous_ahi: null, next_visit: null });
+
+    const id = await book(admin, s.patientId);
+    const booked = await request(app).get(`/api/v1/patient/${s.patientId}/history`).set("Authorization", admin);
+    expect(booked.body.summary.next_visit).toEqual(expect.any(String));
+    expect(booked.body.summary.last_visit).toBeNull();
+
+    await request(app).patch(`/api/v1/appointments/${id}`).set("Authorization", admin).send({ status: "completed" });
+    const done = await request(app).get(`/api/v1/patient/${s.patientId}/history`).set("Authorization", admin);
+    expect(done.body.summary.last_visit).toEqual(expect.any(String));
+    expect(done.body.summary.next_visit).toBeNull();
+  });
 });
 
 /**

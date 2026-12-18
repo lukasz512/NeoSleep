@@ -1,7 +1,7 @@
 import { isOfflineError, reportCaught, reportFailedResponse } from "@api";
 import { ref } from "vue";
 import { apiFetch } from "./useApi";
-import type { NotificationAction } from "../utils/notificationFeed";
+import type { NotificationAction, NotificationResolution } from "../utils/notificationFeed";
 
 /**
  * Notification Center — in-app inbox (bell + badge). See ADR-012.
@@ -37,6 +37,8 @@ export interface CenterNotification {
   subjectAt: string | null;
   /** Quick actions, only on events that need someone to act (CORE-4 D2). */
   actions: NotificationAction[];
+  /** Why the event no longer needs anyone (CORE-437); null while it is open. */
+  resolution: NotificationResolution | null;
 }
 
 interface NotificationApiRow {
@@ -53,6 +55,7 @@ interface NotificationApiRow {
   subject_name?: string | null;
   subject_at?: string | null;
   actions?: NotificationAction[];
+  resolution?: NotificationResolution | null;
 }
 
 function fromApi(row: NotificationApiRow): CenterNotification {
@@ -70,6 +73,7 @@ function fromApi(row: NotificationApiRow): CenterNotification {
     subjectName: row.subject_name ?? null,
     subjectAt: row.subject_at ?? null,
     actions: row.actions ?? [],
+    resolution: row.resolution ?? null,
   };
 }
 

@@ -111,3 +111,51 @@ test("ci-wait: a rate limit waits until the cooldown ends; gives up at the max",
   assert.equal(result.state, "rate_limited");
   assert.deepEqual(waits, [5 * 60_000, 5 * 60_000, 2 * 60_000]);
 });
+
+// CORE-549: `gh run rerun` keeps the run id, so a red commit can turn green.
+function fakeRerunGh(state) {
+  const calls = [];
+  const gh = (args) => {
+    calls.push(args.join(" "));
+    if (args.includes("--log-failed")) return "  1 failed\n    [webkit] › e2e/a.spec.ts:1:1 › breaks\n";
+    if (args.includes("jobs")) return JSON.stringify({ jobs: [] });
+    return JSON.stringify([{ ...run("completed", state.conclusion)[0], attempt: state.attempt }]);
+  };
+  return { gh, calls, logReads: () => calls.filter((c) => c.includes("--log-failed")).length };
+}
+
+test("@CORE-549 AC1 ci-status: a re-run that passes replaces the cached failure", () => {
+  const path = tmpCache();
+  const state = { conclusion: "failure", attempt: 1 };
+  const { gh } = fakeRerunGh(state);
+  assert.equal(status(path, gh).state, "failure");
+  Object.assign(state, { conclusion: "success", attempt: 2 });
+  assert.equal(status(path, gh, T0 + PENDING_TTL_MS).state, "success");
+});
+
+test("@CORE-549 AC2 ci-status: a failure that has not been re-run keeps its test names without reading the log again", () => {
+  const path = tmpCache();
+  const state = { conclusion: "failure", attempt: 1 };
+  const { gh, logReads } = fakeRerunGh(state);
+  status(path, gh);
+  const again = status(path, gh, T0 + PENDING_TTL_MS);
+  assert.deepEqual(again.failures, ["[webkit] › e2e/a.spec.ts:1:1 › breaks"]);
+  assert.equal(logReads(), 1);
+  state.attempt = 2;
+  status(path, gh, T0 + 2 * PENDING_TTL_MS);
+  assert.equal(logReads(), 2);
+});
+
+test("@CORE-549 AC2 ci-status: a log that was not ready yet is read again, not cached as missing", () => {
+  const path = tmpCache();
+  const { gh } = fakeRerunGh({ conclusion: "failure", attempt: 1 });
+  let lagging = true;
+  const flaky = (args) => {
+    if (lagging && args.includes("--log-failed")) throw new Error("log not found");
+    if (args.includes("jobs")) return JSON.stringify({ jobs: [{ name: "test", steps: [{ name: "e2e", conclusion: "failure" }] }] });
+    return gh(args);
+  };
+  assert.deepEqual(status(path, flaky).failures, []);
+  lagging = false;
+  assert.equal(status(path, flaky, T0 + PENDING_TTL_MS).failures.length, 1);
+});

@@ -1,5 +1,10 @@
 import { computed, inject, provide, ref, type InjectionKey, type Ref } from "vue";
 
+/** CORE-413: 0 at the top of the page, 1 once scrolled past `range` px; drives the header's `--p` CSS variable. */
+export function pageHeaderProgress(scrollTop: number, range = 48): number {
+  return Math.min(1, Math.max(0, scrollTop / range));
+}
+
 /**
  * The desktop page header (NEO-55): AppLayout renders one row at the top of
  * the content card — [back arrow] + module icon + title — plus an empty slot

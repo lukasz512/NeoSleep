@@ -201,7 +201,7 @@ const listI18n = computed(() => ({
   font-weight: 500;
 }
 .sleep-studies-view__step--attention {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
 }
 .sleep-studies-view__card-step {
   font-weight: 500;

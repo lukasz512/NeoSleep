@@ -4,7 +4,7 @@ import cors from "cors";
 import { REQUEST_ID_HEADER, requestIdMiddleware } from "./middleware/requestId.js";
 import { requestContextMiddleware } from "./context/requestContext.js";
 import { FRONTEND_URLS } from "./env.js";
-import { authRouter, ensureInitialUserPasswords } from "./auth.js";
+import { authRouter } from "./auth.js";
 import { leadsRouter } from "./routes/leads.js";
 import { practitionerRouter } from "./routes/practitioner.js";
 import { organizationRouter } from "./routes/organization.js";
@@ -20,6 +20,7 @@ import { bookingRouter } from "./routes/booking.js";
 import { publicRouter } from "./routes/public.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 import { patientRouter } from "./routes/patient.js";
+import patientAppRouter from "./routes/patientApp.js";
 import { pushRouter } from "./routes/push.js";
 import { usersRouter } from "./routes/users.js";
 import { documentContentRouter } from "./routes/documentContent.js";
@@ -43,10 +44,13 @@ import { problemReportRouter } from "./routes/problemReport.js";
 import { workBoardRouter } from "./routes/workBoard.js";
 import { aiRouter } from "./routes/ai.js";
 import { searchRouter } from "./routes/search.js";
-import { runMigrations, getDb } from "./db.js";
+import { documentInboxRouter } from "./routes/documentInbox.js";
+import { voiceRouter } from "./routes/voice.js";
+import { runMigrations, getDb, seedMxDeckForTenants } from "./db.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { apiLimiter, smokePdfLimiter } from "./middleware/rateLimiter.js";
 import { supportAllowlist } from "./middleware/supportAllowlist.js";
+import { passwordChangeGate } from "./middleware/passwordChangeGate.js";
 import { renderHtmlToPdf } from "./services/documentRenderer.js";
 
 // Allow multiple origins (e.g. localhost + LAN IP for phone testing): set FRONTEND_URL="http://localhost:5173,http://192.168.1.x:5173"
@@ -155,6 +159,8 @@ app.use("/api/v1/public/questionnaire/opened", express.text({ type: "text/plain"
 app.use("/api/v1/webhooks/resend", express.raw({ type: "*/*", limit: "256kb" }));
 // One git report lists every ticket a commit ever cited, ~80 bytes each (CORE-221).
 app.use("/api/v1/platform/work/git-state", express.json({ limit: "600kb" }));
+app.use("/api/v1/presentation-deck", express.json({ limit: "9mb" }));
+app.use("/api/v1/presentation/:id/deck", express.json({ limit: "9mb" }));
 app.use(express.json({ limit: "50kb" }));
 // Express 5 (body-parser 2) leaves req.body undefined when nothing was parsed — a
 // GET, a bodiless POST/DELETE, or a non-JSON content type. Express 4 always set {}.
@@ -183,6 +189,7 @@ app.use("/api/v1", (_req, res, next) => {
 });
 
 // CORE-197: NeoCRM support reaches only its allowlisted routes, whatever each router's own guard says.
+app.use("/api/v1", passwordChangeGate);
 app.use("/api/v1", supportAllowlist);
 
 // All API routes are versioned under /api/v1 — auth router registers /auth/* paths separately
@@ -202,6 +209,7 @@ app.use("/api/v1", bookingRouter);
 app.use("/api/v1", publicRouter);
 app.use("/api/v1", webhooksRouter);
 app.use("/api/v1", patientRouter);
+app.use("/api/v1", patientAppRouter);
 app.use("/api/v1", pushRouter);
 app.use("/api/v1", usersRouter);
 app.use("/api/v1", documentContentRouter);
@@ -225,6 +233,8 @@ app.use("/api/v1", problemReportRouter);
 app.use("/api/v1", workBoardRouter);
 app.use("/api/v1", aiRouter);
 app.use("/api/v1", searchRouter);
+app.use("/api/v1", documentInboxRouter);
+app.use("/api/v1", voiceRouter);
 
 app.use(errorHandler);
 
@@ -285,7 +295,7 @@ if (typeof process.env.VITEST === "undefined") {
 
   async function start() {
     await runMigrationsWithRetry();
-    await ensureInitialUserPasswords(process.env.DEFAULT_TENANT_SLUG ?? "neosleep");
+    await seedMxDeckForTenants();
     // Express 5 routes listen errors (e.g. EADDRINUSE) into this callback instead of
     // throwing them as an unhandled 'error' event — without this check the process
     // would log "listening", stay alive, and serve nothing.

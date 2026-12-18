@@ -159,7 +159,7 @@ const openingError = computed(() => (parseTmjOpening(props.opening) === "invalid
 .tmj-form__mark {
   text-align: center;
   font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.4);
+  color: rgba(var(--v-theme-on-surface), 0.62);
 }
 .tmj-form__mark--on {
   color: rgb(var(--v-theme-primary));

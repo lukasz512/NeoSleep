@@ -32,6 +32,7 @@ function workspaceAliases(): Alias[] {
     { find: /^@vuetify$/,  replacement: path.resolve(rootDir, "packages/vuetify/src/index.ts") },
     { find: "@documents-browser", replacement: path.resolve(rootDir, "packages/documents/src/browser/index.ts") },
     { find: "@device-order", replacement: path.resolve(rootDir, "packages/device-order/src/index.ts") },
+    { find: "@contracts", replacement: path.resolve(rootDir, "packages/contracts/src/index.ts") },
   ];
 }
 
@@ -76,6 +77,22 @@ export function sharedViteConfig(appDir: string): Partial<UserConfig> {
     envDir: rootDir,
     plugins: [brandAssetsPlugin(appDir)],
     resolve: { dedupe: SINGLETON_DEPS, alias: workspaceAliases() },
+  };
+}
+
+/**
+ * One coverage setup for every workspace (CORE-392). Only active under
+ * `vitest --coverage` (see the root `pnpm coverage`). Reports land in
+ * <repo>/coverage/<workspace>/ so CI and the traceability tooling find them in
+ * one place. Thresholds are NOT set here: they are informational until CORE-394.
+ */
+export function sharedCoverage(appDir: string): NonNullable<NonNullable<UserConfig["test"]>["coverage"]> {
+  return {
+    provider: "v8",
+    reporter: ["text-summary", "json-summary", "lcov"],
+    reportsDirectory: path.resolve(rootDir, "coverage", path.basename(appDir)),
+    include: ["src/**/*.{ts,vue}"],
+    exclude: ["**/*.spec.ts", "**/*.test.ts", "**/*.d.ts", "**/__guards__/**", "src/test/**", "**/test/**"],
   };
 }
 

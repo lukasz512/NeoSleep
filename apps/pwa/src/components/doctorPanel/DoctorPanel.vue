@@ -467,7 +467,8 @@ onBeforeUnmount(() => {
 }
 
 .dp--shown .dp__aurora {
-  opacity: 1;
+  /* NEO-311: follows the Transparency slider; solid (0) shows no colour. */
+  opacity: var(--glass-t, 0.6);
 }
 
 /* Out within LEAVE_MS, so it is gone before the route changes. */
@@ -791,7 +792,7 @@ onBeforeUnmount(() => {
 }
 
 .dp__kpi-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -879,7 +880,7 @@ onBeforeUnmount(() => {
 }
 
 .dp__count--warn {
-  color: rgb(var(--v-theme-warning));
+  color: rgb(var(--v-theme-warning-ink));
   background: rgba(var(--v-theme-warning), 0.16);
 }
 
@@ -919,7 +920,7 @@ onBeforeUnmount(() => {
 }
 
 .dp__day {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
@@ -948,11 +949,11 @@ onBeforeUnmount(() => {
 }
 
 .dp__meta--confirmed {
-  color: rgb(var(--v-theme-success));
+  color: rgb(var(--v-theme-success-ink));
 }
 
 .dp__meta--cannot_attend {
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 
 .dp__dot {

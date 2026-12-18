@@ -1,0 +1,11 @@
+# CodeQL scope (CORE-553, decision CORE-544 D2): test files never ship, so their alerts are
+# noise. App and script code is still scanned. Pinned by infrastructure/scripts/codeql-config.test.mjs.
+name: neoSLEEP CodeQL config
+paths-ignore:
+  - "**/*.spec.ts"
+  - "**/*.spec.mjs"
+  - "**/*.test.ts"
+  - "**/*.test.mjs"
+  - "**/__tests__/**"
+  - "**/__guards__/**"
+  - "apps/pwa/e2e/**"
