@@ -38,7 +38,7 @@ async function scrollDown(page: Page): Promise<void> {
   });
 }
 
-test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list's is deep frosted glass on a phone", async ({ page }) => {
+test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list's is a near-solid feathered tint on a phone", async ({ page }) => {
   await login(page, E2E_ADMIN_EMAIL);
   await page.goto(`/patients/${patientId()}`);
   await expect(page.getByTestId("summary-strip")).toBeVisible();
@@ -49,12 +49,16 @@ test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list'
   const header = page.locator(".layout-main__inner > .layout-page-header").first();
   await expect(header).toBeVisible();
   await scrollDown(page);
-  // CORE-663: the list header is feathered glass, not a slab; scrolled it blurs 18 px so rows under it stay unreadable.
+  // CORE-663: the list header is feathered glass, not a slab; scrolled, its tint is nearly solid so rows under it stay unreadable.
   await expect
     .poll(() =>
-      header.evaluate((el) => Number(/blur\(([\d.]+)px\)/.exec(getComputedStyle(el, "::before").backdropFilter)?.[1] ?? 0)),
+      header.evaluate((el) => {
+        const m = /rgba?\(([^)]*)\)/.exec(getComputedStyle(el, "::before").backgroundImage);
+        const parts = (m?.[1] ?? "").split(/[ ,/]+/).filter(Boolean);
+        return parts.length > 3 ? Number(parts[3]) : 1;
+      }),
     )
-    .toBeGreaterThanOrEqual(17);
+    .toBeGreaterThanOrEqual(0.9);
 });
 
 test("@CORE-572 AC3 AC4 an impossible AHI is refused; a saved one is shown with its study date", async ({ page }) => {

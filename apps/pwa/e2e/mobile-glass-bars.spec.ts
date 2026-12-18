@@ -15,11 +15,13 @@ async function signInToPatients(page: import("@playwright/test").Page) {
   await expect(page.locator(".layout-page-header")).toBeVisible();
 }
 
-const headerBlur = (page: import("@playwright/test").Page) =>
+/** Alpha of the header glass's top colour stop (the layer is a gradient, so read it from the image). */
+const headerTint = (page: import("@playwright/test").Page) =>
   page.locator(".layout-main__inner > .layout-page-header").evaluate((el) => {
-    const cs = getComputedStyle(el, "::before");
-    const m = /blur\(([\d.]+)px\)/.exec(cs.backdropFilter);
-    return { blur: m ? Number(m[1]) : 0, bg: cs.backgroundColor, shadow: getComputedStyle(el).boxShadow };
+    const img = getComputedStyle(el, "::before").backgroundImage;
+    const m = /rgba?\(([^)]*)\)/.exec(img);
+    const parts = (m?.[1] ?? "").split(/[ ,/]+/).filter(Boolean);
+    return parts.length > 3 ? Number(parts[3]) : 1;
   });
 
 test("@CORE-663 AC1 the page header spans exactly the sheet's width", async ({ page }) => {
@@ -31,27 +33,28 @@ test("@CORE-663 AC1 the page header spans exactly the sheet's width", async ({ p
   expect(Math.abs(head!.width - sheet!.width)).toBeLessThanOrEqual(1);
 });
 
-test("@CORE-663 AC2 the header is frosted at rest with no band or line", async ({ page }) => {
+test("@CORE-663 AC2 the header is tinted at rest with no band or line", async ({ page }) => {
   await signInToPatients(page);
   await page.evaluate(() => window.scrollTo(0, 0));
-  const rest = await headerBlur(page);
-  expect(rest.blur).toBeGreaterThan(0);
-  expect(rest.shadow).toBe("none");
-  const bg = await page
+  const tint = await headerTint(page);
+  expect(tint).toBeGreaterThan(0.3);
+  expect(tint).toBeLessThan(0.7);
+  const own = await page
     .locator(".layout-main__inner > .layout-page-header")
-    .evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(bg).toBe("rgba(0, 0, 0, 0)");
+    .evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow }));
+  expect(own.bg).toBe("rgba(0, 0, 0, 0)");
+  expect(own.shadow).toBe("none");
 });
 
-test("@CORE-663 AC3 scrolling deepens the header's blur", async ({ page }) => {
+test("@CORE-663 AC3 scrolling deepens the header's tint", async ({ page }) => {
   await signInToPatients(page);
   await page.evaluate(() => window.scrollTo(0, 0));
-  const rest = await headerBlur(page);
+  const rest = await headerTint(page);
   await page.evaluate(() => {
     document.body.style.minHeight = "3000px";
     window.scrollTo(0, 600);
   });
-  await expect.poll(async () => (await headerBlur(page)).blur).toBeGreaterThan(rest.blur);
+  await expect.poll(() => headerTint(page)).toBeGreaterThan(rest + 0.25);
 });
 
 test("@CORE-663 AC4 the bottom blur starts above the nav and lets taps through", async ({ page }) => {
