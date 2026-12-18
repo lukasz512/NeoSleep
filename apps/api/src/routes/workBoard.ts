@@ -1479,7 +1479,11 @@ workBoardRouter.post(
         "name is required (up to 60 characters)",
         "name",
       );
-    const scope = field(req.body, "scope") === "capture" ? "capture" : "session";
+    const rawScope = field(req.body, "scope");
+    if (rawScope !== undefined && rawScope !== "session" && rawScope !== "capture") {
+      throw new ValidationError("scope must be session or capture", "scope");
+    }
+    const scope = rawScope === "capture" ? "capture" : "session";
     const token = `${scope === "capture" ? "nbc" : "nbs"}_${randomBytes(32).toString("base64url")}`;
     const item = await insertSessionToken(
       name,
@@ -1538,14 +1542,19 @@ const CAPTURE_TITLE_MAX = 120;
 workBoardRouter.post(
   "/work-capture",
   workCaptureLimiter,
-  parseFile,
-  asyncHandler(async (req, res) => {
+  // The token is checked before the body is buffered, so a caller without one costs no memory.
+  asyncHandler(async (req, res, next) => {
     const token = req.header(CAPTURE_TOKEN_HEADER);
     const row = token ? await touchSessionToken(sha256Hex(token), "capture") : null;
     if (!row) {
       res.status(401).json({ error: "Authentication required" });
       return;
     }
+    res.locals.captureTokenName = row.name;
+    next();
+  }),
+  parseFile,
+  asyncHandler(async (req, res) => {
     if (boardIsReadOnly()) {
       res.status(503).json({
         error: "The work board is frozen on this server; it moved to prod.",
@@ -1553,7 +1562,7 @@ workBoardRouter.post(
       });
       return;
     }
-    const actor = { name: `capture:${row.name}`, kind: "session" } satisfies WorkActor;
+    const actor = { name: `capture:${String(res.locals.captureTokenName)}`, kind: "session" } satisfies WorkActor;
     const rawText = field(req.body, "text");
     const text = typeof rawText === "string" ? rawText.trim() : "";
     const file = req.file;
@@ -1568,7 +1577,7 @@ workBoardRouter.post(
     const rawTeam = field(req.body, "team");
     const team = typeof rawTeam === "string" && rawTeam.trim() ? rawTeam.trim().toUpperCase() : "CORE";
     if (!(await workTeamExists(team))) throw new ValidationError("unknown team", "team");
-    const firstLine = (text.split("\n")[0] ?? "").trim();
+    const firstLine = text.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
     const title = (firstLine || "Screenshot from phone").slice(0, CAPTURE_TITLE_MAX);
     const item = await createWorkItem(
       {
@@ -1590,6 +1599,11 @@ workBoardRouter.post(
       }
     }
     const presented = presentWorkItem(item);
+    if (file && !attached) {
+      // The ticket exists but the screenshot did not make it: say so, so the Shortcut shows an error.
+      res.status(502).json({ error: "Ticket created but the file could not be saved", key: presented.key, attached: false });
+      return;
+    }
     res.status(201).json({ key: presented.key, attached: file ? attached : null });
   }),
 );
