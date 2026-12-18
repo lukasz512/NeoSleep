@@ -16,7 +16,9 @@ const PANELS: Array<{ file: string; cls: string }> = [
 describe("glass panels", () => {
   it("@CORE-592 AC3 the shared class is built from the glass tokens", () => {
     const theme = read("apps/pwa/src/styles/theme.scss");
-    const rule = theme.slice(theme.indexOf(".pwa-glass-panel {"));
+    const start = theme.indexOf(".pwa-glass-panel {");
+    expect(start).toBeGreaterThan(-1);
+    const rule = theme.slice(start, theme.indexOf("}", start));
     expect(rule).toContain("var(--glass-surface)");
     expect(rule).toContain("backdrop-filter: var(--glass-blur)");
   });
@@ -24,11 +26,22 @@ describe("glass panels", () => {
   for (const { file, cls } of PANELS) {
     it(`@CORE-592 AC3 ${cls} uses pwa-glass-panel and keeps no opaque surface of its own`, () => {
       const source = read(file);
-      expect(source).toContain("pwa-glass-panel");
+      const template = source.slice(0, source.indexOf("</template>"));
+      expect(template).toMatch(/class="[^"]*pwa-glass-panel|'pwa-glass-panel'/);
       const start = source.indexOf(`\n.${cls} {`);
       expect(start).toBeGreaterThan(-1);
       const block = source.slice(start, source.indexOf("}", start));
       expect(block).not.toMatch(/background:\s*rgb\(var\(--v-theme-surface\)\)/);
     });
   }
+
+  it("@CORE-592 AC2 the urgent card keeps its accent edge on top of the glass shadows", () => {
+    const source = read("apps/pwa/src/components/workBoard/WorkItemCard.vue");
+    const start = source.indexOf("\n.work-card--urgent {");
+    expect(start).toBeGreaterThan(-1);
+    const block = source.slice(start, source.indexOf("}", start));
+    expect(block).toContain("inset 3px 0 0");
+    expect(block).toContain("var(--glass-rim)");
+    expect(block).toContain("var(--glass-sheet-shadow)");
+  });
 });

@@ -13,3 +13,4 @@ dashboard cards (device orders, lab switch, lab sync) and the work board cards w
 
 - One class in theme.scss uses the existing --glass-* tokens, so the Transparency slider moves it too.
 - The compact "counter" form of the device-order card stays flat on purpose (it is a line above a list).
+- The class applies at every width (same as the v-card glass rule), not phone-only; the proof runs at 390px.

@@ -19,7 +19,8 @@ async function expectGlass(panel: Locator, label: string): Promise<void> {
     const cs = getComputedStyle(el);
     // rgba(r, g, b, a) or the color(srgb r g b / a) form that color-mix() computes to.
     const alpha = cs.backgroundColor.match(/,\s*([\d.]+)\)$/)?.[1] ?? cs.backgroundColor.match(/\/\s*([\d.]+)\)$/)?.[1];
-    return { blur: cs.backdropFilter, alpha: alpha === undefined ? 1 : Number(alpha), image: cs.backgroundImage };
+    if (alpha === undefined) throw new Error(`unrecognised background colour: ${cs.backgroundColor}`);
+    return { blur: cs.backdropFilter, alpha: Number(alpha) };
   });
   expect(style.blur, label).toContain("blur(");
   expect(style.alpha, label).toBeLessThan(1);
@@ -35,7 +36,7 @@ test("@CORE-592 AC1 the phone dashboard cards are glass, also after a reload", a
   }
 });
 
-async function createUrgentTicket(page: Page, title: string): Promise<string> {
+async function createTicket(page: Page, title: string): Promise<string> {
   await page.goto("/platform/board");
   await expect(page.getByTestId("work-board-list")).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("n");
@@ -47,7 +48,7 @@ async function createUrgentTicket(page: Page, title: string): Promise<string> {
 }
 
 test("@CORE-592 AC2 the phone board cards are glass", async ({ page }) => {
-  const key = await createUrgentTicket(page, `E2E glass card ${Date.now()}`);
+  const key = await createTicket(page, `E2E glass card ${Date.now()}`);
   await page.reload();
   await expectGlass(page.getByTestId(`work-card-${key}`), "board card");
 });
