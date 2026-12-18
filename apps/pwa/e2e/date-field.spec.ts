@@ -62,6 +62,16 @@ for (const [name, size] of [["laptop", LAPTOP], ["small laptop", { width: 1024, 
     const card = page.getByTestId("date-field-calendar");
     await expect(card).toBeVisible();
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    // CORE-577: the menu grows in over 420 ms (CORE-541) and WebKit can report no running animation in the frame
+    // before the transition starts. Wait until the card has reached the field's width and stopped growing.
+    await expect
+      .poll(async () => {
+        const w1 = (await card.boundingBox())?.width ?? 0;
+        await page.waitForTimeout(100);
+        const w2 = (await card.boundingBox())?.width ?? 0;
+        return field !== null && w1 === w2 && w2 >= field.width - 1;
+      }, { timeout: 5000 })
+      .toBe(true);
     const c = await card.boundingBox();
     const d = await page.locator(".v-dialog .v-card").first().boundingBox();
     expect(c && d && c.x >= d.x && c.x + c.width <= d.x + d.width + 1, "inside the dialog").toBeTruthy();

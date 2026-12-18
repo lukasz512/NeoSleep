@@ -94,7 +94,6 @@ VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=
 DEFAULT_TENANT_SLUG=
-INITIAL_USER_PASSWORD=             # set for any seeded staff account with no password yet
 ```
 
 Lock down permissions: `chmod 600 /home/deploy/apps/api-*/.env`.

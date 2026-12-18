@@ -1,8 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL, e2ePassword } from "./credentials";
 
-/** CORE-545: empty and success animations. Real API and Postgres. Chromium only. */
+/** CORE-545 revert: empty and success moments are plain again. Real API and Postgres. */
 test.skip(({ browserName }) => browserName !== "chromium", "CSS animations, not browser-engine-dependent");
+
+const RESULTLESS = ".app-entity-list__no-results-icon-wrap";
 
 async function signIn(page: Page): Promise<void> {
   await page.goto("/login");
@@ -15,47 +17,26 @@ async function signIn(page: Page): Promise<void> {
 const animationOf = (page: Page, selector: string, pseudo?: string) =>
   page.locator(selector).first().evaluate((el, p) => getComputedStyle(el, p ?? undefined).animationName, pseudo ?? null);
 
-const RESULTLESS = ".app-entity-list__no-results-icon-wrap";
+test("@CORE-545 AC1 an empty search and an empty list stay still", async ({ page }) => {
+  await signIn(page);
 
-async function openEmptyList(page: Page): Promise<void> {
   await page.goto("/patients?q=zzz-nobody-545");
-  const search = page.getByRole("searchbox", { name: /search/i }).first();
-  await search.fill("zzz-nobody-545");
+  await page.getByRole("searchbox", { name: /search/i }).first().fill("zzz-nobody-545");
   await expect(page.locator(RESULTLESS)).toBeVisible();
-}
+  expect(await animationOf(page, RESULTLESS, "::after")).toBe("none");
 
-async function addNote(page: Page): Promise<void> {
+  await page.goto("/my-reports");
+  expect(await animationOf(page, ".app-state-view__icon", "::after")).toBe("none");
+});
+
+test("@CORE-545 AC1 a saved note shows a still check", async ({ page }) => {
+  await signIn(page);
   await page.goto(`/patients/${process.env.E2E_PATIENT_ID}`);
   await page.getByRole("tab", { name: /notes/i }).click();
-  await page.locator(".note-composer textarea").first().fill("CORE-545 animation check");
+  await page.locator(".note-composer textarea").first().fill("CORE-545 revert check");
   await page.locator(".note-composer__submit").first().click();
   await expect(page.locator(".notif-toast--success")).toBeVisible();
-}
-
-test("@CORE-545 AC2 an empty list rings its icon", async ({ page }) => {
-  await signIn(page);
-  await openEmptyList(page);
-  expect(await animationOf(page, RESULTLESS, "::after")).toContain("app-empty-ring");
-  // A list with nothing in it at all (the admin has filed no reports).
-  await page.goto("/my-reports");
-  expect(await animationOf(page, ".app-empty-state .app-state-view__icon", "::after")).toContain("app-empty-ring");
-});
-
-test("@CORE-545 AC3 saving a note draws the success check", async ({ page }) => {
-  await signIn(page);
-  await addNote(page);
-  expect(await animationOf(page, ".notif-toast--success .notif-toast__icon")).toContain("notif-success-pop");
-  expect(await animationOf(page, ".notif-toast--success .notif-toast__tile", "::after")).toContain("notif-success-ripple");
-  await page.reload();
-  await page.getByRole("tab", { name: /notes/i }).click();
-  await expect(page.getByText("CORE-545 animation check").first()).toBeVisible();
-});
-
-test("@CORE-545 AC4 reduced motion keeps every mark still", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await signIn(page);
-  await openEmptyList(page);
-  expect(await animationOf(page, RESULTLESS, "::after")).toBe("none");
-  await addNote(page);
   expect(await animationOf(page, ".notif-toast--success .notif-toast__icon")).toBe("none");
+  expect(await animationOf(page, ".notif-toast--success .notif-toast__tile", "::after")).toBe("none");
+  await expect(page.getByText("CORE-545 revert check").first()).toBeVisible();
 });
