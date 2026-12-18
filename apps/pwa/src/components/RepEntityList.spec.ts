@@ -385,14 +385,13 @@ describe("AppEntityList", () => {
     afterEach(() => vi.useRealTimers());
     async function search(wrapper: VueWrapper, text: string) {
       await wrapper.find(".app-entity-list__search input").setValue(text);
-      await vi.advanceTimersByTimeAsync(350);
+      await new Promise((r) => setTimeout(r, 400));
       await settle();
     }
     const RESULTLESS = ".app-entity-list__no-results-placeholder";
 
     it("@CORE-566 AC1 AC7 filtering to nothing swaps the rows for the shared state view, and back", async () => {
       const wrapper = await mountEntityList({ items: [{ id: "1", name: "Ana" }] });
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       vi_stubFetch(() => Promise.resolve(fakeListResponse([])));
       await search(wrapper, "zzz");
       expect(wrapper.find(RESULTLESS).classes()).toContain("app-state-view");
@@ -406,30 +405,27 @@ describe("AppEntityList", () => {
       expect(wrapper.find(".app-entity-list__empty-wrap").exists()).toBe(false);
       answer(fakeListResponse([{ id: "1", name: "Ana" }]));
       await settle();
-      vi.useRealTimers();
-      expect(wrapper.find(RESULTLESS).exists()).toBe(false);
+      await vi.waitFor(() => expect(wrapper.find(RESULTLESS).exists()).toBe(false));
       expect(wrapper.text()).toContain("Ana");
     });
 
     it("@CORE-566 AC1 after a slow first load, rows coming back from no results still fade in", async () => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       let answer: (r: Response) => void = () => {};
       const slow = () => new Promise<Response>((r) => (answer = r));
       const wrapper = await mountEntityList({ fetchImpl: slow });
       const rows = () => fakeListResponse([{ id: "1", name: "Ana" }]);
       const fromSkeleton = ".app-entity-list__table-wrap--from-skeleton";
-      await vi.advanceTimersByTimeAsync(210);
+      await new Promise((r) => setTimeout(r, 250));
       answer(rows());
-      await vi.advanceTimersByTimeAsync(400);
+      await new Promise((r) => setTimeout(r, 450));
       await settle();
-      expect(wrapper.find(fromSkeleton).exists()).toBe(true);
+      await vi.waitFor(() => expect(wrapper.find(fromSkeleton).exists()).toBe(true));
 
       vi_stubFetch(() => Promise.resolve(fakeListResponse([])));
       await search(wrapper, "zzz");
       vi_stubFetch(() => Promise.resolve(rows()));
       await search(wrapper, "");
-      vi.useRealTimers();
-      expect(wrapper.find(".app-entity-list__table-wrap").exists()).toBe(true);
+      await vi.waitFor(() => expect(wrapper.find(".app-entity-list__table-wrap").exists()).toBe(true));
       expect(wrapper.find(fromSkeleton).exists()).toBe(false);
     });
 
