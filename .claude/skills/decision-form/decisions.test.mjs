@@ -93,3 +93,37 @@ test("widget renders the before/after block and labels", () => {
   assert.match(w.script, /"before":"Teraz"/);
   assert.match(w.css, /\.dw-ba/);
 });
+
+// CORE-636 — checklist mode: any number of yes/no items instead of the 5-question round.
+import { validateChecklist, MAX_CHECKLIST } from "./decisions.mjs";
+const item = (id, over = {}) => ({ id, text: `Item ${id}`, ...over });
+
+test("@CORE-636 checklist: 25 items pass, duplicates and over-long text are rejected", () => {
+  const items = Array.from({ length: 25 }, (_, i) => item(`A${i + 1}`));
+  assert.deepEqual(validateChecklist(items), []);
+  assert.match(validateChecklist([item("A1"), item("A1")]).join(), /duplicate/);
+  assert.match(validateChecklist([item("A1", { text: "x".repeat(141) })]).join(), /text/);
+  assert.match(validateChecklist(Array.from({ length: MAX_CHECKLIST + 1 }, (_, i) => item(`A${i}`))).join(), /max/);
+});
+
+test("@CORE-636 checklist: every item defaults to yes, only flipped ones are no", () => {
+  const data = { id: "h", title: "H", questions: [], checklist: [item("A1"), item("A2"), item("R1")] };
+  const sheet = answerSheet(data, { answers: {}, notes: {}, checks: { R1: "no" }, final: "" });
+  assert.equal(sheet, ["[decision-form] h: H", "A1 Item A1 → yes", "A2 Item A2 → yes", "R1 Item R1 → no"].join("\n"));
+});
+
+test("@CORE-636 checklist: 40 answered items stay under the 4 KiB comment limit", () => {
+  const checklist = Array.from({ length: 40 }, (_, i) => item(`A${i + 1}`, { text: "x".repeat(50) }));
+  const checks = Object.fromEntries(checklist.map((c) => [c.id, "no"]));
+  const sheet = answerSheet({ id: "h", title: "H", questions: [], checklist }, { answers: {}, notes: {}, checks, final: "" });
+  assert.ok(new TextEncoder().encode(sheet).length < 4096);
+});
+
+test("@CORE-636 checklist: widget renders one switch per row that starts on", () => {
+  const w = widget({ id: "h", title: "H", questions: [], checklist: [item("A1", { group: "Add" })] });
+  assert.match(w.script, /dw-ci/);
+  assert.match(w.script, /role: "switch"/);
+  assert.match(w.script, /state\.checks\[it\.id\] !== "no"/);
+  assert.match(w.script, /"checklist":\[/);
+  assert.match(w.css, /\.dw-sw/);
+});

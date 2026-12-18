@@ -33,6 +33,6 @@ jq -n --arg p "$FILE_PATH" '{
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
     permissionDecision: "deny",
-    permissionDecisionReason: ("Blocked: " + $p + " was not rendered from a skill template. Hand-written Artifact pages are not allowed (CORE-379): use /ship-artifact (build.mjs render) for a change, or /decision-form for questions, so the page carries the brand, the header and the 3 links.")
+    permissionDecisionReason: ("Blocked: " + $p + " was not rendered from a skill template. Hand-written Artifact pages are not allowed (CORE-379): use /ship-artifact (build.mjs render) for a change, or /decision-form for questions or a yes/no `checklist` of any length (never a Claude Docs doc, CORE-636), so the page carries the brand, the header and the 3 links.")
   }
 }'
