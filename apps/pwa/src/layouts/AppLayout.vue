@@ -742,6 +742,40 @@ const moduleIcon = computed(() => {
   margin-bottom: var(--space-2, 8px);
 }
 
+/* CORE-663, phones: the header is feathered glass inside the sheet, never a band. It spans the
+   sheet's own width (so the other page cannot show at its sides), follows the sheet's top corners
+   while at rest, and is always frosted: a light tint at rest, deeper blur and tint as --p goes
+   0 to 1. Its lower edge fades to nothing, so there is no 1 px cut. */
+.layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header {
+  margin-inline: calc(-1 * var(--layout-card-inset));
+  padding-inline: var(--layout-card-inset);
+  background: none;
+  box-shadow: none;
+}
+.layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--layout-sheet-pad)) 0 -24px;
+  border-radius: calc(var(--pwa-sheet-radius) * (1 - var(--p, 0))) calc(var(--pwa-sheet-radius) * (1 - var(--p, 0))) 0 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--v-theme-surface), calc(0.45 + 0.4 * var(--p, 0))),
+    rgba(var(--v-theme-surface), calc(0.3 + 0.35 * var(--p, 0))) 60%,
+    rgba(var(--v-theme-surface), 0)
+  );
+  -webkit-backdrop-filter: blur(calc(8px + 10px * var(--p, 0))) saturate(170%);
+  backdrop-filter: blur(calc(8px + 10px * var(--p, 0))) saturate(170%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  pointer-events: none;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::before {
+    background: rgb(var(--v-theme-surface));
+  }
+}
+
 /* NEO-115 title steps on phones: 1 — a main page title, 24 px bold. */
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__title {
   font-size: calc(24px - 7px * var(--p, 0));

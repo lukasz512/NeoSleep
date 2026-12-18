@@ -1178,3 +1178,13 @@ button.app-entity-list__card-title:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
+
+/* CORE-663, phones: the compact search at rest is a light glass circle with a hairline, no grey box
+   and no shadow, so the header's own glass stays the only layer. */
+.app-entity-list__toolbar--compact-search:not(.app-entity-list__toolbar--search-open):not(.app-entity-list__toolbar--has-query):not(.app-entity-list__toolbar--overlay-open)
+  .app-entity-list__search
+  :deep(.v-field) {
+  border-radius: 50% !important;
+  background: rgb(255 255 255 / 0.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7);
+}

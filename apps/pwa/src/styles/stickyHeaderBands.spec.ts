@@ -30,4 +30,11 @@ describe("sticky headers on the glass sheet", () => {
     expect(vue).toMatch(/var\(--v-theme-surface\), var\(--p, 0\)\)/);
     expect(vue).not.toMatch(/calc\(0\.9 \* var\(--p/);
   });
+
+  it("@CORE-663 AC2 the phone header's glass is a feathered layer, always frosted, stronger with --p", () => {
+    const vue = read("../layouts/AppLayout.vue");
+    const rule = vue.match(/\.layout-page-header::before \{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toMatch(/backdrop-filter: blur\(calc\(8px \+ 10px \* var\(--p, 0\)\)\)/);
+    expect(rule).toMatch(/mask-image: linear-gradient\(to bottom, #000 60%, transparent\)/);
+  });
 });
