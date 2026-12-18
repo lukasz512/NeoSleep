@@ -62,13 +62,13 @@ test("manual inputs that are not spec paths, a sane count or known engines are r
   assert.throws(() => huntPlan({ event: "workflow_dispatch", inputs: { browsers: "safari" } }), /browsers/);
 });
 
-test("@CORE-554 AC3 a quiet night (no new commit on dev) hunts nothing, except the Sunday audit", () => {
+test("@CORE-553 AC3 @CORE-554 AC3 a quiet night (no new commit on dev) hunts nothing, except the Sunday audit", () => {
   assert.equal(huntPlan({ event: "schedule", dayOfWeek: 3, devChanged: false }).skip, true);
   assert.equal(huntPlan({ event: "schedule", dayOfWeek: 3, devChanged: true }).skip, false);
   assert.equal(huntPlan({ event: "schedule", dayOfWeek: 0, devChanged: false }).skip, false);
 });
 
-test("@CORE-554 AC3 the newer runner image is measured on Sundays and manual runs only", () => {
+test("@CORE-553 AC3 @CORE-554 AC3 the newer runner image is measured on Sundays and manual runs only", () => {
   assert.deepEqual(huntPlan({ event: "schedule", dayOfWeek: 3 }).images, ["ubuntu-24.04"]);
   assert.deepEqual(huntPlan({ event: "schedule", dayOfWeek: 0 }).images, ["ubuntu-24.04", "ubuntu-latest"]);
   assert.deepEqual(huntPlan({ event: "workflow_dispatch", inputs: {} }).images, ["ubuntu-24.04", "ubuntu-latest"]);

@@ -22,6 +22,6 @@ test("the newest run of the commit decides (a rerun after a red one)", () => {
   assert.equal(verdict(runs), "pass");
 });
 
-test("@CORE-554 AC2 a failure names the branch whose run it copied", () => {
+test("@CORE-553 AC2 @CORE-554 AC2 a failure names the branch whose run it copied", () => {
   assert.match(verdict([run("completed", "failure")], "worktree-x"), /^fail:worktree-x run /);
 });
