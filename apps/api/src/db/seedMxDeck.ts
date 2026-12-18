@@ -9,8 +9,9 @@ import { withTenant } from "./tenant.js";
  * CORE-521: the MX sales deck (Spanish, "NeoSleep") is shipped as one self-contained HTML
  * document (CSS + slides + images inlined) and seeded into the presentation tables of every
  * active tenant that operates in Mexico. It lives in a file, not in a .sql migration, because
- * the body is ~5.6 MB. The seed is idempotent (keyed by metadata.seed) and never overwrites
- * an edited deck, so an admin's changes in the in-app editor survive a restart.
+ * the body is ~5.6 MB. The seed is idempotent (keyed by metadata.seed). A shipped fix refreshes
+ * a stored copy nobody edited; an edited deck is never overwritten, so an admin's changes in the
+ * in-app editor survive a restart.
  */
 const MX_DECK_FILE = join(dirname(fileURLToPath(import.meta.url)), "../../seed/mx-deck.html");
 export const MX_DECK_SEED_KEY = "mx-deck";
@@ -34,6 +35,17 @@ async function hideDuplicates(client: PoolClient): Promise<void> {
   );
 }
 
+/** NEO-334: brings copies nobody edited in the app (updated_by is null) up to the shipped file. */
+async function refreshUntouched(client: PoolClient): Promise<void> {
+  await client.query(
+    `UPDATE presentation_deck d SET html = $2, updated_at = now()
+       FROM presentation p
+      WHERE p.id = d.presentation_id AND p.metadata->>'seed' = $1 AND p.deleted_at IS NULL
+        AND d.updated_by IS NULL AND d.html IS DISTINCT FROM $2`,
+    [MX_DECK_SEED_KEY, readDeck()]
+  );
+}
+
 /** Inserts the MX deck into the tenant the client is already scoped to. Returns the presentation id, or null when it was already there. */
 export async function seedMxDeck(client: PoolClient): Promise<string | null> {
   // Several API instances boot at once; without this lock each sees "not seeded" and inserts its own copy.
@@ -41,6 +53,7 @@ export async function seedMxDeck(client: PoolClient): Promise<string | null> {
   const existing = await client.query(`SELECT 1 FROM presentation WHERE metadata->>'seed' = $1 LIMIT 1`, [MX_DECK_SEED_KEY]);
   if (existing.rows.length > 0) {
     await hideDuplicates(client);
+    await refreshUntouched(client);
     return null;
   }
   const created = await client.query<{ id: string }>(
