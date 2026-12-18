@@ -34,9 +34,12 @@ test("@CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut
   await page.getByTestId("work-token-phone").locator("input").check();
   await page.getByTestId("work-token-create").click();
 
+  // The <code> element only: the block's own text runs on into the Copy button's label.
   const token = (await page
     .getByTestId("work-token-plaintext")
-    .textContent())!.match(/nbc_[\w-]+/)![0];
+    .locator("code")
+    .textContent())!.trim();
+  expect(token).toMatch(/^nbc_/);
   await expect(page.getByTestId("work-shortcut-endpoint")).toContainText(
     "/api/v1/work-capture",
   );
