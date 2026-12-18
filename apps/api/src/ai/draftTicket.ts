@@ -36,10 +36,10 @@ function text(value: unknown, max: number): string {
 
 /** Reads the model's JSON, tolerating a code fence around it. Anything else is "unavailable". */
 export function parseDraft(raw: string): TicketDraft {
-  const body = raw
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/, "");
+  // The model may wrap the JSON in a fence or a sentence: take the outermost {...}.
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  const body = start >= 0 && end > start ? raw.slice(start, end + 1) : raw;
   let data: unknown;
   try {
     data = JSON.parse(body);
@@ -87,7 +87,12 @@ export async function draftTicket(note: string): Promise<TicketDraft> {
   }
   if (!response.ok)
     throw new AiUnavailableError(`AI provider returned ${response.status}`);
-  const data = (await response.json()) as AnthropicResponse;
+  let data: AnthropicResponse;
+  try {
+    data = (await response.json()) as AnthropicResponse;
+  } catch {
+    throw new AiUnavailableError("AI provider returned an unreadable reply");
+  }
   const raw = (data.content ?? [])
     .filter((block) => block.type === "text" && block.text)
     .map((block) => block.text)

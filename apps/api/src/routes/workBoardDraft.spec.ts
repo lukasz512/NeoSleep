@@ -165,3 +165,14 @@ describe("work board draft (CORE-588)", () => {
     ).toBe(400);
   });
 });
+
+describe("parseDraft (CORE-588)", () => {
+  it("@CORE-588 AC1 reads the JSON even with a sentence around it", async () => {
+    const { parseDraft } = await import("../ai/draftTicket.js");
+    const draft = parseDraft(
+      'Here is the ticket: {"title":"A","problem":"B","change":"","done_when":"- C"} Hope it helps.',
+    );
+    expect(draft.title).toBe("A");
+    expect(draft.done_when).toBe("- C");
+  });
+});
