@@ -118,6 +118,6 @@ watch(() => props.active, (on) => on && void load());
 }
 .visit-requests__error {
   margin: 0;
-  color: rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error-ink));
 }
 </style>
