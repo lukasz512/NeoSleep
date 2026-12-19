@@ -59,6 +59,7 @@ describe("patient JWT audience (ADR-030 rule 1)", () => {
     const token = signPatientToken({ id: p.id, tenant: TENANT_SLUG, token_version: 0 });
     const res = await request(app).get("/api/v1/patient-app/me").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: p.id, identity_id: p.identity_id });
+    expect(res.body).toMatchObject({ id: p.id, identity_id: p.identity_id });
+    expect(Object.keys(res.body).sort()).toEqual(["first_name", "id", "identity_id"]);
   });
 });

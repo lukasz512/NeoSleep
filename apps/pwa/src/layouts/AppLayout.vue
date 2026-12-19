@@ -742,6 +742,58 @@ const moduleIcon = computed(() => {
   margin-bottom: var(--space-2, 8px);
 }
 
+/* CORE-663, phones: the header is feathered glass inside the sheet, never a band. It spans the
+   sheet's own width (so the other page cannot show at its sides) and follows the sheet's top
+   corners while at rest. It is always tinted: light at rest, nearly solid as --p goes 0 to 1, so
+   rows scrolling under the title stay unreadable. Its lower edge fades to nothing: no 1 px cut.
+   No backdrop-filter on purpose: inside the sheet (itself a backdrop root) Chromium does not blur
+   the rows behind it, so the tint alone carries the legibility. */
+.layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header {
+  margin-inline: calc(-1 * var(--layout-card-inset));
+  padding-inline: var(--layout-card-inset);
+  background: none;
+  box-shadow: none;
+}
+.layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--layout-sheet-pad)) 0 -24px;
+  border-radius: var(--pwa-sheet-radius) var(--pwa-sheet-radius) 0 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--v-theme-surface), 0.55),
+    rgba(var(--v-theme-surface), 0.5) 65%,
+    rgba(var(--v-theme-surface), 0)
+  );
+  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  opacity: calc(1 - var(--p, 0));
+  pointer-events: none;
+}
+/* Scrolled (--p to 1): the title and the filters sit in a floating glass card, a little wider than
+   the content and centred, with a lit edge and a soft shadow so rows slide under it. */
+.layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 6px;
+  border-radius: 20px;
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.6), rgba(var(--v-theme-primary), 0.07)),
+    rgba(var(--v-theme-surface), 0.88);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.85),
+    inset 0 1.5px 0 rgb(255 255 255 / 1),
+    inset 0 -6px 12px rgb(255 255 255 / 0.35),
+    0 0 0 1px rgba(var(--v-theme-primary), 0.22),
+    0 8px 24px rgba(var(--v-theme-primary), 0.2);
+  opacity: var(--p, 0);
+  pointer-events: none;
+}
+
 /* NEO-115 title steps on phones: 1 — a main page title, 24 px bold. */
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__title {
   font-size: calc(24px - 7px * var(--p, 0));

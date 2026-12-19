@@ -14,14 +14,15 @@ function seedE2EUser(): void {
   // CORE-181: the seeded patient/doctor ids reach every test worker through env.
   const line = out.split("\n").find((l) => l.startsWith("E2E_SEED "));
   if (!line) throw new Error(`seed:e2e-user printed no E2E_SEED line:\n${out}`);
-  const ids = JSON.parse(line.slice("E2E_SEED ".length)) as { patientId: string; practitionerId: string; inviteeId: string };
+  const ids = JSON.parse(line.slice("E2E_SEED ".length)) as { patientId: string; practitionerId: string; inviteeId: string; patientInvites: Record<string, string[]> };
   process.env.E2E_PATIENT_ID = ids.patientId;
   process.env.E2E_PRACTITIONER_ID = ids.practitionerId;
   process.env.E2E_INVITEE_ID = ids.inviteeId;
+  process.env.E2E_PATIENT_INVITES = JSON.stringify(ids.patientInvites);
 }
 
 /**
- * Loads /login and the e2e rep's home (/leads — /dashboard is admin-only) once before any test runs. A cold Vite dev
+ * Loads /login and the e2e rep's home (/calendar — /dashboard is admin-only) once before any test runs. A cold Vite dev
  * server compiles every module on first request — each Vuetify component's
  * Sass alone took 13-16 s under parallel load — so whichever tests hit a page
  * first spent most of their 30 s budget waiting for the "load" event (NEO-56's
@@ -40,7 +41,7 @@ async function warmUpDevServer(baseURL: string): Promise<void> {
     await page.getByLabel("Email", { exact: true }).fill(EMAIL);
     await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/leads");
+    await page.waitForURL("**/calendar");
     await page.waitForLoadState("networkidle");
     // Public pages outside the logged-in shell compile separately — the
     // partner-registration specs' first page.goto timed out in WebKit on PR #233.

@@ -7,7 +7,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { PublicLayout, AppLayout } from "./router";
+import { PublicLayout, AppLayout, PatientLayout } from "./router";
 import { useDocumentLang } from "@i18n/useDocumentLang";
 import { dismissBootSplash } from "./boot/bootSplash";
 import { fadeOutLogo } from "@ui";
@@ -19,6 +19,7 @@ useDocumentLang(locale);
 const route = useRoute();
 const targetLayout = computed(() => {
   const name = (route.meta.layout as string) || "default";
+  if (name === "patient") return PatientLayout;
   return name === "app" ? AppLayout : PublicLayout;
 });
 
@@ -47,7 +48,7 @@ onMounted(dismissBootSplash);
 const router = useRouter();
 const LOGO_CLAIMING_ROUTES = new Set(["login", "forgot-password", "reset-password"]);
 void router.isReady().then(() => {
-  if (route.meta.layout === "app" || LOGO_CLAIMING_ROUTES.has(String(route.name))) return;
+  if (route.meta.layout === "app" || route.meta.layout === "patient" || LOGO_CLAIMING_ROUTES.has(String(route.name))) return;
   fadeOutLogo();
 });
 </script>

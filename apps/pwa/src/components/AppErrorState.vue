@@ -1,8 +1,5 @@
 <template>
-  <AppStateView :title="displayTitle" :subtitle="displaySubtitle">
-    <template #icon>
-      <AppIcon name="sad-cloud" />
-    </template>
+  <AppStateView :title="displayTitle" :subtitle="displaySubtitle" :mascot="offline ? 'offline' : 'error'">
     <template #cta>
       <div class="app-error-state__actions">
         <AppButton
@@ -85,6 +82,9 @@ function onReport() {
     where: String(currentRoute?.name ?? ""),
   });
 }
+
+// CORE-567: the browser itself is offline -> the unplugged scene; any other failure -> the full-colour error scene.
+const offline = computed(() => typeof navigator !== "undefined" && navigator.onLine === false);
 
 const describeError = useErrorText();
 const errorText = computed(() => (props.error == null ? null : describeError(props.error)));

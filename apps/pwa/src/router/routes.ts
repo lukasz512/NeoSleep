@@ -1,9 +1,10 @@
 import type { RouteRecordRaw } from "vue-router";
 import PublicLayout from "../layouts/PublicLayout.vue";
 import AppLayout from "../layouts/AppLayout.vue";
+import PatientLayout from "../layouts/PatientLayout.vue";
 import type { UserRole } from "../stores/auth";
 
-export { PublicLayout, AppLayout };
+export { PublicLayout, AppLayout, PatientLayout };
 
 const ALL_STAFF_ROLES: UserRole[] = ["rep", "doctor", "manager", "admin", "kam", "msl"];
 // NeoCRM support (CORE-197) is not staff of the tenant: it opens only the screens that name it below.
@@ -51,6 +52,11 @@ export const routes: RouteRecordRaw[] = [
   { path: "/a", name: "patient-appointment", component: () => import("../views/PatientAppointmentView.vue"), meta: { layout: "public", public: true } },
   // The patient's signed Historia clínica from the emailed link (NEO-258). Same /d#<token> rule as /q.
   { path: "/d", name: "patient-document", component: () => import("../views/PatientDocumentView.vue"), meta: { layout: "public", public: true } },
+  // The patient app (ADR-031, NEO-335): its own session and guard (router/index.ts), never the staff one.
+  { path: "/patient-app", name: "patient-invite", component: () => import("../views/PatientInviteView.vue"), meta: { layout: "public", public: true } },
+  { path: "/p/login", name: "patient-login", component: () => import("../views/PatientLoginView.vue"), meta: { layout: "public", public: true, patientLogin: true } },
+  { path: "/p", name: "patient-home", component: () => import("../views/PatientHomeView.vue"), meta: { layout: "patient", patient: true, patientTabs: true } },
+  { path: "/p/cita", name: "patient-visit", component: () => import("../views/PatientVisitView.vue"), meta: { layout: "patient", patient: true, patientTabs: true } },
   { path: "/dev", name: "dev", component: () => import("../views/DevView.vue"), meta: { layout: "app", devOnly: true } },
   { path: "/dashboard", name: "dashboard", component: () => import("../views/DashboardView.vue"), meta: { layout: "app", phoneBarRank: 1, requiresAuth: true, roles: ["admin", "doctor"] } }, // admin + doctor (NEO-233 Panel v2, behind its switch — see router/index.ts); everyone else lands on homePathForRole()
   { path: "/leads", name: "leads", component: () => import("../views/LeadsView.vue"), meta: { layout: "app", phoneBarRank: 2, requiresAuth: true, roles: ["rep", "kam", "msl", "manager", "admin"] } },
@@ -160,9 +166,16 @@ export const appHomePath = routes.find((r) => (r as { name?: string }).name === 
 
 /**
  * Roles whose home isn't simply their first visible nav entry. Doctor → the Panel (NEO-233 D1);
+ * rep / KAM / MSL → the calendar, which opens on today's day view (CORE-644);
  * while the Panel switch is off the router guard forwards /dashboard to /patients.
  */
-const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = { doctor: "/dashboard", manager: "/patients" };
+const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = {
+  doctor: "/dashboard",
+  manager: "/patients",
+  rep: "/calendar",
+  kam: "/calendar",
+  msl: "/calendar",
+};
 
 /** Where a doctor lands while the Panel switch is off (the pre-NEO-233 home). */
 export const DOCTOR_FALLBACK_HOME = "/patients";
