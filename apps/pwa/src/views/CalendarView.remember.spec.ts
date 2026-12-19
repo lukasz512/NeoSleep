@@ -26,9 +26,9 @@ vi.mock("../composables/useNotifications", () => ({ useNotifications: () => ({ s
 const me = { tenant: "acme", userId: "u-1" };
 const wrappers: VueWrapper[] = [];
 
-async function mountView() {
+async function mountView(role = "manager") {
   setActivePinia(createPinia());
-  useAuthStore().user = { id: me.userId, tenant: me.tenant, email: "qa@clinic.test", role: "manager" } as ReturnType<typeof useAuthStore>["user"];
+  useAuthStore().user = { id: me.userId, tenant: me.tenant, email: "qa@clinic.test", role } as ReturnType<typeof useAuthStore>["user"];
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
   const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives });
   const router = createRouter({ history: createMemoryHistory(), routes });
@@ -49,6 +49,37 @@ afterEach(() => {
   for (const w of wrappers.splice(0)) w.unmount();
   apiFetch.mockReset();
   setPrefsIdentity(null);
+});
+
+describe("CalendarView › rep start screen (CORE-644)", () => {
+  for (const role of ["rep", "kam", "msl"]) {
+    it(`@CORE-644 AC2 ${role} opens on the day view without a saved pick`, async () => {
+      const view = await mountView(role);
+      expect(view.find(".cal__body--day").exists()).toBe(true);
+    });
+  }
+
+  it("@CORE-644 AC2 a view the rep picked earlier still wins", async () => {
+    const first = await mountView("rep");
+    await first.find('[data-testid="calendar-view-month"]').trigger("click");
+    await flushPromises();
+    await vi.waitFor(() => expect(readPref(localStorage, prefsKey(me, "view:calendar:type"))).toBe("month"));
+    first.unmount();
+    const second = await mountView("rep");
+    expect(second.find(".cal__body--day").exists()).toBe(false);
+  });
+
+  it("@CORE-644 AC3 Today brings the day view back from another day", async () => {
+    const view = await mountView("rep");
+    const title = view.find('[data-testid="calendar-title"]').text();
+    await view.find('[data-testid="calendar-next"]').trigger("click");
+    await flushPromises();
+    expect(view.find('[data-testid="calendar-title"]').text()).not.toBe(title);
+    await view.find('[data-testid="calendar-today"]').trigger("click");
+    await flushPromises();
+    expect(view.find('[data-testid="calendar-title"]').text()).toBe(title);
+    expect(view.find(".cal__body--day").exists()).toBe(true);
+  });
 });
 
 describe("CalendarView › remembered choices (CORE-492)", () => {

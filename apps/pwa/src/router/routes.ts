@@ -166,9 +166,16 @@ export const appHomePath = routes.find((r) => (r as { name?: string }).name === 
 
 /**
  * Roles whose home isn't simply their first visible nav entry. Doctor → the Panel (NEO-233 D1);
+ * rep / KAM / MSL → the calendar, which opens on today's day view (CORE-644);
  * while the Panel switch is off the router guard forwards /dashboard to /patients.
  */
-const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = { doctor: "/dashboard", manager: "/patients" };
+const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = {
+  doctor: "/dashboard",
+  manager: "/patients",
+  rep: "/calendar",
+  kam: "/calendar",
+  msl: "/calendar",
+};
 
 /** Where a doctor lands while the Panel switch is off (the pre-NEO-233 home). */
 export const DOCTOR_FALLBACK_HOME = "/patients";
