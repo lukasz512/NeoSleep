@@ -39,3 +39,16 @@ test("@CORE-629 AC3 a blur layer sits behind the bottom nav", async ({ page }) =
   const blur = await fade.evaluate((el) => getComputedStyle(el).backdropFilter);
   expect(blur).toContain("blur");
 });
+
+test("@CORE-629 AC4 app bar search, bell and avatar are at least 44px", async ({ page }) => {
+  await signIn(page);
+  const targets = page.locator(".layout-bar-actions button");
+  const count = await targets.count();
+  expect(count).toBeGreaterThanOrEqual(3);
+  for (let i = 0; i < count; i++) {
+    const box = await targets.nth(i).boundingBox();
+    if (!box || box.width === 0) continue;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+});

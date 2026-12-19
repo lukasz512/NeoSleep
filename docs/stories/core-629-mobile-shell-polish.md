@@ -9,3 +9,4 @@
 - [ ] On a phone, after scrolling the page down, both top corners of the content sheet stay rounded (a fixed corner mask sits under the app bar on each side).
 - [ ] On a phone the content sheet keeps at least 16 px of desk on the left and on the right.
 - [ ] On a phone a blur layer sits behind the floating bottom nav, so scrolled content is blurred under it instead of running sharp to the screen edge.
+- [ ] On a phone the search, bell and avatar buttons in the app bar are each at least 44 px high and wide.
