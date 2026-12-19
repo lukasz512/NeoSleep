@@ -11,7 +11,6 @@
           {{ t("app.errorPage.goBack") }}
         </AppButton>
       </template>
-      <BridgeRunnerGame />
       <template #bottom>
         <AppButton color="primary" size="large" block class="text-none" data-testid="error-go-home" @click="goHome">
           {{ t("app.errorPage.goHome") }}
@@ -27,7 +26,6 @@ import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import AppButton from "../components/AppButton.vue";
 import ErrorPageShell from "../components/ErrorPageShell.vue";
-import BridgeRunnerGame from "../components/BridgeRunnerGame.vue";
 import { useAuthStore } from "../stores/auth";
 import { homePathForRole } from "../router/routes";
 

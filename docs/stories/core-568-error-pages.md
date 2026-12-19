@@ -16,14 +16,10 @@
 - n/a: internal UI change.
 
 ### Acceptance Criteria
-- [ ] AC1: A user opens an unknown link (signed in or not): the 404 page shows, the URL stays, the round character with "404" appears, and "Go home" leads to their home (login when signed out) while "Go back" returns to the previous page.
-- [ ] AC2: A user presses Space or taps the stage on the 404 page: the round character hops over the gaps of a broken bridge and the score counts up.
-- [ ] AC3: The character falls into a gap: the game stops, shows the score and "Try again", and Try again starts a fresh run.
-- [ ] AC4: A route fails to load (broken chunk or server error): the user lands on the 500 page with the character in full colour, "Try again" (reload) and "Go home".
-- [ ] AC5: The game never starts by itself, is labelled for screen readers with its instructions, and a user with reduced motion sees the still character (no idle animation).
-- [ ] AC6: Both pages read in EN, PL and MX and follow the tenant theme in light and dark.
+- [ ] AC1: A user opens an unknown link (signed in or not): the 404 page shows in a glass card with the logo (signed out), the URL stays, the round character with "404" appears, "Go back" sits at the top of the card and "Go home" at the bottom (login when signed out).
+- [ ] AC2: A route fails to load (broken chunk or server error): the user lands on the 500 page with the character in full colour, "Try again" (reloads the failed screen) at the bottom and "Go home" at the top.
+- [ ] AC3: Both pages read in EN, PL and MX and follow the tenant theme in light and dark.
 
 ### Decided by default (test proves it)
-- Theme: the same round smiling character hops over gaps of a broken bridge at night (reuses the stage 2 character, no new art); the dental-bridge tooth option is not built.
 - 403 keeps today's behaviour (role guard sends the user to their home); no page for it.
-- The game keeps no score between visits and has no network calls.
+- The jump game is removed from this PR: Łukasz decided (artifact ux-quality-r1, D4) to redesign it from scratch, mockup first, in a follow-up ticket.
