@@ -108,6 +108,7 @@ v9: donut arcs animate around the ring with a minimum visible share for the smal
 ### Acceptance Criteria (prototype hand-off)
 - The story records the final prototype decisions and the development brief for the build thread.
 - The open spare-device ordering question stays visible in the story until it is answered.
+- The patient app opens at /p behind its own sign-in (slice 1, NEO-335); later slices add the screens.
 
 ### Development brief (next thread, long run)
 Build the patient panel in apps/pwa on the doctor shell: every screen a real route with its own URL (deep-linkable, back button works, notification links land on the right screen), API + DB behind each action, tenant accent from app_config, i18n keys in en/pl/mx, a tagged test per acceptance criterion and a real-backend e2e per screen, WebKit screenshots and a phone checklist. Prototype source: .claude/local/prototypes/neo-333 (Artifact BrUtoCYYCihsxwXB16SYpN).

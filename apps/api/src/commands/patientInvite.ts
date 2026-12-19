@@ -18,7 +18,7 @@ import { generateToken } from "../utils/generateToken.js";
 import { hashToken } from "../utils/hashToken.js";
 import { maskEmail } from "../utils/maskEmail.js";
 import { resolveSendLanguage } from "../utils/patientEmailLocale.js";
-import { signPatientToken } from "../utils/jwt.js";
+import { issuePatientSession, type PatientSession } from "./patientLogin.js";
 
 /**
  * NEO-295 — the one-time link that opens the patient app (ADR-030 rule 3).
@@ -125,7 +125,7 @@ export async function GetPatientInviteStatusQuery(ctx: TenantContext, patientId:
 }
 
 /** Public: trades a valid invite token for a patient access token. Single use. */
-export async function RedeemPatientInviteCommand(client: PoolClient, tenantSlug: string, token: string): Promise<{ token: string }> {
+export async function RedeemPatientInviteCommand(client: PoolClient, tenantSlug: string, token: string): Promise<PatientSession> {
   if (!validTokenShape(token)) throw new PatientInviteInvalidError();
   const invite = await getUsablePatientInviteByHash(client, hashToken(token));
   if (!invite) throw new PatientInviteInvalidError();
@@ -141,5 +141,5 @@ export async function RedeemPatientInviteCommand(client: PoolClient, tenantSlug:
     request_id: null,
     metadata: { actor: "patient" },
   });
-  return { token: signPatientToken({ id: invite.patient_id, tenant: tenantSlug, token_version: version }) };
+  return issuePatientSession(client, tenantSlug, invite.patient_id);
 }

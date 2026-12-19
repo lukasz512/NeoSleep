@@ -103,6 +103,24 @@ export const publicPatientInviteLimiter = rateLimit({
   message: { error: "Too many requests, please try again later" },
 });
 
+/** NEO-335: asking for / entering a patient sign-in code. Per IP; the per-code attempt cap lives in the command. */
+export const publicPatientCodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
+/** NEO-335: refreshing or ending a patient session. Refresh runs on every app start, so the ceiling is higher. */
+export const publicPatientRefreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
+
 /**
  * Applied to GET /health/pdf — public, unauthenticated, and each call launches
  * a real Chromium render. One shared bucket for all callers (not per IP), so
