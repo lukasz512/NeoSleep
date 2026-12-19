@@ -3852,5 +3852,17 @@
   "patientVisit.status.scheduled": "Agendada",
   "patientVisit.status.completed": "Realizada",
   "patientVisit.status.cancelled": "Cancelada",
-  "patientVisit.status.no_show": "No asististe"
+  "patientVisit.status.no_show": "No asististe",
+  "app.errorPage.notFound.title": "Esta página no está aquí",
+  "app.errorPage.notFound.subtitle": "El enlace puede ser viejo o tener un error. Salta los huecos mientras decides a dónde ir.",
+  "app.errorPage.goHome": "Ir al inicio",
+  "app.errorPage.goBack": "Volver",
+  "app.errorPage.retry": "Intentar de nuevo",
+  "app.errorPage.serverError.title": "Algo falló de nuestro lado",
+  "app.errorPage.serverError.subtitle": "La pantalla no pudo cargar. Intenta de nuevo o vuelve al inicio.",
+  "app.errorPage.game.label": "Juego de saltos: presiona espacio o toca para saltar los huecos del puente",
+  "app.errorPage.game.hint": "Presiona espacio o toca para empezar",
+  "app.errorPage.game.score": "Puntos {n}",
+  "app.errorPage.game.over": "¡Te caíste! Puntos {n}.",
+  "app.errorPage.game.tryAgain": "Presiona espacio o toca para intentar de nuevo"
 }

@@ -3852,5 +3852,17 @@
   "patientVisit.status.scheduled": "Umówiona",
   "patientVisit.status.completed": "Odbyta",
   "patientVisit.status.cancelled": "Odwołana",
-  "patientVisit.status.no_show": "Nieodbyta"
+  "patientVisit.status.no_show": "Nieodbyta",
+  "app.errorPage.notFound.title": "Tej strony tu nie ma",
+  "app.errorPage.notFound.subtitle": "Link może być stary albo z literówką. Przeskakuj dziury, póki wybierasz, dokąd iść.",
+  "app.errorPage.goHome": "Wróć na start",
+  "app.errorPage.goBack": "Wróć",
+  "app.errorPage.retry": "Spróbuj ponownie",
+  "app.errorPage.serverError.title": "Coś poszło nie tak po naszej stronie",
+  "app.errorPage.serverError.subtitle": "Ekran się nie załadował. Spróbuj ponownie albo wróć na start.",
+  "app.errorPage.game.label": "Gra zręcznościowa: naciśnij spację lub dotknij, aby przeskoczyć dziury w moście",
+  "app.errorPage.game.hint": "Naciśnij spację lub dotknij, aby zacząć",
+  "app.errorPage.game.score": "Wynik {n}",
+  "app.errorPage.game.over": "Spadłeś! Wynik {n}.",
+  "app.errorPage.game.tryAgain": "Naciśnij spację lub dotknij, aby spróbować ponownie"
 }
