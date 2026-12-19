@@ -71,13 +71,14 @@ documentInboxRouter.get(
   })
 );
 
-// GET /api/v1/document-inbox/patient-search?q=&birthDate=: manual patient pick (CORE-512). Name only, never an ID number.
-documentInboxRouter.get(
+// POST /api/v1/document-inbox/patient-search {q, birthDate?}: manual patient pick (CORE-512). Name only, never an ID number.
+// A POST body, not a query string (CORE-546): a patient's name and birth date would otherwise land in URLs, access logs and history.
+documentInboxRouter.post(
   "/document-inbox/patient-search",
   requireStudyRole,
   asyncHandler(async (req: Request, res: Response) => {
-    const q = typeof req.query.q === "string" ? req.query.q : "";
-    const birthDate = typeof req.query.birthDate === "string" ? req.query.birthDate : undefined;
+    const q = typeof req.body?.q === "string" ? req.body.q : "";
+    const birthDate = typeof req.body?.birthDate === "string" ? req.body.birthDate : undefined;
     const slug = tenantSlugFromHost(req.hostname);
     const hits = await withTenant(slug, async (client) => SearchPatientsForInboxQuery(await buildContext(req, client, slug), { q, birthDate }));
     res.set("Cache-Control", "no-store");

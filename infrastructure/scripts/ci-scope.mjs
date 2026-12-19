@@ -63,14 +63,16 @@ function apiSpecs(root) {
  * @param {{event: string, branch: string, headRef?: string, changed: string[], root?: string}} input
  *   branch = the pushed branch (push) or the PR head (pull_request).
  */
-export function scope({ event, branch, headRef = "", changed, root = ROOT }) {
+export function scope({ event, branch, headRef = "", fork = false, changed, root = ROOT }) {
   const full = (browsers, reason) => ({ runApp: true, mirror: false, browsers, specs: [], reason });
   if (event === "pull_request" && headRef === "dev") {
     return { runApp: false, mirror: true, browsers: "", specs: [], mirrorBranch: "dev", reason: "promote PR: copies the result of the dev push run of this commit" };
   }
-  if (event === "pull_request" && isWorkBranch(headRef)) {
+  if (event === "pull_request" && isWorkBranch(headRef) && !fork) {
     return { runApp: false, mirror: true, mirrorBranch: headRef, browsers: "", specs: [], reason: `work-branch PR: copies the ${headRef} push run of this commit` };
   }
+  // CORE-554: a dependency bump is checked on Chromium only; dev's push run after the merge covers WebKit too.
+  if (event === "pull_request" && headRef.startsWith("renovate/")) return full("chromium", `renovate PR ${headRef}: every spec, Chromium (dev's run after the merge adds WebKit)`);
   if (event === "schedule" || event === "workflow_dispatch") return full(ALL_BROWSERS, "nightly/manual: every spec, 3 engines");
   if (event !== "push" || !isWorkBranch(branch)) return full(MERGE_BROWSERS, `${event} ${branch || headRef}: every spec, Chromium + WebKit`);
 
@@ -100,7 +102,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const event = process.env.GITHUB_EVENT_NAME ?? "";
   const headRef = process.env.GITHUB_HEAD_REF ?? "";
   const branch = headRef || process.env.GITHUB_REF_NAME || "";
-  const result = scope({ event, branch, headRef, changed: changedFiles(event, branch) });
+  // A PR from a fork has no push run in this repo to copy, so it runs for real.
+  const fork = process.env.PR_FROM_FORK === "true";
+  const result = scope({ event, branch, headRef, fork, changed: changedFiles(event, branch) });
   const lines = [
     `run_app=${result.runApp}`,
     `mirror=${result.mirror}`,

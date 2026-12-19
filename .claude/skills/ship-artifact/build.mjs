@@ -39,7 +39,7 @@ import { ticketFromBranch, ticketTeams } from "./ticket.mjs";
 import { prBody } from "./pr-body.mjs";
 import { COLLECTION, docId, toRow, importBatches } from "./index-rows.mjs";
 import { cardUrl, run as board } from "../../../infrastructure/scripts/board.mjs";
-import { acMapFromCoverage, beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
+import { acMapFromCoverage, artifactVersion, beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
 import { validateQuestions, widget } from "../decision-form/decisions.mjs";
 import { storyGate, coverageHtml, coverageMap } from "./coverage.mjs";
 import { cacheGet, cacheSet, defaultCachePath, isRateLimitError, noteRateLimit, rateLimitedUntil } from "../../../infrastructure/scripts/gh-cache.mjs";
@@ -284,10 +284,14 @@ function render(contentPath) {
     ...(c.runLocally ?? []),
   ];
 
+  // CORE-647: every render is a numbered version (v1, v2…), shown on the page, the board comment and the link title.
+  const previousDraft = readJson(DRAFT, {});
+  const renders = artifactVersion(previousDraft, ticket);
+  const version = `v${renders}`;
   const slots = {
     TITLE: esc(c.title),
     LINKS: links,
-    TICKET: esc(ticket),
+    TICKET: esc(ticket) + ` · ${version}`,
     RESUME: sessionId ? `<p class="mono muted">claude --resume ${esc(sessionId)}</p>` : "",
     EYEBROW: [ticket, c.kind, c.area].filter(Boolean).map(esc).join(" · "),
     HEADLINE: c.headline,
@@ -311,8 +315,6 @@ function render(contentPath) {
   writeFileSync(out, html);
 
   mkdirSync(MARKER_DIR, { recursive: true });
-  const previousDraft = readJson(DRAFT, {});
-  const renders = (previousDraft.ticket === ticket ? (previousDraft.renders ?? 1) : 0) + 1;
   writeFileSync(
     DRAFT,
     JSON.stringify(
@@ -322,7 +324,7 @@ function render(contentPath) {
     )
   );
 
-  console.log(`page: ${out}`);
+  console.log(`page: ${out} (${version}; link title: "Artifact ${version}: ${c.title}")`);
   if (renderWarning(renders)) console.log(`WARNING: ${renderWarning(renders)}`);
   if (dw) console.log('decisions: publish with capabilities {"comments": {}} so "Send to Claude" works');
   console.log(`marker: ${markerPath(ticket)} (written by finalize)`);
@@ -343,7 +345,7 @@ function render(contentPath) {
       ...beforeAfterLines(ba),
       ...(c.images?.length ? [`${c.images.length} screenshot(s) in the Artifact`] : []),
       "",
-      `Artifact: ${selfUrl ?? "<ARTIFACT_URL>"}`,
+      `Artifact ${version}: ${selfUrl ?? "<ARTIFACT_URL>"}`,
       `Board: ${boardUrl}`,
       `VS Code: ${vscodeUrlOf(sessionId)}`,
       ...(pr ? [`${prLabel}: ${pr}`] : []),

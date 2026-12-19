@@ -4,7 +4,14 @@ import { asyncHandler } from "../middleware/errorHandler.js";
 import { tenantSlugFromHost, withTenant } from "../db.js";
 import { buildPatientContext } from "../context/PatientContext.js";
 import { getPatientSelf } from "../db/patientAuth.js";
-import { NotFoundError } from "../errors.js";
+import {
+  getPatientHome,
+  listPatientAppointments,
+  listAppointmentRequests,
+  insertAppointmentRequest,
+  cancelAppointmentRequest,
+} from "../db/patientAppointments.js";
+import { NotFoundError, ValidationError } from "../errors.js";
 import { withPatient } from "../patientApp/withPatient.js";
 import {
   listPatientConsents,
@@ -27,7 +34,8 @@ router.get(
       const ctx = await buildPatientContext(req, client, slug);
       const self = await getPatientSelf(client, ctx.patient.id);
       if (!self) throw new NotFoundError("Patient not found");
-      return self;
+      const home = await getPatientHome(client, ctx.patient.id);
+      return { ...self, first_name: home?.first_name ?? null };
     });
     res.json(me);
   })
@@ -79,6 +87,62 @@ router.get(
   asyncHandler(async (req, res) => {
     const row = await withPatient(req, (ctx, client) => getPatientStudy(client, ctx.patient.id, String(req.params.id)));
     if (!row) throw new NotFoundError("Study not found");
+    res.json(row);
+  })
+);
+
+router.get(
+  "/patient-app/appointments",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    res.json(await withPatient(req, (ctx, client) => listPatientAppointments(client, ctx.patient.id)));
+  })
+);
+
+const MAX_SLOTS = 3;
+const MAX_NOTE = 500;
+
+/** 1..3 distinct future ISO times; anything else is a 400 naming the field. */
+function parseSlots(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_SLOTS) {
+    throw new ValidationError(`slots must hold 1 to ${MAX_SLOTS} preferred times`, "slots");
+  }
+  const out = raw.map((v) => {
+    const t = typeof v === "string" ? Date.parse(v) : NaN;
+    if (Number.isNaN(t)) throw new ValidationError("slots must be ISO date-times", "slots");
+    if (t <= Date.now()) throw new ValidationError("slots must be in the future", "slots");
+    return new Date(t).toISOString();
+  });
+  return [...new Set(out)];
+}
+
+router.get(
+  "/patient-app/appointment-requests",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    res.json(await withPatient(req, (ctx, client) => listAppointmentRequests(client, ctx.patient.id)));
+  })
+);
+router.post(
+  "/patient-app/appointment-requests",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const body = (req.body ?? {}) as { slots?: unknown; note?: unknown };
+    const slots = parseSlots(body.slots);
+    if (body.note !== undefined && body.note !== null && (typeof body.note !== "string" || body.note.length > MAX_NOTE)) {
+      throw new ValidationError(`note must be text up to ${MAX_NOTE} characters`, "note");
+    }
+    const note = typeof body.note === "string" && body.note.trim() ? body.note.trim() : null;
+    const row = await withPatient(req, (ctx, client) => insertAppointmentRequest(client, ctx.patient.id, slots, note));
+    res.status(201).json(row);
+  })
+);
+router.post(
+  "/patient-app/appointment-requests/:id/cancel",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const row = await withPatient(req, (ctx, client) => cancelAppointmentRequest(client, ctx.patient.id, String(req.params.id)));
+    if (!row) throw new NotFoundError("Request not found");
     res.json(row);
   })
 );

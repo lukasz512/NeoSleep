@@ -1,5 +1,5 @@
 <template>
-  <section class="order-comments" :aria-labelledby="headingId" data-testid="device-order-comments-card">
+  <section class="order-comments pwa-glass-panel" :aria-labelledby="headingId" data-testid="device-order-comments-card">
     <h2 :id="headingId" class="order-comments__title">
       <AppIcon name="message" class="order-comments__title-icon" />
       {{ t("app.deviceOrder.recentComments.title") }}
@@ -96,7 +96,6 @@ onMounted(load);
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: var(--pwa-radius);
   padding: 16px;
-  background: rgb(var(--v-theme-surface));
 }
 .order-comments__title {
   display: flex;

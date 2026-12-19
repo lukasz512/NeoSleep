@@ -1,5 +1,5 @@
 <template>
-  <component :is="tag" class="app-status-row" :class="`app-status-row--${tone}`">
+  <component :is="tag" class="app-status-row pwa-glass-panel" :class="`app-status-row--${tone}`">
     <span class="app-status-row__rail">
       <span class="app-status-row__icon" role="img" :aria-label="label">
         <AppIcon :name="ICON[tone]" />
@@ -47,7 +47,6 @@ const ICON = {
   border-radius: var(--pwa-radius);
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   overflow: hidden;
-  background: rgb(var(--v-theme-surface));
 }
 .app-status-row--partial,
 .app-status-row--waiting {

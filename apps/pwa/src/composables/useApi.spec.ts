@@ -6,6 +6,7 @@ import { fileURLToPath } from "url";
 import { apiFetch, getRefreshToken, setAuthInterceptor, setRefreshToken } from "./useApi";
 import { APP_STORAGE_KEYS } from "../config/storageKeys";
 import { useNotifications } from "./useNotifications";
+import { runSessionReset } from "../utils/sessionReset";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -140,5 +141,93 @@ describe("apiFetch", () => {
       expect(source).toContain("Error notification display (do not change)");
       expect(source).toContain("Never show raw JSON in the notification");
     });
+  });
+});
+
+describe("in-flight requests on session reset (CORE-658)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useNotifications().notifications.value = [];
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A fetch that never answers until its signal aborts, like a slow server. */
+  function hangingFetch() {
+    return vi.fn((_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+  }
+
+  it("@CORE-658 AC1 aborts every request still in flight when the session resets", async () => {
+    const fetchMock = hangingFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const pending = apiFetch("/api/v1/patients");
+    const assertion = expect(pending).rejects.toMatchObject({ kind: "timeout" });
+    runSessionReset();
+    await assertion;
+  });
+
+  it("@CORE-658 AC2 never aborts auth requests", async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_u: unknown, init?: RequestInit) => {
+        signal = init?.signal ?? undefined;
+        return Promise.resolve({ ok: true, status: 200, clone() { return this; }, text: () => Promise.resolve("{}") } as unknown as Response);
+      }),
+    );
+    const pending = apiFetch("/api/v1/auth/logout", { method: "POST" });
+    runSessionReset();
+    await pending;
+    expect(signal?.aborted).toBe(false);
+  });
+
+  it("@CORE-658 AC3 an aborted request shows no toast and does not refresh or sign out", async () => {
+    const fetchMock = hangingFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const clearAuth = vi.fn();
+    setAuthInterceptor({ clearAuth });
+    const pending = apiFetch("/api/v1/patients").catch(() => "aborted");
+    runSessionReset();
+    expect(await pending).toBe("aborted");
+    expect(useNotifications().notifications.value).toHaveLength(0);
+    expect(clearAuth).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("@CORE-658 AC4 a refresh that lands after the reset does not store its tokens", async () => {
+    setRefreshToken("old-refresh");
+    let releaseRefresh: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: unknown) => {
+        if (String(url).includes("/auth/refresh")) return new Promise<Response>((resolve) => (releaseRefresh = resolve));
+        return Promise.resolve({ ok: false, status: 401, clone() { return this; }, text: () => Promise.resolve("{}") } as unknown as Response);
+      }),
+    );
+    const clearAuth = vi.fn();
+    setAuthInterceptor({ clearAuth });
+    const pending = apiFetch("/api/v1/patients").catch(() => "x");
+    await vi.waitFor(() => expect(releaseRefresh).not.toBeUndefined());
+    await new Promise((r) => setTimeout(r, 0));
+    runSessionReset();
+    releaseRefresh({ ok: true, status: 200, json: () => Promise.resolve({ token: "new-access", refresh_token: "new-refresh" }) } as unknown as Response);
+    expect(await pending).toBe("x");
+    expect(getRefreshToken()).not.toBe("new-refresh");
+    expect(clearAuth).not.toHaveBeenCalled();
+  });
+
+  it("@CORE-658 AC5 requests started after the reset work normally", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, status: 200, clone() { return this; }, text: () => Promise.resolve("{}") } as unknown as Response),
+    );
+    runSessionReset();
+    const res = await apiFetch("/api/v1/patients");
+    expect(res.ok).toBe(true);
   });
 });

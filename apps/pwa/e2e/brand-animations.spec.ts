@@ -4,7 +4,7 @@ import { E2E_ADMIN_EMAIL, e2ePassword } from "./credentials";
 /** CORE-545 revert: empty and success moments are plain again. Real API and Postgres. */
 test.skip(({ browserName }) => browserName !== "chromium", "CSS animations, not browser-engine-dependent");
 
-const RESULTLESS = ".app-entity-list__no-results-icon-wrap";
+const RESULTLESS = ".app-no-results-state .app-mascot";
 
 async function signIn(page: Page): Promise<void> {
   await page.goto("/login");
@@ -26,7 +26,7 @@ test("@CORE-545 AC1 an empty search and an empty list stay still", async ({ page
   expect(await animationOf(page, RESULTLESS, "::after")).toBe("none");
 
   await page.goto("/my-reports");
-  expect(await animationOf(page, ".app-state-view__icon", "::after")).toBe("none");
+  expect(await animationOf(page, ".app-state-view__mascot", "::after")).toBe("none");
 });
 
 test("@CORE-545 AC1 a saved note shows a still check", async ({ page }) => {

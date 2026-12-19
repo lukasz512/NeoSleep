@@ -6,6 +6,8 @@ import {
   publicQuestionnaireReadLimiter,
   publicQuestionnaireSubmitLimiter,
   publicPatientInviteLimiter,
+  publicPatientCodeLimiter,
+  publicPatientRefreshLimiter,
   publicAppointmentReadLimiter,
   publicAppointmentWriteLimiter,
 } from "../middleware/rateLimiter.js";
@@ -25,6 +27,14 @@ import {
   type PublicAppointmentMeta,
 } from "../commands/appointmentPatient.js";
 import { RedeemPatientInviteCommand } from "../commands/patientInvite.js";
+import {
+  RequestPatientCodeCommand,
+  VerifyPatientCodeCommand,
+  RefreshPatientSessionCommand,
+  LogoutPatientCommand,
+  PatientLoginInvalidError,
+  PatientRefreshInvalidError,
+} from "../commands/patientLogin.js";
 import { parseUserAgent } from "../utils/parseUserAgent.js";
 import { DownloadPublicDocumentCommand } from "../commands/historiaClinicaEmail.js";
 import { ValidationError } from "../errors.js";
@@ -94,6 +104,65 @@ publicRouter.post(
   asyncHandler(async (req: Request, res: Response) => {
     const slug = tenantSlugFromHost(req.hostname);
     res.json(await withTenant(slug, (client) => RedeemPatientInviteCommand(client, slug, bodyToken(req))));
+  })
+);
+
+/** NEO-335: email code sign-in and the rotating session (ADR-031). The answer to a code request never depends on the email. */
+publicRouter.post(
+  "/public/patient-auth/code",
+  publicPatientCodeLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const slug = tenantSlugFromHost(req.hostname);
+    const body = (req.body ?? {}) as { email?: unknown; language?: unknown };
+    await withTenant(slug, (client) => RequestPatientCodeCommand(client, slug, body.email, { language: body.language }));
+    res.status(204).end();
+  })
+);
+publicRouter.post(
+  "/public/patient-auth/verify",
+  publicPatientCodeLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const slug = tenantSlugFromHost(req.hostname);
+    const body = (req.body ?? {}) as { email?: unknown; code?: unknown };
+    // A wrong code must persist its attempt count, so the failure is returned, not thrown, out of the transaction.
+    const outcome = await withTenant(slug, async (client) => {
+      try {
+        return { ok: true as const, session: await VerifyPatientCodeCommand(client, slug, body.email, body.code) };
+      } catch (err) {
+        if (err instanceof PatientLoginInvalidError) return { ok: false as const, err };
+        throw err;
+      }
+    });
+    if (!outcome.ok) throw outcome.err;
+    res.json(outcome.session);
+  })
+);
+publicRouter.post(
+  "/public/patient-auth/refresh",
+  publicPatientRefreshLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const slug = tenantSlugFromHost(req.hostname);
+    const refresh = (req.body as { refresh_token?: unknown } | undefined)?.refresh_token;
+    const outcome = await withTenant(slug, async (client) => {
+      try {
+        return { ok: true as const, session: await RefreshPatientSessionCommand(client, slug, refresh) };
+      } catch (err) {
+        if (err instanceof PatientRefreshInvalidError) return { ok: false as const, err };
+        throw err;
+      }
+    });
+    if (!outcome.ok) throw outcome.err;
+    res.json(outcome.session);
+  })
+);
+publicRouter.post(
+  "/public/patient-auth/logout",
+  publicPatientRefreshLimiter,
+  asyncHandler(async (req: Request, res: Response) => {
+    const slug = tenantSlugFromHost(req.hostname);
+    const refresh = (req.body as { refresh_token?: unknown } | undefined)?.refresh_token;
+    await withTenant(slug, (client) => LogoutPatientCommand(client, refresh));
+    res.status(204).end();
   })
 );
 

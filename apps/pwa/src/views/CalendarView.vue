@@ -231,7 +231,7 @@ const AppointmentDetailDialog = defineAsyncComponent(() => import("../components
 
 const { t, locale } = useI18n();
 const { smAndUp } = useDisplay();
-const { isDoctor, canBook } = useAppointments();
+const { isDoctor, isFieldForce, canBook } = useAppointments();
 
 const lang = computed(() => intlLocale(locale.value));
 
@@ -260,7 +260,15 @@ const savedType = usePersistedState<string>("view:calendar:type", "", {
 });
 const isViewType = (v: string): v is CalendarViewType => VIEWS.some((x) => x === v);
 const calendarType = ref<CalendarViewType>(
-  isViewType(savedType.value) ? savedType.value : !smAndUp.value ? "month" : isDoctor.value ? "day" : "week",
+  isViewType(savedType.value)
+    ? savedType.value
+    : isFieldForce.value
+      ? "day" // CORE-644: a rep's start screen is today, on a phone too
+      : !smAndUp.value
+        ? "month"
+        : isDoctor.value
+          ? "day"
+          : "week",
 );
 // Only the user's own pick is saved: a drill-down (a click on a day in the month grid) is not a choice of view.
 let pickedHere = false;
@@ -1144,10 +1152,10 @@ function onEntryClick(entry: CalendarEntry) {
    Row 2: Día/Semana/Mes and the arrows. */
 .cal--phone .cal__toolbar {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "toggle title add"
-    "seg seg nav";
+    "toggle title today add"
+    "seg seg seg nav";
   gap: 8px;
   top: 8px;
   left: 8px;
@@ -1193,8 +1201,11 @@ function onEntryClick(entry: CalendarEntry) {
   font-size: 1.375rem;
 }
 
+/* CORE-644: a rep starts on today, so the way back to it stays on the phone too. */
 .cal--phone .cal__today {
-  display: none;
+  grid-area: today;
+  align-self: center;
+  color: rgb(var(--v-theme-primary));
 }
 
 .cal--phone .cal__seg {
