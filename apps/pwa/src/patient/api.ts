@@ -25,6 +25,25 @@ export interface AppointmentRequest {
   created_at: string;
 }
 
+export interface PatientStudy {
+  id: string;
+  study_date: string | null;
+  status: string;
+  study_type: string | null;
+}
+export interface PatientDocument {
+  id: string;
+  filename: string;
+  mime_type: string | null;
+  created_at: string;
+}
+export interface PatientConsent {
+  id: string;
+  purpose: string;
+  granted_at: string;
+  withdrawn_at: string | null;
+}
+
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await patientApiFetch(`/api/v1/patient-app/${path}`, { ...init, handleErrors: false });
   if (!res.ok) throw new Error(`patient-app/${path} ${res.status}`);
@@ -44,3 +63,7 @@ export const cancelRequest = (id: string): Promise<AppointmentRequest> => json(`
 
 /** BCP-47 tag for the app's internal locale id (`mx` is es-MX). */
 export const dateLocale = (locale: string): string => (locale === "mx" ? "es-MX" : locale);
+
+export const fetchStudies = (): Promise<PatientStudy[]> => json("studies");
+export const fetchDocuments = (): Promise<PatientDocument[]> => json("documents");
+export const fetchConsents = (): Promise<PatientConsent[]> => json("consents");

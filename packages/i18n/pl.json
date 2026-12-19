@@ -3852,5 +3852,17 @@
   "patientVisit.status.scheduled": "Umówiona",
   "patientVisit.status.completed": "Odbyta",
   "patientVisit.status.cancelled": "Odwołana",
-  "patientVisit.status.no_show": "Nieodbyta"
+  "patientVisit.status.no_show": "Nieodbyta",
+  "patientNav.more": "Więcej",
+  "patientMore.title": "Więcej",
+  "patientMore.studies": "Moja droga",
+  "patientMore.studiesNone": "Brak badań.",
+  "patientMore.studyFallback": "Badanie snu",
+  "patientMore.documents": "Dokumenty",
+  "patientMore.documentsNone": "Brak dokumentów.",
+  "patientMore.consents": "Zgody",
+  "patientMore.consentsNone": "Brak zgód.",
+  "patientMore.withdrawn": "Wycofana",
+  "patientMore.granted": "Udzielona {date}",
+  "patientMore.error": "Nie udało się załadować. Spróbuj ponownie."
 }

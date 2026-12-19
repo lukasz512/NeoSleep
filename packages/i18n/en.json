@@ -3852,5 +3852,17 @@
   "patientVisit.status.scheduled": "Booked",
   "patientVisit.status.completed": "Done",
   "patientVisit.status.cancelled": "Cancelled",
-  "patientVisit.status.no_show": "Missed"
+  "patientVisit.status.no_show": "Missed",
+  "patientNav.more": "More",
+  "patientMore.title": "More",
+  "patientMore.studies": "My path",
+  "patientMore.studiesNone": "No studies yet.",
+  "patientMore.studyFallback": "Sleep study",
+  "patientMore.documents": "Documents",
+  "patientMore.documentsNone": "No documents yet.",
+  "patientMore.consents": "Consents",
+  "patientMore.consentsNone": "No consents yet.",
+  "patientMore.withdrawn": "Withdrawn",
+  "patientMore.granted": "Given {date}",
+  "patientMore.error": "We couldn't load this. Try again."
 }

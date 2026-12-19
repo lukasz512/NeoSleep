@@ -3852,5 +3852,17 @@
   "patientVisit.status.scheduled": "Agendada",
   "patientVisit.status.completed": "Realizada",
   "patientVisit.status.cancelled": "Cancelada",
-  "patientVisit.status.no_show": "No asististe"
+  "patientVisit.status.no_show": "No asististe",
+  "patientNav.more": "Más",
+  "patientMore.title": "Más",
+  "patientMore.studies": "Mi camino",
+  "patientMore.studiesNone": "Aún no hay estudios.",
+  "patientMore.studyFallback": "Estudio del sueño",
+  "patientMore.documents": "Documentos",
+  "patientMore.documentsNone": "Aún no hay documentos.",
+  "patientMore.consents": "Consentimientos",
+  "patientMore.consentsNone": "Aún no hay consentimientos.",
+  "patientMore.withdrawn": "Retirado",
+  "patientMore.granted": "Otorgado {date}",
+  "patientMore.error": "No pudimos cargar esto. Inténtalo de nuevo."
 }
