@@ -144,7 +144,7 @@ const corsOptions = {
 app.use(
   cors((req, cb) => {
     const origin = req.headers.origin;
-    if (req.url?.startsWith("/api/v1/booking/") && origin && PUBLIC_BOOKING_ORIGINS.includes(origin)) {
+    if (/^\/api\/v1\/booking\/(slots|book)(\?|$)/.test(req.url ?? "") && origin && PUBLIC_BOOKING_ORIGINS.includes(origin)) {
       cb(null, { origin, credentials: false, exposedHeaders: [REQUEST_ID_HEADER] });
       return;
     }
