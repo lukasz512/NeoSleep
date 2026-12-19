@@ -31,8 +31,9 @@ async function notifyNeoCrmBooking(
   who: { fullName: string; firstName: string; lastName: string; email: string; institution: string },
   meetLink: string | undefined
 ): Promise<void> {
+  const brief = cleanBrief(body.brief);
+  // each mail on its own, so a failed notification never costs the visitor their confirmation
   try {
-    const brief = cleanBrief(body.brief);
     await sendContactEmail(`New neoCRM demo booking — ${who.fullName || who.email}`, [
       ["Name", who.fullName || "—"],
       ["Company", who.institution || "—"],
@@ -41,6 +42,10 @@ async function notifyNeoCrmBooking(
       ["Meeting time (CET)", new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "short" }).format(new Date(body.start as string))],
       ["Brief", brief.length ? brief.join(", ") : "—"],
     ]);
+  } catch (err) {
+    console.error("[booking] neoCRM notification email failed (booking itself still succeeded):", err);
+  }
+  try {
     await sendDemoBookingConfirmationEmail(
       who.email,
       { start: body.start as string, meetLink },
@@ -93,10 +98,10 @@ bookingRouter.post(
       throw new ValidationError("start and end are required");
     }
 
-    const firstName = typeof body.firstName === "string" ? body.firstName.trim() : "";
-    const lastName = typeof body.lastName === "string" ? body.lastName.trim() : "";
+    const firstName = typeof body.firstName === "string" ? body.firstName.trim().slice(0, 80) : "";
+    const lastName = typeof body.lastName === "string" ? body.lastName.trim().slice(0, 80) : "";
     const email = typeof body.email === "string" ? body.email.trim() : "";
-    const institution = typeof body.institution === "string" ? body.institution.trim() : "";
+    const institution = typeof body.institution === "string" ? body.institution.trim().slice(0, 120) : "";
     const fullName = `${firstName} ${lastName}`.trim();
 
     const booked = await bookSlot({ start: body.start, end: body.end, name: fullName, email, kind: isNeoCrm ? "neocrm" : undefined });
