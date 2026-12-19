@@ -3431,6 +3431,8 @@
   "search.recent": "Recientes",
   "search.recent.clear": "Borrar",
   "search.recent.pin": "Fijar arriba",
+  "search.recentTerms": "Búsquedas recientes",
+  "search.typeFilter": "Filtrar por tipo",
   "search.recent.unpin": "Quitar fijado",
   "search.goTo": "Ir a",
   "search.clearInput": "Borrar búsqueda",
