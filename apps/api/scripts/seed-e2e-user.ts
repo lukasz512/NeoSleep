@@ -109,7 +109,7 @@ async function seed(): Promise<void> {
       await client.query(`UPDATE patient_invite SET cancelled_at = now() WHERE patient_id = $1 AND used_at IS NULL AND cancelled_at IS NULL`, [id]);
       // NEO-337: one of each owned record, so the Mas tab has something to show (idempotent: only when none exists).
       await client.query(
-        `INSERT INTO consent (entity_type, entity_id, legal_basis, jurisdiction, purpose) SELECT 'patient', $1, 'consent', 'MX', 'E2E treatment consent' WHERE NOT EXISTS (SELECT 1 FROM consent WHERE entity_type = 'patient' AND entity_id = $1)`,
+        `INSERT INTO consent (entity_type, entity_id, legal_basis, jurisdiction, purpose, granted_at) SELECT 'patient', $1, 'consent', 'MX', 'E2E treatment consent', now() WHERE NOT EXISTS (SELECT 1 FROM consent WHERE entity_type = 'patient' AND entity_id = $1)`,
         [id],
       );
       await client.query(
