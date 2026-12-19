@@ -44,14 +44,17 @@ export function parseDraft(raw: string): TicketDraft {
   try {
     data = JSON.parse(body);
   } catch {
-    throw new AiUnavailableError("AI returned no ticket draft");
+    throw new AiUnavailableError("AI returned no ticket draft", "bad_reply");
   }
   if (typeof data !== "object" || data === null)
-    throw new AiUnavailableError("AI returned no ticket draft");
+    throw new AiUnavailableError("AI returned no ticket draft", "bad_reply");
   const o = data as Record<string, unknown>;
   const title = text(o.title, 200);
   if (!title)
-    throw new AiUnavailableError("AI returned a draft without a title");
+    throw new AiUnavailableError(
+      "AI returned a draft without a title",
+      "bad_reply",
+    );
   return {
     title,
     problem: text(o.problem, 2000),
@@ -60,8 +63,21 @@ export function parseDraft(raw: string): TicketDraft {
   };
 }
 
+/** The `error.message` of an Anthropic error body, cut short; falls back to the raw start of the body. */
+function providerMessage(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as { error?: { message?: unknown } };
+    if (typeof parsed.error?.message === "string")
+      return parsed.error.message.slice(0, 300);
+  } catch {
+    // not JSON: use the raw start below
+  }
+  return body.slice(0, 300);
+}
+
 export async function draftTicket(note: string): Promise<TicketDraft> {
-  if (!ANTHROPIC_API_KEY) throw new AiUnavailableError("AI is not configured");
+  if (!ANTHROPIC_API_KEY)
+    throw new AiUnavailableError("AI is not configured", "not_configured");
   let response: Response;
   try {
     response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -83,15 +99,29 @@ export async function draftTicket(note: string): Promise<TicketDraft> {
       }),
     });
   } catch {
-    throw new AiUnavailableError("AI provider unreachable");
+    throw new AiUnavailableError("AI provider unreachable", "unreachable");
   }
-  if (!response.ok)
-    throw new AiUnavailableError(`AI provider returned ${response.status}`);
+  if (!response.ok) {
+    // The provider's own error text says what to fix (a missing workspace id, a revoked key); it never echoes the key.
+    const detail = await response
+      .text()
+      .then((body) => providerMessage(body))
+      .catch(() => "");
+    throw new AiUnavailableError(
+      `AI provider returned ${response.status}`,
+      "provider_rejected",
+      response.status,
+      detail,
+    );
+  }
   let data: AnthropicResponse;
   try {
     data = (await response.json()) as AnthropicResponse;
   } catch {
-    throw new AiUnavailableError("AI provider returned an unreadable reply");
+    throw new AiUnavailableError(
+      "AI provider returned an unreadable reply",
+      "bad_reply",
+    );
   }
   const raw = (data.content ?? [])
     .filter((block) => block.type === "text" && block.text)

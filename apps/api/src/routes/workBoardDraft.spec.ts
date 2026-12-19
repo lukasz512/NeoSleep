@@ -123,17 +123,58 @@ describe("work board draft (CORE-588)", () => {
       .set("Authorization", admin)
       .send({ note: "something broke" });
     expect(res.status).toBe(503);
-    expect(res.body.code).toBe("AI_UNAVAILABLE");
+    expect(res.body.code).toBe("AI_PROVIDER_REJECTED");
   });
 
-  it("@CORE-588 AC2 answers 503 when the model does not return the expected JSON", async () => {
+  it("@CORE-588 AC5 a provider refusal names its HTTP status and logs it, never the key", async () => {
+    stubAnthropic(
+      JSON.stringify({
+        type: "error",
+        error: {
+          type: "invalid_request_error",
+          message: "This API key is not scoped to a workspace",
+        },
+      }),
+      400,
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await request(app)
+      .post(URL)
+      .set("Authorization", admin)
+      .send({ note: "something broke" });
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe("AI_PROVIDER_REJECTED");
+    expect(res.body.error).toContain("HTTP 400");
+    const logged = JSON.stringify(log.mock.calls);
+    log.mockRestore();
+    expect(logged).toContain("400");
+    expect(logged).toContain("not scoped to a workspace");
+    expect(logged).not.toContain("sk-ant-test-not-real");
+  });
+
+  it("@CORE-588 AC5 an unreachable or timed out provider is its own reason", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new DOMException("timed out", "TimeoutError");
+      }),
+    );
+    const res = await request(app)
+      .post(URL)
+      .set("Authorization", admin)
+      .send({ note: "something broke" });
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe("AI_UNREACHABLE");
+  });
+
+  it("@CORE-588 AC2 AC5 answers 503 AI_BAD_REPLY when the model does not return the expected JSON", async () => {
     stubAnthropic("Sure! Here is your ticket.");
     const res = await request(app)
       .post(URL)
       .set("Authorization", admin)
       .send({ note: "something broke" });
     expect(res.status).toBe(503);
-    expect(res.body.code).toBe("AI_UNAVAILABLE");
+    expect(res.body.code).toBe("AI_BAD_REPLY");
   });
 
   it("@CORE-588 AC4 is for platform admins only and validates the note", async () => {

@@ -978,6 +978,67 @@ describe("WorkItemDialog dictation draft (CORE-588)", () => {
   });
 
 
+  function refuse(code: string, error: string): void {
+    draftAnswers(
+      () =>
+        new Response(JSON.stringify({ error, code }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+  }
+
+  it("@CORE-588 AC5 each failure reason shows its own sentence, and none claims we were notified", async () => {
+    const cases: Array<[string, string, string, string]> = [
+      [
+        "AI_PROVIDER_REJECTED",
+        "The AI provider refused the request (HTTP 400)",
+        "workBoard.draft.reason.providerRejected",
+        "400",
+      ],
+      [
+        "AI_UNREACHABLE",
+        "The AI provider did not answer in time",
+        "workBoard.draft.reason.unreachable",
+        "",
+      ],
+      [
+        "AI_BAD_REPLY",
+        "The AI answered with something that is not a ticket",
+        "workBoard.draft.reason.badReply",
+        "",
+      ],
+    ];
+    const seen = new Set<string>();
+    for (const [code, error, key, status] of cases) {
+      serve(null);
+      refuse(code, error);
+      await render({ itemKey: null, creating: true });
+      await dictate();
+      const shown = q("work-item-draft-failure")!.textContent!;
+      expect(shown).toContain(
+        en[key as keyof typeof en]!.replace("{status}", status),
+      );
+      expect(shown).not.toContain("notified");
+      expect(seen.has(shown)).toBe(false);
+      seen.add(shown);
+      // The note is kept in Problem whatever the reason.
+      expect(q("work-item-problem")!.textContent).toContain(NOTE);
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("@CORE-588 AC6 an AI that is not set up is explained as such", async () => {
+    serve(null);
+    refuse("AI_NOT_CONFIGURED", "The AI is not set up on this server");
+    await render({ itemKey: null, creating: true });
+    await dictate();
+    const shown = q("work-item-draft-failure")!.textContent!;
+    expect(shown).toContain(en["workBoard.draft.reason.notConfigured"]);
+    expect(shown).not.toContain("notified");
+    expect(q("work-item-problem")!.textContent).toContain(NOTE);
+  });
+
   it("@CORE-588 AC4 the draft box is only on a new item", async () => {
     serve(item());
     await render({ itemKey: "CORE-9", creating: false });

@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 });
 
-test("@CORE-588 AC2 AC3 a dictated note survives an unavailable AI and becomes a ticket after a reload", async ({
+test("@CORE-588 AC2 AC3 AC6 a dictated note survives an unavailable AI and becomes a ticket after a reload", async ({
   page,
 }) => {
   const note = `E2E dictated note ${Date.now()} the sheet will not close`;
@@ -34,7 +34,11 @@ test("@CORE-588 AC2 AC3 a dictated note survives an unavailable AI and becomes a
     .first()
     .fill(note);
   await page.getByTestId("work-item-draft").click();
-  await expect(page.getByTestId("work-item-draft-failure")).toBeVisible();
+  const failure = page.getByTestId("work-item-draft-failure");
+  await expect(failure).toBeVisible();
+  // AC6: no key on this server, so the alert says the AI is not set up, not a generic "we've been notified".
+  await expect(failure).toContainText("The AI is not set up on this server");
+  await expect(failure).not.toContainText("notified");
   await expect(
     page.getByTestId("work-item-title").locator("textarea").first(),
   ).toHaveValue(note.slice(0, 80));

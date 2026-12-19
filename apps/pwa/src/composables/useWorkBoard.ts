@@ -71,6 +71,14 @@ export const LIVE_BOARD_URL = "https://pwa.neosleepcare.com/platform/board";
 /** The API's code for a write refused by a read-only board (CORE-586). */
 export const WORK_READ_ONLY_CODE = "WORK_BOARD_READ_ONLY";
 
+/** The API's codes for a failed AI draft (CORE-588) and the sentence each one gets. */
+const AI_DRAFT_REASONS: Record<string, string> = {
+  AI_NOT_CONFIGURED: "workBoard.draft.reason.notConfigured",
+  AI_PROVIDER_REJECTED: "workBoard.draft.reason.providerRejected",
+  AI_UNREACHABLE: "workBoard.draft.reason.unreachable",
+  AI_BAD_REPLY: "workBoard.draft.reason.badReply",
+};
+
 /**
  * Why a write did not happen (CORE-586). A refusal carries the API's own sentence (platform staff
  * only, so it is shown as is); everything else is worded by error class.
@@ -78,6 +86,8 @@ export const WORK_READ_ONLY_CODE = "WORK_BOARD_READ_ONLY";
 export function workFailureReason(err: unknown, t: (key: string, params?: Record<string, unknown>) => string): string {
   if (isApiError(err)) {
     if (err.code === WORK_READ_ONLY_CODE) return `${t("workBoard.readOnly.title")}.`;
+    const aiKey = err.code ? AI_DRAFT_REASONS[err.code] : undefined;
+    if (aiKey) return t(aiKey, { status: /HTTP (\d{3})/.exec(err.message)?.[1] ?? "?" });
     if (err.kind === "client" && err.status !== 401 && err.status !== 403) return err.message;
   }
   return describeErrorInline(err, t);

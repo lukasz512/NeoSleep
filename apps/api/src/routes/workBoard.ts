@@ -666,6 +666,34 @@ workBoardRouter.get(
   }),
 );
 
+/** The 503 body for a failed draft: a code per reason, and the sentence is safe to show to platform staff. */
+function draftFailure(err: AiUnavailableError): { error: string; code: string } {
+  switch (err.reason) {
+    case "not_configured":
+      return {
+        error: "The AI is not set up on this server",
+        code: "AI_NOT_CONFIGURED",
+      };
+    case "provider_rejected":
+      return {
+        error: `The AI provider refused the request (HTTP ${err.providerStatus ?? "unknown"})`,
+        code: "AI_PROVIDER_REJECTED",
+      };
+    case "unreachable":
+      return {
+        error: "The AI provider did not answer in time",
+        code: "AI_UNREACHABLE",
+      };
+    case "bad_reply":
+      return {
+        error: "The AI answered with something that is not a ticket",
+        code: "AI_BAD_REPLY",
+      };
+    default:
+      return { error: "The AI draft is unavailable", code: "AI_UNAVAILABLE" };
+  }
+}
+
 // POST /api/v1/platform/work/draft { note } — a dictated note becomes a ticket draft (CORE-588).
 // Nothing is created: the admin reviews the draft in the dialog first.
 workBoardRouter.post(
@@ -689,12 +717,15 @@ workBoardRouter.post(
       });
     } catch (err) {
       if (err instanceof AiUnavailableError) {
-        res
-          .status(503)
-          .json({
-            error: "The AI draft is unavailable",
-            code: "AI_UNAVAILABLE",
-          });
+        // The provider's status and message go to the server log (never the key), so "why" is findable.
+        console.error(
+          "work draft: AI unavailable:",
+          err.reason ?? "unknown",
+          err.providerStatus ?? "",
+          err.providerDetail ?? err.message,
+        );
+        const answer = draftFailure(err);
+        res.status(503).json(answer);
         return;
       }
       throw err;
