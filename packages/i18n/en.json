@@ -3852,5 +3852,13 @@
   "patientVisit.status.scheduled": "Booked",
   "patientVisit.status.completed": "Done",
   "patientVisit.status.cancelled": "Cancelled",
-  "patientVisit.status.no_show": "Missed"
+  "patientVisit.status.no_show": "Missed",
+  "patientVisit.declinedTitle": "The clinic could not offer those times",
+  "patientVisit.declinedBody": "Please pick other times below and send a new request.",
+  "app.patients.detail.visitRequest.title": "Visit request from the patient",
+  "app.patients.detail.visitRequest.body": "Pick the time you can offer. The patient is told by email.",
+  "app.patients.detail.visitRequest.confirm": "Confirm {when}",
+  "app.patients.detail.visitRequest.decline": "Decline request",
+  "app.patients.detail.visitRequest.note": "Patient's note: {note}",
+  "app.patients.detail.visitRequest.error": "Could not answer the request. Try again."
 }
