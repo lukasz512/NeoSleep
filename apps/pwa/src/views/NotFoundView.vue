@@ -1,14 +1,23 @@
 <template>
-  <div class="error-page" data-testid="not-found-page">
-    <AppStateView :title="t('app.errorPage.notFound.title')" :subtitle="t('app.errorPage.notFound.subtitle')" mascot="not-found">
-      <template #cta>
-        <BridgeRunnerGame />
-        <div class="error-page__actions">
-          <AppButton color="primary" data-testid="error-go-home" @click="goHome">{{ t("app.errorPage.goHome") }}</AppButton>
-          <AppButton variant="text" data-testid="error-go-back" @click="goBack">{{ t("app.errorPage.goBack") }}</AppButton>
-        </div>
+  <div data-testid="not-found-page">
+    <ErrorPageShell
+      step-key="not-found"
+      mascot="not-found"
+      :title="t('app.errorPage.notFound.title')"
+      :subtitle="t('app.errorPage.notFound.subtitle')"
+    >
+      <template #top>
+        <AppButton variant="text" prepend-icon="mdi-arrow-left" class="text-none" data-testid="error-go-back" @click="goBack">
+          {{ t("app.errorPage.goBack") }}
+        </AppButton>
       </template>
-    </AppStateView>
+      <BridgeRunnerGame />
+      <template #bottom>
+        <AppButton color="primary" size="large" block class="text-none" data-testid="error-go-home" @click="goHome">
+          {{ t("app.errorPage.goHome") }}
+        </AppButton>
+      </template>
+    </ErrorPageShell>
   </div>
 </template>
 
@@ -16,8 +25,8 @@
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { AppStateView } from "@ui";
 import AppButton from "../components/AppButton.vue";
+import ErrorPageShell from "../components/ErrorPageShell.vue";
 import BridgeRunnerGame from "../components/BridgeRunnerGame.vue";
 import { useAuthStore } from "../stores/auth";
 import { homePathForRole } from "../router/routes";
@@ -37,20 +46,3 @@ function goBack() {
   else void router.push(homePath.value);
 }
 </script>
-
-<style scoped>
-.error-page {
-  min-height: 70dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-}
-.error-page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  margin-top: 16px;
-}
-</style>

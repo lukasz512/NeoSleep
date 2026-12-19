@@ -1,13 +1,22 @@
 <template>
-  <div class="error-page" data-testid="server-error-page">
-    <AppStateView :title="t('app.errorPage.serverError.title')" :subtitle="t('app.errorPage.serverError.subtitle')" mascot="error">
-      <template #cta>
-        <div class="error-page__actions">
-          <AppButton color="primary" data-testid="error-retry" @click="retry">{{ t("app.errorPage.retry") }}</AppButton>
-          <AppButton variant="text" data-testid="error-go-home" @click="goHome">{{ t("app.errorPage.goHome") }}</AppButton>
-        </div>
+  <div data-testid="server-error-page">
+    <ErrorPageShell
+      step-key="server-error"
+      mascot="error"
+      :title="t('app.errorPage.serverError.title')"
+      :subtitle="t('app.errorPage.serverError.subtitle')"
+    >
+      <template #top>
+        <AppButton variant="text" prepend-icon="mdi-home-outline" class="text-none" data-testid="error-go-home" @click="goHome">
+          {{ t("app.errorPage.goHome") }}
+        </AppButton>
       </template>
-    </AppStateView>
+      <template #bottom>
+        <AppButton color="primary" size="large" block class="text-none" data-testid="error-retry" @click="retry">
+          {{ t("app.errorPage.retry") }}
+        </AppButton>
+      </template>
+    </ErrorPageShell>
   </div>
 </template>
 
@@ -15,8 +24,8 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { AppStateView } from "@ui";
 import AppButton from "../components/AppButton.vue";
+import ErrorPageShell from "../components/ErrorPageShell.vue";
 import { useAuthStore } from "../stores/auth";
 import { homePathForRole } from "../router/routes";
 
@@ -41,19 +50,3 @@ function retry() {
   window.location.assign(router.resolve(failedPath.value ?? homePath.value).href);
 }
 </script>
-
-<style scoped>
-.error-page {
-  min-height: 70dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-}
-.error-page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-}
-</style>
