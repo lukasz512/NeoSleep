@@ -92,3 +92,8 @@ export function renderWarning(renders) {
     ? `render #${renders} for this ticket: every render + publish is another full-context turn. Batch the remaining fixes into one last render (ship-artifact: render once after the push, publish at most twice).`
     : null;
 }
+
+/** CORE-647: the Artifact's version = how many times this ticket was rendered (first render = 1). */
+export function artifactVersion(previousDraft, ticket) {
+  return (previousDraft?.ticket === ticket ? (previousDraft.renders ?? 1) : 0) + 1;
+}

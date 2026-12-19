@@ -94,7 +94,7 @@ Prints the page path and a ready board comment (summary + the 3 links + PR). The
 
 ## Step 4 — Board (ticket branches only)
 
-1. `pnpm board link <KEY> --kind artifact --url <artifact url> --title "Artifact: <title>"` (a repeated URL is ignored, safe to repeat); once pushed also `--kind pr --url <PR or compare url>`.
+1. `pnpm board link <KEY> --kind artifact --url <artifact url> --title "Artifact v<N>: <title>"` (<N> = the version `render` prints; a repeated URL is ignored, safe to repeat); once pushed also `--kind pr --url <PR or compare url>`.
 2. `pnpm board comment <KEY> "<the text Step 2 printed, <ARTIFACT_URL> replaced>"`. A refresh adds a short new comment (the history is append-only).
 3. Once pushed: `pnpm board branch <KEY> <branch>` and `pnpm board move <KEY> needs_review`. **Never** Done/closed — the session token can't, and closing is Łukasz's call ([[feedback-dont-ship-open-questions-as-done]]). If the ticket still has an unresolved item from the original ask, leave the status and put it in `decisions`.
 
