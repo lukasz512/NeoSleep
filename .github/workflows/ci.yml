@@ -98,6 +98,8 @@ jobs:
       # CORE-152: what this run tests and why (printed in the log).
       - name: Scope
         id: scope
+        env:
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: node infrastructure/scripts/ci-scope.mjs
 
       - name: Copy the push run of this commit (promote PR, work-branch PR)

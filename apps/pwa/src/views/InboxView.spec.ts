@@ -41,7 +41,7 @@ function api() {
     const u = String(url);
     if (method === "GET" && u === "/api/v1/document-inbox") return reply(200, WAITING);
     if (method === "GET" && u.endsWith("/proposals")) return reply(200, PROPOSALS);
-    if (method === "GET" && u.startsWith("/api/v1/document-inbox/patient-search")) return reply(200, HITS);
+    if (method === "POST" && u === "/api/v1/document-inbox/patient-search") return reply(200, HITS);
     if (method === "POST" && u.endsWith("/attach")) return reply(200, { documentId: "f1", patientId: "p1" });
     return reply(200, {});
   });
@@ -127,12 +127,13 @@ describe("Inbox view (CORE-512)", () => {
     const w = await mountView();
     await openFirstAndSearch(w, "1980-05-01");
 
-    const searches = vi.mocked(apiFetch).mock.calls.map(([u]) => String(u)).filter((u) => u.includes("patient-search"));
+    const searches = vi.mocked(apiFetch).mock.calls.filter(([u]) => String(u).includes("patient-search"));
     expect(searches.length).toBeGreaterThan(0);
-    const last = new URL(searches.at(-1)!, "http://x");
-    expect([...last.searchParams.keys()].sort()).toEqual(["birthDate", "q"]);
-    expect(last.searchParams.get("q")).toBe("ana");
-    expect(last.searchParams.get("birthDate")).toBe("1980-05-01");
+    const [url, init] = searches.at(-1)!;
+    // @CORE-546 AC1: the name and birth date travel in the POST body, never in the URL.
+    expect(String(url)).toBe("/api/v1/document-inbox/patient-search");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ q: "ana", birthDate: "1980-05-01" });
 
     vi.mocked(apiFetch).mockClear();
     await w.get('[data-testid="inbox-search"] input').setValue("a");
