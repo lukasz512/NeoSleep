@@ -3862,5 +3862,13 @@
   "patientVisit.status.scheduled": "Agendada",
   "patientVisit.status.completed": "Realizada",
   "patientVisit.status.cancelled": "Cancelada",
-  "patientVisit.status.no_show": "No asististe"
+  "patientVisit.status.no_show": "No asististe",
+  "patientVisit.declinedTitle": "La clínica no pudo ofrecer esos horarios",
+  "patientVisit.declinedBody": "Elige otros horarios abajo y envía una nueva solicitud.",
+  "app.patients.detail.visitRequest.title": "Solicitud de cita del paciente",
+  "app.patients.detail.visitRequest.body": "Elige el horario que puedes ofrecer. El paciente recibe un correo.",
+  "app.patients.detail.visitRequest.confirm": "Confirmar {when}",
+  "app.patients.detail.visitRequest.decline": "Rechazar solicitud",
+  "app.patients.detail.visitRequest.note": "Nota del paciente: {note}",
+  "app.patients.detail.visitRequest.error": "No se pudo responder la solicitud. Inténtalo de nuevo."
 }

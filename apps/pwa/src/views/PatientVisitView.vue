@@ -14,7 +14,12 @@
         </AppButton>
       </section>
 
-      <form v-else class="patient-visit__card" novalidate data-testid="patient-request-form" @submit.prevent="send">
+      <section v-if="declined" class="patient-visit__card" role="status" data-testid="patient-request-declined">
+        <h2>{{ t("patientVisit.declinedTitle") }}</h2>
+        <p>{{ t("patientVisit.declinedBody") }}</p>
+      </section>
+
+      <form v-if="!pending" class="patient-visit__card" novalidate data-testid="patient-request-form" @submit.prevent="send">
         <h2>{{ t("patientVisit.askTitle") }}</h2>
         <p>{{ t("patientVisit.askBody") }}</p>
         <VTextField
@@ -79,6 +84,8 @@ const slots = ref<string[]>([""]);
 const note = ref("");
 
 const pending = computed(() => requests.value.find((r) => r.status === "pending"));
+/** The newest request was declined and nothing is pending: tell the patient to ask again. */
+const declined = computed(() => !pending.value && requests.value[0]?.status === "declined");
 const chosen = computed(() =>
   slots.value
     .filter((s) => s !== "")

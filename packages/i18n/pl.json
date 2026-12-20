@@ -3862,5 +3862,13 @@
   "patientVisit.status.scheduled": "Umówiona",
   "patientVisit.status.completed": "Odbyta",
   "patientVisit.status.cancelled": "Odwołana",
-  "patientVisit.status.no_show": "Nieodbyta"
+  "patientVisit.status.no_show": "Nieodbyta",
+  "patientVisit.declinedTitle": "Klinika nie mogła zaproponować tych terminów",
+  "patientVisit.declinedBody": "Wybierz poniżej inne terminy i wyślij nową prośbę.",
+  "app.patients.detail.visitRequest.title": "Prośba pacjenta o wizytę",
+  "app.patients.detail.visitRequest.body": "Wybierz termin, który możesz zaproponować. Pacjent dostanie e-mail.",
+  "app.patients.detail.visitRequest.confirm": "Potwierdź {when}",
+  "app.patients.detail.visitRequest.decline": "Odrzuć prośbę",
+  "app.patients.detail.visitRequest.note": "Notatka pacjenta: {note}",
+  "app.patients.detail.visitRequest.error": "Nie udało się odpowiedzieć na prośbę. Spróbuj ponownie."
 }
