@@ -81,8 +81,19 @@ function onClick(event: MouseEvent, navigate: (e: MouseEvent) => void) {
   cursor: pointer;
   text-decoration: none;
   font-family: inherit;
-  transition: color 0.2s;
+  transition: color 0.2s, transform 0.12s ease-out;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* CORE-675: press feedback, the tab sinks a little under the finger. */
+.mobile-bottom-nav-item:active {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-bottom-nav-item:active {
+    transform: none;
+  }
 }
 
 .mobile-bottom-nav-item--active,

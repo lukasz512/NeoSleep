@@ -1,16 +1,18 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { routes, isRoleAllowed, homePathForRole, DOCTOR_FALLBACK_HOME } from "./routes";
+import { routes, loadLayoutFor, isRoleAllowed, homePathForRole, DOCTOR_FALLBACK_HOME } from "./routes";
 import { loadDoctorPanelEnabled } from "../composables/useDoctorPanelSwitch";
 import { useAuthStore } from "../stores/auth";
 import { useRolePreviewStore } from "../stores/rolePreview";
 import type { UserRole } from "../stores/auth";
 import { ensurePartnerConnection } from "../composables/usePartnerConnection";
 import { usePatientSession } from "../patient/session";
+import { pageScrollBehavior } from "./scrollBehavior";
 import { installPageTransitions } from "./pageTransitions";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+  scrollBehavior: pageScrollBehavior,
 });
 
 const isDev = import.meta.env.DEV;
@@ -23,6 +25,10 @@ export const SESSION_CHECK_BUDGET_MS = 2500;
  * - Root "/" redirects to /login (route config); authenticated users are redirected from /login to /patients.
  * - requiresAuth: ensure session is checked (fetchSession), then allow or redirect to /login?redirect=.
  */
+// CORE-656: the signed-in and patient shells are lazy chunks; wait for the one this route needs
+// before the navigation commits, so the URL never changes ahead of a mounted shell.
+router.beforeResolve((to) => loadLayoutFor(to.meta.layout).then(() => true, () => true));
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   const rolePreview = useRolePreviewStore();

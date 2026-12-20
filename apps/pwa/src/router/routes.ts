@@ -1,12 +1,24 @@
+import { defineAsyncComponent } from "vue";
 import type { RouteRecordRaw } from "vue-router";
 import PublicLayout from "../layouts/PublicLayout.vue";
-import AppLayout from "../layouts/AppLayout.vue";
-import PatientLayout from "../layouts/PatientLayout.vue";
 import type { UserRole } from "../stores/auth";
 import NotFoundView from "../views/NotFoundView.vue";
 import ServerErrorView from "../views/ServerErrorView.vue";
 
-export { PublicLayout, AppLayout, PatientLayout };
+// CORE-656: only the public shell is eager. The signed-in and patient shells pull in
+// notifications, search, AI, voice and report-problem code the login screen never needs.
+const loadAppLayout = () => import("../layouts/AppLayout.vue");
+const loadPatientLayout = () => import("../layouts/PatientLayout.vue");
+export const AppLayout = defineAsyncComponent(loadAppLayout);
+export const PatientLayout = defineAsyncComponent(loadPatientLayout);
+
+/** Downloads the shell a route needs; the router awaits it so a navigation never lands on a blank page. */
+export function loadLayoutFor(layout: unknown): Promise<unknown> {
+  if (layout === "app") return loadAppLayout();
+  if (layout === "patient") return loadPatientLayout();
+  return Promise.resolve();
+}
+export { PublicLayout };
 
 const ALL_STAFF_ROLES: UserRole[] = ["rep", "doctor", "manager", "admin", "kam", "msl"];
 // NeoCRM support (CORE-197) is not staff of the tenant: it opens only the screens that name it below.
