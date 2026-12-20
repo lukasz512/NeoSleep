@@ -30,6 +30,7 @@ import { useNotifications } from "./composables/useNotifications";
 import { getApiUrl } from "./config/env";
 import { resolveInitialThemeMode, useMotionPreferenceStore, useGlassStore, APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { resolveAppVersion } from "./boot/appVersion";
+import { installScreenTracker } from "./composables/useWorkCaptureContext";
 import { activateDeferredStyles } from "./boot/bootSplash";
 import { initInstallPrompt } from "./composables/useInstallPrompt";
 import { installServiceWorkerUpdates } from "./boot/registerServiceWorker";
@@ -84,6 +85,7 @@ app.use(pinia);
 app.use(PiniaColada);
 app.use(vuetify);
 app.use(router);
+installScreenTracker(router);
 // After a deploy, an already-open tab can't fetch its old lazy chunks —
 // reload into the new version (with a toast) instead of silently ignoring clicks.
 installChunkRecovery(router, browserChunkRecoveryDeps(useNotifications().show));

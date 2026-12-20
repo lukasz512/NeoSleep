@@ -102,6 +102,8 @@ function neoPwaPlugin(opts: NeoPwaOptions): ReturnType<typeof VitePWA> {
       display:          "standalone",
       theme_color:      opts.themeColor      ?? "#128F83",
       background_color: opts.backgroundColor ?? "#082A27",
+      // Long-press on the home-screen icon: straight into a new board ticket (CORE-595).
+      shortcuts: [{ name: "New ticket", short_name: "New ticket", url: "/platform/board?new=1", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] }],
       icons: [
         { src: opts.icon192 ?? "/icon-192.png", sizes: "192x192", type: "image/png" },
         { src: opts.icon512 ?? "/icon-512.png", sizes: "512x512", type: "image/png" },

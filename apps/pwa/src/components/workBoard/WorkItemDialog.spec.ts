@@ -199,7 +199,7 @@ describe("WorkItemDialog (CORE-192)", () => {
     serve(item());
     await render({ itemKey: "CORE-9", creating: false });
     await paste(q("work-item-dialog")!, [new File(["x"], "notes.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })]);
-    expect(q("work-item-rejected")?.textContent).toContain("Only images and PDF");
+    expect(q("work-item-rejected")?.textContent).toContain("Only images, PDF files and recordings");
     expect(uploads()).toHaveLength(0);
   });
 
@@ -208,7 +208,7 @@ describe("WorkItemDialog (CORE-192)", () => {
     await render({ itemKey: null, creating: true });
     const input = q("work-item-file") as HTMLInputElement;
     expect(input.type).toBe("file");
-    expect(input.accept).toBe("image/*,application/pdf");
+    expect(input.accept).toBe("image/*,application/pdf,video/*");
   });
 
   it("ties a screenshot pasted into the comment box to that comment", async () => {
@@ -575,7 +575,7 @@ describe("WorkItemDialog inline images (CORE-195)", () => {
     const create = calls.find((c) => c.method === "POST" && c.path.endsWith("/items"))!;
     expect(problemOf(create.body)).toMatch(/attachment:pending-\d+/);
     expect(uploads()).toHaveLength(1);
-    expect(problemOf(calls.find((c) => c.method === "PATCH")!.body)).toBe("![bug.png](attachment:new-1)");
+    expect(problemOf(calls.find((c) => c.method === "PATCH")!.body)).toBe("![bug.png](attachment:new-1)\n\n> Context: app unknown · Browser · 1024x768");
   });
 });
 
@@ -973,7 +973,7 @@ describe("WorkItemDialog dictation draft (CORE-588)", () => {
 
     (q("work-item-save") as HTMLButtonElement).click();
     await flushPromises();
-    expect(created().problem).toBe(NOTE);
+    expect(created().problem).toBe(`${NOTE}\n\n> Context: app unknown · Browser · 1024x768`);
     expect(wrapper.emitted("saved")?.[0]?.[0]).toMatchObject({
       key: "CORE-10",
     });

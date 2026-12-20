@@ -51,6 +51,20 @@
           data-testid="work-item-note"
         />
         <VAlert
+          v-if="draftRestored"
+          type="info"
+          variant="tonal"
+          density="compact"
+          data-testid="work-item-draft-restored"
+          :text="t('workBoard.draftSaved.restored')"
+        >
+          <template #append>
+            <AppButton variant="text" size="small" data-testid="work-item-draft-discard" @click="discardDraft">
+              {{ t("workBoard.draftSaved.discard") }}
+            </AppButton>
+          </template>
+        </VAlert>
+        <VAlert
           v-if="draftFailure"
           type="warning"
           variant="tonal"
@@ -474,7 +488,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { useI18n } from "vue-i18n";
 import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
@@ -511,6 +526,8 @@ import {
   type WorkItemDetail,
 } from "../../composables/useWorkBoard";
 import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, isVideo, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
+import { clearWorkDraft, loadWorkDraft, saveWorkDraft } from "../../composables/useWorkDraft";
+import { currentCaptureContext, withCaptureContext } from "../../composables/useWorkCaptureContext";
 import WorkMarkdownEditor from "./WorkMarkdownEditor.vue";
 import WorkLabelPicker from "./WorkLabelPicker.vue";
 import WorkStatusGlyph from "./WorkStatusGlyph.vue";
@@ -573,6 +590,11 @@ const saveFailure = ref("");
 const note = ref("");
 const drafting = ref(false);
 const draftFailure = ref("");
+/** CORE-595: the New item text is kept on the phone while it is typed; true when it came back from there. */
+const draftRestored = ref(false);
+const appInfo = inject(APP_VERSION_KEY, undefined);
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+
 
 function reasonOf(err: unknown): string {
   return workFailureReason(err, (key, params) => t(key, params ?? {}));
@@ -620,6 +642,24 @@ interface Form {
   labels: string[];
 }
 const form = reactive<Form>(blankForm());
+
+function discardDraft(): void {
+  clearTimeout(draftTimer);
+  clearWorkDraft();
+  draftRestored.value = false;
+  note.value = "";
+  Object.assign(form, { title: "", problem: "", change: "", done_when: "" });
+}
+
+watch(
+  () => [session.creating, form.team, note.value, form.title, form.problem, form.change, form.done_when] as const,
+  ([creating, team, noteText, title, problem, change, done_when]) => {
+    clearTimeout(draftTimer);
+    if (!creating) return;
+    draftTimer = setTimeout(() => saveWorkDraft({ team, note: noteText, title, problem, change, done_when }), 400);
+  },
+);
+onBeforeUnmount(() => clearTimeout(draftTimer));
 
 function blankForm(): Form {
   return {
@@ -908,6 +948,7 @@ function reset(): void {
   saveFailure.value = "";
   note.value = "";
   draftFailure.value = "";
+  draftRestored.value = false;
   comment.value = "";
   Object.assign(form, blankForm());
   shown.change = false;
@@ -925,6 +966,16 @@ watch(
     reset();
     session.key = creating ? null : key;
     session.creating = creating;
+    if (creating) {
+      const saved = loadWorkDraft();
+      if (saved) {
+        note.value = saved.note;
+        Object.assign(form, { title: saved.title, problem: saved.problem, change: saved.change, done_when: saved.done_when });
+        shown.change = !!saved.change;
+        shown.done_when = !!saved.done_when;
+        draftRestored.value = true;
+      }
+    }
     if (!creating && props.initialItem?.key === key) {
       seed.value = props.initialItem;
       showItem(props.initialItem);
@@ -1069,6 +1120,8 @@ async function removeAttachment(file: WorkAttachment): Promise<void> {
  * failure is said together with the key.
  */
 async function finishCreate(item: WorkItem): Promise<void> {
+  clearTimeout(draftTimer);
+  clearWorkDraft();
   const { ids, failure: uploadFailure } = await uploadQueued(item.key, [...itemQueue.pending.value]);
   let failure = uploadFailure;
   let saved = item;
@@ -1091,6 +1144,8 @@ async function save(): Promise<void> {
   const creating = session.creating;
   try {
     if (creating) {
+      // CORE-595: where and on what the ticket was filed, so it can be reproduced.
+      if (form.problem.trim()) form.problem = withCaptureContext(form.problem, currentCaptureContext(appInfo ? formatAppNumber(appInfo) : "unknown"));
       await finishCreate(
         await createWorkItem({
           team: form.team,

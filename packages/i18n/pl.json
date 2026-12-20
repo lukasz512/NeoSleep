@@ -3461,6 +3461,8 @@
   "workBoard.new": "Nowe zadanie",
   "workBoard.shortcuts": "/ szukaj · n nowe · [ ] przesuń zaznaczoną kartę · Esc zamknij",
   "workBoard.showMore": "Pokaż jeszcze {count}",
+  "workBoard.draftSaved.restored": "Przywrócono Twój niewysłany szkic.",
+  "workBoard.draftSaved.discard": "Odrzuć",
   "workBoard.draft.action": "Przygotuj zadanie",
   "workBoard.draft.label": "Opisz własnymi słowami",
   "workBoard.draft.placeholder": "Podyktuj lub wpisz, co jest nie tak. AI przygotuje tytuł i pola poniżej; sprawdzasz je przed utworzeniem.",

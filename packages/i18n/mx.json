@@ -3461,6 +3461,8 @@
   "workBoard.new": "Nueva tarea",
   "workBoard.shortcuts": "/ buscar · n nueva · [ ] mover la tarjeta enfocada · Esc cerrar",
   "workBoard.showMore": "Mostrar {count} más",
+  "workBoard.draftSaved.restored": "Se restauró tu borrador sin enviar.",
+  "workBoard.draftSaved.discard": "Descartar",
   "workBoard.draft.action": "Preparar tarea",
   "workBoard.draft.label": "Descríbelo con tus palabras",
   "workBoard.draft.placeholder": "Dicta o escribe qué está mal. La IA prepara el título y los campos de abajo; los revisas antes de crear.",

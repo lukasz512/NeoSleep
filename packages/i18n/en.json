@@ -3461,6 +3461,8 @@
   "workBoard.new": "New item",
   "workBoard.shortcuts": "/ search · n new · [ ] move the focused card · Esc close",
   "workBoard.showMore": "Show {count} more",
+  "workBoard.draftSaved.restored": "Restored your unsent draft.",
+  "workBoard.draftSaved.discard": "Discard",
   "workBoard.draft.action": "Draft ticket",
   "workBoard.draft.label": "Describe it in your own words",
   "workBoard.draft.placeholder": "Dictate or type what is wrong. The AI drafts the title and the fields below; you check them before creating.",
