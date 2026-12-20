@@ -26,7 +26,7 @@ test("@CORE-656 AC5 /login loads lean, keeps its icons, and the shell still arri
 
   expect(fonts.length, "the icon font loads").toBeGreaterThan(0);
   for (const f of fonts) expect(f.bytes, f.url).toBeLessThan(50 * 1024);
-  expect(scripts.filter((u) => /\/AppLayout-|\/PatientLayout-/.test(u)), "no shell chunk on /login before the warm-up delay").toEqual([]);
+  expect(scripts.filter((u) => /\/(AppLayout|PatientLayout)[-.]/.test(u)), "no shell chunk on /login before the warm-up delay").toEqual([]);
   // the eye icon really resolves to a glyph from the subset font, not a missing-glyph box
   const glyph = await page.locator(".mdi-eye, .mdi-eye-off").first().evaluate((el) => getComputedStyle(el, "::before").content);
   expect(glyph).toMatch(/[0-￿F]|[\u{F0000}-\u{FFFFF}]/u);
@@ -35,5 +35,5 @@ test("@CORE-656 AC5 /login loads lean, keeps its icons, and the shell still arri
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.locator(".layout-user-btn")).toBeVisible({ timeout: 45_000 });
-  expect(scripts.some((u) => /\/AppLayout-/.test(u)), "shell chunk arrives after sign-in").toBe(true);
+  expect(scripts.some((u) => /\/AppLayout[-.]/.test(u)), "shell chunk arrives after sign-in").toBe(true);
 });
