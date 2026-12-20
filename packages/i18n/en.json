@@ -301,6 +301,7 @@
   "user.login.title": "Rep sign in",
   "user.login.heading": "Portal",
   "user.dashboard.title": "Dashboard",
+  "user.not-found.title": "Page not found",
   "user.dashboard.subtitle": "Meetings, leads (scaffold).",
   "user.hcp.title": "Doctors",
   "user.hcp.subtitle": "Healthcare professionals.",

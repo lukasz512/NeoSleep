@@ -11,7 +11,6 @@ import * as directives from "vuetify/directives";
 import NotFoundView from "./NotFoundView.vue";
 import ServerErrorView from "./ServerErrorView.vue";
 import { useAuthStore } from "../stores/auth";
-import source from "../components/BridgeRunnerGame.vue?raw";
 
 const back = vi.fn();
 const push = vi.fn();
@@ -61,6 +60,22 @@ describe("error pages", () => {
     const inn = mountView(NotFoundView);
     await inn.find("[data-testid=error-go-home]").trigger("click");
     expect(push).toHaveBeenLastCalledWith("/dashboard");
+  });
+
+  it("@CORE-568 AC1 signed in, the 404 sits in the app's own card (no second frame, no second logo) and the header has a title in every language", () => {
+    const out = mountView(NotFoundView);
+    expect(out.findComponent({ name: "AuthCard" }).exists()).toBe(true);
+    expect(out.find("[data-testid=error-logo]").exists()).toBe(true);
+
+    const auth = useAuthStore();
+    auth.user = { id: "1", email: "a@b.c", role: "admin" } as never;
+    auth.sessionChecked = true;
+    const inn = mountView(NotFoundView);
+    expect(inn.findComponent({ name: "AuthCard" }).exists()).toBe(false);
+    expect(inn.find("[data-testid=error-logo]").exists()).toBe(false);
+    for (const messages of [en, pl, mx] as Record<string, string>[]) {
+      expect(messages["user.not-found.title"]?.length).toBeGreaterThan(0);
+    }
   });
 
   it("@CORE-568 AC2 the 500 page shows the error character with Try again and Go home", () => {

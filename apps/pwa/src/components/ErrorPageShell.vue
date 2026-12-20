@@ -1,5 +1,5 @@
 <template>
-  <div class="error-shell">
+  <div class="error-shell" :class="{ 'error-shell--public': framed }">
     <BrandWordmarkFold
       v-if="showLogo"
       class="error-shell__logo"
@@ -7,7 +7,7 @@
       :height="32"
       data-testid="error-logo"
     />
-    <AuthCard class="error-shell__card" :step-key="stepKey">
+    <component :is="framed ? AuthCard : 'div'" class="error-shell__card" v-bind="framed ? { stepKey } : {}">
       <div class="error-shell__body">
         <div v-if="$slots.top" class="error-shell__top">
           <slot name="top" />
@@ -21,7 +21,7 @@
           <slot name="bottom" />
         </div>
       </div>
-    </AuthCard>
+    </component>
   </div>
 </template>
 
@@ -40,7 +40,9 @@ defineProps<{ title: string; subtitle: string; mascot: MascotScene; stepKey: str
 
 const auth = useAuthStore();
 const themeStore = useThemeStore();
-const showLogo = computed(() => !auth.isAuthenticated);
+// Signed in, the page already sits in the app's own card: no second frame, no second logo.
+const framed = computed(() => !auth.isAuthenticated);
+const showLogo = framed;
 const isDark = computed(() => themeStore.mode === "dark");
 </script>
 
@@ -53,6 +55,10 @@ const isDark = computed(() => themeStore.mode === "dark");
   justify-content: center;
   gap: 20px;
   padding: 24px 16px;
+}
+.error-shell--public {
+  /* Signed out the page owns the whole viewport: centre logo + card top to bottom. */
+  min-height: 100dvh;
 }
 .error-shell__logo {
   flex-shrink: 0;
