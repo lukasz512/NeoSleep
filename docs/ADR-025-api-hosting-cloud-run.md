@@ -26,13 +26,13 @@ for now (Łukasz, 2026-09-25).
 2. **Two services, `neosleep-api-dev` and `neosleep-api-prod`**, deployed by
    `.github/workflows/deploy-api.yml` on push to `dev` / `prod`. Both scale to zero, so
    the second service costs nothing when idle.
-3. **Both services share the one Supabase DB for now.** Consequences:
+3. **Each service has its own Supabase DB (CORE-189; at first they shared one).** Consequences:
    - Migrations must stay **additive** (add tables/columns, never drop or rename in the
      same release). Prod runs older code than dev against the same schema.
    - Migrations take a Postgres advisory lock (`db/migrations.ts`), because dev, prod and
      Render (during the transition) all migrate the same DB at startup. Each file commits
      atomically with its `schema_migrations` row.
-   - A separate dev DB is a follow-up ticket.
+   - The separate dev DB shipped in CORE-189: connection secrets carry a `DEV_` / `PROD_` prefix.
 4. **`max-instances = 1` per service.** The OrthoApnea mutation queue and all rate
    limiters are in-memory (`services/partners/orthoapnea.ts`, `middleware/rateLimiter.ts`)
    and are only correct with a single instance. Raising the limit requires moving them to
