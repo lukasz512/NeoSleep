@@ -67,7 +67,7 @@ Actions → the workflow → **Run workflow**.
 ## Limits to keep in mind
 
 - `max-instances=1` is deliberate: the OrthoApnea queue and rate limiters are in-memory.
-- Both services share one Supabase DB, so migrations must be additive only.
+- Dev and prod each have their own Supabase DB (CORE-189): `deploy-api.yml` picks the `DEV_` / `PROD_` prefixed connection secrets per branch. Keep migrations additive anyway: prod runs older code than dev during a release.
 - `MIN_INSTANCES` in `.github/workflows/deploy-api.yml` is `1` on prod (one instance always
   warm) and `0` on dev (CORE-193): the first dev request after idle waits for a cold start
   (a few seconds). `keep-api-warm.yml` pings both every 10 minutes, which costs nothing
