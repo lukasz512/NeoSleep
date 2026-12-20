@@ -216,7 +216,10 @@ describe("document inbox", () => {
       await client.query("UPDATE identities SET date_of_birth = '1971-03-04' WHERE id = (SELECT identity_id FROM patient WHERE id = $1)", [anaId]);
       await client.query("UPDATE identities SET date_of_birth = '1964-09-12' WHERE id = (SELECT identity_id FROM patient WHERE id = $1)", [bethId]);
     });
-    const search = (who: Account, qs: string) => request(app).get(`/api/v1/document-inbox/patient-search?${qs}`).set("Authorization", who.auth);
+    const search = (who: Account, qs: string) => {
+      const body = Object.fromEntries(new URLSearchParams(qs));
+      return request(app).post("/api/v1/document-inbox/patient-search").set("Authorization", who.auth).send(body);
+    };
 
     const both = await search(admin, `q=Smith${LETTERS}`);
     expect(both.status).toBe(200);
@@ -232,7 +235,16 @@ describe("document inbox", () => {
     expect((await search(doctor, `q=Own${LETTERS}`)).body.map((h: { id: string }) => h.id)).toEqual([doctorsPatientId]);
 
     expect((await search(rep, `q=Smith${LETTERS}`)).status).toBe(403);
-    expect((await request(app).get("/api/v1/document-inbox/patient-search?q=Smith")).status).toBe(401);
+    expect((await request(app).post("/api/v1/document-inbox/patient-search").send({ q: "Smith" })).status).toBe(401);
+  });
+
+  it("@CORE-546 AC1 the patient search takes a POST body only: a GET with the name in the URL finds nothing", async () => {
+    const viaUrl = await request(app).get(`/api/v1/document-inbox/patient-search?q=Smith${LETTERS}`).set("Authorization", admin.auth);
+    expect(viaUrl.status).toBe(404);
+    const viaBody = await request(app).post("/api/v1/document-inbox/patient-search").set("Authorization", admin.auth).send({ q: `Smith${LETTERS}` });
+    expect(viaBody.status).toBe(200);
+    expect(viaBody.body.length).toBeGreaterThan(0);
+    expect(viaBody.headers["cache-control"]).toBe("no-store");
   });
 
   it("@CORE-484 AC11 no external AI: proposals are built without any outgoing request", async () => {

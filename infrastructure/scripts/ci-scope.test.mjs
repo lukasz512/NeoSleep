@@ -11,7 +11,7 @@ test("D2: the promote PR runs nothing itself and mirrors the dev run", () => {
   assert.equal(r.runApp, false);
 });
 
-test("D1: Firefox only in the nightly/manual run; dev and prod pushes run Chromium + WebKit, every spec", () => {
+test("@CORE-553 AC4 @CORE-554 AC4 D1: Firefox only in the nightly/manual run; dev and prod pushes run Chromium + WebKit, every spec", () => {
   assert.equal(scope({ event: "schedule", branch: "dev", changed: [] }).browsers, "chromium firefox webkit");
   assert.equal(scope({ event: "workflow_dispatch", branch: "dev", changed: [] }).browsers, "chromium firefox webkit");
   for (const branch of ["dev", "prod"]) {
@@ -19,7 +19,15 @@ test("D1: Firefox only in the nightly/manual run; dev and prod pushes run Chromi
     assert.deepEqual([r.runApp, r.browsers, r.specs], [true, "chromium webkit", []]);
   }
   const renovate = scope({ event: "pull_request", branch: "renovate/vite", headRef: "renovate/vite", changed: [] });
-  assert.deepEqual([renovate.browsers, renovate.specs], ["chromium webkit", []]);
+  // CORE-554: a Renovate PR is checked on Chromium only; dev's push run after the merge adds WebKit.
+  assert.deepEqual([renovate.runApp, renovate.mirror, renovate.browsers, renovate.specs], [true, false, "chromium", []]);
+});
+
+test("@CORE-553 AC2 @CORE-554 AC2 a work-branch PR from a fork runs for real, it has no push run here to copy", () => {
+  const own = scope({ event: "pull_request", branch: "worktree-x", headRef: "worktree-x", changed: [] });
+  assert.deepEqual([own.mirror, own.runApp], [true, false]);
+  const fork = scope({ event: "pull_request", branch: "worktree-x", headRef: "worktree-x", fork: true, changed: [] });
+  assert.deepEqual([fork.mirror, fork.runApp, fork.browsers], [false, true, "chromium webkit"]);
 });
 
 test("a docs/.claude-only push runs no app tests", () => {

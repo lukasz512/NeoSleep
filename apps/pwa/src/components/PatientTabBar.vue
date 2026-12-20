@@ -1,0 +1,68 @@
+<template>
+  <nav class="patient-tabs" :aria-label="t('patientNav.label')" data-testid="patient-tabs">
+    <RouterLink v-for="tab in PATIENT_TABS" :key="tab.key" :to="tab.to" class="patient-tabs__tab" :data-testid="`patient-tab-${tab.key}`" :exact="tab.to === '/p'">
+      <AppIcon :name="tab.icon" class="patient-tabs__icon" />
+      <span class="patient-tabs__label">{{ t(tab.labelKey) }}</span>
+    </RouterLink>
+  </nav>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from "vue-i18n";
+import AppIcon from "./AppIcon.vue";
+import { PATIENT_TABS } from "../patient/nav";
+
+const { t } = useI18n();
+</script>
+
+<style scoped>
+.patient-tabs {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 10;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 28px;
+  background: rgba(var(--v-theme-surface), 0.82);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+}
+
+.patient-tabs__tab {
+  flex: 1;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 22px;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.patient-tabs__tab.router-link-exact-active,
+.patient-tabs__tab[aria-current="page"] {
+  background: rgba(var(--v-theme-primary), 0.14);
+  color: rgb(var(--v-theme-primary));
+}
+
+.patient-tabs__icon {
+  width: 24px;
+  height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-tabs__tab {
+    transition: none;
+  }
+}
+</style>

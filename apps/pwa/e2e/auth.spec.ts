@@ -16,7 +16,7 @@ async function login(page: Page): Promise<void> {
   await page.getByLabel("Email", { exact: true }).fill(EMAIL);
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/leads");
+  await page.waitForURL("**/calendar");
 }
 
 // Pure app logic (form validation, error display) — not browser-engine-dependent,
@@ -24,9 +24,9 @@ async function login(page: Page): Promise<void> {
 test.describe("login form", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not browser-engine-dependent");
 
-  test("@CORE-201 AC3 happy path reaches the rep home (leads)", async ({ page }) => {
+  test("@CORE-201 AC3 happy path reaches the rep home (calendar)", async ({ page }) => {
     await login(page);
-    await expect(page).toHaveURL(/\/leads/);
+    await expect(page).toHaveURL(/\/calendar/);
   });
 
   test("@CORE-349 AC3 signing in right away reaches the rep home without a stuck-entrance report", async ({ page }) => {
@@ -35,7 +35,7 @@ test.describe("login form", () => {
       if (req.url().includes("/diagnostics")) diagnostics.push(req.postData() ?? "");
     });
     await login(page);
-    await expect(page).toHaveURL(/\/leads/);
+    await expect(page).toHaveURL(/\/calendar/);
     await page.waitForTimeout(7000);
     expect(diagnostics.filter((body) => body.includes("AuthView.enterFailsafe"))).toEqual([]);
   });
@@ -62,9 +62,9 @@ test.describe("session persistence across a real reload", () => {
     await login(page);
     await page.reload();
     // A broken silent-refresh would bounce back to /login instead — the URL
-    // check alone is the real assertion; nothing on /leads renders a
+    // check alone is the real assertion; nothing on the calendar renders a
     // role="alert" at all, so there's no login-error element to check here.
-    await expect(page).toHaveURL(/\/leads/);
+    await expect(page).toHaveURL(/\/calendar/);
   });
 });
 
@@ -78,7 +78,7 @@ test.describe("back/forward navigation (bfcache)", () => {
     await login(page);
     await page.goto("/login"); // any other in-app navigation would do
     await page.goBack();
-    await expect(page).toHaveURL(/\/leads/);
+    await expect(page).toHaveURL(/\/calendar/);
     // A page restored from bfcache with a dead in-memory token reference would
     // still show the URL as authenticated but fail the next real API call —
     // force one via a reload-independent action: a fresh navigation attempt.
@@ -116,7 +116,7 @@ test.describe("logout is per-device", () => {
 
     // B must still be able to reload and stay authenticated.
     await pageB.reload();
-    await expect(pageB).toHaveURL(/\/leads/);
+    await expect(pageB).toHaveURL(/\/calendar/);
 
     await contextA.close();
     await contextB.close();

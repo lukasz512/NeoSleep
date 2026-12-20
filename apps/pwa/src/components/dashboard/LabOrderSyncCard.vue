@@ -1,5 +1,5 @@
 <template>
-  <section class="sync-card" data-testid="lab-order-sync-card">
+  <section class="sync-card pwa-glass-panel" data-testid="lab-order-sync-card">
     <header class="sync-card__head">
       <div class="sync-card__title-block">
         <h2 class="sync-card__title">{{ t("app.labOrderSync.title") }}</h2>
@@ -215,7 +215,6 @@ onMounted(load);
   padding: 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: var(--pwa-radius);
-  background: rgb(var(--v-theme-surface));
 }
 
 .sync-card__head {

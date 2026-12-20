@@ -390,6 +390,7 @@
                 <label class="book__field">{{ t("booking.name") }}<input v-model="booking.name.value" type="text" name="name" autocomplete="name" required /></label>
                 <label class="book__field">{{ t("booking.email") }}<input v-model="booking.email.value" type="email" name="email" autocomplete="email" required /></label>
                 <label class="book__field">{{ t("booking.company") }}<input v-model="booking.company.value" type="text" name="company" autocomplete="organization" required /></label>
+                <p v-if="booking.submitFailed.value" class="book__msg book__msg--error" role="alert">{{ t("booking.error") }}</p>
                 <button type="submit" class="btn btn--warm" :disabled="booking.sending.value">{{ t("booking.confirm") }}</button>
               </form>
             </template>

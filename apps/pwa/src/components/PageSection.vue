@@ -1,5 +1,5 @@
 <template>
-  <VCard variant="outlined" class="page-section">
+  <VCard variant="outlined" class="page-section pwa-glass-panel">
     <VCardTitle class="text-title-large">{{ title }}</VCardTitle>
     <VCardText v-if="$slots.default">
       <slot />

@@ -8,6 +8,8 @@ export const APP_STORAGE_KEYS = {
    *  force a re-login. The short-lived access token itself is memory-only and re-derived
    *  from this on demand via POST /auth/refresh (see composables/useApi.ts). */
   refreshToken: "app-refresh-token",
+  /** The patient app's own refresh token (ADR-031) — separate from the staff key so the two sessions never share or overwrite each other. */
+  patientRefreshToken: "app-patient-refresh-token",
   /** Id of the person signed in on this browser, so other tabs follow a sign-out or a
    *  switch to someone else (router/sessionLossRedirect.ts). */
   sessionUser: "app-session-user",

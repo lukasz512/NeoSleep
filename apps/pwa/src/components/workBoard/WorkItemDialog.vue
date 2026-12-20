@@ -32,6 +32,63 @@
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
+      <!-- CORE-588: on a phone one dictated note is enough; the AI drafts the fields below and the admin checks them. -->
+      <div
+        v-if="session.creating"
+        class="work-dialog__note pwa-glass-panel"
+        data-testid="work-item-note-box"
+      >
+        <div v-if="voice.enabled.value" class="work-dialog__mic" data-testid="work-item-mic-box">
+          <button
+            type="button"
+            class="work-dialog__mic-btn"
+            :class="{ 'work-dialog__mic-btn--on': voice.state.value === 'listening' }"
+            :disabled="readOnly || drafting || voice.state.value === 'working'"
+            :aria-pressed="voice.state.value === 'listening'"
+            :aria-label="micCaption"
+            data-testid="work-item-mic"
+            @click="toggleMic"
+          >
+            <VIcon :icon="voice.state.value === 'listening' ? 'mdi-stop' : 'mdi-microphone'" size="36" />
+          </button>
+          <p class="work-dialog__mic-caption" :class="{ 'work-dialog__mic-caption--error': voice.state.value === 'denied' || voice.state.value === 'error' }" aria-live="polite">{{ micCaption }}</p>
+          <p class="work-dialog__mic-or">{{ t("workBoard.draft.mic.or") }}</p>
+        </div>
+        <VTextarea
+          v-model="note"
+          :placeholder="t('workBoard.draft.placeholder')"
+          :aria-label="t('workBoard.draft.label')"
+          :disabled="readOnly || drafting"
+          :maxlength="NOTE_MAX"
+          variant="outlined"
+          rows="3"
+          auto-grow
+          hide-details
+          data-testid="work-item-note"
+        />
+        <VAlert
+          v-if="draftFailure"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          closable
+          data-testid="work-item-draft-failure"
+          :text="draftFailure"
+          @click:close="draftFailure = ''"
+        />
+        <VBtn
+          variant="tonal"
+          size="small"
+          prepend-icon="mdi-creation-outline"
+          :loading="drafting"
+          :disabled="readOnly || !note.trim()"
+          data-testid="work-item-draft"
+          @click="draftFromNote"
+        >
+          {{ t("workBoard.draft.action") }}
+        </VBtn>
+      </div>
+
       <VTextarea
         v-model="form.title"
         class="work-dialog__title"
@@ -433,7 +490,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { useVoiceInput } from "../../composables/useVoiceInput";
 import { useI18n } from "vue-i18n";
 import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
@@ -456,6 +514,7 @@ import {
   approvedBlocker,
   createWorkItem,
   deleteWorkAttachment,
+  draftWorkItem,
   fetchAttachmentUrl,
   fetchWorkItem,
   fetchWorkPeople,
@@ -508,6 +567,8 @@ const emit = defineEmits<{ close: []; saved: [item: WorkItem] }>();
 const { t, locale } = useI18n();
 
 const TITLE_MAX = 200;
+const NOTE_MAX = 3000;
+const DRAFT_TITLE_MAX = 80;
 const BODY_MAX = 5000;
 const BODY_FIELDS = ["problem", "change", "done_when"] as const;
 const SECTION_FIELDS = ["change", "done_when"] as const;
@@ -526,6 +587,38 @@ const saving = ref(false);
 const { show } = useNotifications();
 /** The last write that did not happen, worded for the screen (CORE-586). */
 const saveFailure = ref("");
+const note = ref("");
+const voice = useVoiceInput();
+watch(
+  () => props.creating,
+  (creating) => {
+    if (creating) void voice.loadStatus();
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => voice.reset());
+
+/** CORE-673: one big mic. Tap to record, tap again to stop; the transcript lands in the note, then the AI drafts it. */
+async function toggleMic(): Promise<void> {
+  if (voice.state.value === "listening") {
+    const text = await voice.stop();
+    if (text) {
+      note.value = note.value.trim() ? `${note.value.trim()} ${text}` : text;
+      await draftFromNote();
+    }
+    return;
+  }
+  await voice.start();
+}
+const micCaption = computed(() => {
+  const st = voice.state.value;
+  if (st === "listening") return t("workBoard.draft.mic.listening");
+  if (st === "working") return t("workBoard.draft.mic.working");
+  if (st === "denied" || st === "error") return t(`workBoard.draft.mic.${st}`);
+  return t("workBoard.draft.mic.start");
+});
+const drafting = ref(false);
+const draftFailure = ref("");
 
 function reasonOf(err: unknown): string {
   return workFailureReason(err, (key, params) => t(key, params ?? {}));
@@ -822,11 +915,45 @@ async function signImages(key: string, files: readonly WorkAttachment[]): Promis
   );
 }
 
+/** CORE-588: the note becomes a draft; when the AI is out, the raw note still lands in Problem and the admin is told why. */
+let draftRun = 0;
+async function draftFromNote(): Promise<void> {
+  const text = note.value.trim();
+  if (!text || drafting.value) return;
+  const run = ++draftRun;
+  drafting.value = true;
+  draftFailure.value = "";
+  try {
+    const draft = await draftWorkItem(text);
+    if (run !== draftRun) return; // the dialog was reset while the AI was working
+    // Only blank fields are filled: whatever was typed or pasted before stays.
+    if (!form.title.trim()) form.title = draft.title.slice(0, TITLE_MAX);
+    if (!form.problem.trim()) form.problem = draft.problem;
+    if (!form.change.trim()) form.change = draft.change;
+    if (!form.done_when.trim()) form.done_when = draft.done_when;
+    for (const name of SECTION_FIELDS) shown[name] = !!form[name];
+    note.value = "";
+  } catch (err) {
+    if (run !== draftRun) return;
+    draftFailure.value = t("workBoard.draft.failed", { reason: reasonOf(err) });
+    if (!form.title.trim())
+      form.title = (text.split("\n")[0] ?? text).slice(0, DRAFT_TITLE_MAX);
+    form.problem = form.problem.trim() ? `${form.problem}\n\n${text}` : text;
+    note.value = "";
+  } finally {
+    if (run === draftRun) drafting.value = false;
+  }
+}
+
 function reset(): void {
+  draftRun++;
+  drafting.value = false;
   seed.value = null;
   loaded.value = null;
   loadFailure.value = null;
   saveFailure.value = "";
+  note.value = "";
+  draftFailure.value = "";
   comment.value = "";
   Object.assign(form, blankForm());
   shown.change = false;
@@ -1087,6 +1214,89 @@ function eventText(event: WorkItemEvent): string {
   outline: 2px dashed transparent;
   outline-offset: 4px;
   transition: outline-color 0.15s ease;
+}
+
+.work-dialog__note {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: var(--pwa-radius);
+}
+
+.work-dialog__mic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+
+.work-dialog__mic-btn {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  box-shadow: 0 8px 24px rgba(var(--v-theme-primary), 0.35);
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.work-dialog__mic-btn:active {
+  transform: scale(0.94);
+}
+
+.work-dialog__mic-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.work-dialog__mic-btn--on {
+  animation: work-mic-pulse 1.4s ease-out infinite;
+}
+
+@keyframes work-mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 28px rgba(var(--v-theme-primary), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-dialog__mic-btn--on {
+    animation: none;
+  }
+}
+
+.work-dialog__mic-caption {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.work-dialog__mic-caption--error {
+  color: rgb(var(--v-theme-error-ink));
+}
+
+.work-dialog__mic-or {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  opacity: 0.6;
+}
+
+.work-dialog__note > .v-btn {
+  align-self: center;
 }
 
 .work-dialog__feedback {

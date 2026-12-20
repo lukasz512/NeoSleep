@@ -5,6 +5,7 @@ import { useAuthStore } from "../stores/auth";
 import { useRolePreviewStore } from "../stores/rolePreview";
 import type { UserRole } from "../stores/auth";
 import { ensurePartnerConnection } from "../composables/usePartnerConnection";
+import { usePatientSession } from "../patient/session";
 import { installPageTransitions } from "./pageTransitions";
 
 const router = createRouter({
@@ -31,6 +32,26 @@ router.beforeEach(async (to) => {
       return true;
     }
     return { path: "/login" };
+  }
+
+  // ADR-031: the patient app has its own session; a patient never reaches a staff view, staff never a /p one.
+  if (to.meta.patient || to.meta.patientLogin) {
+    const patient = usePatientSession();
+    const signedIn = await patient.restore();
+    if (to.meta.patient && !signedIn) return { path: "/p/login", query: { redirect: to.fullPath } };
+    if (to.meta.patientLogin && signedIn) return { path: "/p" };
+    return true;
+  }
+  if (!to.meta.public) {
+    const patient = usePatientSession();
+    if (await patient.restore()) return { path: "/p" };
+  }
+
+  // CORE-568: an unknown link keeps the app shell for a signed-in user, the plain backdrop otherwise.
+  if (to.name === "not-found") {
+    if (!auth.sessionChecked) await auth.fetchSession();
+    to.meta.layout = auth.isAuthenticated ? "app" : "public";
+    return true;
   }
 
   if (to.meta.public) {
@@ -100,6 +121,11 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+// CORE-568: a screen that fails to load (broken chunk after a deploy, server down) lands on the 500 page, once.
+router.onError((_error, to) => {
+  if (router.currentRoute.value.name !== "server-error") void router.replace({ name: "server-error", query: { from: to.fullPath } });
+});
+
 // NEO-85: list → record → back slides, module switches fade through.
 installPageTransitions(router);
 
@@ -114,4 +140,4 @@ if (isDev) {
 
 export default router;
 export { routes, appNavRoutes, appHomePath, homePathForRole } from "./routes";
-export { PublicLayout, AppLayout } from "./routes";
+export { PublicLayout, AppLayout, PatientLayout } from "./routes";

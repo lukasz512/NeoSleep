@@ -172,9 +172,10 @@ function latestImageNights(repo) {
   } catch {
     return 0; // the workflow has not run on dev yet
   }
-  for (const run of runs.slice(0, NIGHTS_TARGET)) {
+  for (const run of runs.slice(0, NIGHTS_TARGET * 7)) {
     const leg = jobsOf(repo, run).find((job) => LATEST_LEG.test(job.name));
-    if (leg?.conclusion !== "success") break;
+    if (!leg) continue; // CORE-554: the newer image runs on Sundays only; other nights have no such leg
+    if (leg.conclusion !== "success") break;
     nights += 1;
   }
   return nights;
