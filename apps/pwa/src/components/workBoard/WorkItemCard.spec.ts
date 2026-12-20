@@ -309,3 +309,24 @@ describe("WorkItemCard tooltips", () => {
     expect(text("work-card-assignee")).toBe("Assigned to Anna Nowak");
   });
 });
+
+/** A card in Needs Review with an artifact shows a thumb-sized button to open it (CORE-597 P10). */
+describe("WorkItemCard artifact button", () => {
+  function mountWith(status: WorkItem["status"], links: WorkItem["links"]) {
+    const i18n = createI18n({ legacy: false, locale: "en", messages: { en } });
+    const vuetify = createVuetify({ components: vuetifyComponents });
+    return mount(WorkItemCard, { props: { item: { ...item(null), status, links } }, global: { plugins: [i18n, vuetify] } });
+  }
+
+  it("@CORE-597 AC1 shows an Open artifact button for a Needs Review card with an artifact", () => {
+    const button = mountWith("needs_review", [{ kind: "artifact", url: "https://claude.ai/artifact/x" }]).find("[data-testid='work-card-artifact-button']");
+    expect(button.exists()).toBe(true);
+    expect(button.text()).toBe("Open artifact");
+    expect(button.attributes("href")).toBe("https://claude.ai/artifact/x");
+  });
+
+  it("@CORE-597 AC1 shows no button in other columns or without an artifact", () => {
+    expect(mountWith("building", [{ kind: "artifact", url: "https://claude.ai/artifact/x" }]).find("[data-testid='work-card-artifact-button']").exists()).toBe(false);
+    expect(mountWith("needs_review", []).find("[data-testid='work-card-artifact-button']").exists()).toBe(false);
+  });
+});

@@ -3672,6 +3672,7 @@
   "workBoard.card.days": "{n} d",
   "workBoard.card.daysInColumn": "Días en esta columna: {n}",
   "workBoard.card.noArtifact": "Sin artefacto",
+  "workBoard.card.openArtifact": "Abrir artefacto",
   "workBoard.review.waiting": "Esperan tu revisión",
   "workBoard.review.merged": "Fusionado, se cierra solo",
   "workBoard.backlog.later": "Para después",

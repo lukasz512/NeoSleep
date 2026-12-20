@@ -541,6 +541,7 @@ import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, isVideo, usePending
 import { clearWorkDraft, loadWorkDraft, saveWorkDraft } from "../../composables/useWorkDraft";
 import { currentCaptureContext, withCaptureContext } from "../../composables/useWorkCaptureContext";
 import WorkImageMarkup from "./WorkImageMarkup.vue";
+import { haptic } from "../../composables/useHaptics";
 import WorkMarkdownEditor from "./WorkMarkdownEditor.vue";
 import WorkLabelPicker from "./WorkLabelPicker.vue";
 import WorkStatusGlyph from "./WorkStatusGlyph.vue";
@@ -1139,6 +1140,7 @@ async function removeAttachment(file: WorkAttachment): Promise<void> {
  * failure is said together with the key.
  */
 async function finishCreate(item: WorkItem, problemText: string): Promise<void> {
+  haptic("success");
   clearTimeout(draftTimer);
   clearWorkDraft();
   const { ids, failure: uploadFailure } = await uploadQueued(item.key, [...itemQueue.pending.value]);
