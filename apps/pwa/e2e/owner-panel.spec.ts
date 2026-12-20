@@ -25,6 +25,8 @@ test("@CORE-670 AC1 AC2 AC3 AC6 the Panel lists what waits for the owner and end
   };
   const review = await make(`E2E review ${stamp}`, "needs_review", []);
   const decision = await make(`E2E decision ${stamp}`, "to_spec", ["decision"]);
+  // The Panel lists exactly these items, so they must not stay on the real owner's queue after the run.
+  const cancel = async (key: string) => page.request.patch(`/api/v1/platform/work/items/${key}`, { data: { status: "canceled" }, headers });
 
   await page.goto("/dashboard");
   const rows = page.getByTestId("owner-development-row");
@@ -42,4 +44,6 @@ test("@CORE-670 AC1 AC2 AC3 AC6 the Panel lists what waits for the owner and end
   await expect(page.getByTestId("doctors-total")).toBeVisible();
   const last = await page.locator(".owner-panel__section").last().getAttribute("data-testid");
   expect(last).toBe("owner-doctors");
+  await cancel(review);
+  await cancel(decision);
 });
