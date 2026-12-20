@@ -6,11 +6,13 @@ import { useRolePreviewStore } from "../stores/rolePreview";
 import type { UserRole } from "../stores/auth";
 import { ensurePartnerConnection } from "../composables/usePartnerConnection";
 import { usePatientSession } from "../patient/session";
+import { pageScrollBehavior } from "./scrollBehavior";
 import { installPageTransitions } from "./pageTransitions";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+  scrollBehavior: pageScrollBehavior,
 });
 
 const isDev = import.meta.env.DEV;
