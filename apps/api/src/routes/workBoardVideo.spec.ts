@@ -109,7 +109,7 @@ describe("work board recordings", () => {
     expect(bad.status).toBe(400);
   });
 
-  it("@CORE-590 AC4 deletes the video when the ticket closes and its frames 30 days later; open tickets keep everything", async () => {
+  it("@CORE-584 AC2 @CORE-590 AC4 deletes the video when the ticket closes and its frames 30 days later; open tickets keep everything", async () => {
     const open = await newItem("still open");
     const openVideo = await uploadVideo(open.key);
     const closed = await newItem("closed");

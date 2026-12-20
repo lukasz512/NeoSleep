@@ -7,7 +7,7 @@ const draft: WorkDraft = { team: "CORE", note: "n", title: "T", problem: "P", ch
 describe("work draft", () => {
   beforeEach(() => localStorage.clear());
 
-  it("@CORE-595 AC1 keeps the text, brings it back and clears it", () => {
+  it("@CORE-584 AC3 @CORE-595 AC1 keeps the text, brings it back and clears it", () => {
     saveWorkDraft(draft);
     expect(loadWorkDraft()).toEqual(draft);
     clearWorkDraft();

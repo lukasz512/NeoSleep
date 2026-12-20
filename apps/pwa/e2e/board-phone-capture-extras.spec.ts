@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 });
 
-test("@CORE-595 AC1 @CORE-595 AC2 @CORE-595 AC3 the shortcut opens New item, the draft survives a reload, the ticket carries its context", async ({ page }) => {
+test("@CORE-584 AC3 @CORE-595 AC1 @CORE-595 AC2 @CORE-595 AC3 the shortcut opens New item, the draft survives a reload, the ticket carries its context", async ({ page }) => {
   const text = `E2E kept draft ${Date.now()}`;
   await page.goto("/platform/board?new=1");
   await expect(page.getByTestId("work-item-dialog")).toBeVisible({ timeout: 20_000 });

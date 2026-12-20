@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe("splash entry animation", () => {
-  it("@CORE-594 AC1 every intro animation ends under one second, fade-out included", () => {
+  it("@CORE-584 AC4 @CORE-594 AC1 every intro animation ends under one second, fade-out included", () => {
     const css = html.match(/<style id="boot-splash-style">([\s\S]*?)<\/style>/)![1]!;
     const flying = html.match(/<style id="[^"]*flying[^"]*">([\s\S]*?)<\/style>/)?.[1] ?? html;
     const reveal = css.match(/boot-splash-reveal ([\d.]+)s [^;]*? ([\d.]+)s both/)!;

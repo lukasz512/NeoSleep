@@ -64,7 +64,7 @@ describe("phone capture token (CORE-589)", () => {
     await getDb().query("DELETE FROM platform.users WHERE lower(email) = $1", [`qa-capture-${SUFFIX}@neosleepcare.com`]);
   });
 
-  it("@CORE-589 AC1 an admin issues a phone token, shown once, listed as a capture token", async () => {
+  it("@CORE-584 AC1 @CORE-589 AC1 an admin issues a phone token, shown once, listed as a capture token", async () => {
     const { token, scope } = await issue("capture");
     expect(token).toMatch(/^nbc_/);
     expect(scope).toBe("capture");

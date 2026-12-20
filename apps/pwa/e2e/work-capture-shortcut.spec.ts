@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 });
 
-test("@CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut steps and its capture lands in Backlog", async ({
+test("@CORE-584 AC1 @CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut steps and its capture lands in Backlog", async ({
   page,
   request,
 }) => {
