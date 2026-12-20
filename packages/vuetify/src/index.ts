@@ -12,7 +12,7 @@ import "vuetify/styles";
 import "./legacy-reset.css";
 import "./tooltip.css";
 import "./menu.css";
-import "@mdi/font/css/materialdesignicons.css";
+import "./mdi-subset.css";
 import { createVuetify } from "vuetify";
 import { VuetifyDateAdapter } from "vuetify/date/adapters/vuetify";
 import { createVueI18nAdapter } from "vuetify/locale/adapters/vue-i18n";
