@@ -60,6 +60,8 @@ function attachment(overrides: Partial<WorkAttachment> = {}): WorkAttachment {
     size_bytes: 10,
     uploaded_by: ME.email,
     created_at: "2026-11-10T10:00:00Z",
+    kind: "file",
+    parent_id: null,
     ...overrides,
   };
 }

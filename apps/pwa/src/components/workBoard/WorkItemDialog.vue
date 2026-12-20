@@ -278,7 +278,7 @@
         <li v-for="file in itemAttachments" :key="file.id" class="work-dialog__file" data-testid="work-item-attachment">
           <button type="button" class="work-dialog__thumb" :aria-label="file.filename" @click="openAttachment(file)">
             <img v-if="isImage(file.mime_type) && urls[file.id]" :src="urls[file.id]" :alt="file.filename" />
-            <VIcon v-else :icon="isImage(file.mime_type) ? 'mdi-image-outline' : 'mdi-file-pdf-box'" size="28" />
+            <VIcon v-else :icon="isImage(file.mime_type) ? 'mdi-image-outline' : isVideo(file.mime_type) ? 'mdi-video-outline' : 'mdi-file-pdf-box'" size="28" />
           </button>
           <span class="work-dialog__file-name">{{ file.filename }}</span>
           <button
@@ -293,7 +293,7 @@
         <li v-for="file in stripQueue" :key="`p${file.id}`" class="work-dialog__file work-dialog__file--pending" data-testid="work-item-pending">
           <span class="work-dialog__thumb">
             <img v-if="file.preview" :src="file.preview" :alt="file.file.name" />
-            <VIcon v-else icon="mdi-file-pdf-box" size="28" />
+            <VIcon v-else :icon="isVideo(file.file.type) ? 'mdi-video-outline' : 'mdi-file-pdf-box'" size="28" />
             <AppSpinner v-if="uploading.has(file.id)" class="work-dialog__thumb-spinner" size="20" width="2" />
           </span>
           <span class="work-dialog__file-name">{{ file.file.name }}</span>
@@ -510,7 +510,7 @@ import {
   workFailureReason,
   type WorkItemDetail,
 } from "../../composables/useWorkBoard";
-import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
+import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, isVideo, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
 import WorkMarkdownEditor from "./WorkMarkdownEditor.vue";
 import WorkLabelPicker from "./WorkLabelPicker.vue";
 import WorkStatusGlyph from "./WorkStatusGlyph.vue";

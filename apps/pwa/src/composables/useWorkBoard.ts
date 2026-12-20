@@ -5,6 +5,7 @@
  */
 import { describeErrorInline, isApiError, reportCaught, reportFailedResponse } from "@api";
 import { apiFetch, backgroundApiFetch } from "./useApi";
+import { extractVideoFrames, isVideo } from "./useWorkAttachments";
 import type {
   WorkAcEntry,
   WorkAcTestStatus,
@@ -166,8 +167,36 @@ export async function fetchWorkPeople(): Promise<WorkPerson[]> {
   return (await request<{ items: WorkPerson[] }>("useWorkBoard.people", `${BASE}/people`)).items;
 }
 
-/** Uploads one image or PDF; with `commentId` it belongs to that comment. */
+/**
+ * A recording goes straight to storage with a signed URL (Cloud Run caps a request at 32 MiB), is
+ * recorded, then up to three stills cut from it are attached as its frames (CORE-590).
+ */
+async function uploadWorkVideo(key: string, file: File): Promise<WorkAttachment> {
+  const base = `${BASE}/items/${encodeURIComponent(key)}/attachments`;
+  const meta = { filename: file.name, mime_type: file.type, size_bytes: file.size };
+  const issued = await request<{ path: string; upload_url: string }>("useWorkBoard.videoUpload", `${base}/video-upload`, jsonInit("POST", meta));
+  let put: Response;
+  try {
+    put = await fetch(issued.upload_url, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+  } catch (err) {
+    reportCaught(err, { where: "useWorkBoard.videoPut" });
+    throw err;
+  }
+  if (!put.ok) throw await reportFailedResponse(put, { where: "useWorkBoard.videoPut", path: base, method: "PUT" });
+  const video = (await request<{ attachment: WorkAttachment }>("useWorkBoard.video", `${base}/video`, jsonInit("POST", { ...meta, path: issued.path }))).attachment;
+  for (const frame of await extractVideoFrames(file)) {
+    const data = new FormData();
+    data.append("parent", video.id);
+    data.append("file", frame);
+    // benign: a missing frame never fails the recording, and request() already reported it.
+    await request("useWorkBoard.videoFrame", base, { method: "POST", body: data }).catch(() => undefined);
+  }
+  return video;
+}
+
+/** Uploads one image, PDF or recording; with `commentId` it belongs to that comment (not for recordings). */
 export async function uploadWorkAttachment(key: string, file: File, commentId: string | null = null): Promise<WorkAttachment> {
+  if (isVideo(file.type)) return uploadWorkVideo(key, file);
   const data = new FormData();
   if (commentId) data.append("comment", commentId);
   data.append("file", file);

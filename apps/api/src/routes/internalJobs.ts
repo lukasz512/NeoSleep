@@ -2,6 +2,7 @@ import { Router, type Router as RouterType, type Request, type Response } from "
 import { asyncHandler } from "../middleware/errorHandler.js";
 import { requireInternalJobSecret } from "../middleware/requireInternalJobSecret.js";
 import { RunNotificationTickAllTenants } from "../commands/notificationTick.js";
+import { RunWorkMediaPurge } from "../commands/workMediaPurge.js";
 import { RunDocumentInboxPurgeAllTenants } from "../commands/documentInboxPurge.js";
 
 /** Machine-to-machine job endpoints, called by GitHub Actions cron (INTERNAL_JOB_SECRET). */
@@ -23,5 +24,14 @@ internalJobsRouter.post(
   requireInternalJobSecret,
   asyncHandler(async (_req: Request, res: Response) => {
     res.json(await RunNotificationTickAllTenants());
+  })
+);
+
+// POST /api/v1/internal/jobs/work-media/purge: CORE-590, recordings of closed tickets go, their frames 30 days later.
+internalJobsRouter.post(
+  "/internal/jobs/work-media/purge",
+  requireInternalJobSecret,
+  asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await RunWorkMediaPurge());
   })
 );

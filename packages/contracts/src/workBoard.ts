@@ -168,6 +168,9 @@ export interface WorkAttachment {
   size_bytes: number;
   uploaded_by: string | null;
   created_at: string;
+  /** `video` is a screen recording (deleted when the ticket closes), `frame` a still cut from one (kept 30 days after). */
+  kind: "file" | "video" | "frame";
+  parent_id: string | null;
 }
 
 /** Someone an item can be assigned to. */

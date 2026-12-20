@@ -21,6 +21,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { workCaptureLimiter } from "../middleware/rateLimiter.js";
 import {
   WORK_ATTACHMENT_MAX_BYTES,
+  WORK_VIDEO_MAX_BYTES,
   WORK_CI_STATES,
   WORK_LABEL_COLORS,
   WORK_LINK_KINDS,
@@ -83,8 +84,10 @@ import {
   ValidationError,
 } from "../errors.js";
 import {
+  createPartnerDocumentUploadUrl,
   deletePartnerDocument,
   getPartnerDocumentSignedUrl,
+  statPartnerDocument,
   uploadPartnerDocument,
 } from "../services/partnerDocuments.js";
 import { platformAuditActor, routeParam } from "./utils.js";
@@ -214,6 +217,7 @@ const REVIEW_FORM_RE = /^[\w.-]{1,60}$/;
 /** Long enough to look at a screenshot, short enough that a leaked link soon dies (CORE-192). */
 const ATTACHMENT_URL_SECONDS = 600;
 const ATTACHMENT_MIME_RE = /^image\/[a-z0-9.+-]+$/;
+const VIDEO_MIME_RE = /^video\/[a-z0-9.+-]+$/;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1339,12 +1343,28 @@ workBoardRouter.get(
   }),
 );
 
+/** A recording's declared metadata, checked before a signed upload URL or a row is issued (CORE-590). */
+function videoInput(body: unknown): { filename: string; mime_type: string; size_bytes: number } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.filename !== "string" || !b.filename.trim()) throw new ValidationError("filename is required", "filename");
+  if (typeof b.mime_type !== "string" || !VIDEO_MIME_RE.test(b.mime_type)) {
+    throw new ValidationError("only video files can be sent this way", "mime_type");
+  }
+  const size = b.size_bytes;
+  if (typeof size !== "number" || !Number.isInteger(size) || size < 1 || size > WORK_VIDEO_MAX_BYTES) {
+    throw new ValidationError("recording must be 1 byte to 100 MB", "size_bytes");
+  }
+  return { filename: b.filename, mime_type: b.mime_type, size_bytes: size };
+}
+
 /** Uploads the file and records it; undoes the upload when the row cannot be written. */
 async function storeAttachment(
   itemId: string,
   file: Express.Multer.File,
   eventId: string | null,
   actor: WorkActor,
+  kind: "file" | "frame" = "file",
+  parentId: string | null = null,
 ): Promise<WorkAttachmentRow> {
   const filename = sanitiseFilename(file.originalname);
   const path = `work-board/${itemId}/${randomUUID()}-${filename}`;
@@ -1364,6 +1384,8 @@ async function storeAttachment(
         filename,
         mime_type: file.mimetype,
         size_bytes: file.size,
+        kind,
+        parent_id: parentId,
       },
       actor,
     );
@@ -1373,7 +1395,7 @@ async function storeAttachment(
   }
   if (!row) {
     await cleanup();
-    throw new ValidationError("comment not found on this item", "comment");
+    throw new ValidationError("comment or recording not found on this item", "comment");
   }
   return row;
 }
@@ -1410,7 +1432,59 @@ workBoardRouter.post(
       throw new ValidationError("comment must be a comment id", "comment");
     }
     const eventId = typeof comment === "string" && comment ? comment : null;
-    const row = await storeAttachment(item.id, file, eventId, actor);
+    // A still cut from a recording: it points at its video and outlives it (CORE-590, D3).
+    const parent = field(req.body, "parent");
+    if (parent !== undefined && parent !== "" && (typeof parent !== "string" || !UUID_RE.test(parent))) {
+      throw new ValidationError("parent must be an attachment id", "parent");
+    }
+    const parentId = typeof parent === "string" && parent ? parent : null;
+    if (parentId && !ATTACHMENT_MIME_RE.test(file.mimetype)) {
+      throw new ValidationError("a frame must be an image", "file");
+    }
+    const row = await storeAttachment(item.id, file, eventId, actor, parentId ? "frame" : "file", parentId);
+    res.status(201).json({ attachment: publicAttachment(row) });
+  }),
+);
+
+// POST /api/v1/platform/work/items/CORE-12/attachments/video-upload { filename, mime_type, size_bytes }
+// Recordings go straight to the private bucket: Cloud Run caps a request at 32 MiB (CORE-590).
+workBoardRouter.post(
+  "/platform/work/items/:key/attachments/video-upload",
+  asyncHandler(async (req, res) => {
+    const actor = actorOf(res);
+    const { team, number } = itemKey(req);
+    const item = hideTriageFromMachines(actor, await getWorkItem(team, number), `${team}-${number}`);
+    const { filename, mime_type, size_bytes } = videoInput(req.body);
+    const path = `work-board/${item.id}/${randomUUID()}-${sanitiseFilename(filename)}`;
+    const target = await createPartnerDocumentUploadUrl(path);
+    res.status(201).json({ path: target.path, upload_url: target.signedUrl, mime_type, size_bytes });
+  }),
+);
+
+// POST /api/v1/platform/work/items/CORE-12/attachments/video { path, filename, mime_type, size_bytes, comment? }
+// Records a recording after the browser uploaded it; the stored size must match.
+workBoardRouter.post(
+  "/platform/work/items/:key/attachments/video",
+  asyncHandler(async (req, res) => {
+    const actor = actorOf(res);
+    const { team, number } = itemKey(req);
+    const item = hideTriageFromMachines(actor, await getWorkItem(team, number), `${team}-${number}`);
+    const { filename, mime_type, size_bytes } = videoInput(req.body);
+    const path = (req.body as { path?: unknown }).path;
+    if (typeof path !== "string" || !path.startsWith(`work-board/${item.id}/`) || path.includes("..")) {
+      throw new ValidationError("path is not one this item issued", "path");
+    }
+    const stored = await statPartnerDocument(path);
+    if (!stored) throw new ValidationError("the recording was not uploaded", "path");
+    if (stored.size > WORK_VIDEO_MAX_BYTES) {
+      await deletePartnerDocument(path).catch((err: unknown) => console.error("work video cleanup failed, item:", item.id, err));
+      throw new ValidationError("recording is larger than 100 MB", "size_bytes");
+    }
+    const row = await insertWorkAttachment(
+      { item_id: item.id, event_id: null, path, filename: sanitiseFilename(filename), mime_type, size_bytes: stored.size || size_bytes, kind: "video" },
+      actor,
+    );
+    if (!row) throw new ValidationError("could not record the recording", "path");
     res.status(201).json({ attachment: publicAttachment(row) });
   }),
 );

@@ -1373,6 +1373,11 @@ export async function countSessionApprovals(
 }
 
 export const WORK_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+/** A screen recording (CORE-590, D3). Images and PDF keep the 10 MB limit. */
+export const WORK_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
+/** Frames cut from a video outlive the closed ticket by this many days (D3). */
+export const WORK_FRAME_RETENTION_DAYS = 30;
+export type WorkAttachmentKind = "file" | "video" | "frame";
 
 export interface WorkAttachmentRow {
   id: string;
@@ -1385,10 +1390,13 @@ export interface WorkAttachmentRow {
   size_bytes: number;
   uploaded_by: string | null;
   created_at: string;
+  kind: WorkAttachmentKind;
+  /** The video a frame was cut from. */
+  parent_id: string | null;
 }
 
 const ATTACHMENT_COLUMNS =
-  "id, item_id, event_id, path, filename, mime_type, size_bytes, uploaded_by, created_at";
+  "id, item_id, event_id, path, filename, mime_type, size_bytes, uploaded_by, created_at, kind, parent_id";
 
 export async function listWorkAttachments(
   itemId: string,
@@ -1420,15 +1428,19 @@ export async function insertWorkAttachment(
     filename: string;
     mime_type: string;
     size_bytes: number;
+    kind?: WorkAttachmentKind;
+    parent_id?: string | null;
   },
   actor: WorkActor,
 ): Promise<WorkAttachmentRow | null> {
   return inPlatformTransaction(async (client) => {
     const { rows } = await client.query<WorkAttachmentRow>(
-      `INSERT INTO platform.work_item_attachment (item_id, event_id, path, filename, mime_type, size_bytes, uploaded_by)
-       SELECT $1, $2, $3, $4, $5, $6, $7
-        WHERE $2::bigint IS NULL
-           OR EXISTS (SELECT 1 FROM platform.work_item_event WHERE id = $2 AND item_id = $1 AND kind = 'comment')
+      `INSERT INTO platform.work_item_attachment (item_id, event_id, path, filename, mime_type, size_bytes, uploaded_by, kind, parent_id)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+        WHERE ($2::bigint IS NULL
+           OR EXISTS (SELECT 1 FROM platform.work_item_event WHERE id = $2 AND item_id = $1 AND kind = 'comment'))
+          AND ($9::uuid IS NULL
+           OR EXISTS (SELECT 1 FROM platform.work_item_attachment WHERE id = $9 AND item_id = $1 AND kind = 'video'))
        RETURNING ${ATTACHMENT_COLUMNS}`,
       [
         input.item_id,
@@ -1438,6 +1450,8 @@ export async function insertWorkAttachment(
         input.mime_type,
         input.size_bytes,
         actor.name,
+        input.kind ?? "file",
+        input.parent_id ?? null,
       ],
     );
     const row = rows[0];
@@ -1598,3 +1612,26 @@ export type WorkBoardListsCoverContracts = [
   AssertNever<Exclude<WorkVerifyState, (typeof WORK_VERIFY_STATES)[number]>>,
   AssertNever<Exclude<WorkAcTestStatus, (typeof AC_TEST_STATUSES)[number]>>,
 ];
+
+/**
+ * Retention for recordings (CORE-590, D3). The video goes when its ticket is closed; the frames cut
+ * from it stay WORK_FRAME_RETENTION_DAYS days after the close. Returns what to remove from storage;
+ * a row is deleted only by `deleteWorkMediaRow` after its object is gone, so a failed delete is retried.
+ */
+export async function listExpiredWorkMedia(now: Date = new Date()): Promise<{ id: string; path: string; kind: WorkAttachmentKind }[]> {
+  const { rows } = await getDb().query<{ id: string; path: string; kind: WorkAttachmentKind }>(
+    `SELECT a.id, a.path, a.kind
+       FROM platform.work_item_attachment a
+       JOIN platform.work_item i ON i.id = a.item_id
+      WHERE i.status IN ('done', 'canceled')
+        AND ((a.kind = 'video')
+          OR (a.kind = 'frame' AND COALESCE(i.completed_at, i.status_changed_at) < $1::timestamptz - make_interval(days => $2)))
+      ORDER BY a.created_at`,
+    [now.toISOString(), WORK_FRAME_RETENTION_DAYS],
+  );
+  return rows;
+}
+
+export async function deleteWorkMediaRow(id: string): Promise<void> {
+  await getDb().query(`DELETE FROM platform.work_item_attachment WHERE id = $1`, [id]);
+}
