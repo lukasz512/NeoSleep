@@ -10,3 +10,4 @@ core-594 (motion), core-595 (draft, shortcut, context). This story is the branch
 - AC2: A screen recording up to 100 MB attaches to a ticket, is deleted when the ticket closes, and its frames are kept 30 days.
 - AC3: A ticket typed on the phone survives a closed dialog, opens from the home-screen shortcut and carries its context line.
 - AC4: The boot animation is under one second and is skipped on a quick reload.
+- AC5: On a phone, a queued screenshot can be drawn on and saved, and a Needs Review card opens its artifact with a big button.

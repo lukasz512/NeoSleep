@@ -1176,6 +1176,11 @@ body {
   z-index: 10001 !important;
 }
 
+/* The screenshot drawing canvas (CORE-595) opens from inside the New item dialog: above it. */
+.work-markup-overlay {
+  z-index: 10003 !important;
+}
+
 /* AppDateField's phone calendar/time sheet (NEO-132) opens from inside those
    dialogs — same stack problem as the menus below, so it sat behind the form. */
 .app-date-field-sheet {

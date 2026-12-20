@@ -1,5 +1,5 @@
 <template>
-  <VDialog :model-value="true" fullscreen transition="dialog-bottom-transition" @update:model-value="!$event && emit('cancel')">
+  <VDialog :model-value="true" fullscreen persistent class="work-markup-overlay" transition="dialog-bottom-transition" @update:model-value="!$event && emit('cancel')">
     <div class="markup" data-testid="work-markup">
       <div class="markup__bar">
         <AppButton variant="text" data-testid="work-markup-cancel" @click="emit('cancel')">{{ t("workBoard.markup.cancel") }}</AppButton>
@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import AppButton from "../AppButton.vue";
 
@@ -37,6 +37,7 @@ const MAX_SIDE = 1600;
 const canvas = ref<HTMLCanvasElement | null>(null);
 const strokes = ref(0);
 let drawing = false;
+let activePointer = -1;
 let objectUrl = "";
 let source: HTMLImageElement | null = null;
 
@@ -63,12 +64,18 @@ function paintSource(): void {
   ctx.lineJoin = "round";
 }
 
+// The overlay teleports its content after our mount tick, so paint when the canvas appears.
+watch(canvas, (el) => {
+  if (el) paintSource();
+});
+
 onMounted(() => {
   paintSource();
   objectUrl = URL.createObjectURL(props.file);
   const img = new Image();
   img.onload = () => {
     source = img;
+    strokes.value = 0;
     paintSource();
   };
   img.src = objectUrl;
@@ -80,15 +87,21 @@ onBeforeUnmount(() => {
 function point(event: PointerEvent): { x: number; y: number } {
   const el = canvas.value as HTMLCanvasElement;
   const box = el.getBoundingClientRect();
-  const w = box.width || el.width;
-  const h = box.height || el.height;
-  return { x: ((event.clientX - box.left) / w) * el.width, y: ((event.clientY - box.top) / h) * el.height };
+  const bw = box.width || el.width;
+  const bh = box.height || el.height;
+  // object-fit: contain letterboxes the bitmap inside the element box, so map through the drawn rect.
+  const scale = Math.min(bw / el.width, bh / el.height);
+  const offX = (bw - el.width * scale) / 2;
+  const offY = (bh - el.height * scale) / 2;
+  return { x: (event.clientX - box.left - offX) / scale, y: (event.clientY - box.top - offY) / scale };
 }
 
 function down(event: PointerEvent): void {
   const ctx = context();
-  if (!ctx) return;
+  if (!ctx || drawing) return;
   drawing = true;
+  activePointer = event.pointerId;
+  ctx.strokeStyle = "#e5322d";
   (event.target as Element).setPointerCapture?.(event.pointerId);
   const { x, y } = point(event);
   ctx.beginPath();
@@ -98,12 +111,13 @@ function down(event: PointerEvent): void {
 }
 function move(event: PointerEvent): void {
   const ctx = context();
-  if (!drawing || !ctx) return;
+  if (!drawing || !ctx || event.pointerId !== activePointer) return;
   const { x, y } = point(event);
   ctx.lineTo(x, y);
   ctx.stroke();
 }
-function up(): void {
+function up(event: PointerEvent): void {
+  if (event.pointerId !== activePointer) return;
   if (drawing) strokes.value += 1;
   drawing = false;
 }
@@ -119,7 +133,7 @@ function save(): void {
       emit("cancel");
       return;
     }
-    const base = props.file.name.replace(/\.[^.]+$/, "");
+    const base = props.file.name.replace(/\.[^.]+$/, "").replace(/-marked$/, "");
     emit("save", new File([blob], `${base}-marked.png`, { type: "image/png" }));
   }, "image/png");
 }

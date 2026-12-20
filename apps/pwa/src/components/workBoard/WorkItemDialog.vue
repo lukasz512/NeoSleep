@@ -314,7 +314,7 @@
           <button
             v-if="file.preview"
             type="button"
-            class="work-dialog__file-remove"
+            class="work-dialog__file-remove work-dialog__file-draw"
             :aria-label="t('workBoard.markup.draw', { name: file.file.name })"
             data-testid="work-item-draw"
             @click="markup = file"
@@ -495,7 +495,6 @@
         {{ session.creating ? t("workBoard.dialog.create") : t("workBoard.dialog.save") }}
       </AppButton>
     </template>
-    <WorkImageMarkup v-if="markup" :file="markup.file" @cancel="markup = null" @save="onMarked" />
   </AppFormDialog>
 </template>
 
@@ -1140,7 +1139,6 @@ async function removeAttachment(file: WorkAttachment): Promise<void> {
  * failure is said together with the key.
  */
 async function finishCreate(item: WorkItem, problemText: string): Promise<void> {
-  haptic("success");
   clearTimeout(draftTimer);
   clearWorkDraft();
   const { ids, failure: uploadFailure } = await uploadQueued(item.key, [...itemQueue.pending.value]);
@@ -1154,6 +1152,7 @@ async function finishCreate(item: WorkItem, problemText: string): Promise<void> 
       failure ??= err;
     }
   }
+  haptic(failure ? "error" : "success");
   if (failure) show(t("workBoard.createdPartial", { key: item.key, reason: reasonOf(failure) }), "warning");
   else show(t("workBoard.created", { key: item.key }), "success");
   emit("saved", saved);
@@ -1441,6 +1440,12 @@ function eventText(event: WorkItemEvent): string {
   border-radius: 50%;
   background: rgb(var(--v-theme-surface));
   box-shadow: 0 0 0 1px rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.work-dialog__file-draw {
+  top: 48px;
+  color: rgb(var(--v-theme-on-primary));
+  background: rgb(var(--v-theme-primary));
 }
 
 .work-dialog__verify-rows {
