@@ -882,3 +882,166 @@ describe("WorkItemDialog write feedback (CORE-586)", () => {
   });
 });
 
+/** CORE-588: one dictated note, the AI drafts the ticket, the admin reviews and creates. */
+describe("WorkItemDialog dictation draft (CORE-588)", () => {
+  const NOTE =
+    "the qr sheet will not close on my phone and I want to swipe it down";
+  const DRAFT = {
+    title: "Patient QR sheet will not close",
+    problem: `The sheet stays open.\n\n> Original note: ${NOTE}`,
+    change: "Close the sheet on swipe.",
+    done_when: "- Swiping down closes it",
+  };
+
+  function draftAnswers(answer: () => Response): void {
+    const next = apiFetch.getMockImplementation()!;
+    apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/draft") && init?.method === "POST") {
+        calls.push({ path, method: "POST", body: init.body });
+        return answer();
+      }
+      return next(path, init);
+    });
+  }
+
+  async function dictate(): Promise<void> {
+    const box = q("work-item-note")!.querySelector("textarea")!;
+    box.value = NOTE;
+    box.dispatchEvent(new Event("input"));
+    await flushPromises();
+    (q("work-item-draft") as HTMLButtonElement).click();
+    await flushPromises();
+  }
+
+  const created = () =>
+    JSON.parse(
+      String(
+        calls.find((c) => c.method === "POST" && c.path.endsWith("/items"))!
+          .body,
+      ),
+    );
+
+  it("@CORE-588 AC1 the draft fills title, problem, change and done when and keeps the original note", async () => {
+    serve(null);
+    draftAnswers(() => ok(DRAFT));
+    await render({ itemKey: null, creating: true });
+    await dictate();
+
+    expect(
+      JSON.parse(String(calls.find((c) => c.path.endsWith("/draft"))!.body)),
+    ).toEqual({ note: NOTE });
+    expect(q("work-item-title")!.querySelector("textarea")!.value).toBe(
+      DRAFT.title,
+    );
+    expect(q("work-item-draft-failure")).toBeNull();
+
+    await (async () => {
+      (q("work-item-save") as HTMLButtonElement).click();
+      await flushPromises();
+    })();
+    expect(created()).toMatchObject({
+      title: DRAFT.title,
+      change: DRAFT.change,
+      done_when: DRAFT.done_when,
+    });
+    expect(created().problem).toContain(NOTE);
+  });
+
+  it("@CORE-588 AC2 when the AI is unavailable the raw note lands in Problem, the reason shows, and Create still works", async () => {
+    serve(null);
+    draftAnswers(
+      () =>
+        new Response(
+          JSON.stringify({
+            error: "The AI draft is unavailable",
+            code: "AI_UNAVAILABLE",
+          }),
+          { status: 503, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    const wrapper = await render({ itemKey: null, creating: true });
+    await dictate();
+
+    expect(q("work-item-draft-failure")!.textContent).toContain(
+      en["workBoard.draft.failed"].split("{")[0]!.trim(),
+    );
+    expect(q("work-item-title")!.querySelector("textarea")!.value).toBe(
+      NOTE.slice(0, 80),
+    );
+
+    (q("work-item-save") as HTMLButtonElement).click();
+    await flushPromises();
+    expect(created().problem).toBe(NOTE);
+    expect(wrapper.emitted("saved")?.[0]?.[0]).toMatchObject({
+      key: "CORE-10",
+    });
+  });
+
+
+  function refuse(code: string, error: string): void {
+    draftAnswers(
+      () =>
+        new Response(JSON.stringify({ error, code }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+  }
+
+  it("@CORE-588 AC5 each failure reason shows its own sentence, and none claims we were notified", async () => {
+    const cases: Array<[string, string, string, string]> = [
+      [
+        "AI_PROVIDER_REJECTED",
+        "The AI provider refused the request (HTTP 400)",
+        "workBoard.draft.reason.providerRejected",
+        "400",
+      ],
+      [
+        "AI_UNREACHABLE",
+        "The AI provider did not answer in time",
+        "workBoard.draft.reason.unreachable",
+        "",
+      ],
+      [
+        "AI_BAD_REPLY",
+        "The AI answered with something that is not a ticket",
+        "workBoard.draft.reason.badReply",
+        "",
+      ],
+    ];
+    const seen = new Set<string>();
+    for (const [code, error, key, status] of cases) {
+      serve(null);
+      refuse(code, error);
+      await render({ itemKey: null, creating: true });
+      await dictate();
+      const shown = q("work-item-draft-failure")!.textContent!;
+      expect(shown).toContain(
+        en[key as keyof typeof en]!.replace("{status}", status),
+      );
+      expect(shown).not.toContain("notified");
+      expect(seen.has(shown)).toBe(false);
+      seen.add(shown);
+      // The note is kept in Problem whatever the reason.
+      expect(q("work-item-problem")!.textContent).toContain(NOTE);
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("@CORE-588 AC6 an AI that is not set up is explained as such", async () => {
+    serve(null);
+    refuse("AI_NOT_CONFIGURED", "The AI is not set up on this server");
+    await render({ itemKey: null, creating: true });
+    await dictate();
+    const shown = q("work-item-draft-failure")!.textContent!;
+    expect(shown).toContain(en["workBoard.draft.reason.notConfigured"]);
+    expect(shown).not.toContain("notified");
+    expect(q("work-item-problem")!.textContent).toContain(NOTE);
+  });
+
+  it("@CORE-588 AC4 the draft box is only on a new item", async () => {
+    serve(item());
+    await render({ itemKey: "CORE-9", creating: false });
+    expect(q("work-item-note")).toBeNull();
+  });
+});

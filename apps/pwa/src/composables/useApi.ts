@@ -28,6 +28,7 @@ import { useGlobalLoaderStore } from "@stores";
 import { getApiUrl } from "../config/env";
 import { APP_STORAGE_KEYS } from "../config/storageKeys";
 import { useNotifications } from "../composables/useNotifications";
+import { onSessionReset, sessionGeneration } from "../utils/sessionReset";
 
 export type { ApiFetchOptions };
 export { extractErrorMessage };
@@ -109,6 +110,7 @@ function readStoredRefreshToken(): string | null {
 
 async function refreshAccessToken(): Promise<RefreshOutcome> {
   if (refreshPromise) return refreshPromise;
+  const generation = sessionGeneration();
   refreshPromise = withRefreshLock(async (): Promise<RefreshOutcome> => {
     const current = readStoredRefreshToken();
     if (!current) return "rejected";
@@ -128,6 +130,9 @@ async function refreshAccessToken(): Promise<RefreshOutcome> {
       }
       if (!res.ok) return "unreachable";
       const data = (await res.json()) as { token: string; refresh_token: string };
+      // CORE-658: the session was reset while this refresh was in flight (sign-out or user
+      // switch) — its tokens belong to the previous session and must not be stored.
+      if (generation !== sessionGeneration()) return "rejected";
       accessToken = data.token;
       refreshToken.value = data.refresh_token;
       return "refreshed";
@@ -155,6 +160,14 @@ async function refreshAccessToken(): Promise<RefreshOutcome> {
  */
 const REQUEST_TIMEOUT_MS = 20_000;
 
+/** Controllers of the requests running right now; aborted together when the session resets (CORE-658). */
+const inFlight = new Set<AbortController>();
+
+onSessionReset(() => {
+  for (const controller of inFlight) controller.abort();
+  inFlight.clear();
+});
+
 /**
  * Fetch wrapper: on a 401 from a non-auth endpoint, tries one silent token refresh
  * and retries the request before giving up and clearing the local auth store. Also
@@ -174,6 +187,10 @@ async function fetchWithAuth(
         : (input as Request).url;
 
   const timeoutController = new AbortController();
+  // CORE-658: a sign-out or user switch aborts what the previous session still has in flight.
+  // Auth calls are exempt: the logout request itself must finish, and a login is the new session.
+  const abortOnReset = !isAuthPath(url);
+  if (abortOnReset) inFlight.add(timeoutController);
   const timeoutId = setTimeout(() => timeoutController.abort(), REQUEST_TIMEOUT_MS);
   if (init?.signal) {
     if (init.signal.aborted) timeoutController.abort();
@@ -193,6 +210,9 @@ async function fetchWithAuth(
 
     if (res.status === 401 && !isAuthPath(url)) {
       const outcome = await refreshAccessToken();
+      // Reset during the refresh: this request belongs to the previous session — it must not
+      // sign out whoever is signed in now, nor retry with tokens that are not its own.
+      if (timeoutController.signal.aborted) throw new DOMException("Aborted", "AbortError");
       if (outcome === "refreshed") {
         res = await fetch(input, { ...init, headers: buildHeaders(), signal: timeoutController.signal });
       }
@@ -206,6 +226,7 @@ async function fetchWithAuth(
 
     return res;
   } finally {
+    inFlight.delete(timeoutController);
     clearTimeout(timeoutId);
     loader?.stopLoading();
   }

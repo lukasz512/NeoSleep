@@ -63,6 +63,14 @@ describe("POST /api/v1/booking/book from the neoCRM page", () => {
     expect(rows).toContainEqual(["Brief", "onboarding, branding"]);
   });
 
+  it("@CORE-627 AC5 the visitor still gets the confirmation when the internal notification fails", async () => {
+    sendContactEmail.mockRejectedValueOnce(new Error("resend down"));
+    const email = uniqueEmail("neocrm-notify");
+    const res = await request(app).post("/api/v1/booking/book").send({ ...slot, kind: "neocrm", firstName: "Ana", lastName: "Ruiz", email, institution: "X" });
+    expect(res.status).toBe(201);
+    expect(sendDemoBookingConfirmationEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("@CORE-627 AC2 an empty or malformed brief is safe", async () => {
     expect(cleanBrief(undefined)).toEqual([]);
     expect(cleanBrief("onboarding")).toEqual([]);

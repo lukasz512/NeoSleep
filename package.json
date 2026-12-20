@@ -27,6 +27,7 @@
     "depcruise:api": "depcruise apps/api/src --config .dependency-cruiser.cjs --ts-config \"$PWD/apps/api/tsconfig.json\"",
     "depcruise:packages": "depcruise packages apps --config .dependency-cruiser.cjs --ts-config \"$PWD/apps/pwa/tsconfig.json\"",
     "depcruise": "pnpm depcruise:pwa && pnpm depcruise:web && pnpm depcruise:api && pnpm depcruise:packages",
+    "worktree:ready": "node infrastructure/scripts/worktree-ready.mjs",
     "gate": "node infrastructure/scripts/gate.mjs",
     "ci": "pnpm -r lint && pnpm -r typecheck && pnpm -r test",
     "test": "pnpm -r test",
@@ -40,7 +41,7 @@
     "worktree:clean:test": "./infrastructure/scripts/worktree-clean.test.sh",
     "test-db": "./infrastructure/scripts/test-db.sh",
     "test-db:test": "./infrastructure/scripts/test-db.test.sh",
-    "tooling:test": "node --test infrastructure/scripts/gate.test.mjs infrastructure/scripts/neo-333-story.test.mjs .claude/skills/board-worker/decision-form.test.mjs .claude/skills/ship-artifact/ticket.test.mjs .claude/skills/ship-artifact/index-rows.test.mjs .claude/skills/ship-artifact/pr-body.test.mjs .claude/skills/ship-artifact/handover.test.mjs infrastructure/scripts/board.test.mjs infrastructure/scripts/copilot-setup.test.mjs infrastructure/scripts/outage-alert.test.mjs infrastructure/scripts/codespaces-setup.test.mjs infrastructure/scripts/board-verify.test.mjs infrastructure/scripts/board-sweep.test.mjs infrastructure/scripts/done-gate.test.mjs infrastructure/scripts/board-home.test.mjs infrastructure/scripts/ci-failure-handoff.test.mjs infrastructure/scripts/ci-wait.test.mjs infrastructure/scripts/pre-push-repeat.test.mjs infrastructure/scripts/session-usage.test.mjs infrastructure/scripts/smoke-dev-bundle.test.mjs infrastructure/scripts/coverage-summary.test.mjs infrastructure/scripts/test-strategy.test.mjs infrastructure/scripts/flake-hunt-plan.test.mjs infrastructure/scripts/ci-scope.test.mjs infrastructure/scripts/codeql-config.test.mjs infrastructure/scripts/flake-report.test.mjs infrastructure/scripts/hunt.test.mjs infrastructure/scripts/smoke-dev-ui.lib.test.mjs && bash .claude/hooks/post-push.test.sh && bash .claude/hooks/session-end-close.test.sh && bash .claude/hooks/pre-tool-artifact-guard.test.sh && bash .claude/hooks/pre-tool-docs-guard.test.sh && node --test .claude/skills/decision-form/decisions.test.mjs .claude/skills/decision-form/header-links.test.mjs && bash .claude/hooks/pre-tool-guards.test.sh &&bash .claude/hooks/quality-gate-board.test.sh && bash .claude/hooks/quality-gate-ux.test.sh && ./infrastructure/scripts/worktree-clean.test.sh && ./infrastructure/scripts/test-db.test.sh",
+    "tooling:test": "node --test infrastructure/scripts/worktree-ready.test.mjs infrastructure/scripts/gate.test.mjs infrastructure/scripts/neo-333-story.test.mjs .claude/skills/board-worker/decision-form.test.mjs .claude/skills/ship-artifact/ticket.test.mjs .claude/skills/ship-artifact/index-rows.test.mjs .claude/skills/ship-artifact/pr-body.test.mjs .claude/skills/ship-artifact/handover.test.mjs infrastructure/scripts/board.test.mjs infrastructure/scripts/copilot-setup.test.mjs infrastructure/scripts/outage-alert.test.mjs infrastructure/scripts/codespaces-setup.test.mjs infrastructure/scripts/board-verify.test.mjs infrastructure/scripts/board-sweep.test.mjs infrastructure/scripts/done-gate.test.mjs infrastructure/scripts/board-home.test.mjs infrastructure/scripts/ci-failure-handoff.test.mjs infrastructure/scripts/ci-wait.test.mjs infrastructure/scripts/pre-push-repeat.test.mjs infrastructure/scripts/session-usage.test.mjs infrastructure/scripts/smoke-dev-bundle.test.mjs infrastructure/scripts/coverage-summary.test.mjs infrastructure/scripts/test-strategy.test.mjs infrastructure/scripts/flake-hunt-plan.test.mjs infrastructure/scripts/ci-scope.test.mjs infrastructure/scripts/codeql-config.test.mjs infrastructure/scripts/flake-report.test.mjs infrastructure/scripts/hunt.test.mjs infrastructure/scripts/smoke-dev-ui.lib.test.mjs && bash .claude/hooks/post-push.test.sh && bash .claude/hooks/session-end-close.test.sh && bash .claude/hooks/pre-tool-artifact-guard.test.sh && bash .claude/hooks/pre-tool-docs-guard.test.sh && node --test .claude/skills/decision-form/decisions.test.mjs .claude/skills/decision-form/header-links.test.mjs && bash .claude/hooks/pre-tool-guards.test.sh &&bash .claude/hooks/quality-gate-board.test.sh && bash .claude/hooks/quality-gate-ux.test.sh && ./infrastructure/scripts/worktree-clean.test.sh && ./infrastructure/scripts/test-db.test.sh",
     "dev": "pnpm exec concurrently --names api,pwa,web -c blue,green,magenta \"pnpm --filter @neo/api dev\" \"pnpm --filter @neo/pwa dev\" \"pnpm --filter @neo/web dev\"",
     "db:seed": "pnpm --filter @neo/api seed:demo",
     "guide:shots": "node docs/user-guide/shots.mjs",
@@ -61,5 +62,26 @@
     "typescript": "^5.9.3",
     "vite": "catalog:",
     "vue-eslint-parser": "^10.4.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "serialize-javascript@<=7.0.2": ">=7.0.3",
+      "serialize-javascript@>=5.0.0 <7.0.5": ">=7.0.5",
+      "source-map-js@>=1.0.0 <1.2.2": "^1.2.2",
+      "ip-address@<=10.7.3": "^10.7.4",
+      "zod@<4.6.6": "^4.6.6",
+      "serialize-javascript@<7.1.3": ">=7.1.3",
+      "fast-uri@>=3.0.0 <3.1.9": "^3.1.9",
+      "qs@>=6.7.0 <=6.16.0": "^6.16.1",
+      "minimatch@>=7.0.0 <11.0.1": ">=11.0.1",
+      "glob@>=9.0.0 <13.0.7": ">=13.0.7",
+      "glob@>=13.0.5 <=14.0.5": ">=14.0.6",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "minimatch@>=7.4.0 <=11.0.7": ">=11.0.8",
+      "terser@>=5.0.0 <5.51.3": "^5.51.3",
+      "glob@<=14.0.5": ">=14.0.6",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "semver@>=6.0.0 <6.3.2": "^6.3.2"
+    }
   }
 }
