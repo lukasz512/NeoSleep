@@ -10,6 +10,8 @@ test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not 
 const LIST_API = /\/api\/v1\/patient(\?|$)/;
 const DOCUMENTS_API = /\/api\/v1\/document-content/;
 const ROWS = ".app-entity-list__table tbody tr .v-data-table__td";
+/** First visit of a list: the dev server compiles the route and the suite runs in parallel, so the first rows can take longer than the 5 s default. */
+const FIRST_LOAD_MS = 20_000;
 const SKELETON = ".app-entity-list__skeleton:not(.app-entity-list__skeleton--pending)";
 const NO_RESULTS = ".app-entity-list__no-results-placeholder";
 
@@ -51,7 +53,7 @@ test("@CORE-566 AC1 AC7 searching to nothing fades to the one no-results state a
 }) => {
   await signIn(page);
   await page.goto("/patients");
-  await expect(page.locator(ROWS).first()).toBeVisible();
+  await expect(page.locator(ROWS).first()).toBeVisible({ timeout: FIRST_LOAD_MS });
 
   await search(page).fill("zzz-nobody-566");
   const empty = page.locator(NO_RESULTS);
@@ -96,6 +98,16 @@ test("@CORE-566 AC3 AC4 a slow list shows the skeleton late, keeps it long enoug
   const toolbar = page.getByTestId("entity-list-toolbar");
   await expect(toolbar).toBeVisible();
   await expect(page.locator(ROWS)).toHaveCount(0);
+  // Measure once the toolbar has stopped settling in (page entrance), not mid-animation under load.
+  let last = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await toolbar.boundingBox());
+      const settled = now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
   const before = await toolbar.boundingBox();
 
   await expect(page.locator(SKELETON)).toBeVisible();
@@ -113,7 +125,7 @@ test("@CORE-566 AC3 AC4 a slow list shows the skeleton late, keeps it long enoug
 test("@CORE-566 AC5 returning to a visited list shows its rows at once", async ({ page }) => {
   await signIn(page);
   await page.goto("/patients");
-  await expect(page.locator(ROWS).first()).toBeVisible();
+  await expect(page.locator(ROWS).first()).toBeVisible({ timeout: FIRST_LOAD_MS });
 
   await page.locator('a[href="/calendar"]').first().click();
   await page.waitForURL("**/calendar");

@@ -66,3 +66,29 @@ test("@CORE-664 AC1 AC2 AC3 AC4 AC5 neutral at rest, glow while loading, counts,
   await page.getByTestId("gs-trigger").click();
   await expect(page.locator('[data-testid^="gs-option-term-"]').filter({ hasText: "E2E" })).toBeVisible();
 });
+
+test("@CORE-664 AC8 the Ask AI panel glows while the answer is on its way", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(E2E_ADMIN_EMAIL);
+  await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  await page.getByTestId("gs-trigger").click();
+
+  const ringOpacity = (): Promise<string> => page.locator(".gs-ai").evaluate((el) => getComputedStyle(el, "::before").opacity);
+  // Hold the real AI request for a moment (a delay only, the real API still answers).
+  const AI_URL = "**/v1/ai/chat";
+  await page.route(AI_URL, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.getByTestId("gs-input").fill("E2E");
+  await expect(page.locator('[data-testid^="gs-option-patient-"]').first()).toBeVisible();
+  await page.waitForTimeout(900); // the rows settle while results arrive
+  await page.getByTestId("gs-ai-entry").click();
+  await expect(page.getByTestId("gs-ai-panel")).toBeVisible();
+  await expect.poll(ringOpacity).toBe("1");
+  await page.screenshot({ path: process.env.SHOT_AI ?? test.info().outputPath("ai-busy.png") });
+  await expect.poll(ringOpacity, { timeout: 15000 }).toBe("0");
+});
