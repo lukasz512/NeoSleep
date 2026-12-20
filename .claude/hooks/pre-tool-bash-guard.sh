@@ -30,7 +30,7 @@ if printf '%s' "$BARE" | grep -Eq "${GIT}push\b"; then
     deny "force-push is never allowed. Push a new commit instead."
   fi
   if printf '%s' "$PUSH" | grep -Eq '(^|[[:space:]:])(refs/heads/)?(dev|prod)([[:space:]]|$)'; then
-    deny "never push to dev or prod. Push the feature branch; Łukasz opens the PR."
+    deny "never push to dev or prod. Push the feature branch; the PR goes to dev through pnpm pr:open and Łukasz merges it."
   fi
 fi
 
