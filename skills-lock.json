@@ -1,5 +1,12 @@
 {
   "skills": {
+    "antialgorithm": {
+      "commit": "c40b60225b07eae3b720c716f393820caae36bd6",
+      "computedHash": "60a3298665c8d024f7ae1f73c06d869665a68ecca181ffc4acd6fd27b422c351",
+      "skillPath": "SKILL.md",
+      "source": "mankidev/antialgorithm",
+      "sourceType": "github"
+    },
     "remotion-best-practices": {
       "commit": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
       "computedHash": "c19ef36c4ed94874ad98d846e01c9a16a996601e73f37ac473fd0e2e0f293b01",
