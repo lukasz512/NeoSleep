@@ -312,6 +312,16 @@
           </span>
           <span class="work-dialog__file-name">{{ file.file.name }}</span>
           <button
+            v-if="file.preview"
+            type="button"
+            class="work-dialog__file-remove"
+            :aria-label="t('workBoard.markup.draw', { name: file.file.name })"
+            data-testid="work-item-draw"
+            @click="markup = file"
+          >
+            <VIcon icon="mdi-draw" size="16" />
+          </button>
+          <button
             type="button"
             class="work-dialog__file-remove"
             :aria-label="t('workBoard.dialog.removeAttachment', { name: file.file.name })"
@@ -475,6 +485,7 @@
           <img :src="preview.url" :alt="preview.alt" :title="t('workBoard.image.closePreview')" @click="preview = null" />
         </div>
       </AppFormDialog>
+      <WorkImageMarkup v-if="markup" :file="markup.file" @cancel="markup = null" @save="onMarked" />
     </div>
     <template #actions>
       <p v-if="approvedText" class="work-dialog__rejected" role="alert" data-testid="work-item-approved-blocker">{{ approvedText }}</p>
@@ -484,6 +495,7 @@
         {{ session.creating ? t("workBoard.dialog.create") : t("workBoard.dialog.save") }}
       </AppButton>
     </template>
+    <WorkImageMarkup v-if="markup" :file="markup.file" @cancel="markup = null" @save="onMarked" />
   </AppFormDialog>
 </template>
 
@@ -528,6 +540,7 @@ import {
 import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, isVideo, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
 import { clearWorkDraft, loadWorkDraft, saveWorkDraft } from "../../composables/useWorkDraft";
 import { currentCaptureContext, withCaptureContext } from "../../composables/useWorkCaptureContext";
+import WorkImageMarkup from "./WorkImageMarkup.vue";
 import WorkMarkdownEditor from "./WorkMarkdownEditor.vue";
 import WorkLabelPicker from "./WorkLabelPicker.vue";
 import WorkStatusGlyph from "./WorkStatusGlyph.vue";
@@ -592,6 +605,12 @@ const drafting = ref(false);
 const draftFailure = ref("");
 /** CORE-595: the New item text is kept on the phone while it is typed; true when it came back from there. */
 const draftRestored = ref(false);
+/** The queued screenshot being drawn on (CORE-595, P6). */
+const markup = ref<PendingAttachment | null>(null);
+function onMarked(file: File): void {
+  if (markup.value) itemQueue.replace(markup.value.id, file);
+  markup.value = null;
+}
 const appInfo = inject(APP_VERSION_KEY, undefined);
 let draftTimer: ReturnType<typeof setTimeout> | undefined;
 

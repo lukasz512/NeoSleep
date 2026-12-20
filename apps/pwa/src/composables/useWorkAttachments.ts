@@ -127,6 +127,15 @@ export function usePendingAttachments() {
     pending.value = pending.value.filter((p) => p.id !== id);
   }
 
+  /** Swaps a queued file for an edited one (the marked-up screenshot), keeping its place. */
+  function replace(id: number, file: File): void {
+    const entry = pending.value.find((p) => p.id === id);
+    if (!entry) return;
+    if (entry.preview) URL.revokeObjectURL(entry.preview);
+    entry.file = file;
+    entry.preview = isImage(file.type) ? URL.createObjectURL(file) : null;
+  }
+
   function clear(): void {
     for (const entry of pending.value) if (entry.preview) URL.revokeObjectURL(entry.preview);
     pending.value = [];
@@ -135,5 +144,5 @@ export function usePendingAttachments() {
 
   onBeforeUnmount(clear);
 
-  return { pending, rejected, add, remove, clear };
+  return { pending, rejected, add, remove, replace, clear };
 }
