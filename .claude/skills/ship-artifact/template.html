@@ -39,6 +39,7 @@ code,.mono{font-family:var(--mono);font-size:13px}
 .defaults ul{margin:0;padding-left:18px;display:grid;gap:4px}
 .defaults code{color:var(--muted)}
 {{DECISION_CSS}}
+{{LIVE_CSS}}
 section{display:grid;gap:10px}
 .matrix{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
@@ -100,6 +101,7 @@ ul.check li::before{content:"☐";color:var(--accent)}
     <p class="summary">{{SUMMARY}}</p>
   </header>
   {{DECISIONS}}
+  {{LIVE}}
   <section>
     <h2>What changed</h2>
     {{WHAT_CHANGED}}
@@ -116,3 +118,4 @@ ul.check li::before{content:"☐";color:var(--accent)}
   </section>
 </main>
 {{DECISION_SCRIPT}}
+{{LIVE_SCRIPT}}
