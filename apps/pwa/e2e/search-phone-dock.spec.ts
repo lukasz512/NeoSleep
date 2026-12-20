@@ -24,7 +24,8 @@ test("@CORE-557 AC1 AC2 AC3 AC4 the field is at the bottom, results above it, pi
   const box = (await input.boundingBox())!;
   const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), [box.x + box.width / 2, box.y + box.height / 2]);
   expect(hit).toBe("gs-input");
-  await expect(page.locator(".gs-box")).toHaveCSS("background-image", /conic-gradient/);
+  // CORE-664: at rest the field is neutral, the ring is there but invisible.
+  await expect(page.locator(".gs-box")).not.toHaveCSS("background-image", /conic-gradient/);
 
   await input.fill("E2E");
   const ai = page.getByTestId("gs-ai-entry");
