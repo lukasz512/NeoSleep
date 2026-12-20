@@ -1,4 +1,4 @@
-import { BOOT_SPLASH_ID, DEFERRED_CSS_ATTR } from "./splash";
+import { BOOT_SPLASH_ID, DEFERRED_CSS_ATTR, SPLASH_QUICK_CLASS } from "./splash";
 
 // Read once at module load (before anything mounts): whichever layout mounts
 // first needs to know the backdrop is *already* on screen so it can skip its
@@ -6,14 +6,15 @@ import { BOOT_SPLASH_ID, DEFERRED_CSS_ATTR } from "./splash";
 const initiallyPresent =
   typeof document !== "undefined" && document.getElementById(BOOT_SPLASH_ID) !== null;
 
-const FADE_OUT_MS = 450;
+const FADE_OUT_MS = 300;
+const QUICK_FADE_OUT_MS = 120;
 // Never let a stuck stylesheet request keep the splash up forever — past this,
 // show the app anyway (possibly still styling in) rather than hang.
 const STYLES_TIMEOUT_MS = 10_000;
 // Same for the splash's intro (~1.4 s): Chrome on iOS was seen never settling
 // one of its animations, which kept the splash up and the login card out for
 // good (CORE-201). Past this, lift it anyway.
-const INTRO_TIMEOUT_MS = 3000;
+const INTRO_TIMEOUT_MS = 1200;
 
 let stylesReady: Promise<void> = Promise.resolve();
 
@@ -54,6 +55,7 @@ export function whenSplashGone(): Promise<void> {
 
 /** The splash's own finite intro (orbs pop in, background reveal) — its infinite breathing is ignored. */
 function introFinished(el: HTMLElement): Promise<void> {
+  if (el.classList.contains(SPLASH_QUICK_CLASS)) return Promise.resolve();
   if (typeof el.getAnimations !== "function") return Promise.resolve();
   const finite = el
     .getAnimations({ subtree: true })
@@ -103,6 +105,6 @@ export function dismissBootSplash(): void {
       el.remove();
       document.getElementById(`${BOOT_SPLASH_ID}-style`)?.remove();
       resolveGone();
-    }, FADE_OUT_MS);
+    }, el.classList.contains(SPLASH_QUICK_CLASS) ? QUICK_FADE_OUT_MS : FADE_OUT_MS);
   });
 }

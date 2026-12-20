@@ -19,6 +19,9 @@ import { BRAND_AUTH_BACKGROUND_URL, BRAND_LOGO_DARK_URL, BRAND_LOGO_LIGHT_URL, F
 import { APP_STORAGE_KEYS } from "../config/storageKeys";
 
 export const BOOT_SPLASH_ID = "boot-splash";
+/** Set on the splash when the previous boot was this recent: no entry animation, it just lifts (CORE-594). */
+export const SPLASH_QUICK_CLASS = "boot-splash--quick";
+export const SPLASH_QUICK_RELOAD_MS = 5 * 60 * 1000;
 
 // Geometry mirrors AuthOrbs' default layout (packages/ui/src/components/AuthOrbs.vue)
 // so the Vue orbs land exactly where these were. Keep the two in sync.
@@ -41,7 +44,7 @@ const css = `
      unstyled underneath (see deferBundleCss), and shouldn't be clickable blind. */
   pointer-events: auto;
   background: var(--bs-ground);
-  transition: opacity 0.45s ease-out;
+  transition: opacity 0.3s ease-out;
 }
 #${BOOT_SPLASH_ID}.boot-splash--leaving { opacity: 0; pointer-events: none; }
 /* Intro, mirroring the post-login exit: plain ground first, the orbs pop in,
@@ -50,7 +53,7 @@ const css = `
    played out (dismissBootSplash in bootSplash.ts). */
 .boot-splash__bg {
   position: absolute; inset: 0;
-  animation: boot-splash-reveal 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+  animation: boot-splash-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
 @keyframes boot-splash-reveal {
   from { clip-path: circle(0px at 50% var(--bs-orbs-y)); opacity: 0; }
@@ -130,6 +133,10 @@ const css = `
   background-image: linear-gradient(120deg, #111111, var(--bs-primary-dark), var(--bs-primary-on-dark), var(--bs-primary-dark), #111111);
   opacity: 0.7;
 }
+/* A quick reload (CORE-594): the orbs are simply there, the background is already in. */
+#${BOOT_SPLASH_ID}.${SPLASH_QUICK_CLASS} { transition-duration: 0.12s; }
+#${BOOT_SPLASH_ID}.${SPLASH_QUICK_CLASS} .boot-splash__bg { animation: none; }
+#${BOOT_SPLASH_ID}.${SPLASH_QUICK_CLASS} .boot-splash__orb { animation-name: boot-splash-breath; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   /* AuthOrbs doesn't sway under reduced motion, so no drift lift here either. */
   .boot-splash__orb { animation: none; transform: none; --bs-drift-y: 0px; }
@@ -177,13 +184,14 @@ const flyingLogoCss = `
   transform-origin: 0 0;
   transform: translate(calc(50vw - 143px), calc(36vh - 24px)) scale(0.5336);
   --fl-white: 1; --fl-ink: 0;
-  animation: fl-in 0.8s ease-out 1s both;
+  animation: fl-in 0.4s ease-out 0.2s both;
 }
-#${FLYING_LOGO_ID} img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.7s ease; }
+#${FLYING_LOGO_ID} img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.4s ease; }
 #${FLYING_LOGO_ID} .fl-white { opacity: var(--fl-white); }
 #${FLYING_LOGO_ID} .fl-ink { opacity: var(--fl-ink); }
 #${FLYING_LOGO_ID}[data-surface] { --fl-white: 0; --fl-ink: 1; }
 @keyframes fl-in { from { opacity: 0; } }
+html.${SPLASH_QUICK_CLASS}-boot #${FLYING_LOGO_ID} { animation: none; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) #${FLYING_LOGO_ID} { --fl-white: 0; --fl-ink: 1; }
   :root:not([data-theme="light"]) #${FLYING_LOGO_ID}[data-surface] { --fl-white: 1; --fl-ink: 0; }
@@ -234,6 +242,7 @@ function script(copy: Record<string, SplashCopy>, apiUrl: string): string {
     ? `try{fetch(${JSON.stringify(apiUrl.replace(/\/+$/, "") + "/health")},{mode:"no-cors",cache:"no-store"}).catch(function(){})}catch(e){}`
     : "";
   const body = `(function(){var el=document.getElementById(${id});if(!el)return;
+try{var k=${JSON.stringify(APP_STORAGE_KEYS.lastBoot)},p=+localStorage.getItem(k)||0,n=Date.now();localStorage.setItem(k,String(n));if(p&&n-p>=0&&n-p<${SPLASH_QUICK_RELOAD_MS}){el.className+=" ${SPLASH_QUICK_CLASS}";document.documentElement.className+=" ${SPLASH_QUICK_CLASS}-boot"}}catch(e){}
 var C=${JSON.stringify(copy).replace(/</g, "\\u003c")};var loc="";
 try{loc=(JSON.parse(localStorage.getItem(${JSON.stringify(APP_STORAGE_KEYS.settings)})||"{}")||{}).locale||""}catch(e){}
 if(!C[loc]){var l=navigator.language||"";loc=l.indexOf("pl")===0?"pl":l.indexOf("es")===0?"mx":"en"}
