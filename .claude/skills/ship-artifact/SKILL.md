@@ -1,6 +1,6 @@
 ---
 name: ship-artifact
-description: Builds, publishes and hands over the per-change Artifact (the one deliverable Łukasz reads after every session) from a fixed template — fills ticket/branch/PR/session links automatically, links it on the board ticket, comments there, moves the ticket to Needs Review and writes the quality-gate marker. Use at the end of any change, ticket or not, or when asked to show/refresh/redo the artifact for a branch.
+description: "Builds, publishes and hands over the per-change Artifact from a fixed template: links ticket, branch, PR and session, comments on the board, moves the ticket to Needs Review and writes the quality-gate marker. Use at the end of any change, or to refresh the artifact for a branch."
 argument-hint: "[content.json path]"
 ---
 

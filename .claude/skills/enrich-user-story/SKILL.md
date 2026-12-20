@@ -47,6 +47,10 @@ This is the enrichment arch's own `assess` mode later builds on for its own thre
 
 Don't answer questions you can't answer confidently — surface them as Open Questions (Step 4) instead of guessing. Same convention as `/arch`: ask, don't assume.
 
+### Run the lenses in parallel (CORE-710)
+
+Spawn the five read-only agents in **one message**, each with the raw idea as its prompt: `lens-user`, `lens-client`, `lens-patient`, `lens-platform`, `lens-compliance` (`.claude/agents/`, Sonnet, tools Read/Grep/Glob). Merge their answers into the Stakeholder Notes; an `ASK:` goes to Step 4, a `FLAG:` is carried into the Hand-off. Do the pass inline only when the idea is one sentence and the lenses would repeat each other.
+
 ---
 
 ## Step 3 — Medical-Industry Trend Check (Feature only, conditional)
@@ -101,6 +105,23 @@ This block is what downstream skills consume. It is not a `_contracts/` file bec
 **Criteria are user paths, wired end to end (CORE-182).** Write each one as what a real user does and what must be true afterwards, including after a reload or on the other screens that show the same data ("the doctor saves a visit → it shows on the card, the list and the calendar without F5"), not as "the button exists". Every criterion is numbered AC1..n in order and needs a test tagged `@<TICKET> ACn` in its title; a UI story also needs at least one real-backend e2e (`apps/pwa/e2e`, real API + Postgres, no harness page). `node infrastructure/scripts/story-coverage.mjs --ticket <TICKET>` shows the gaps; pre-push, CI and the handover refuse while any are left.
 
 **Save it**: for anything classified `feature` (not `trivial`), write this block to `docs/stories/<ticket-lowercase>-<short-title-kebab-case>.md` (e.g. `neo-260-hc-guided-doctor-flow.md`, so the ticket finds its story) before handing off. This is not optional bookkeeping — the repo's Stop-hook quality gate (`.claude/hooks/quality-gate.sh`) checks for a file under `docs/stories/` whenever a diff adds a new view/route/migration, and blocks the turn if one isn't there. Trivial-classified input doesn't need a file.
+
+---
+
+## Auto-routing after the story is saved (CORE-710)
+
+Decided 2026-12-20 (orchestration-r1 D2): do not stop at the hand-off text. Once the story is saved, run the next skills yourself, in this order, without asking:
+
+| Signal in the story | Run next |
+|---|---|
+| Scope or priority still open | `/perspective product` |
+| Touches schema, tenant isolation, FHIR mapping | `/arch assess <feature>` or `/arch new-entity <name>` |
+| 🩺 or ⚖️ lens returned FLAG | `/perspective legal` (or `certification`) |
+| Any UI change | `/ux` before handover (CLAUDE.md, CORE-377) |
+| Scope clear, small, self-contained | `/dev feat <name>` |
+| Every change with tests | `/qa` at the end |
+
+Independent read-only steps (`/perspective`, `/arch assess`) run as parallel subagents; `/dev` runs in the main session after them. Ticket, worktree and quality-gate rules still apply, and an open Step 4 question stops the chain until it is answered.
 
 ---
 
