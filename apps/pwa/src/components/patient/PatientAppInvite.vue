@@ -36,7 +36,7 @@ async function load(): Promise<void> {
     const res = await apiFetch(`/api/v1/patient/${encodeURIComponent(props.patientId)}/app-invite`, { handleErrors: false });
     if (!res.ok) return;
     const body = (await res.json()) as { status: InviteState; sent_to?: string };
-    status.value = body.status;
+    status.value = (["none", "sent", "used", "expired"] as const).find((v) => v === body.status) ?? "none";
     sentTo.value = body.sent_to ?? "";
   } catch (err) {
     reportCaught(err, { where: "PatientAppInvite.load", level: "warn" });
@@ -83,6 +83,7 @@ onMounted(load);
 }
 .app-invite__body {
   margin: 0;
+  overflow-wrap: anywhere;
   color: rgb(var(--v-theme-on-surface), 0.7);
 }
 .app-invite__error {
