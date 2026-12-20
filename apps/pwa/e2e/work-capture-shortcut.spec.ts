@@ -49,14 +49,8 @@ test("@CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut
 
   const res = await request.post("/api/v1/work-capture", {
     headers: { "X-Capture-Token": token },
-    multipart: {
-      text: `E2E phone capture ${Date.now()}`,
-      file: {
-        name: "shot.png",
-        mimeType: "image/png",
-        buffer: Buffer.from("iVBORw0KGgo=", "base64"),
-      },
-    },
+    // Text only: CI has no file storage. The image path is covered in workCapture.spec.ts.
+    multipart: { text: `E2E phone capture ${Date.now()}` },
   });
   expect(res.status()).toBe(201);
   const { key } = (await res.json()) as { key: string };
