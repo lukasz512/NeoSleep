@@ -24,8 +24,11 @@ test("@CORE-584 AC3 @CORE-595 AC1 @CORE-595 AC2 @CORE-595 AC3 the shortcut opens
   await page.waitForTimeout(700); // the draft is written 400 ms after the last key
 
   await page.reload();
-  await page.keyboard.press("n");
-  await expect(page.getByTestId("work-item-draft-restored")).toBeVisible({ timeout: 20_000 });
+  // The board registers the "n" shortcut once it has mounted, so press it until the dialog opens.
+  await expect(async () => {
+    if (!(await page.getByTestId("work-item-dialog").isVisible())) await page.keyboard.press("n");
+    await expect(page.getByTestId("work-item-draft-restored")).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId("work-item-title").locator("textarea").first()).toHaveValue(text);
 
   // A Problem is needed for the context line to be added; the note box fills it when the AI is out.

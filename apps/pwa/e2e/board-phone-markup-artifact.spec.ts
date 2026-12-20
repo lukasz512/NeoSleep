@@ -29,9 +29,10 @@ test("@CORE-584 AC5 @CORE-595 AC4 @CORE-597 AC1 a screenshot is drawn on at phon
   await page.getByTestId("work-item-note").locator("textarea").first().fill("Shot draft note");
   await page.waitForTimeout(700);
   await page.reload();
-  await page.waitForTimeout(3000);
-  await page.keyboard.press("n");
-  await expect(page.getByTestId("work-item-draft-restored")).toBeVisible({ timeout: 20_000 });
+  await expect(async () => {
+    if (!(await page.getByTestId("work-item-dialog").isVisible())) await page.keyboard.press("n");
+    await expect(page.getByTestId("work-item-draft-restored")).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
   await shot(page, "draft-restored");
   await page.getByTestId("work-item-file").setInputFiles([{ name: "a.png", mimeType: "image/png", buffer: PNG }, { name: "b.png", mimeType: "image/png", buffer: PNG }]);
   await shot(page, "queued-screenshots");
