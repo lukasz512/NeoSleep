@@ -225,3 +225,14 @@ export const searchLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many searches, please try again later" },
 });
+
+/** Applied to POST /work-capture (CORE-589) — token-gated phone capture; 30 per 15 minutes per IP stops a leaked token flooding the board. */
+export const workCaptureLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  // Bad-token 401s are cheap (checked before the body is read) and must not eat the owner's budget.
+  skipFailedRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later" },
+});
