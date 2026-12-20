@@ -5,6 +5,7 @@
     <div class="dashboard-view__header">
       <p class="dashboard-view__placeholder">{{ t("user.dashboard.title") }}</p>
     </div>
+    <OwnerPanel v-if="showOwnerPanel" />
     <DeviceOrderReconciliationCard mode="full" />
     <LabOrdersSwitchCard v-if="isAdmin" />
     <LabOrderSyncCard v-if="isAdmin" />
@@ -13,13 +14,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import DeviceOrderReconciliationCard from "../components/DeviceOrderReconciliationCard.vue";
 import DeviceOrderCommentsCard from "../components/dashboard/DeviceOrderCommentsCard.vue";
 import LabOrderSyncCard from "../components/dashboard/LabOrderSyncCard.vue";
 import LabOrdersSwitchCard from "../components/dashboard/LabOrdersSwitchCard.vue";
+import OwnerPanel from "../components/dashboard/OwnerPanel.vue";
 import DoctorPanel from "../components/doctorPanel/DoctorPanel.vue";
+import { isPlatformAdminUser, loadPlatformAdmin } from "../composables/usePlatformAdmin";
 import { useAuthStore } from "../stores/auth";
 
 const { t } = useI18n();
@@ -27,6 +30,13 @@ const authStore = useAuthStore();
 /** The admin cards stay admin-only even though the route now also admits doctors. */
 const isAdmin = computed(() => authStore.user?.role === "admin");
 const isDoctor = computed(() => authStore.user?.role === "doctor");
+/** CORE-670: the owner Panel (Development, Doctors) is for platform staff only; other admins keep the cards. */
+const showOwnerPanel = computed(() => isAdmin.value && isPlatformAdminUser.value);
+watch(
+  () => authStore.user?.id,
+  (id) => { if (id && isAdmin.value) void loadPlatformAdmin(id); },
+  { immediate: true }
+);
 </script>
 
 <style scoped>
