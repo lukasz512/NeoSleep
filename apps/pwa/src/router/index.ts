@@ -49,6 +49,13 @@ router.beforeEach(async (to) => {
     if (await patient.restore()) return { path: "/p" };
   }
 
+  // CORE-568: an unknown link keeps the app shell for a signed-in user, the plain backdrop otherwise.
+  if (to.name === "not-found") {
+    if (!auth.sessionChecked) await auth.fetchSession();
+    to.meta.layout = auth.isAuthenticated ? "app" : "public";
+    return true;
+  }
+
   if (to.meta.public) {
     if (to.path === "/login" || to.path === "/forgot-password") {
       const redirect = typeof to.query.redirect === "string" && to.query.redirect ? to.query.redirect : "/patients";
@@ -114,6 +121,11 @@ router.beforeEach(async (to) => {
   }
 
   return true;
+});
+
+// CORE-568: a screen that fails to load (broken chunk after a deploy, server down) lands on the 500 page, once.
+router.onError((_error, to) => {
+  if (router.currentRoute.value.name !== "server-error") void router.replace({ name: "server-error", query: { from: to.fullPath } });
 });
 
 // NEO-85: list → record → back slides, module switches fade through.

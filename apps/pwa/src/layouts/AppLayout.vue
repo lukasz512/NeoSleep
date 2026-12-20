@@ -796,6 +796,19 @@ const moduleIcon = computed(() => {
   pointer-events: none;
 }
 
+/* Dark theme: white lights and a primary glow would read as a milky smear, so the card is a dark
+   lifted surface with a faint rim and a black shadow. */
+.layout-root.v-theme--dark:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)),
+    rgba(var(--v-theme-surface), 0.94);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    0 8px 24px rgb(0 0 0 / 0.5);
+}
+
 /* NEO-115 title steps on phones: 1 — a main page title, 24 px bold. */
 .layout-root:not(.layout-root--desktop) .layout-page-header__title .layout-appbar__title {
   font-size: calc(24px - 7px * var(--p, 0));
