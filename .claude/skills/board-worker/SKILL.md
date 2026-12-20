@@ -1,6 +1,6 @@
 ---
 name: board-worker
-description: Nightly autonomous ticket worker — reads one "Approved for dev" ticket from the work board, runs it through /enrich-user-story and implementation, self-checks against quality-gate.sh's own criteria, and pushes a branch (never a PR, never dev/prod) with a comment back on the ticket. Use when running the nightly board worker routine, or when Łukasz wants to manually test/dry-run this flow against a specific ticket.
+description: "Nightly autonomous ticket worker: takes one Approved ticket from the work board, runs /enrich-user-story and the implementation, self-checks against quality-gate.sh, pushes a branch (never a PR, never dev/prod) and comments on the ticket. Use for the nightly routine or a manual dry-run."
 argument-hint: "[ticket-id | dry-run]"
 ---
 

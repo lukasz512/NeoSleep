@@ -1,6 +1,6 @@
 ---
 name: decision-form
-description: Turns open questions for Łukasz or neoCRM staff into 3-button decisions in an Artifact — each question is yes · no · an expanded variant recommended by a named specialist, plus a comment field and a "Send to Claude" button that posts the answers back into this Claude Code session. Use for any question round with no change to ship yet; inside a change Artifact the same widget is /ship-artifact's `decisions`. TDD first — ask only what a test can't settle.
+description: "Turns open questions for Łukasz or neoCRM staff into 3-button decisions (yes · no · expert variant) in an Artifact, with a Send to Claude button. Use for any question round with no change to ship yet. TDD first: ask only what a test cannot settle."
 argument-hint: "[questions.json path]"
 ---
 
