@@ -12,7 +12,7 @@
         </AppButton>
       </template>
       <template #bottom>
-        <AppButton color="primary" size="large" block class="text-none" data-testid="error-go-home" @click="goHome">
+        <AppButton color="primary" class="text-none" data-testid="error-go-home" @click="goHome">
           {{ t("app.errorPage.goHome") }}
         </AppButton>
       </template>

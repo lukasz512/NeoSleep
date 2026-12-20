@@ -12,7 +12,7 @@
         </AppButton>
       </template>
       <template #bottom>
-        <AppButton color="primary" size="large" block class="text-none" data-testid="error-retry" @click="retry">
+        <AppButton color="primary" class="text-none" data-testid="error-retry" @click="retry">
           {{ t("app.errorPage.retry") }}
         </AppButton>
       </template>
