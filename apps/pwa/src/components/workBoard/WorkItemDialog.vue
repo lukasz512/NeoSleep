@@ -35,9 +35,25 @@
       <!-- CORE-588: on a phone one dictated note is enough; the AI drafts the fields below and the admin checks them. -->
       <div
         v-if="session.creating"
-        class="work-dialog__note"
+        class="work-dialog__note pwa-glass-panel"
         data-testid="work-item-note-box"
       >
+        <div v-if="voice.enabled.value" class="work-dialog__mic" data-testid="work-item-mic-box">
+          <button
+            type="button"
+            class="work-dialog__mic-btn"
+            :class="{ 'work-dialog__mic-btn--on': voice.state.value === 'listening' }"
+            :disabled="readOnly || drafting || voice.state.value === 'working'"
+            :aria-pressed="voice.state.value === 'listening'"
+            :aria-label="micCaption"
+            data-testid="work-item-mic"
+            @click="toggleMic"
+          >
+            <VIcon :icon="voice.state.value === 'listening' ? 'mdi-stop' : 'mdi-microphone'" size="36" />
+          </button>
+          <p class="work-dialog__mic-caption" :class="{ 'work-dialog__mic-caption--error': voice.state.value === 'denied' || voice.state.value === 'error' }" aria-live="polite">{{ micCaption }}</p>
+          <p class="work-dialog__mic-or">{{ t("workBoard.draft.mic.or") }}</p>
+        </div>
         <VTextarea
           v-model="note"
           :placeholder="t('workBoard.draft.placeholder')"
@@ -501,6 +517,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { APP_VERSION_KEY, formatAppNumber } from "@stores";
+import { useVoiceInput } from "../../composables/useVoiceInput";
 import { useI18n } from "vue-i18n";
 import AppFormDialog from "../AppFormDialog.vue";
 import AppButton from "../AppButton.vue";
@@ -601,6 +618,35 @@ const { show } = useNotifications();
 /** The last write that did not happen, worded for the screen (CORE-586). */
 const saveFailure = ref("");
 const note = ref("");
+const voice = useVoiceInput();
+watch(
+  () => props.creating,
+  (creating) => {
+    if (creating) void voice.loadStatus();
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => voice.reset());
+
+/** CORE-673: one big mic. Tap to record, tap again to stop; the transcript lands in the note, then the AI drafts it. */
+async function toggleMic(): Promise<void> {
+  if (voice.state.value === "listening") {
+    const text = await voice.stop();
+    if (text) {
+      note.value = note.value.trim() ? `${note.value.trim()} ${text}` : text;
+      await draftFromNote();
+    }
+    return;
+  }
+  await voice.start();
+}
+const micCaption = computed(() => {
+  const st = voice.state.value;
+  if (st === "listening") return t("workBoard.draft.mic.listening");
+  if (st === "working") return t("workBoard.draft.mic.working");
+  if (st === "denied" || st === "error") return t(`workBoard.draft.mic.${st}`);
+  return t("workBoard.draft.mic.start");
+});
 const drafting = ref(false);
 const draftFailure = ref("");
 /** CORE-595: the New item text is kept on the phone while it is typed; true when it came back from there. */
@@ -1249,17 +1295,84 @@ function eventText(event: WorkItemEvent): string {
 .work-dialog__note {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 12px;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: var(--pwa-radius);
 }
 
-.work-dialog__note > * {
-  align-self: stretch;
+.work-dialog__mic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 0;
+}
+
+.work-dialog__mic-btn {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  box-shadow: 0 8px 24px rgba(var(--v-theme-primary), 0.35);
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.work-dialog__mic-btn:active {
+  transform: scale(0.94);
+}
+
+.work-dialog__mic-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.work-dialog__mic-btn--on {
+  animation: work-mic-pulse 1.4s ease-out infinite;
+}
+
+@keyframes work-mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 28px rgba(var(--v-theme-primary), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-dialog__mic-btn--on {
+    animation: none;
+  }
+}
+
+.work-dialog__mic-caption {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.work-dialog__mic-caption--error {
+  color: rgb(var(--v-theme-error-ink));
+}
+
+.work-dialog__mic-or {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  opacity: 0.6;
 }
 
 .work-dialog__note > .v-btn {
-  align-self: flex-start;
+  align-self: center;
 }
 
 .work-dialog__feedback {
