@@ -7,6 +7,34 @@
       "source": "mankidev/antialgorithm",
       "sourceType": "github"
     },
+    "captions": {
+      "commit": "e744eb1d06f87517d308531440c524c904ce0b24",
+      "computedHash": "af7801b54eec181eafa18c4d1baab35a9512322c8b9bed8229fc4aa285eede0d",
+      "skillPath": "skills/captions/SKILL.md",
+      "source": "fahniazz/claude-shorts-skills",
+      "sourceType": "github"
+    },
+    "cartoon-3d-short": {
+      "commit": "e744eb1d06f87517d308531440c524c904ce0b24",
+      "computedHash": "24f66ee3e3cde0aeb0da57c01b85d600435ec96ce008f1d5405c26fcec39394a",
+      "skillPath": "skills/cartoon-3d-short/SKILL.md",
+      "source": "fahniazz/claude-shorts-skills",
+      "sourceType": "github"
+    },
+    "minecraft-shorts": {
+      "commit": "e744eb1d06f87517d308531440c524c904ce0b24",
+      "computedHash": "d664bcf8f86e7ebec44f97de22d5a3f19cb7ee56003c027cbb90d1bf97930a7d",
+      "skillPath": "skills/minecraft-shorts/SKILL.md",
+      "source": "fahniazz/claude-shorts-skills",
+      "sourceType": "github"
+    },
+    "minecraft-story": {
+      "commit": "e744eb1d06f87517d308531440c524c904ce0b24",
+      "computedHash": "9b61aeb3c7154aea96fb0746ba134e98af613f641ac78f6810fbf8d7e3d2b31e",
+      "skillPath": "skills/minecraft-story/SKILL.md",
+      "source": "fahniazz/claude-shorts-skills",
+      "sourceType": "github"
+    },
     "remotion-best-practices": {
       "commit": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
       "computedHash": "c19ef36c4ed94874ad98d846e01c9a16a996601e73f37ac473fd0e2e0f293b01",
