@@ -7,8 +7,17 @@ import ServerErrorView from "../views/ServerErrorView.vue";
 
 // CORE-656: only the public shell is eager. The signed-in and patient shells pull in
 // notifications, search, AI, voice and report-problem code the login screen never needs.
-export const AppLayout = defineAsyncComponent(() => import("../layouts/AppLayout.vue"));
-export const PatientLayout = defineAsyncComponent(() => import("../layouts/PatientLayout.vue"));
+const loadAppLayout = () => import("../layouts/AppLayout.vue");
+const loadPatientLayout = () => import("../layouts/PatientLayout.vue");
+export const AppLayout = defineAsyncComponent(loadAppLayout);
+export const PatientLayout = defineAsyncComponent(loadPatientLayout);
+
+/** Downloads the shell a route needs; the router awaits it so a navigation never lands on a blank page. */
+export function loadLayoutFor(layout: unknown): Promise<unknown> {
+  if (layout === "app") return loadAppLayout();
+  if (layout === "patient") return loadPatientLayout();
+  return Promise.resolve();
+}
 export { PublicLayout };
 
 const ALL_STAFF_ROLES: UserRole[] = ["rep", "doctor", "manager", "admin", "kam", "msl"];

@@ -5,6 +5,7 @@ import { createPinia } from "pinia";
 import { PiniaColada } from "@pinia/colada";
 import App from "./App.vue";
 import router from "./router";
+import { loadLayoutFor } from "./router/routes";
 import { installChunkRecovery, browserChunkRecoveryDeps } from "./router/chunkRecovery";
 import vuetify, { lightTheme, darkTheme } from "./plugins/vuetify";
 import { i18n } from "./plugins/i18n";
@@ -146,11 +147,12 @@ app.mount("#app");
 // CORE-656: the signed-in shell is a lazy chunk now. Warm it a few seconds after the login screen
 // has settled, so the swap right after sign-in finds it already in the cache instead of waiting.
 if (import.meta.env.PROD && router.currentRoute.value.meta.layout === "public") {
-  window.addEventListener("load", () => {
-    setTimeout(() => {
-      void import("./layouts/AppLayout.vue").catch(() => {
-        // benign: warm-up only; the real navigation re-requests the chunk and reports its own failure.
-      });
-    }, 4000);
-  }, { once: true });
+  const warm = () => {
+    void loadLayoutFor("app").catch(() => {
+      // benign: warm-up only; the real navigation re-requests the chunk and reports its own failure.
+    });
+  };
+  window.addEventListener("load", () => setTimeout(warm, 4000), { once: true });
+  // The first touch of the login form: the shell downloads while the person types.
+  document.addEventListener("focusin", warm, { once: true });
 }

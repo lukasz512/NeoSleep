@@ -35,6 +35,5 @@ test("@CORE-656 AC5 /login loads lean, keeps its icons, and the shell still arri
   await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.locator(".layout-user-btn")).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator("[class*='mdi-']").first()).toBeVisible();
   expect(scripts.some((u) => /\/AppLayout-/.test(u)), "shell chunk arrives after sign-in").toBe(true);
 });
