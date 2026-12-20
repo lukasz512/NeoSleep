@@ -942,6 +942,8 @@
   "email.neocrmBooking.title": "You're booked!",
   "email.neocrmBooking.body": "Thanks for booking a neoCRM demo. Here are the details:",
   "email.neocrmBooking.cta": "Join with Google Meet",
+  "email.neocrmBooking.tagline": "neoCRM — the CRM your team will actually use",
+  "email.neocrmBooking.copyright": "© {year} neoCRM. All rights reserved.",
   "documents.common.page": "Page",
   "documents.common.of": "of",
   "documents.common.category.agreement": "Agreement · Medical partner",

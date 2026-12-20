@@ -673,6 +673,12 @@
     "name": "Nombre y apellidos",
     "email": "Correo electrónico",
     "company": "Empresa",
-    "confirm": "Confirmar la reserva"
+    "confirm": "Confirmar la reserva",
+    "problem": {
+      "invalid": "Revisa el correo y los datos: no hemos podido guardar la reserva.",
+      "taken": "Ese horario se acaba de ocupar. Elige otro, ya hemos actualizado la lista.",
+      "limit": "Demasiados intentos seguidos. Espera un minuto y vuelve a probar.",
+      "other": "No hemos podido guardar la reserva. Escríbenos por correo o por WhatsApp."
+    }
   }
 }
