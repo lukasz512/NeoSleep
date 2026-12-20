@@ -1,0 +1,25 @@
+{
+  "name": "NeoSleep",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [3000, 5173, 5174],
+  "portsAttributes": {
+    "5173": { "label": "App (PWA)", "onAutoForward": "openBrowser" },
+    "3000": { "label": "API" },
+    "5174": { "label": "Website" }
+  },
+  "secrets": {
+    "SUPABASE_DEV_ENV": { "description": "Contents of the dev .env file (DATABASE_URL, Supabase keys)" },
+    "QA_DEV_JSON": { "description": "QA credentials for pwa-dev (.claude/local/qa-dev.json)" },
+    "QA_ACCOUNTS_JSON": { "description": "QA accounts registry (.claude/local/qa-accounts.json)" },
+    "LINEAR_API_KEY": { "description": "Linear read key" },
+    "LINEAR_API_KEY_WRITE": { "description": "Linear write key" },
+    "BOARD_AGENT_TOKEN": { "description": "Work board remote agent token" }
+  },
+  "postCreateCommand": "corepack enable && pnpm install --frozen-lockfile && node infrastructure/scripts/codespaces-setup.mjs",
+  "customizations": {
+    "vscode": { "extensions": ["Anthropic.claude-code", "Vue.volar"] }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "_comment": "Source of truth for the required status checks of the dev + prod ruleset (CORE-320). The ruleset in GitHub settings must list exactly these contexts; infrastructure/scripts/required-checks.test.mjs keeps them in step with the workflow jobs. pr-description joins after CORE-322; codeql is required only once CORE-321 has closed its alerts.",
+  "required": ["test", "api-image", "tooling", "gitleaks", "codeql"]
+}

@@ -1,0 +1,46 @@
+import { patientApiFetch } from "./session";
+
+export interface PatientMe {
+  id: string;
+  first_name: string | null;
+}
+
+export interface PatientAppointment {
+  id: string;
+  start_at: string;
+  end_at: string;
+  timezone: string;
+  status: string;
+  location_type: string;
+  online_url: string | null;
+  doctor_name: string | null;
+  clinic_name: string | null;
+}
+
+export interface AppointmentRequest {
+  id: string;
+  preferred_slots: string[];
+  note: string | null;
+  status: "pending" | "confirmed" | "declined" | "cancelled";
+  created_at: string;
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await patientApiFetch(`/api/v1/patient-app/${path}`, { ...init, handleErrors: false });
+  if (!res.ok) throw new Error(`patient-app/${path} ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export const fetchMe = (): Promise<PatientMe> => json("me");
+export const fetchAppointments = (): Promise<PatientAppointment[]> => json("appointments");
+export const fetchRequests = (): Promise<AppointmentRequest[]> => json("appointment-requests");
+export const sendRequest = (slots: string[], note: string): Promise<AppointmentRequest> =>
+  json("appointment-requests", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slots, note }),
+  });
+export const cancelRequest = (id: string): Promise<AppointmentRequest> => json(`appointment-requests/${id}/cancel`, { method: "POST" });
+
+/** BCP-47 tag for the app's internal locale id (`mx` is es-MX). */
+export const dateLocale = (locale: string): string => (locale === "mx" ? "es-MX" : locale);
