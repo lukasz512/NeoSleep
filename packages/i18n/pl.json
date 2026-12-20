@@ -3883,5 +3883,14 @@
   "app.patients.detail.visitRequest.confirm": "Potwierdź {when}",
   "app.patients.detail.visitRequest.decline": "Odrzuć prośbę",
   "app.patients.detail.visitRequest.note": "Notatka pacjenta: {note}",
-  "app.patients.detail.visitRequest.error": "Nie udało się odpowiedzieć na prośbę. Spróbuj ponownie."
+  "app.patients.detail.visitRequest.error": "Nie udało się odpowiedzieć na prośbę. Spróbuj ponownie.",
+  "app.patients.detail.appInvite.title": "Aplikacja pacjenta",
+  "app.patients.detail.appInvite.send": "Wyślij zaproszenie",
+  "app.patients.detail.appInvite.resend": "Wyślij nowe zaproszenie",
+  "app.patients.detail.appInvite.noEmail": "Dodaj e-mail pacjenta, aby wysłać zaproszenie.",
+  "app.patients.detail.appInvite.error": "Nie udało się wysłać zaproszenia. Spróbuj ponownie.",
+  "app.patients.detail.appInvite.status.none": "Pacjent nie został jeszcze zaproszony.",
+  "app.patients.detail.appInvite.status.sent": "Zaproszenie wysłano na {to}. Link działa jednorazowo.",
+  "app.patients.detail.appInvite.status.used": "Pacjent otworzył aplikację.",
+  "app.patients.detail.appInvite.status.expired": "Zaproszenie wygasło. Wyślij nowe."
 }
