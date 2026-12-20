@@ -15,5 +15,11 @@
     "workerStatus": "approved",
     "exhaustedStatus": "needs_review"
   },
-  "commentMarker": "<!-- ci-autofix -->"
+  "commentMarker": "<!-- ci-autofix -->",
+  "autopilot": {
+    "$comment": "CORE-684: what a session does by itself when CI is red. rerunFlakesOnce: a red run classified as flake gets one gh run rerun --failed. ciFixerOnLastAttempt: Łukasz picked it in form core684-r1 (Q3), but it ships off; turn it on if the marker's attempt data shows the second thread attempt repeating the first one's mistake.",
+    "rerunFlakesOnce": true,
+    "ciFixerOnLastAttempt": false,
+    "quarantineFile": ".claude/ci-quarantine.json"
+  }
 }

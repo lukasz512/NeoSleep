@@ -21,6 +21,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ciStatus } from "./ci-status.mjs";
+import { runAutopilot, devFailuresFromGh, loadQuarantine } from "./ci-autopilot.mjs";
 
 export const POLL_MS = 60_000;
 
@@ -122,11 +123,31 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
   const status = await waitForCi({ check: () => ciStatus({ branch, sha }), maxMs });
   const ticket = /(?:^|[-/])(core|neo)-(\d+)/i.exec(branch ?? git("rev-parse", "--abbrev-ref", "HEAD"));
+  let final = status;
   if (ticket) {
-    const artifacts = join(git("rev-parse", "--show-toplevel"), ".claude/local/artifacts");
+    const root = git("rev-parse", "--show-toplevel");
+    const artifacts = join(root, ".claude/local/artifacts");
     mkdirSync(artifacts, { recursive: true });
-    recordCi(join(artifacts, `${ticket[1].toUpperCase()}-${ticket[2]}.json`), status, git("rev-parse", sha ?? "HEAD"));
+    const key = `${ticket[1].toUpperCase()}-${ticket[2]}`;
+    const markerFile = join(artifacts, `${key}.json`);
+    // CORE-684: a red run is classified and acted on here (one rerun for a flake), not left for a human to notice.
+    for (let round = 0; final.state === "failure" && round < 2; round++) {
+      const entry = runAutopilot({
+        status: final,
+        branchFiles: git("diff", "--name-only", "origin/dev...HEAD").split("\n").filter(Boolean),
+        devFailures: () => devFailuresFromGh(),
+        quarantine: loadQuarantine(),
+        markerFile,
+        gh: (args) => execFileSync("gh", args, { encoding: "utf-8", maxBuffer: 64 * 1024 * 1024 }),
+        comment: (text) => execFileSync("pnpm", ["board", "comment", key, text], { cwd: root, stdio: "ignore" }),
+        move: (to) => execFileSync("pnpm", ["board", "move", key, to], { cwd: root, stdio: "ignore" }),
+      });
+      if (entry.action !== "rerun") break;
+      // The rerun is a new attempt of the same commit: read it fresh, the shared cache still holds the red one.
+      final = await waitForCi({ check: () => ciStatus({ branch, sha, cachePath: null }), maxMs });
+    }
+    recordCi(markerFile, final, git("rev-parse", sha ?? "HEAD"));
   }
-  process.stdout.write(JSON.stringify(status) + "\n");
-  process.exit(status.state === "success" ? 0 : status.state === "failure" ? 1 : 2);
+  process.stdout.write(JSON.stringify(final) + "\n");
+  process.exit(final.state === "success" ? 0 : final.state === "failure" ? 1 : 2);
 }

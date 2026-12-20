@@ -43,6 +43,12 @@ if [ -z "$AFFECTED_DIRS" ]; then
   exit 0
 fi
 
+# CORE-684: a stale local test schema (a migration newer than the last sync-test-schema) is healed here,
+# only when the API is in scope, so its tests don't fail on a missing table no diff explains.
+if printf '%s\n' "$AFFECTED_DIRS" | grep -qx 'apps/api'; then
+  node "$REPO_ROOT/infrastructure/scripts/ensure-test-schema.mjs" || exit 1
+fi
+
 echo "pre-push: running tests for affected workspaces..."
 echo "$AFFECTED_DIRS"
 

@@ -232,6 +232,9 @@ ci_green_check() {
         jq -e --arg sha "$head" '.ciEscalated.sha == $sha' "$marker" >/dev/null 2>&1 \
           || FAILS+=("CI is still red on '${BRANCH}' after ${max} fix attempts — stop fixing. Tell Łukasz which tests fail and why you're stuck (reply + ticket comment), then record \"ciEscalated\": {\"sha\": \"${head}\", \"at\": \"<ISO time>\"} in $marker. Failing:
 ${failures}")
+      elif jq -e --arg sha "$head" '.ciAutopilot.sha == $sha and (.ciAutopilot.classification != "branch-caused")' "$marker" >/dev/null 2>&1; then
+        # CORE-684: the autopilot already classified this red (flake: one rerun is running; red on dev: not this branch's).
+        WARNS+=("CI is red on '${BRANCH}' @ ${head:0:7} but the autopilot classified it as $(jq -r '.ciAutopilot.classification' "$marker") ($(jq -r '.ciAutopilot.reason' "$marker")). Don't fix it here; the evidence is on the ticket.")
       else
         FAILS+=("CI failed on '${BRANCH}' @ ${head:0:7} ($(printf '%s' "$status" | jq -r '.runUrl')) — fix attempt ${attempt} of ${max}. Failing:
 ${failures}

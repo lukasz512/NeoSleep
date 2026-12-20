@@ -1,0 +1,4 @@
+{
+  "$comment": "CORE-684: known-flaky tests. A quarantined test still runs and still reports; it only tells the CI autopilot that a red on it is a flake. An entry without a ticket is ignored: no silent quarantines.",
+  "tests": []
+}
