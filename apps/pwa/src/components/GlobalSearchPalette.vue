@@ -1071,6 +1071,7 @@ function onDragEnd(e: PointerEvent): void {
   pointer-events: auto;
 }
 .gs-root--phone .gs-ai {
+  position: relative;
   flex: 0 1 auto;
   margin-top: auto;
   padding: 12px;
@@ -1097,7 +1098,9 @@ function onDragEnd(e: PointerEvent): void {
   transition: border-color 360ms ease;
 }
 .gs-root--phone .gs-box::before,
-.gs-root--phone .gs-box::after {
+.gs-root--phone .gs-box::after,
+.gs-root--phone .gs-ai::before,
+.gs-root--phone .gs-ai::after {
   content: "";
   position: absolute;
   inset: -2px;
@@ -1106,7 +1109,8 @@ function onDragEnd(e: PointerEvent): void {
   pointer-events: none;
   transition: opacity 480ms ease;
 }
-.gs-root--phone .gs-box::before {
+.gs-root--phone .gs-box::before,
+.gs-root--phone .gs-ai::before {
   padding: 2px;
   background: conic-gradient(from var(--gs-a), #36c9ff, #6a7dff, #b66cff, #ff7ac8, #ffb46a, #36c9ff);
   -webkit-mask:
@@ -1115,7 +1119,8 @@ function onDragEnd(e: PointerEvent): void {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
-.gs-root--phone .gs-box::after {
+.gs-root--phone .gs-box::after,
+.gs-root--phone .gs-ai::after {
   box-shadow:
     0 0 18px 1px rgb(106 125 255 / 0.45),
     0 0 36px 4px rgb(255 122 200 / 0.22);
@@ -1123,11 +1128,18 @@ function onDragEnd(e: PointerEvent): void {
 .gs-root--phone .gs-panel--busy .gs-box {
   border-color: transparent;
 }
+.gs-root--phone .gs-ai::before,
+.gs-root--phone .gs-ai::after {
+  border-radius: 24px;
+}
 .gs-root--phone .gs-panel--busy .gs-box::before,
-.gs-root--phone .gs-panel--busy .gs-box::after {
+.gs-root--phone .gs-panel--busy .gs-box::after,
+.gs-root--phone .gs-panel--busy .gs-ai::before,
+.gs-root--phone .gs-panel--busy .gs-ai::after {
   opacity: 1;
 }
-.gs-root--phone .gs-panel--busy .gs-box::before {
+.gs-root--phone .gs-panel--busy .gs-box::before,
+.gs-root--phone .gs-panel--busy .gs-ai::before {
   animation: gs-turn 2200ms linear infinite;
 }
 .gs-root--phone .gs-input {
@@ -1565,7 +1577,8 @@ function onDragEnd(e: PointerEvent): void {
   .gs-panel::after,
   .gs-option,
   .gs-empty,
-  .gs-root--phone .gs-box::before {
+  .gs-root--phone .gs-box::before,
+  .gs-root--phone .gs-ai::before {
     animation: none !important;
   }
   .gs-body,
