@@ -142,3 +142,15 @@ if (import.meta.env.PROD && gaId) {
 }
 
 app.mount("#app");
+
+// CORE-656: the signed-in shell is a lazy chunk now. Warm it a few seconds after the login screen
+// has settled, so the swap right after sign-in finds it already in the cache instead of waiting.
+if (import.meta.env.PROD && router.currentRoute.value.meta.layout === "public") {
+  window.addEventListener("load", () => {
+    setTimeout(() => {
+      void import("./layouts/AppLayout.vue").catch(() => {
+        // benign: warm-up only; the real navigation re-requests the chunk and reports its own failure.
+      });
+    }, 4000);
+  }, { once: true });
+}
