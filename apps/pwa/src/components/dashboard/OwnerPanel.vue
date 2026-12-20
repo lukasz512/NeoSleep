@@ -1,6 +1,6 @@
 <template>
   <div class="owner-panel" data-testid="owner-panel">
-    <section class="owner-panel__section" data-testid="owner-development">
+    <section class="owner-panel__section pwa-glass-panel" data-testid="owner-development">
       <header class="owner-panel__head">
         <h2 class="owner-panel__title">{{ t("app.ownerPanel.development.title") }}</h2>
         <dl v-if="development" class="owner-panel__counts" data-testid="owner-development-counts">
@@ -36,7 +36,7 @@
       </template>
     </section>
 
-    <section class="owner-panel__section" data-testid="owner-doctors">
+    <section class="owner-panel__section pwa-glass-panel" data-testid="owner-doctors">
       <header class="owner-panel__head">
         <h2 class="owner-panel__title">{{ t("app.ownerPanel.doctors.title") }}</h2>
       </header>
@@ -96,9 +96,6 @@ onMounted(() => {
   display: grid;
   gap: 8px;
   padding: 16px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: var(--pwa-radius);
-  background: rgb(var(--v-theme-surface));
 }
 .owner-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .owner-panel__title { margin: 0; font-size: 1.125rem; font-weight: 600; }
@@ -113,7 +110,7 @@ onMounted(() => {
 .owner-panel__key { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .owner-panel__row-title { width: 100%; }
 .owner-panel__age { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.owner-panel__age--stale { color: rgb(var(--v-theme-error)); font-weight: 600; }
+.owner-panel__age--stale { color: rgb(var(--v-theme-error-ink)); font-weight: 600; }
 .owner-panel__more { justify-self: start; }
 .owner-panel__action { text-align: right; white-space: nowrap; }
 </style>
