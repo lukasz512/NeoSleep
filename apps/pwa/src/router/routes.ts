@@ -3,6 +3,8 @@ import PublicLayout from "../layouts/PublicLayout.vue";
 import AppLayout from "../layouts/AppLayout.vue";
 import PatientLayout from "../layouts/PatientLayout.vue";
 import type { UserRole } from "../stores/auth";
+import NotFoundView from "../views/NotFoundView.vue";
+import ServerErrorView from "../views/ServerErrorView.vue";
 
 export { PublicLayout, AppLayout, PatientLayout };
 
@@ -112,7 +114,9 @@ export const routes: RouteRecordRaw[] = [
   { path: "/platform/board", name: "work-board", component: () => import("../views/WorkBoardView.vue"), meta: { layout: "app", requiresAuth: true, roles: ["admin", "support"], platformOnly: true } },
   // NeoSleep AI (CORE-274): Q&A over the product docs for every signed-in role. Reached from the global search, not the nav.
   { path: "/ai", name: "ai", component: () => import("../views/AiChatView.vue"), meta: { layout: "app", requiresAuth: true, hidden: true } },
-  { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
+  // CORE-568: eager (no chunk to fail while offline): an unknown link gets a page, not a silent redirect.
+  { path: "/error", name: "server-error", component: ServerErrorView, meta: { layout: "public", public: true } },
+  { path: "/:pathMatch(.*)*", name: "not-found", component: NotFoundView, meta: { layout: "public", public: true } },
 ];
 
 /** App layout nav: one source of truth for sidebar/drawer + bottom-bar links; derived from routes. */
