@@ -32,6 +32,47 @@
       @dragleave="onDragLeave"
       @drop="onDrop"
     >
+      <!-- CORE-588: on a phone one dictated note is enough; the AI drafts the fields below and the admin checks them. -->
+      <div
+        v-if="session.creating"
+        class="work-dialog__note"
+        data-testid="work-item-note-box"
+      >
+        <VTextarea
+          v-model="note"
+          :placeholder="t('workBoard.draft.placeholder')"
+          :aria-label="t('workBoard.draft.label')"
+          :disabled="readOnly || drafting"
+          :maxlength="NOTE_MAX"
+          variant="outlined"
+          rows="3"
+          auto-grow
+          hide-details
+          data-testid="work-item-note"
+        />
+        <VAlert
+          v-if="draftFailure"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          closable
+          data-testid="work-item-draft-failure"
+          :text="draftFailure"
+          @click:close="draftFailure = ''"
+        />
+        <VBtn
+          variant="tonal"
+          size="small"
+          prepend-icon="mdi-creation-outline"
+          :loading="drafting"
+          :disabled="readOnly || !note.trim()"
+          data-testid="work-item-draft"
+          @click="draftFromNote"
+        >
+          {{ t("workBoard.draft.action") }}
+        </VBtn>
+      </div>
+
       <VTextarea
         v-model="form.title"
         class="work-dialog__title"
@@ -456,6 +497,7 @@ import {
   approvedBlocker,
   createWorkItem,
   deleteWorkAttachment,
+  draftWorkItem,
   fetchAttachmentUrl,
   fetchWorkItem,
   fetchWorkPeople,
@@ -508,6 +550,8 @@ const emit = defineEmits<{ close: []; saved: [item: WorkItem] }>();
 const { t, locale } = useI18n();
 
 const TITLE_MAX = 200;
+const NOTE_MAX = 3000;
+const DRAFT_TITLE_MAX = 80;
 const BODY_MAX = 5000;
 const BODY_FIELDS = ["problem", "change", "done_when"] as const;
 const SECTION_FIELDS = ["change", "done_when"] as const;
@@ -526,6 +570,9 @@ const saving = ref(false);
 const { show } = useNotifications();
 /** The last write that did not happen, worded for the screen (CORE-586). */
 const saveFailure = ref("");
+const note = ref("");
+const drafting = ref(false);
+const draftFailure = ref("");
 
 function reasonOf(err: unknown): string {
   return workFailureReason(err, (key, params) => t(key, params ?? {}));
@@ -822,11 +869,45 @@ async function signImages(key: string, files: readonly WorkAttachment[]): Promis
   );
 }
 
+/** CORE-588: the note becomes a draft; when the AI is out, the raw note still lands in Problem and the admin is told why. */
+let draftRun = 0;
+async function draftFromNote(): Promise<void> {
+  const text = note.value.trim();
+  if (!text || drafting.value) return;
+  const run = ++draftRun;
+  drafting.value = true;
+  draftFailure.value = "";
+  try {
+    const draft = await draftWorkItem(text);
+    if (run !== draftRun) return; // the dialog was reset while the AI was working
+    // Only blank fields are filled: whatever was typed or pasted before stays.
+    if (!form.title.trim()) form.title = draft.title.slice(0, TITLE_MAX);
+    if (!form.problem.trim()) form.problem = draft.problem;
+    if (!form.change.trim()) form.change = draft.change;
+    if (!form.done_when.trim()) form.done_when = draft.done_when;
+    for (const name of SECTION_FIELDS) shown[name] = !!form[name];
+    note.value = "";
+  } catch (err) {
+    if (run !== draftRun) return;
+    draftFailure.value = t("workBoard.draft.failed", { reason: reasonOf(err) });
+    if (!form.title.trim())
+      form.title = (text.split("\n")[0] ?? text).slice(0, DRAFT_TITLE_MAX);
+    form.problem = form.problem.trim() ? `${form.problem}\n\n${text}` : text;
+    note.value = "";
+  } finally {
+    if (run === draftRun) drafting.value = false;
+  }
+}
+
 function reset(): void {
+  draftRun++;
+  drafting.value = false;
   seed.value = null;
   loaded.value = null;
   loadFailure.value = null;
   saveFailure.value = "";
+  note.value = "";
+  draftFailure.value = "";
   comment.value = "";
   Object.assign(form, blankForm());
   shown.change = false;
@@ -1087,6 +1168,22 @@ function eventText(event: WorkItemEvent): string {
   outline: 2px dashed transparent;
   outline-offset: 4px;
   transition: outline-color 0.15s ease;
+}
+
+.work-dialog__note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.work-dialog__note > * {
+  align-self: stretch;
+}
+
+.work-dialog__note > .v-btn {
+  align-self: flex-start;
 }
 
 .work-dialog__feedback {

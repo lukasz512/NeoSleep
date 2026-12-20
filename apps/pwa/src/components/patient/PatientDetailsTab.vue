@@ -5,6 +5,9 @@
       {{ t("app.patients.detail.consentWithdrawn", { date: formatDate(consentWithdrawnAt) }) }}
     </p>
 
+    <!-- NEO-338: the patient's pending visit request, answered in one tap. -->
+    <PatientVisitRequests :patient-id="patient.id" :active="active" @answered="invalidatePatient(patient.id)" />
+
     <!-- A: what you read in five seconds. Each tile shows only when it has something to say. -->
     <section v-if="tiles.length" class="patient-details__tiles" :aria-label="t('app.patients.detail.summaryLabel')" data-testid="summary-strip">
       <template v-for="tile in tiles" :key="tile.key">
@@ -287,6 +290,7 @@ import type { SubmitDone } from "../../composables/useEntitySubmit";
 import { useAppointments, appointmentResponseState, forbiddenMessageKey, type Appointment } from "../../composables/useAppointments";
 import { useNotifications } from "../../composables/useNotifications";
 import NextVisitTile from "./NextVisitTile.vue";
+import PatientVisitRequests from "./PatientVisitRequests.vue";
 import NextVisitEmptyTile from "./NextVisitEmptyTile.vue";
 import type { EventFormInitialData, EventSubmitPayload } from "../EventForm.vue";
 import { useVisiblePolling } from "../../composables/useVisiblePolling";
