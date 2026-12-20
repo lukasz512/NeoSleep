@@ -49,3 +49,25 @@ test("@CORE-568 AC2 a screen that fails to load lands on the 500 page with a way
   await page.getByTestId("error-go-home").click();
   await expect(page.getByTestId("server-error-page")).toBeHidden();
 });
+
+test("@CORE-706 AC1 signed in, the 404 has a header title and sits in the app card without a second frame", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/still/not/here-706");
+  await expect(page.getByTestId("not-found-page")).toBeVisible();
+  await expect(page.locator(".layout-appbar__title")).toHaveText("Page not found");
+  await expect(page.locator(".layout-root .auth-card")).toHaveCount(0);
+  await expect(page.getByTestId("error-logo")).toHaveCount(0);
+});
+
+test("@CORE-706 AC2 signed out, the 500 page is centred top to bottom", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/error");
+  await expect(page.getByTestId("server-error-page")).toBeVisible();
+  await page.waitForTimeout(2400); // card entrance + backdrop intro
+  const logo = await page.getByTestId("error-logo").boundingBox();
+  const card = await page.locator(".error-shell__card").boundingBox();
+  if (!logo || !card) throw new Error("error page not rendered");
+  const top = logo.y;
+  const bottom = 800 - (card.y + card.height);
+  expect(Math.abs(top - bottom)).toBeLessThan(48);
+});

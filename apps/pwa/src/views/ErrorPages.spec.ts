@@ -62,7 +62,7 @@ describe("error pages", () => {
     expect(push).toHaveBeenLastCalledWith("/dashboard");
   });
 
-  it("@CORE-568 AC1 signed in, the 404 sits in the app's own card (no second frame, no second logo) and the header has a title in every language", () => {
+  it("@CORE-706 AC1 signed in, the 404 sits in the app's own card (no second frame, no second logo) and the header has a title in every language", () => {
     const out = mountView(NotFoundView);
     expect(out.findComponent({ name: "AuthCard" }).exists()).toBe(true);
     expect(out.find("[data-testid=error-logo]").exists()).toBe(true);
