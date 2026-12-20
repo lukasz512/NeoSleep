@@ -51,10 +51,12 @@ export async function extractVideoFrames(file: File, count = 3, loadTimeoutMs = 
     const base = file.name.replace(/\.[^.]+$/, "");
     const frames: File[] = [];
     for (let i = 1; i <= count; i++) {
-      await new Promise<void>((resolve) => {
-        video.onseeked = () => resolve();
+      const seeked = await new Promise<boolean>((resolve) => {
+        video.onseeked = () => resolve(true);
+        setTimeout(() => resolve(false), loadTimeoutMs); // iOS may never fire it; keep the frames so far
         video.currentTime = (duration * i) / (count + 1);
       });
+      if (!seeked) break;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
       if (blob) frames.push(new File([blob], `${base}-frame-${i}.png`, { type: "image/png" }));

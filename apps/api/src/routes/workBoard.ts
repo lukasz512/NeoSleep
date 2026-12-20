@@ -36,6 +36,7 @@ import {
   createWorkItem,
   deleteWorkAttachment,
   getWorkAttachment,
+  workAttachmentPathTaken,
   getWorkItem,
   insertSessionToken,
   insertWorkAttachment,
@@ -1474,6 +1475,8 @@ workBoardRouter.post(
     if (typeof path !== "string" || !path.startsWith(`work-board/${item.id}/`) || path.includes("..")) {
       throw new ValidationError("path is not one this item issued", "path");
     }
+    // A path is recorded once: re-registering an image or PDF as a video would let the retention job delete it.
+    if (await workAttachmentPathTaken(path)) throw new ValidationError("path is already recorded", "path");
     const stored = await statPartnerDocument(path);
     if (!stored) throw new ValidationError("the recording was not uploaded", "path");
     if (stored.size > WORK_VIDEO_MAX_BYTES) {

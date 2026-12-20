@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     strategy:
       fail-fast: false
+      max-parallel: 1 # dev and prod can share one database; never purge it twice at once
       matrix:
         target: [dev, prod]
     steps:

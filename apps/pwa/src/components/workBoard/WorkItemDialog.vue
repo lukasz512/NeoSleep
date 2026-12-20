@@ -1119,13 +1119,13 @@ async function removeAttachment(file: WorkAttachment): Promise<void> {
  * (CORE-586): the files and the description's image links are saved on a best-effort basis and a
  * failure is said together with the key.
  */
-async function finishCreate(item: WorkItem): Promise<void> {
+async function finishCreate(item: WorkItem, problemText: string): Promise<void> {
   clearTimeout(draftTimer);
   clearWorkDraft();
   const { ids, failure: uploadFailure } = await uploadQueued(item.key, [...itemQueue.pending.value]);
   let failure = uploadFailure;
   let saved = item;
-  const problem = dropPendingImages(rewriteAttachmentRefs(form.problem, ids)).trim() || null;
+  const problem = dropPendingImages(rewriteAttachmentRefs(problemText, ids)).trim() || null;
   if (problem !== item.problem) {
     try {
       saved = await patchWorkItem(item.key, { problem });
@@ -1145,12 +1145,12 @@ async function save(): Promise<void> {
   try {
     if (creating) {
       // CORE-595: where and on what the ticket was filed, so it can be reproduced.
-      if (form.problem.trim()) form.problem = withCaptureContext(form.problem, currentCaptureContext(appInfo ? formatAppNumber(appInfo) : "unknown"));
+      const problemText = form.problem.trim() ? withCaptureContext(form.problem, currentCaptureContext(appInfo ? formatAppNumber(appInfo) : "unknown")) : form.problem;
       await finishCreate(
         await createWorkItem({
           team: form.team,
           title: form.title.trim(),
-          problem: form.problem.trim() || null,
+          problem: problemText.trim() || null,
           change: form.change.trim() || null,
           done_when: form.done_when.trim() || null,
           status: form.status,
@@ -1159,6 +1159,7 @@ async function save(): Promise<void> {
           due_date: form.due_date || null,
           ...(form.labels.length ? { labels: form.labels } : {}),
         }),
+        problemText,
       );
       return;
     }

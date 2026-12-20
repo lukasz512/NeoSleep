@@ -1419,6 +1419,12 @@ export async function getWorkAttachment(
   return rows[0] ?? null;
 }
 
+/** True when an attachment row already points at this storage object (a path may be recorded once). */
+export async function workAttachmentPathTaken(path: string): Promise<boolean> {
+  const { rows } = await getDb().query(`SELECT 1 FROM platform.work_item_attachment WHERE path = $1 LIMIT 1`, [path]);
+  return rows.length > 0;
+}
+
 /** Records an already-uploaded object and logs it on the item. Null when `event_id` is not a comment on this item. */
 export async function insertWorkAttachment(
   input: {

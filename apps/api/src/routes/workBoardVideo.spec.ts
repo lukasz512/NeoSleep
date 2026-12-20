@@ -89,8 +89,13 @@ describe("work board recordings", () => {
     const meta = { filename: "x.mov", mime_type: "video/quicktime", size_bytes: 1000 };
     const other = await request(app).post(`${BASE}/items/${key}/attachments/video`).set("Authorization", auth).send({ ...meta, path: "work-board/other/x.mov" });
     expect(other.status).toBe(400);
+    // A recorded object cannot be registered again (as a video it would be purged with the ticket).
+    const again = await request(app).post(`${BASE}/items/${key}/attachments/video`).set("Authorization", auth).send({ ...meta, path: video.path });
+    expect(again.status).toBe(400);
+    expect(JSON.stringify(again.body)).toContain("already recorded");
     storage.statPartnerDocument.mockResolvedValueOnce(null as never);
-    const missing = await request(app).post(`${BASE}/items/${key}/attachments/video`).set("Authorization", auth).send({ ...meta, path: video.path });
+    const fresh = `work-board/${(await request(app).get(`${BASE}/items/${key}`).set("Authorization", auth)).body.item.id}/never-uploaded.mov`;
+    const missing = await request(app).post(`${BASE}/items/${key}/attachments/video`).set("Authorization", auth).send({ ...meta, path: fresh });
     expect(missing.status).toBe(400);
   });
 
