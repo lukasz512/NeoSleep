@@ -3883,5 +3883,17 @@
   "app.patients.detail.visitRequest.confirm": "Confirm {when}",
   "app.patients.detail.visitRequest.decline": "Decline request",
   "app.patients.detail.visitRequest.note": "Patient's note: {note}",
-  "app.patients.detail.visitRequest.error": "Could not answer the request. Try again."
+  "app.patients.detail.visitRequest.error": "Could not answer the request. Try again.",
+  "patientNav.more": "More",
+  "patientMore.title": "More",
+  "patientMore.studies": "My path",
+  "patientMore.studiesNone": "No studies yet.",
+  "patientMore.studyFallback": "Sleep study",
+  "patientMore.documents": "Documents",
+  "patientMore.documentsNone": "No documents yet.",
+  "patientMore.consents": "Consents",
+  "patientMore.consentsNone": "No consents yet.",
+  "patientMore.withdrawn": "Withdrawn",
+  "patientMore.granted": "Given {date}",
+  "patientMore.error": "We couldn't load this. Try again."
 }

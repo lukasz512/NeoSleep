@@ -3883,5 +3883,17 @@
   "app.patients.detail.visitRequest.confirm": "Potwierdź {when}",
   "app.patients.detail.visitRequest.decline": "Odrzuć prośbę",
   "app.patients.detail.visitRequest.note": "Notatka pacjenta: {note}",
-  "app.patients.detail.visitRequest.error": "Nie udało się odpowiedzieć na prośbę. Spróbuj ponownie."
+  "app.patients.detail.visitRequest.error": "Nie udało się odpowiedzieć na prośbę. Spróbuj ponownie.",
+  "patientNav.more": "Więcej",
+  "patientMore.title": "Więcej",
+  "patientMore.studies": "Moja droga",
+  "patientMore.studiesNone": "Brak badań.",
+  "patientMore.studyFallback": "Badanie snu",
+  "patientMore.documents": "Dokumenty",
+  "patientMore.documentsNone": "Brak dokumentów.",
+  "patientMore.consents": "Zgody",
+  "patientMore.consentsNone": "Brak zgód.",
+  "patientMore.withdrawn": "Wycofana",
+  "patientMore.granted": "Udzielona {date}",
+  "patientMore.error": "Nie udało się załadować. Spróbuj ponownie."
 }

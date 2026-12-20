@@ -3883,5 +3883,17 @@
   "app.patients.detail.visitRequest.confirm": "Confirmar {when}",
   "app.patients.detail.visitRequest.decline": "Rechazar solicitud",
   "app.patients.detail.visitRequest.note": "Nota del paciente: {note}",
-  "app.patients.detail.visitRequest.error": "No se pudo responder la solicitud. Inténtalo de nuevo."
+  "app.patients.detail.visitRequest.error": "No se pudo responder la solicitud. Inténtalo de nuevo.",
+  "patientNav.more": "Más",
+  "patientMore.title": "Más",
+  "patientMore.studies": "Mi camino",
+  "patientMore.studiesNone": "Aún no hay estudios.",
+  "patientMore.studyFallback": "Estudio del sueño",
+  "patientMore.documents": "Documentos",
+  "patientMore.documentsNone": "Aún no hay documentos.",
+  "patientMore.consents": "Consentimientos",
+  "patientMore.consentsNone": "Aún no hay consentimientos.",
+  "patientMore.withdrawn": "Retirado",
+  "patientMore.granted": "Otorgado {date}",
+  "patientMore.error": "No pudimos cargar esto. Inténtalo de nuevo."
 }
