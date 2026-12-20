@@ -115,7 +115,9 @@ describe("homePathForRole", () => {
     expect(homePathForRole("manager")).toBe("/patients");
   });
 
-  it("falls back to the first visible module for field-force roles", () => {
-    expect(homePathForRole("rep")).toBe("/leads");
+  it("@CORE-644 AC1 lands the field-force roles on the calendar", () => {
+    expect(homePathForRole("rep")).toBe("/calendar");
+    expect(homePathForRole("kam")).toBe("/calendar");
+    expect(homePathForRole("msl")).toBe("/calendar");
   });
 });

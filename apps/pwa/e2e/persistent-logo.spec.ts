@@ -27,7 +27,7 @@ test.describe("persistent logo", () => {
     await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    await page.waitForURL("**/leads");
+    await page.waitForURL("**/calendar");
     await expect(logo).toBeVisible();
 
     await expect(logo).toHaveCount(0, { timeout: 15_000 });
@@ -58,7 +58,7 @@ test.describe("persistent logo", () => {
     await page.getByLabel("Email", { exact: true }).fill(E2E_EMAIL);
     await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/leads");
+    await page.waitForURL("**/calendar");
     await expect(page.locator("#neo-flying-logo")).toHaveCount(0, { timeout: 15_000 });
 
     const frames = await page.evaluate(() => (window as unknown as { __frames3: { width: number; top: number; left: number; bar: number | null; card: number }[] }).__frames3);
@@ -97,7 +97,7 @@ test.describe("persistent logo", () => {
     await page.getByLabel("Email", { exact: true }).fill(E2E_EMAIL);
     await page.getByLabel("Password", { exact: true }).fill(e2ePassword());
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL("**/leads");
+    await page.waitForURL("**/calendar");
     await expect(page.locator("#neo-flying-logo")).toHaveCount(0, { timeout: 15_000 });
 
     const frames = await page.evaluate(() => (window as unknown as { __logoFrames: { t: number; top: number; left: number }[] }).__logoFrames);

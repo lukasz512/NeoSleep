@@ -38,7 +38,7 @@ async function scrollDown(page: Page): Promise<void> {
   });
 }
 
-test("@CORE-572 AC1 AC2 the pinned headers of the patient card and list are opaque on a phone", async ({ page }) => {
+test("@CORE-572 AC1 AC2 the patient card's pinned header is opaque and the list's is a near-solid feathered tint on a phone", async ({ page }) => {
   await login(page, E2E_ADMIN_EMAIL);
   await page.goto(`/patients/${patientId()}`);
   await expect(page.getByTestId("summary-strip")).toBeVisible();
@@ -49,7 +49,17 @@ test("@CORE-572 AC1 AC2 the pinned headers of the patient card and list are opaq
   const header = page.locator(".layout-main__inner > .layout-page-header").first();
   await expect(header).toBeVisible();
   await scrollDown(page);
-  await expect.poll(() => backgroundAlpha(header)).toBe(1);
+  // CORE-663: scrolled, the list header is a glass card whose fill is mostly solid, so rows under it stay unreadable.
+  await expect
+    .poll(() =>
+      header.evaluate((el) => {
+        const cs = getComputedStyle(el, "::after");
+        const m = /rgba?\(([^)]*)\)/.exec(cs.backgroundColor);
+        const parts = (m?.[1] ?? "").split(/[ ,/]+/).filter(Boolean);
+        return (parts.length > 3 ? Number(parts[3]) : 1) * Number(cs.opacity);
+      }),
+    )
+    .toBeGreaterThanOrEqual(0.85);
 });
 
 test("@CORE-572 AC3 AC4 an impossible AHI is refused; a saved one is shown with its study date", async ({ page }) => {

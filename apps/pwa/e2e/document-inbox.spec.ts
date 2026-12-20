@@ -61,3 +61,15 @@ test("@CORE-512 AC5 the search is only a search: no + button, and the inbox view
   await page.getByRole("link", { name: "Document inbox" }).first().click();
   await expect(page.getByTestId("inbox-view")).toBeVisible();
 });
+
+test("@CORE-546 AC1 the patient search answers a POST body and refuses a GET with the name in the URL, as a logged-in admin", async ({ page }) => {
+  const loginResponse = page.waitForResponse((r) => r.url().endsWith("/api/v1/auth/login") && r.request().method() === "POST");
+  await login(page, E2E_ADMIN_EMAIL);
+  const { token } = (await (await loginResponse).json()) as { token: string };
+  const headers = { Authorization: `Bearer ${token}` };
+  const viaBody = await page.request.post("/api/v1/document-inbox/patient-search", { data: { q: "ab" }, headers });
+  expect(viaBody.status(), await viaBody.text()).toBe(200);
+  expect(Array.isArray(await viaBody.json())).toBe(true);
+  const viaUrl = await page.request.get("/api/v1/document-inbox/patient-search?q=ab", { headers });
+  expect(viaUrl.status()).toBe(404);
+});

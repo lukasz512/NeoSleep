@@ -317,27 +317,46 @@ onMounted(async () => {
   );
 }
 
-/* CORE-629: progressive blur + desk-coloured fade behind the floating bottom
-   nav. The blur is masked so it ramps in from nothing (no hard band). */
+/* CORE-629 / CORE-663: progressive blur behind the floating bottom nav, taller than the nav itself so
+   the content around it blurs too. Three masked layers (2, 6, 16 px) ramp the blur in from nothing,
+   the desk-coloured tint fades in with it; no hard band, taps pass through. */
 .app-shell__bottom-fade {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   height: calc(
-    var(--mobile-bottom-nav-height, 64px) + 2 * var(--mobile-bottom-nav-float, 10px) + 28px + env(safe-area-inset-bottom)
+    var(--mobile-bottom-nav-height, 64px) + 2 * var(--mobile-bottom-nav-float, 10px) + 84px + env(safe-area-inset-bottom)
   );
   z-index: 9997;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    transparent,
-    color-mix(in srgb, var(--app-shell-chrome, rgb(var(--v-theme-surface-container-low))) 85%, transparent)
+    transparent 15%,
+    color-mix(in srgb, var(--app-shell-chrome, rgb(var(--v-theme-surface-container-low))) 60%, transparent)
   );
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 60%);
-  mask-image: linear-gradient(to bottom, transparent, #000 60%);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 50%, #000 85%);
+  mask-image: linear-gradient(to bottom, transparent 50%, #000 85%);
+}
+.app-shell__bottom-fade::before,
+.app-shell__bottom-fade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.app-shell__bottom-fade::before {
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 55%, transparent 75%);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 55%, transparent 75%);
+}
+.app-shell__bottom-fade::after {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 30%, #000 55%, #000 75%, transparent 92%);
+  mask-image: linear-gradient(to bottom, transparent 30%, #000 55%, #000 75%, transparent 92%);
 }
 
 /* No divider/border above this footer — removed per explicit feedback ("ta linia

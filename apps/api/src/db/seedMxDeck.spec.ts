@@ -87,4 +87,23 @@ describe("MX deck seed (CORE-521)", () => {
     await withTenant(TENANT_SLUG, (c) => seedMxDeck(c));
     expect(await live()).toHaveLength(1);
   });
+
+  it("@NEO-334 AC1 a shipped deck fix reaches an untouched copy, never one edited in the app", async () => {
+    await withTenant(TENANT_SLUG, (c) => seedMxDeck(c));
+    const id = await seededId(TENANT_SLUG);
+    const html = async () =>
+      (await getDb().query<{ html: string }>(`SELECT html FROM "${TENANT_SLUG}".presentation_deck WHERE presentation_id = $1`, [id])).rows[0]!.html;
+    const shipped = await html();
+    const setOld = (editor: string | null) =>
+      withTenant(TENANT_SLUG, (c) => c.query(`UPDATE presentation_deck SET html = '<section>old</section>', updated_by = $2 WHERE presentation_id = $1`, [id, editor]));
+
+    await setOld(null);
+    await withTenant(TENANT_SLUG, (c) => seedMxDeck(c));
+    expect(await html()).toBe(shipped);
+
+    const { rows } = await getDb().query<{ id: string }>(`SELECT id FROM "${TENANT_SLUG}".users LIMIT 1`);
+    await setOld(rows[0]!.id);
+    await withTenant(TENANT_SLUG, (c) => seedMxDeck(c));
+    expect(await html()).toBe("<section>old</section>");
+  });
 });

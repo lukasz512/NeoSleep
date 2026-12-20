@@ -1,5 +1,5 @@
 <template>
-  <section class="lab-switch" data-testid="lab-orders-switch-card">
+  <section class="lab-switch pwa-glass-panel" data-testid="lab-orders-switch-card">
     <div class="lab-switch__head">
       <h2 class="lab-switch__title">{{ t("app.deviceOrder.labOrdersSwitch.title") }}</h2>
       <VSwitch
@@ -97,7 +97,6 @@ onMounted(load);
   padding: 16px;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: var(--pwa-radius);
-  background: rgb(var(--v-theme-surface));
 }
 
 .lab-switch__head {

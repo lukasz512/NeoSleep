@@ -11,7 +11,7 @@
       >
         <template #bottom></template>
       </VDataTable>
-      <AppStateView v-if="items.length === 0 && noResultsText" class="app-data-table__empty" :title="noResultsText" />
+      <AppStateView v-if="items.length === 0 && noResultsText" class="app-data-table__empty" :title="noResultsText" mascot="no-results" mascot-size="mini" />
     </div>
 
     <!-- Mobile: feed of cards -->
@@ -29,7 +29,7 @@
           {{ formatMeta(item) }}
         </VCardSubtitle>
       </VCard>
-      <AppStateView v-if="items.length === 0 && noResultsText" class="app-data-table__empty" :title="noResultsText" />
+      <AppStateView v-if="items.length === 0 && noResultsText" class="app-data-table__empty" :title="noResultsText" mascot="no-results" mascot-size="mini" />
     </div>
   </div>
 </template>

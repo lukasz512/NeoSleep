@@ -74,4 +74,21 @@ describe("neocrm page › demo booking", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://api.example.test/api/v1/booking/slots");
   });
+  it("@CORE-627 AC4 a failed submit keeps the form and what was typed", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.example.test");
+    const slots = { ok: true, json: () => Promise.resolve({ slots: [{ start: "2026-12-21T10:00:00Z", end: "2026-12-21T10:30:00Z", available: true }] }) };
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(url.endsWith("/slots") ? slots : { ok: false, status: 409, json: () => Promise.resolve({}) })));
+    const w = page();
+    await w.find("[data-book-open]").trigger("click");
+    await flushPromises();
+    await w.findAll(".book__row")[1]?.find("button").trigger("click");
+    await w.find('input[name="name"]').setValue("Ana Ruiz");
+    await w.find('input[name="email"]').setValue("ana@example.com");
+    await w.find('input[name="company"]').setValue("Clinica");
+    await w.find("form.book__form").trigger("submit");
+    await flushPromises();
+    expect(w.find(".book__form").exists()).toBe(true);
+    expect((w.find('input[name="name"]').element as HTMLInputElement).value).toBe("Ana Ruiz");
+    expect(w.find(".book__form [role=alert]").exists()).toBe(true);
+  });
 });

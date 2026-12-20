@@ -125,3 +125,18 @@ test("renders are free twice, then warned about", () => {
   assert.equal(renderWarning(2), null);
   assert.match(renderWarning(3), /render #3/);
 });
+
+test("@CORE-647 AC1 each render of a ticket is the next version; a new ticket starts at 1", async () => {
+  const { artifactVersion } = await import("./handover.mjs");
+  assert.equal(artifactVersion({}, "CORE-1"), 1);
+  assert.equal(artifactVersion({ ticket: "CORE-1", renders: 1 }, "CORE-1"), 2);
+  assert.equal(artifactVersion({ ticket: "CORE-1", renders: 4 }, "CORE-1"), 5);
+  assert.equal(artifactVersion({ ticket: "CORE-1", renders: 4 }, "CORE-2"), 1);
+});
+
+test("@CORE-647 AC2 page chip, board comment and link title carry the version", () => {
+  const src = readFileSync(new URL("./build.mjs", import.meta.url), "utf-8");
+  assert.match(src, /TICKET: esc\(ticket\) \+ ` · \$\{version\}`/);
+  assert.match(src, /`Artifact \$\{version\}: /);
+  assert.match(src, /link title: "Artifact \$\{version\}/);
+});

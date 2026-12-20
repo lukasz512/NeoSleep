@@ -1,8 +1,5 @@
 <template>
-  <AppStateView :title="title" :subtitle="subtitle">
-    <template #icon>
-      <AppIcon name="plus-circle" />
-    </template>
+  <AppStateView :title="title" :subtitle="subtitle" mascot="empty">
     <template v-if="showAddButton && addLabel" #cta>
       <AppButton color="primary" variant="outlined" class="app-empty-state__add" :aria-label="addLabel" @click="$emit('add')">
         <template #prepend>
@@ -32,13 +29,6 @@ defineEmits<{
 </script>
 
 <style scoped>
-/* AppStateView's icon defaults to a neutral on-surface tint (fits the
-   "not found"/"error" moods); this "add something" moment reads friendlier
-   in brand teal, as it always has here. */
-:deep(.app-state-view__icon) {
-  color: rgb(var(--v-theme-primary));
-}
-
 .app-empty-state__add {
   min-height: 44px;
   min-width: 44px;

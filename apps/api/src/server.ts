@@ -36,6 +36,7 @@ import { deviceOrdersRouter } from "./routes/deviceOrders.js";
 import { noteRouter } from "./routes/note.js";
 import { sleepStudyRouter } from "./routes/sleepStudy.js";
 import { appointmentRouter } from "./routes/appointment.js";
+import { appointmentRequestRouter } from "./routes/appointmentRequest.js";
 import { internalJobsRouter } from "./routes/internalJobs.js";
 import { treatmentPlanRouter } from "./routes/treatmentPlan.js";
 import { territoryRouter } from "./routes/territory.js";
@@ -145,7 +146,7 @@ const corsOptions = {
 app.use(
   cors((req, cb) => {
     const origin = req.headers.origin;
-    if (req.url?.startsWith("/api/v1/booking/") && origin && PUBLIC_BOOKING_ORIGINS.includes(origin)) {
+    if (/^\/api\/v1\/booking\/(slots|book)(\?|$)/.test(req.url ?? "") && origin && PUBLIC_BOOKING_ORIGINS.includes(origin)) {
       cb(null, { origin, credentials: false, exposedHeaders: [REQUEST_ID_HEADER] });
       return;
     }
@@ -236,6 +237,7 @@ app.use("/api/v1", deviceOrdersRouter);
 app.use("/api/v1", noteRouter);
 app.use("/api/v1", sleepStudyRouter);
 app.use("/api/v1", appointmentRouter);
+app.use("/api/v1", appointmentRequestRouter);
 app.use("/api/v1", internalJobsRouter);
 app.use("/api/v1", treatmentPlanRouter);
 app.use("/api/v1", territoryRouter);
