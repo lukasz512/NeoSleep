@@ -22,6 +22,7 @@ async function login(page: Page): Promise<string> {
 }
 
 test("@CORE-584 AC5 @CORE-595 AC4 @CORE-597 AC1 a screenshot is drawn on at phone width, and a Needs Review card opens its artifact with a big button", async ({ page }) => {
+  test.setTimeout(150_000); // several full-page loads on a slow CI runner
   const headers = { Authorization: `Bearer ${await login(page)}` };
   await page.goto("/platform/board?new=1");
   await expect(page.getByTestId("work-item-dialog")).toBeVisible({ timeout: 20_000 });
@@ -62,9 +63,7 @@ test("@CORE-584 AC5 @CORE-595 AC4 @CORE-597 AC1 a screenshot is drawn on at phon
     data: { status: "needs_review", add_links: [{ kind: "artifact", url: "https://claude.ai/artifact/x" }, { kind: "ci", url: "https://github.com/x/y/actions/runs/1" }], before_after: "before: a, after: b" },
   });
   await page.goto("/platform/board");
-  await page.waitForTimeout(7000);
-  await page.getByRole("tab", { name: /Needs review/i }).click();
-  await page.waitForTimeout(800);
+  await page.getByRole("tab", { name: /Needs review/i }).click({ timeout: 40_000 });
   await expect(page.getByTestId("work-card-artifact-button").first()).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("work-card-artifact-button").first().scrollIntoViewIfNeeded();
   await shot(page, "artifact-button");
