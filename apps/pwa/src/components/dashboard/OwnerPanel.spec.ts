@@ -48,6 +48,19 @@ async function mountPanel(): Promise<VueWrapper> {
 }
 
 describe("OwnerPanel (CORE-670)", () => {
+  it("@CORE-670 AC1 a long queue shows the oldest eight and folds the rest behind Show all", async () => {
+    apiFetch.mockImplementation(async (path: string) => {
+      if (path.includes("/doctors/summary")) return json({ total: 0, new: 0, active: 0, inactive: 0 });
+      if (path.includes("status=done")) return json({ items: [], next_cursor: null, counts: {} });
+      const items = Array.from({ length: 10 }, (_, n) => wi(`CORE-${100 + n}`, { status_changed_at: daysAgo(20 - n) }));
+      return json({ items, next_cursor: null, counts: { needs_review: 10 } });
+    });
+    const w = await mountPanel();
+    expect(w.findAll('[data-testid="owner-development-row"]')).toHaveLength(8);
+    await w.get('[data-testid="owner-development-more"]').trigger("click");
+    expect(w.findAll('[data-testid="owner-development-row"]')).toHaveLength(10);
+  });
+
   it("@CORE-670 AC1 AC2 AC4 shows waiting rows oldest first with kind and a flagged age", async () => {
     setup();
     const w = await mountPanel();

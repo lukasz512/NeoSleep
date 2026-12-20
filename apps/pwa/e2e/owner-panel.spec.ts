@@ -28,6 +28,10 @@ test("@CORE-670 AC1 AC2 AC3 AC6 the Panel lists what waits for the owner and end
 
   await page.goto("/dashboard");
   const rows = page.getByTestId("owner-development-row");
+  // The newest rows sit behind the fold when the queue is long.
+  const more = page.getByTestId("owner-development-more");
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  if (await more.isVisible()) await more.click();
   await expect(rows.filter({ hasText: review })).toContainText("Artifact", { timeout: 20_000 });
   await expect(rows.filter({ hasText: decision })).toContainText("Decision");
   await expect(page.getByTestId("count-building")).toBeVisible();

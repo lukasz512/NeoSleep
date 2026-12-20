@@ -3891,5 +3891,7 @@
   "app.ownerPanel.doctors.new": "Nowi (30 dni)",
   "app.ownerPanel.doctors.active": "Aktywni (30 dni)",
   "app.ownerPanel.doctors.inactive": "Nieaktywni",
-  "app.ownerPanel.doctors.loadError": "Nie udało się wczytać podsumowania lekarzy."
+  "app.ownerPanel.doctors.loadError": "Nie udało się wczytać podsumowania lekarzy.",
+  "app.ownerPanel.development.showAll": "Pokaż wszystkie ({n})",
+  "app.ownerPanel.development.showFewer": "Pokaż mniej"
 }

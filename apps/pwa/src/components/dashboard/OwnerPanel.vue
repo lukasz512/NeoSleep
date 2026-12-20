@@ -15,7 +15,7 @@
         <p v-if="development.rows.length === 0" class="owner-panel__empty" data-testid="owner-development-empty">{{ t("app.ownerPanel.development.empty") }}</p>
         <VTable v-else density="compact" class="owner-panel__table">
           <tbody>
-            <tr v-for="row in development.rows" :key="row.key" data-testid="owner-development-row">
+            <tr v-for="row in visibleRows" :key="row.key" data-testid="owner-development-row">
               <td><span class="owner-panel__chip" :class="`owner-panel__chip--${row.kind}`">{{ t(`app.ownerPanel.development.kind.${row.kind}`) }}</span></td>
               <td class="owner-panel__key">{{ row.key }}</td>
               <td class="owner-panel__row-title">{{ row.title }}</td>
@@ -30,6 +30,9 @@
             </tr>
           </tbody>
         </VTable>
+        <VBtn v-if="development.rows.length > COLLAPSED_ROWS" variant="text" size="small" class="owner-panel__more" data-testid="owner-development-more" @click="expanded = !expanded">
+          {{ expanded ? t("app.ownerPanel.development.showFewer") : t("app.ownerPanel.development.showAll", { n: development.rows.length }) }}
+        </VBtn>
       </template>
     </section>
 
@@ -49,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { AppInlineAlert } from "@ui";
 import { loadOwnerDevelopment, type OwnerDevelopment } from "../../composables/ownerPanel";
@@ -63,6 +66,10 @@ const development = ref<OwnerDevelopment | null>(null);
 const developmentError = ref(false);
 const doctors = ref<DoctorsSummary | null>(null);
 const doctorsError = ref(false);
+/** The queue can be long; the Panel shows the oldest few and folds the rest. */
+const COLLAPSED_ROWS = 8;
+const expanded = ref(false);
+const visibleRows = computed(() => (expanded.value ? development.value?.rows : development.value?.rows.slice(0, COLLAPSED_ROWS)) ?? []);
 
 async function loadDoctors(): Promise<void> {
   try {
@@ -107,5 +114,6 @@ onMounted(() => {
 .owner-panel__row-title { width: 100%; }
 .owner-panel__age { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .owner-panel__age--stale { color: rgb(var(--v-theme-error)); font-weight: 600; }
+.owner-panel__more { justify-self: start; }
 .owner-panel__action { text-align: right; white-space: nowrap; }
 </style>

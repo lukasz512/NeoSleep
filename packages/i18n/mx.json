@@ -3891,5 +3891,7 @@
   "app.ownerPanel.doctors.new": "Nuevos (30 días)",
   "app.ownerPanel.doctors.active": "Activos (30 días)",
   "app.ownerPanel.doctors.inactive": "Inactivos",
-  "app.ownerPanel.doctors.loadError": "No se pudo cargar el resumen de médicos."
+  "app.ownerPanel.doctors.loadError": "No se pudo cargar el resumen de médicos.",
+  "app.ownerPanel.development.showAll": "Mostrar todos ({n})",
+  "app.ownerPanel.development.showFewer": "Mostrar menos"
 }

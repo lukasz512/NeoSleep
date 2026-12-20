@@ -3891,5 +3891,7 @@
   "app.ownerPanel.doctors.new": "New (30 days)",
   "app.ownerPanel.doctors.active": "Active (30 days)",
   "app.ownerPanel.doctors.inactive": "Inactive",
-  "app.ownerPanel.doctors.loadError": "Could not load the doctors summary."
+  "app.ownerPanel.doctors.loadError": "Could not load the doctors summary.",
+  "app.ownerPanel.development.showAll": "Show all {n}",
+  "app.ownerPanel.development.showFewer": "Show fewer"
 }
