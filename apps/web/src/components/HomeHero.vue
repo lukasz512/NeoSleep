@@ -1,25 +1,24 @@
 <template>
-  <section class="home-hero">
-    <div class="home-hero__inner">
+  <section ref="root" class="home-hero" :class="{ 'home-hero--static': reduced }">
+    <div class="home-hero__stage">
+      <div class="home-hero__bg" aria-hidden="true" />
 
-      <div class="home-hero__content">
+      <div class="home-hero__arch" aria-hidden="true">
+        <img :src="config.imageSrc" alt="" class="home-hero__photo home-hero__photo--night" fetchpriority="high" />
+        <img :src="config.imageSrcAfter" alt="" class="home-hero__photo home-hero__photo--day" />
+        <div class="home-hero__shade" />
+      </div>
+
+      <div class="home-hero__content home-hero__content--intro">
         <h1 class="home-hero__title">
-          <span class="home-hero__title-wrap">
-            <span class="home-hero__title-line1">{{ t("website.hero.titleLine1") }}</span>
-          </span>
-          <span class="home-hero__title-wrap">
-            <span class="home-hero__title-line2">{{ t("website.hero.titleLine2") }}</span>
-          </span>
+          <span class="home-hero__line home-hero__line--1">{{ t("website.hero.titleLine1") }}</span>
+          <span class="home-hero__line home-hero__line--2">{{ t("website.hero.titleLine2") }}</span>
         </h1>
-
         <div class="home-hero__accent" aria-hidden="true" />
-
         <p class="home-hero__subtitle">{{ t("website.hero.subtitle") }}</p>
-
-        <div class="home-hero__ctas">
+        <div class="home-hero__ctas home-hero__ctas--intro">
           <a :href="config.ctaPrimary.href" class="home-btn home-btn--primary">
-            {{ t(config.ctaPrimary.labelKey) }}
-            <span class="home-btn__arrow" aria-hidden="true">→</span>
+            {{ t(config.ctaPrimary.labelKey) }}<span class="home-btn__arrow" aria-hidden="true">→</span>
           </a>
           <a :href="config.ctaSecondary.href" class="home-btn home-btn--secondary">
             {{ t(config.ctaSecondary.labelKey) }}
@@ -27,26 +26,12 @@
         </div>
       </div>
 
-      <div class="home-hero__media">
-        <img
-          :src="config.imageSrc"
-          alt=""
-          class="home-hero__img home-hero__img--first"
-          width="600"
-          height="400"
-          fetchpriority="high"
-        />
-        <img
-          :src="config.imageSrcAfter"
-          alt=""
-          class="home-hero__img"
-          :class="{ 'home-hero__img--active': showImageAfter }"
-          width="600"
-          height="400"
-        />
-        <div class="home-hero__scan-line" aria-hidden="true" />
+      <div class="home-hero__glass">
+        <p class="home-hero__glass-text">{{ t("website.hero.titleLine2") }}</p>
+        <a :href="config.ctaPrimary.href" class="home-btn home-btn--primary">
+          {{ t(config.ctaPrimary.labelKey) }}<span class="home-btn__arrow" aria-hidden="true">→</span>
+        </a>
       </div>
-
     </div>
   </section>
 </template>
@@ -57,242 +42,220 @@ import { useI18n } from "vue-i18n";
 import { heroConfig as config } from "../config/websiteContent";
 
 const { t } = useI18n();
+const root = ref<HTMLElement | null>(null);
+const reduced = ref(false);
+let raf = 0;
 
-const showImageAfter = ref(false);
-let switchTimer: ReturnType<typeof setTimeout> | undefined;
+// Scroll progress 0..1 through the pinned hero, written as a CSS variable.
+function update(): void {
+  raf = 0;
+  const el = root.value;
+  if (!el) return;
+  const stage = el.firstElementChild as HTMLElement | null;
+  const span = el.offsetHeight - (stage?.offsetHeight ?? window.innerHeight);
+  const p = span > 0 ? Math.min(1, Math.max(0, -el.getBoundingClientRect().top / span)) : 0;
+  el.style.setProperty("--p", p.toFixed(4));
+}
+function onScroll(): void {
+  if (!raf) raf = requestAnimationFrame(update);
+}
 
 onMounted(() => {
-  switchTimer = setTimeout(() => {
-    showImageAfter.value = true;
-  }, config.imageSwitchDelayMs);
+  reduced.value = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  if (reduced.value) return;
+  update();
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
 });
-onBeforeUnmount(() => clearTimeout(switchTimer));
+onBeforeUnmount(() => {
+  window.removeEventListener("scroll", onScroll);
+  window.removeEventListener("resize", onScroll);
+  if (raf) cancelAnimationFrame(raf);
+});
 </script>
 
 <style lang="scss" scoped>
-$bp-desktop: 960px;
-$bp-mobile:  600px;
-$ease-out:   cubic-bezier(0.25, 0.46, 0.45, 0.94);
-$ease-sharp: cubic-bezier(0.16, 1, 0.3, 1);
+$ease: cubic-bezier(0.16, 1, 0.3, 1);
+$phi: 1.618;
 
-/* ── Keyframes ────────────────────────────────────────────────────────────── */
-
-@keyframes hero-wipe {
-  from { clip-path: inset(0 100% 0 0); }
-  to   { clip-path: inset(0 0%   0 0); }
-}
-
-@keyframes hero-bar-draw {
-  from { width: 0;       opacity: 0; }
-  to   { width: 2.75rem; opacity: 1; }
-}
-
-@keyframes hero-rise {
-  from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: translateY(0);    }
-}
-
-@keyframes hero-img-in {
-  0%   { opacity: 0; transform: scale(1.04); filter: blur(8px) saturate(0.3); }
-  55%  { opacity: 0.8; }
-  100% { opacity: 1; transform: scale(1);    filter: blur(0)   saturate(1);   }
-}
-
-@keyframes hero-img-in-dark {
-  0%   { opacity: 0; transform: scale(1.04); filter: blur(8px) saturate(0.3) brightness(0.85); }
-  55%  { opacity: 0.8; }
-  100% { opacity: 1; transform: scale(1);    filter: blur(0)   saturate(0.9) brightness(0.85); }
-}
-
-@keyframes hero-scan-line {
-  0%   { top: -2px; opacity: 0.65; }
-  80%  { top: 100%; opacity: 0.12; }
-  100% { top: 100%; opacity: 0;    }
-}
-
-/* ── Layout ───────────────────────────────────────────────────────────────── */
 .home-hero {
-  width: calc(100% - 2 * var(--website-page-gutter));
-  max-width: var(--website-page-max-width);
-  margin: 0 auto 2rem;
-  border-radius: var(--website-card-radius);
-  overflow: hidden;
+  --p: 0;
+  /* e = remaining arch (1 → 0), d = day reveal (0 → 1), t = text fade-out */
+  --e: calc(1 - min(1, var(--p) * 1.5));
+  --d: clamp(0, calc((var(--p) - 0.3) * 1.9), 1);
+  --t: clamp(0, calc(1 - var(--p) * 3.2), 1);
+  --g: clamp(0, calc((var(--p) - 0.82) * 6), 1);
   position: relative;
-
-  @media (max-width: $bp-mobile) {
-    width: calc(100% - 2 * var(--website-page-gutter-mobile));
-    margin: 0 auto 1.5rem;
-    border-radius: 14px 14px 0 0;
-    border-bottom: 1px solid var(--website-border);
-  }
+  height: 260svh;
+  background: #08121b;
+  color: #fff;
 }
+.home-hero--static { height: auto; }
 
-.home-hero__inner {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3rem;
-  align-items: center;
-  padding: 3rem 2.5rem 4rem;
-  position: relative;
-  z-index: 1;
-
-  @media (min-width: #{$bp-desktop + 1px}) {
-    min-height: calc(100vh - var(--website-header-height));
-  }
-
-  @media (max-width: $bp-desktop) {
-    grid-template-columns: 1fr;
-    text-align: center;
-    padding: 2rem 2rem 3rem;
-    gap: 1.75rem;
-  }
-
-  @media (max-width: $bp-mobile) {
-    padding: 1.75rem 1.5rem 2.5rem;
-    gap: 1.25rem;
-  }
-}
-
-/* ── Title ────────────────────────────────────────────────────────────────── */
-.home-hero__title {
-  font-size: clamp(2rem, 4.5vw, 2.875rem);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.06em;
-}
-
-.home-hero__title-wrap {
+.home-hero__stage {
+  position: sticky;
+  top: var(--website-header-height, 72px);
+  height: calc(100svh - var(--website-header-height, 72px));
   overflow: hidden;
-  display: block;
 }
+.home-hero--static .home-hero__stage { position: relative; min-height: calc(100svh - var(--website-header-height, 72px)); }
 
-.home-hero__title-line1 {
-  display: block;
-  color: var(--website-text);
-  animation: hero-wipe 1.6s ease-in-out 0.2s both;
-}
-
-.home-hero__title-line2 {
-  display: block;
-  color: var(--website-primary);
-  animation: hero-wipe 1.6s ease-in-out 0.55s both;
-}
-
-/* ── Accent bar ───────────────────────────────────────────────────────────── */
-.home-hero__accent {
-  height: 2px;
-  background: var(--website-primary);
-  border-radius: 2px;
-  margin: 1.1rem 0 1.25rem;
-  width: 0;
-  opacity: 0;
-  animation: hero-bar-draw 0.5s $ease-out 1.35s forwards;
-
-  @media (max-width: $bp-desktop) {
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
-/* ── Subtitle ─────────────────────────────────────────────────────────────── */
-.home-hero__subtitle {
-  font-size: 1.0625rem;
-  line-height: 1.65;
-  color: var(--website-text-secondary);
-  margin: 0 0 2rem;
-  opacity: 0;
-  animation: hero-rise 0.6s $ease-out 1.55s forwards;
-}
-
-/* ── CTAs ─────────────────────────────────────────────────────────────────── */
-.home-hero__ctas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.875rem;
-  opacity: 0;
-  animation: hero-rise 0.55s $ease-out 1.75s forwards;
-
-  @media (max-width: $bp-desktop) {
-    justify-content: center;
-  }
-}
-
-/* ── Media ────────────────────────────────────────────────────────────────── */
-.home-hero__media {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 440px;
-  overflow: hidden;
-  border-radius: 14px;
-
-  @media (max-width: $bp-desktop) {
-    order: -1;
-    max-height: 260px;
-    aspect-ratio: 16 / 9;
-    border-radius: 10px;
-  }
-
-  @media (max-width: $bp-mobile) {
-    margin-left: -1.5rem;
-    margin-right: -1.5rem;
-    width: calc(100% + 3rem);
-    max-height: none;
-    aspect-ratio: 4 / 3;
-    border-top-left-radius: 14px;
-    border-top-right-radius: 14px;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-}
-
-.home-hero__img {
+.home-hero__bg {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  border-radius: inherit;
-  z-index: 1;
-  opacity: 0;
-  transition: opacity 1s ease;
-
-  &--active {
-    opacity: 1;
-  }
-
-  &--first {
-    /* Always stays fully opaque underneath — the second image fades in on
-       top of it, so the crossfade never dips through the container's
-       background color. */
-    animation: hero-img-in 1.1s $ease-sharp 0.1s both;
-
-    [data-theme="dark"] & {
-      animation-name: hero-img-in-dark;
-    }
-  }
+  background:
+    radial-gradient(60% 50% at 70% 40%, rgba(40, 110, 130, 0.28), transparent 70%),
+    linear-gradient(180deg, #08121b, #0d1f2b);
 }
 
-.home-hero__scan-line {
+/* The arch: a window onto the night, opening to full bleed as you scroll */
+.home-hero__arch {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(18, 143, 131, 0.7) 30%,
-    rgba(142, 214, 206, 0.9) 50%,
-    rgba(18, 143, 131, 0.7) 70%,
-    transparent 100%
+  inset: 0;
+  clip-path: inset(
+    calc(7svh * var(--e))
+    calc(7vw * var(--e))
+    calc(7svh * var(--e))
+    calc(46vw * var(--e))
+    round calc(22vw * var(--e)) calc(22vw * var(--e)) calc(1.5rem * var(--e)) calc(1.5rem * var(--e))
   );
-  z-index: 2;
-  animation: hero-scan-line 1.2s $ease-out 0.35s forwards;
+}
+.home-hero__photo {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  transform: scale(calc(1.12 - var(--p) * 0.12));
+  will-change: transform, opacity;
+}
+.home-hero__photo--night {
+  object-position: 70% 40%;
+  filter: brightness(0.62) saturate(0.7) hue-rotate(-12deg) contrast(1.08);
+}
+.home-hero__photo--day {
+  object-position: 50% 30%;
+  /* A light sweep, not a cross-fade: two different compositions must never overlap broadly */
+  --w: calc(var(--d) * 135 - 20);
+  -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--w) * 1%), transparent calc(var(--w) * 1% + 5%));
+  mask-image: linear-gradient(100deg, #000 calc(var(--w) * 1%), transparent calc(var(--w) * 1% + 5%));
+}
+.home-hero__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 18, 27, 0.55), transparent 55%),
+              linear-gradient(0deg, rgba(8, 18, 27, calc(0.55 - var(--d) * 0.25)), transparent 40%);
+}
+
+/* Intro copy, left column at the golden-ratio split */
+.home-hero__content {
+  position: absolute;
+  left: clamp(1.5rem, 6vw, 6rem);
+  top: 50%;
+  width: min(38vw, 34rem);
+  transform: translateY(calc(-50% - (1 - var(--t)) * 3rem));
+  opacity: var(--t);
   pointer-events: none;
 }
+.home-hero__content > * { pointer-events: auto; }
+.home-hero__title { margin: 0; font-weight: 300; line-height: 1.04; letter-spacing: -0.02em; }
+.home-hero__line {
+  display: block;
+  font-size: clamp(2.5rem, 4.6vw, 4.75rem);
+  overflow: hidden;
+  animation: hero-rise 1.1s $ease both;
+}
+.home-hero__line--2 { font-style: italic; animation-delay: 0.14s; color: #bfe4ea; }
+.home-hero__accent {
+  height: 2px;
+  width: 4.5rem;
+  margin: 1.75rem 0;
+  background: #5fd0d6;
+  transform-origin: left;
+  animation: hero-draw 1s 0.5s $ease both;
+}
+.home-hero__subtitle {
+  margin: 0 0 2rem;
+  max-width: 26rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.78);
+  animation: hero-rise 1s 0.35s $ease both;
+}
+.home-hero__ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; animation: hero-rise 1s 0.5s $ease both; }
+
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform 0.4s $ease, background 0.3s;
+}
+.home-btn--primary { background: #fff; color: #08121b; }
+.home-btn--primary:hover { transform: translateY(-2px); }
+.home-btn--secondary { color: #fff; border: 1px solid rgba(255, 255, 255, 0.4); }
+.home-btn--secondary:hover { background: rgba(255, 255, 255, 0.1); }
+.home-btn__arrow { transition: transform 0.4s $ease; }
+.home-btn:hover .home-btn__arrow { transform: translateX(4px); }
+
+/* Closing glass card, after the room has filled with morning light */
+.home-hero__glass {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1.5rem, 8svh, 5rem);
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.25rem 1.5rem 1.25rem 2rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  opacity: var(--g);
+  transform: translate(-50%, calc((1 - var(--g)) * 1.5rem));
+  pointer-events: none;
+}
+.home-hero__glass-text { margin: 0; font-size: 1.25rem; font-style: italic; font-weight: 300; }
+.home-hero__glass .home-btn { pointer-events: auto; }
+
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes hero-draw {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@media (max-width: 960px) {
+  .home-hero {
+    --e: calc(1 - min(1, var(--p) * 1.5));
+  }
+  .home-hero__arch {
+    clip-path: inset(
+      calc(34svh * var(--e)) calc(14vw * var(--e)) calc(6svh * var(--e)) calc(14vw * var(--e))
+      round calc(36vw * var(--e)) calc(36vw * var(--e)) calc(1.5rem * var(--e)) calc(1.5rem * var(--e))
+    );
+  }
+  .home-hero__content { width: auto; right: 1.5rem; top: 6svh; transform: translateY(calc(var(--t) * 0px - (1 - var(--t)) * 3rem)); }
+  .home-hero__photo--night { object-position: 90% 45%; }
+  .home-hero__photo--day { object-position: 47% 30%; }
+  .home-hero__line { font-size: clamp(2.1rem, 9vw, 3rem); }
+  .home-hero__accent { margin: 1rem 0; }
+  .home-hero__subtitle { display: none; }
+  .home-hero__ctas--intro { display: none; }
+  .home-hero__glass { width: calc(100% - 3rem); justify-content: space-between; gap: 1rem; padding: 0.75rem 0.75rem 0.75rem 1.25rem; }
+  .home-hero__glass-text { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero__line, .home-hero__accent, .home-hero__subtitle, .home-hero__ctas { animation: none; }
+}
+.home-hero--static { --e: 1; --d: 0; --t: 1; --g: 1; }
 </style>
