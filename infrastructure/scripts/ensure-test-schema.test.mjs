@@ -17,15 +17,15 @@ const setup = () => {
 test("@CORE-684 AC6 a stale test schema is migrated and synced before the push gate, then stamped", () => {
   const env = setup();
   const ran = [];
-  const first = ensureTestSchema({ ...env, run: (c, a) => ran.push(a.at(-1)) });
+  const first = ensureTestSchema({ ...env, run: (c, a) => ran.push(a.join(" ")) });
   assert.deepEqual(first, { healed: true, ok: true });
-  assert.deepEqual(ran, ["migrate", "sync-test-schema"]);
+  assert.deepEqual(ran, ["infrastructure/scripts/test-db.sh up --migrate"]);
 
   const second = ensureTestSchema({ ...env, run: () => assert.fail("current schema must not sync again") });
   assert.deepEqual(second, { healed: false, ok: true });
 
   writeFileSync(join(env.migrationsDir, "002_b.sql"), "create table b();");
-  const third = ensureTestSchema({ ...env, run: (c, a) => ran.push(a.at(-1)) });
+  const third = ensureTestSchema({ ...env, run: (c, a) => ran.push(a.join(" ")) });
   assert.equal(third.healed, true, "a new migration makes it stale again");
 });
 
