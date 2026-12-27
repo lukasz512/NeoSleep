@@ -257,6 +257,36 @@ describe("WorkBoardView", () => {
     expect(dialog().textContent).toContain("Laptop");
   });
 
+  it("@CORE-589 AC1 @CORE-589 AC5 issues a phone Shortcut token and shows the setup steps", async () => {
+    serve([]);
+    const base = apiFetch.getMockImplementation()!;
+    let posted: Record<string, unknown> | null = null;
+    apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (!path.includes("/session-tokens")) return base(path, init);
+      if (init?.method === "POST") {
+        posted = JSON.parse(String(init.body));
+        const row = { id: "t9", name: "iPhone", created_by: "me", created_at: "2026-12-18T10:00:00Z", last_used_at: null, revoked_at: null, scope: "capture" };
+        return { ok: true, status: 201, json: async () => ({ item: row, token: "nbc_phone-secret" }) } as Response;
+      }
+      return ok({ items: [] });
+    });
+    const { wrapper } = await render();
+    await openView(wrapper);
+    await press("work-board-tokens");
+    const dialog = () => document.querySelector("[data-testid='work-tokens-dialog']")!;
+    const name = dialog().querySelector("[data-testid='work-token-name'] input") as HTMLInputElement;
+    name.value = "iPhone";
+    name.dispatchEvent(new Event("input"));
+    (dialog().querySelector("[data-testid='work-token-phone'] input") as HTMLInputElement).click();
+    await flushPromises();
+    (dialog().querySelector("[data-testid='work-token-create']") as HTMLButtonElement).click();
+    await flushPromises();
+    expect(posted).toEqual({ name: "iPhone", scope: "capture" });
+    expect(dialog().querySelector("[data-testid='work-token-plaintext']")?.textContent).toContain("nbc_phone-secret");
+    expect(dialog().querySelector("[data-testid='work-shortcut-endpoint']")?.textContent).toContain("/api/v1/work-capture");
+    expect(dialog().querySelector("[data-testid='work-token-shortcut']")?.textContent).toContain("X-Capture-Token");
+  });
+
   it("folds revoked tokens away until asked (CORE-196 D2)", async () => {
     serve([]);
     const base = apiFetch.getMockImplementation()!;
