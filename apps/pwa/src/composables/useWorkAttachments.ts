@@ -30,6 +30,7 @@ export function isVideo(mimeType: string): boolean {
 export async function extractVideoFrames(file: File, count = 3, loadTimeoutMs = 8000): Promise<File[]> {
   const url = URL.createObjectURL(file);
   try {
+    if (!url.startsWith("blob:")) return [];
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;

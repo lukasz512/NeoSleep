@@ -229,6 +229,14 @@ function markup(): string {
 }
 
 /**
+ * JSON for the inline boot script: <, >, & and the two line separators become \uXXXX escapes, so no value
+ * (copy, URL, storage key) can close the script tag or break a string literal (CodeQL js/bad-code-sanitization).
+ */
+export function safeJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+/**
  * Staged wait feedback, plain ES5 so it runs before any bundle: the status line
  * says "taking longer than usual" at 4 s, "almost there" at 12 s and offers a retry
  * at 20 s; the orbs calm down at 5 s. It also fires a no-cors ping at the API's
@@ -237,14 +245,14 @@ function markup(): string {
  */
 function script(copy: Record<string, SplashCopy>, apiUrl: string): string {
   const t = SPLASH_STAGES_MS;
-  const id = JSON.stringify(BOOT_SPLASH_ID);
+  const id = safeJson(BOOT_SPLASH_ID);
   const ping = apiUrl
-    ? `try{fetch(${JSON.stringify(apiUrl.replace(/\/+$/, "") + "/health")},{mode:"no-cors",cache:"no-store"}).catch(function(){})}catch(e){}`
+    ? `try{fetch(${safeJson(apiUrl.replace(/\/+$/, "") + "/health")},{mode:"no-cors",cache:"no-store"}).catch(function(){})}catch(e){}`
     : "";
   const body = `(function(){var el=document.getElementById(${id});if(!el)return;
-try{var k=${JSON.stringify(APP_STORAGE_KEYS.lastBoot)},p=+localStorage.getItem(k)||0,n=Date.now();localStorage.setItem(k,String(n));if(p&&n-p>=0&&n-p<${SPLASH_QUICK_RELOAD_MS}){el.className+=" ${SPLASH_QUICK_CLASS}";document.documentElement.className+=" ${SPLASH_QUICK_CLASS}-boot"}}catch(e){}
-var C=${JSON.stringify(copy).replace(/</g, "\\u003c")};var loc="";
-try{loc=(JSON.parse(localStorage.getItem(${JSON.stringify(APP_STORAGE_KEYS.settings)})||"{}")||{}).locale||""}catch(e){}
+try{var k=${safeJson(APP_STORAGE_KEYS.lastBoot)},p=+localStorage.getItem(k)||0,n=Date.now();localStorage.setItem(k,String(n));if(p&&n-p>=0&&n-p<${SPLASH_QUICK_RELOAD_MS}){el.className+=" ${SPLASH_QUICK_CLASS}";document.documentElement.className+=" ${SPLASH_QUICK_CLASS}-boot"}}catch(e){}
+var C=${safeJson(copy)};var loc="";
+try{loc=(JSON.parse(localStorage.getItem(${safeJson(APP_STORAGE_KEYS.settings)})||"{}")||{}).locale||""}catch(e){}
 if(!C[loc]){var l=navigator.language||"";loc=l.indexOf("pl")===0?"pl":l.indexOf("es")===0?"mx":"en"}
 var c=C[loc]||C.en,st=el.querySelector(".boot-splash__status");if(!c||!st)return;
 function live(){return document.getElementById(${id})===el}
