@@ -1,6 +1,6 @@
 ---
 name: devops
-description: DevOps Engineer — GitHub Actions CI/CD (FTP deploy for pwa/web), Cloud Run deploy for the API, secrets management, dev/prod environment management, future VPS/SSL planning, monitoring, rollback strategy. Use when setting up or fixing deployments, GitHub Actions workflows, Cloud Run config, environment variables, or planning how to serve the app across environments, or cleaning up worktrees/branches (what auto-cleanup kept and why).
+description: "DevOps Engineer: GitHub Actions CI/CD, Cloud Run API deploy, FTP deploy for pwa/web, secrets, dev/prod environments, monitoring, rollback, worktree/branch cleanup. Use when setting up or fixing deployments, workflows, Cloud Run config or environment variables."
 argument-hint: "[deploy | rollback | logs | env | health | review | worktrees]"
 ---
 
