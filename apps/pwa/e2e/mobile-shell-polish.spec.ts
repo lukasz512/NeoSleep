@@ -43,6 +43,8 @@ test("@CORE-629 AC3 a blur layer sits behind the bottom nav", async ({ page }) =
 test("@CORE-629 AC4 app bar search, bell and avatar are at least 44px", async ({ page }) => {
   await signIn(page);
   const targets = page.locator(".layout-bar-actions button");
+  // The bar renders after the route settles: count() alone reads 0 on a slow runner (CORE-743).
+  await expect(targets.first()).toBeVisible();
   const count = await targets.count();
   expect(count).toBeGreaterThanOrEqual(3);
   for (let i = 0; i < count; i++) {
