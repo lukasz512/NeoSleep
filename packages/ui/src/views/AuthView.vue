@@ -269,7 +269,6 @@
         class="auth-view__app-version"
         :class="{
           'auth-view__app-version--visible': badgeVisible,
-          'auth-view__app-version--dark': themeStore.mode === 'dark',
         }"
       >
         {{ appVersionLabel }}
@@ -763,10 +762,13 @@ const cardAccentStyle = {
   opacity: 1;
 }
 
-/* Same ink as the badge's P/A letters in each theme (white in light,
-   #3d3d3d in dark — see packages/brand/logos/pwa/), same 70% and fade-in. */
+/* CORE-657: the label sits on the teal ground, where white at 70% read 2.0:1. It now rides a dark
+   glass chip with full-strength white ink, 4.5:1 or better in both themes whatever the ground. */
 .auth-view__app-version {
   margin: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(10, 24, 22, 0.62);
   font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
@@ -777,12 +779,8 @@ const cardAccentStyle = {
   transition: opacity 0.3s ease-out;
 }
 
-.auth-view__app-version--dark {
-  color: #3d3d3d;
-}
-
 .auth-view__app-version--visible {
-  opacity: 0.7;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -871,6 +869,10 @@ const cardAccentStyle = {
   border: none;
   background: transparent;
   padding: 0;
+  /* CORE-657: a 24 px target (Lighthouse), the negative margin keeps the field's height. */
+  min-width: 24px;
+  min-height: 24px;
+  margin: -2px;
   cursor: pointer;
   color: rgb(var(--v-theme-primary));
 }
