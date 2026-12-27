@@ -106,3 +106,18 @@ describe("page transition wiring", () => {
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
   });
 });
+
+describe("reduced motion (CORE-676)", () => {
+  it("@CORE-676 AC2 reduced-motion users get no view transition", () => {
+    const start = () => ({ finished: Promise.resolve() });
+    (document as unknown as { startViewTransition: typeof start }).startViewTransition = start;
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q }) as MediaQueryList) as typeof window.matchMedia;
+    try {
+      expect(pageTransitionsSupported()).toBe(false);
+    } finally {
+      window.matchMedia = original;
+      delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
+    }
+  });
+});
