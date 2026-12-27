@@ -149,6 +149,10 @@ branch_artifact_check() {
   if [ -n "$visual" ]; then
     jq -e '.visualComparison != null and .visualComparison != ""' "$marker" >/dev/null 2>&1 \
       || FAILS+=("$marker has no 'visualComparison' but this branch changes UI files ($(printf '%s' "$visual" | tr '\n' ' ')) — the Artifact must show a real before/after.")
+    # CORE-670 (Łukasz, 2026-12-27: "dlaczego nie ma mobile version?"): a new or changed view ships
+    # web AND phone at once. The marker names the 390 px evidence (a real screenshot, shown in the Artifact).
+    jq -e '(.mobileComparison // "") | length >= 20' "$marker" >/dev/null 2>&1 \
+      || FAILS+=("$marker has no 'mobileComparison' but this branch changes UI files ($(printf '%s' "$visual" | tr '\n' ' ')) — every view ships web and phone together: make it work at 390 px, add a real 390 px screenshot to the Artifact 'images' (label it Phone), and record what it shows as 'mobileComparison'.")
     # CORE-377 (Łukasz, 2026-12-07: a red Cancel shipped on a delete confirm): a UI change
     # also needs a self-reported UX review against .claude/skills/ux/SKILL.md and the sibling
     # screens — destructive colour only on the destructive action, button order and labels,

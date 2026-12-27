@@ -113,4 +113,25 @@ onMounted(() => {
 .owner-panel__age--stale { color: rgb(var(--v-theme-error-ink)); font-weight: 600; }
 .owner-panel__more { justify-self: start; }
 .owner-panel__action { text-align: right; white-space: nowrap; }
+
+/* Phone: each queue row becomes a small card (chip + key + age, then the title, then the action) instead of a 5-column table that overflows. */
+@media (max-width: 599px) {
+  .owner-panel__section { padding: 12px; }
+  .owner-panel__counts { gap: 8px 20px; }
+  .owner-panel__table :deep(table),
+  .owner-panel__table :deep(tbody) { display: block; width: 100%; }
+  .owner-panel__table :deep(tr) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 0;
+    border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+  .owner-panel__table :deep(td) { display: block; height: auto; padding: 0; border: 0; }
+  .owner-panel__row-title { grid-column: 1 / -1; grid-row: 2; width: auto; }
+  .owner-panel__age { justify-self: end; }
+  .owner-panel__action { grid-column: 1 / -1; grid-row: 3; text-align: left; }
+  .owner-panel__action :deep(.v-btn) { min-height: 44px; padding-inline: 0; }
+}
 </style>
