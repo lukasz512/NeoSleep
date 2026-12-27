@@ -6,8 +6,14 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@mdi/font": "catalog:",
     "vue-i18n": "catalog:",
-    "vuetify": "catalog:",
-    "@mdi/font": "catalog:"
+    "vuetify": "catalog:"
+  },
+  "devDependencies": {
+    "subset-font": "2.4.0"
+  },
+  "scripts": {
+    "build:mdi-subset": "node scripts/build-mdi-subset.mjs"
   }
 }

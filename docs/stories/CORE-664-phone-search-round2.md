@@ -11,6 +11,7 @@
 - [ ] AC4: with results in two or more groups, type chips (Patients, Doctors, Clinics) sit above the field; tapping one shows only that group, tapping it again shows all.
 - [ ] AC5: the typed text is highlighted inside the result names.
 - [ ] AC7: the Ask AI frame keeps clear space to the card edge, and dragging the sheet down fades it out smoothly instead of cutting it.
+- [ ] AC8: on the phone, while the Ask AI answer is loading, the Ask AI panel glows with the same turning ring as the search field, and goes calm when the answer arrives.
 - [ ] AC6: on desktop none of this appears.
 
 ### Out of scope
