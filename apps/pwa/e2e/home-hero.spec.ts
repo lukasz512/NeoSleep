@@ -33,6 +33,11 @@ test("@CORE-616 AC2 scrolling opens the arch to full bleed and sweeps the mornin
   await scrollHeroTo(page, 1);
   const p = await page.locator(".home-hero").evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--p")));
   expect(p).toBeGreaterThan(0.95);
+  // The stage must stay pinned under the header while the arch opens (no clipping ancestor).
+  await scrollHeroTo(page, 0.5);
+  const top = await page.locator(".home-hero__stage").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const header = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--website-header-height")) || 72);
+  expect(top).toBe(Math.round(header));
   const mask = await page.locator(".home-hero__photo--day").evaluate((el) => getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage);
   expect(mask).toContain("linear-gradient");
 });
@@ -50,5 +55,6 @@ test("@CORE-616 AC4 under reduced motion the hero is static with all content", a
   await page.goto(HOME);
   await expect(page.locator(".home-hero.home-hero--static")).toBeVisible();
   await expect(page.locator(".home-hero__title")).toBeVisible();
-  await expect(page.locator(".home-hero__glass .home-btn--primary")).toBeVisible();
+  await expect(page.locator(".home-hero__ctas--intro .home-btn--primary")).toBeVisible();
+  await expect(page.locator(".home-hero__glass")).toBeHidden();
 });

@@ -1,5 +1,5 @@
 <template>
-  <section ref="root" class="home-hero" :class="{ 'home-hero--static': reduced }">
+  <section ref="root" class="home-hero" :class="{ 'home-hero--static': reduced, 'home-hero--intro-gone': introGone, 'home-hero--glass-on': glassOn }">
     <div class="home-hero__stage">
       <div class="home-hero__bg" aria-hidden="true" />
 
@@ -44,6 +44,8 @@ import { heroConfig as config } from "../config/websiteContent";
 const { t } = useI18n();
 const root = ref<HTMLElement | null>(null);
 const reduced = ref(false);
+const introGone = ref(false);
+const glassOn = ref(false);
 let raf = 0;
 
 // Scroll progress 0..1 through the pinned hero, written as a CSS variable.
@@ -55,6 +57,8 @@ function update(): void {
   const span = el.offsetHeight - (stage?.offsetHeight ?? window.innerHeight);
   const p = span > 0 ? Math.min(1, Math.max(0, -el.getBoundingClientRect().top / span)) : 0;
   el.style.setProperty("--p", p.toFixed(4));
+  introGone.value = p > 0.3;
+  glassOn.value = p > 0.82;
 }
 function onScroll(): void {
   if (!raf) raf = requestAnimationFrame(update);
@@ -90,7 +94,12 @@ $phi: 1.618;
   background: #08121b;
   color: #fff;
 }
-.home-hero--static { height: auto; }
+@mixin static-layout {
+  height: auto;
+  --e: 1; --d: 0; --t: 1; --g: 0;
+}
+.home-hero--static { @include static-layout; }
+@media (prefers-reduced-motion: reduce) { .home-hero { @include static-layout; } }
 
 .home-hero__stage {
   position: sticky;
@@ -98,7 +107,8 @@ $phi: 1.618;
   height: calc(100svh - var(--website-header-height, 72px));
   overflow: hidden;
 }
-.home-hero--static .home-hero__stage { position: relative; min-height: calc(100svh - var(--website-header-height, 72px)); }
+.home-hero--static .home-hero__stage,
+.home-hero--static.home-hero .home-hero__stage { position: relative; min-height: calc(100svh - var(--website-header-height, 72px)); }
 
 .home-hero__bg {
   position: absolute;
@@ -158,6 +168,7 @@ $phi: 1.618;
   pointer-events: none;
 }
 .home-hero__content > * { pointer-events: auto; }
+.home-hero--intro-gone .home-hero__content { visibility: hidden; }
 .home-hero__title { margin: 0; font-weight: 300; line-height: 1.04; letter-spacing: -0.02em; }
 .home-hero__line {
   display: block;
@@ -220,9 +231,11 @@ $phi: 1.618;
   opacity: var(--g);
   transform: translate(-50%, calc((1 - var(--g)) * 1.5rem));
   pointer-events: none;
+  visibility: hidden;
 }
+.home-hero--glass-on .home-hero__glass { visibility: visible; }
 .home-hero__glass-text { margin: 0; font-size: 1.25rem; font-style: italic; font-weight: 300; }
-.home-hero__glass .home-btn { pointer-events: auto; }
+.home-hero--glass-on .home-hero__glass .home-btn { pointer-events: auto; }
 
 @keyframes hero-rise {
   from { opacity: 0; transform: translateY(1.5rem); }
@@ -234,22 +247,19 @@ $phi: 1.618;
 }
 
 @media (max-width: 960px) {
-  .home-hero {
-    --e: calc(1 - min(1, var(--p) * 1.5));
-  }
   .home-hero__arch {
     clip-path: inset(
       calc(34svh * var(--e)) calc(14vw * var(--e)) calc(6svh * var(--e)) calc(14vw * var(--e))
       round calc(36vw * var(--e)) calc(36vw * var(--e)) calc(1.5rem * var(--e)) calc(1.5rem * var(--e))
     );
   }
-  .home-hero__content { width: auto; right: 1.5rem; top: 6svh; transform: translateY(calc(var(--t) * 0px - (1 - var(--t)) * 3rem)); }
+  .home-hero__content { width: auto; right: 1.5rem; top: 6svh; transform: translateY(calc(-1 * (1 - var(--t)) * 3rem)); }
   .home-hero__photo--night { object-position: 90% 45%; }
   .home-hero__photo--day { object-position: 47% 30%; }
   .home-hero__line { font-size: clamp(2.1rem, 9vw, 3rem); }
   .home-hero__accent { margin: 1rem 0; }
   .home-hero__subtitle { display: none; }
-  .home-hero__ctas--intro { display: none; }
+  .home-hero__ctas--intro .home-btn--secondary { display: none; }
   .home-hero__glass { width: calc(100% - 3rem); justify-content: space-between; gap: 1rem; padding: 0.75rem 0.75rem 0.75rem 1.25rem; }
   .home-hero__glass-text { font-size: 1rem; }
 }
@@ -257,5 +267,6 @@ $phi: 1.618;
 @media (prefers-reduced-motion: reduce) {
   .home-hero__line, .home-hero__accent, .home-hero__subtitle, .home-hero__ctas { animation: none; }
 }
-.home-hero--static { --e: 1; --d: 0; --t: 1; --g: 1; }
+.home-hero--static .home-hero__glass { display: none; }
+@media (prefers-reduced-motion: reduce) { .home-hero__stage { position: relative; } .home-hero__glass { display: none; } }
 </style>
