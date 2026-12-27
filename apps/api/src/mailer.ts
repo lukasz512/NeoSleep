@@ -576,14 +576,17 @@ export async function sendDemoBookingConfirmationEmail(
     <p style="margin:0 0 16px;">${escapeHtml(emailT(locale, keys.body))}</p>
     <p style="margin:0 0 16px;font-size:17px;font-weight:bold;color:#128F83;text-align:center;">${escapeHtml(formattedDateTime)}</p>`;
 
-  const socials = getSocialsForRegion(recipient.region);
+  const isNeoCrm = product === "neocrm";
+  // the neoCRM mail carries neoCRM's own tagline and copyright, and none of NeoSleep's cities or social links
+  const socials = isNeoCrm ? [] : getSocialsForRegion(recipient.region);
+  const year = String(new Date().getFullYear());
   const html = renderEmailLayout({
     preheader: emailT(locale, keys.title),
     bodyHtml,
     cta: meeting.meetLink ? { text: emailT(locale, keys.cta), href: meeting.meetLink } : undefined,
-    footerTagline: emailT(locale, "email.footer.tagline"),
-    footerCities: emailT(locale, "email.footer.cities"),
-    footerCopyright: emailT(locale, "email.footer.copyright", { year: String(new Date().getFullYear()) }),
+    footerTagline: emailT(locale, isNeoCrm ? "email.neocrmBooking.tagline" : "email.footer.tagline"),
+    footerCities: isNeoCrm ? "" : emailT(locale, "email.footer.cities"),
+    footerCopyright: emailT(locale, isNeoCrm ? "email.neocrmBooking.copyright" : "email.footer.copyright", { year }),
     supportLeadIn: emailT(locale, "email.footer.support"),
     socials,
   });

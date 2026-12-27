@@ -673,6 +673,12 @@
     "name": "Full name",
     "email": "Email",
     "company": "Company",
-    "confirm": "Confirm the booking"
+    "confirm": "Confirm the booking",
+    "problem": {
+      "invalid": "Please check the email and details: we could not save the booking.",
+      "taken": "That time was just taken. Pick another one, the list is updated.",
+      "limit": "Too many attempts in a row. Wait a minute and try again.",
+      "other": "We could not save the booking. Write to us by email or WhatsApp."
+    }
   }
 }
