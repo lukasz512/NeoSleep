@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handoffPlan, tellBoard } from "./ci-failure-handoff.mjs";
+import { handoffPlan, tellBoard, fireWorker } from "./ci-failure-handoff.mjs";
 
 test("a worker branch still in building goes back to approved for CI-fix mode", () => {
   assert.deepEqual(handoffPlan({ branch: "worker/core-12-x", status: "building", exhausted: false }), { comment: true, move: "approved" });
@@ -10,8 +10,36 @@ test("used-up attempts hand a building ticket to needs_review", () => {
   assert.deepEqual(handoffPlan({ branch: "worker/core-12-x", status: "building", exhausted: true }), { comment: true, move: "needs_review" });
 });
 
-test("a session branch only gets the comment: the live session fixes it (quality-gate.sh)", () => {
-  assert.deepEqual(handoffPlan({ branch: "worktree-core-12-x", status: "building", exhausted: false }), { comment: true, move: null });
+test("@CORE-745 AC1 a session branch with an active ticket only gets the comment", () => {
+  assert.deepEqual(handoffPlan({ branch: "worktree-core-12-x", status: "building", exhausted: false, idleMinutes: 5 }), { comment: true, move: null });
+});
+
+test("@CORE-745 AC2 a session branch whose ticket was idle for 30 min goes to approved", () => {
+  assert.deepEqual(handoffPlan({ branch: "worktree-core-12-x", status: "building", exhausted: false, idleMinutes: 31 }), { comment: true, move: "approved" });
+});
+
+test("@CORE-745 AC3 the sweep moves an idle red ticket once and leaves an active one alone", async () => {
+  const run = async (updated_at, status = "building") => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+      calls.push(init.method);
+      return new Response(JSON.stringify({ item: { status, updated_at } }), { status: 200 });
+    };
+    const out = await tellBoard({ ticket: "CORE-12", branch: "worktree-core-12-x", body: "red", exhausted: false, config: { apiUrl: "https://api.test", agentToken: "t" }, fetchImpl, onlyIfMoves: true, now: Date.parse("2026-12-27T12:00:00Z") });
+    return { out, calls };
+  };
+  assert.deepEqual((await run("2026-12-27T11:00:00Z")).calls, ["GET", "POST", "PATCH"]);
+  assert.deepEqual((await run("2026-12-27T11:50:00Z")).calls, ["GET"]);
+  assert.deepEqual((await run("2026-12-27T11:00:00Z", "approved")).calls, ["GET"]);
+});
+
+test("@CORE-745 AC4 the worker is fired only when both secrets exist", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => (calls.push([url, init.headers.Authorization]), new Response("{}", { status: 200 }));
+  assert.match(await fireWorker({ ticket: "CORE-12", fetchImpl }), /skipped/);
+  assert.equal(calls.length, 0);
+  assert.equal(await fireWorker({ url: "https://fire.test", token: "k", ticket: "CORE-12", fetchImpl }), "worker fired for CORE-12");
+  assert.deepEqual(calls, [["https://fire.test", "Bearer k"]]);
 });
 
 test("a ticket outside building is not moved (the agent token may not)", () => {
