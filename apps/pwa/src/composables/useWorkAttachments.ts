@@ -28,7 +28,8 @@ export function isVideo(mimeType: string): boolean {
  * Best effort: a browser that cannot decode the file yields none, the recording is stored either way.
  */
 export async function extractVideoFrames(file: File, count = 3, loadTimeoutMs = 8000): Promise<File[]> {
-  const url = URL.createObjectURL(file);
+  // A fresh, lazily-backed Blob of the picked file: the element below is fed a URL of our own object, never the picker value.
+  const url = URL.createObjectURL(new Blob([file.slice(0, file.size, file.type)], { type: file.type }));
   try {
     // Only a same-document blob: URL ever reaches the element; anything else is refused (CodeQL js/xss-through-dom).
     if (!/^blob:/.test(url)) return [];
