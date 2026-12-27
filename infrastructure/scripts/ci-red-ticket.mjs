@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ci-red-ticket — when CI on dev goes red twice in a row with the same failing step and
 // tests, file one urgent ticket on the board (CORE-731). Runs in GitHub Actions from
-// .github/workflows/ci-red-ticket.yml. The ticket lands in Backlog, labelled `ci-red`:
+// .github/workflows/ci-red-ticket.yml. The ticket lands in Approved, labelled `ci-red`:
 // the API forces that for the agent token, approving it stays human.
 //
 // env: GITHUB_REPOSITORY, RUN_ID, GH_TOKEN (gh CLI), BOARD_API_URL + BOARD_AGENT_TOKEN.

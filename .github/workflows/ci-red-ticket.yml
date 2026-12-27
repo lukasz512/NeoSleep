@@ -1,5 +1,5 @@
 # CORE-731: when CI on dev goes red the same way twice in a row, file one urgent ticket
-# (Backlog, label ci-red) so a person or the worker takes it; one open ticket per failure.
+# (Approved, label ci-red) so the nightly worker fixes it; one open ticket per failure.
 # Branches other than dev are handled by ci-failure-handoff.yml.
 # Secrets: BOARD_API_URL + BOARD_AGENT_TOKEN. Logic: infrastructure/scripts/ci-red-ticket.mjs.
 name: CI red ticket

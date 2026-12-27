@@ -768,10 +768,11 @@ workBoardRouter.post(
       : [];
     if (actor.kind === "agent") {
       // CORE-731: the only ticket the agent may file is a red-CI report for the platform team. It
-      // never lands in Approved (approving stays human) and carries the label the board filters on.
+      // lands in Approved so the nightly worker fixes it in its next run (Łukasz, 2026-12-27) and carries
+      // the label the board filters on.
       if (team !== CI_RED_TEAM)
         throw new ForbiddenError("The agent can only create CI-red tickets in " + CI_RED_TEAM);
-      status = "backlog";
+      status = "approved";
       labels = [CI_RED_LABEL];
     }
     if (actor.kind === "session") {
