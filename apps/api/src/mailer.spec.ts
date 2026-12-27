@@ -118,6 +118,23 @@ describe("mailer — configured", () => {
     logSpy.mockRestore();
   });
 
+  it("@CORE-627 AC5 the neoCRM demo confirmation carries neoCRM's footer, not NeoSleep's cities or social links", async () => {
+    const { sendDemoBookingConfirmationEmail } = await importMailer(true);
+    const when = { start: "2026-12-21T10:00:00Z", meetLink: "https://meet.example/abc" };
+
+    await sendDemoBookingConfirmationEmail("ana@example.com", when, { firstName: "Ana", lastName: "Ruiz", language: "en", region: null }, "neocrm");
+    await sendDemoBookingConfirmationEmail("ana@example.com", when, { firstName: "Ana", lastName: "Ruiz", language: "en", region: null });
+
+    const crm = sendMock.mock.calls[0]![0];
+    const sleep = sendMock.mock.calls[1]![0];
+    expect(crm.subject).toBe("Your neoCRM demo is confirmed");
+    expect(crm.html).toContain("neoCRM — the CRM your team will actually use");
+    expect(crm.html).toContain("neoCRM. All rights reserved.");
+    expect(crm.html).not.toContain("NeoSleep. All rights reserved.");
+    expect(crm.attachments ?? []).not.toContainEqual(expect.objectContaining({ contentId: expect.stringContaining("social") }));
+    expect(sleep.html).toContain("NeoSleep. All rights reserved.");
+  });
+
   it("sendEmailSentConfirmation tells the doctor who/what/when in their language, with no patient link (NEO-192)", async () => {
     const { sendEmailSentConfirmation } = await importMailer(true);
 
