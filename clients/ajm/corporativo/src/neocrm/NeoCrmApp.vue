@@ -386,11 +386,11 @@
               <div class="book__row" role="group" :aria-label="t('booking.times')">
                 <button v-for="slot in booking.daySlots.value" :key="slot.start" type="button" class="seg__btn book__pick" :aria-pressed="booking.picked.value?.start === slot.start" @click="booking.picked.value = slot">{{ timeLabel(slot, props.locale) }}</button>
               </div>
+              <p v-if="booking.problem.value" class="book__msg book__msg--error" role="alert">{{ t(`booking.problem.${booking.problem.value}`) }}</p>
               <form v-if="booking.picked.value" class="book__form" @submit.prevent="booking.submit()">
                 <label class="book__field">{{ t("booking.name") }}<input v-model="booking.name.value" type="text" name="name" autocomplete="name" required /></label>
                 <label class="book__field">{{ t("booking.email") }}<input v-model="booking.email.value" type="email" name="email" autocomplete="email" required /></label>
                 <label class="book__field">{{ t("booking.company") }}<input v-model="booking.company.value" type="text" name="company" autocomplete="organization" required /></label>
-                <p v-if="booking.submitFailed.value" class="book__msg book__msg--error" role="alert">{{ t("booking.error") }}</p>
                 <button type="submit" class="btn btn--warm" :disabled="booking.sending.value">{{ t("booking.confirm") }}</button>
               </form>
             </template>
