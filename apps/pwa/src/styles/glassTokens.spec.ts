@@ -151,7 +151,8 @@ describe("glass tokens (CORE-119 liquid glass, CORE-412 Tahoe)", () => {
     const layout = readFileSync(path.resolve(__dirname, "../layouts/AppLayout.vue"), "utf8");
     const sheet = layout.match(/\.layout-main__inner\s*\{[^}]*\}/)?.[0] ?? "";
     expect(sheet).toMatch(/var\(--glass-surface\)/);
-    expect(sheet).toMatch(/backdrop-filter:\s*var\(--glass-blur\)/);
+    // CORE-718: the blur sits on the sheet's ::before so the sheet is not a backdrop root.
+    expect(layout).toMatch(/\.layout-main__inner::before\s*\{[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
     const vt = readFileSync(path.resolve(__dirname, "page-transitions.css"), "utf8");
     expect(vt).toMatch(/::view-transition-group\(pwa-page\)\s*\{[^}]*var\(--glass-surface\)/);
   });
