@@ -124,8 +124,6 @@
 
     /* Reveal elements that start invisible — animation would have shown them */
     .home-reveal        { opacity: 1; transform: none; }
-    .home-hero__content { opacity: 1; transform: none; }
-    .home-hero__img     { opacity: 1; filter: none; transform: none; }
     .tb__photo          { opacity: 1; transition: none; }
   }
 
@@ -202,44 +200,6 @@
 
   @container page (max-width: 560px) {
     .home-split__media { height: 210px; border-radius: 10px; }
-  }
-
-  // ── HomeHero ────────────────────────────────────────────────────────────────
-
-  @container main (min-width: 961px) {
-    .home-hero__inner { min-height: calc(100vh - var(--website-header-height)); }
-  }
-
-  @container main (max-width: 960px) {
-    .home-hero__inner   { grid-template-columns: 1fr; text-align: center; padding: 2rem 2rem 3rem; gap: 1.75rem; }
-    .home-hero__content { transform: translateY(1.5rem); }
-    .home-hero--visible .home-hero__content { animation-name: hero-content-in-mobile; }
-    .home-hero__ctas    { justify-content: center; }
-    .home-hero__media   { order: -1; max-height: 260px; aspect-ratio: 16 / 9; border-radius: 10px; }
-  }
-
-  @container main (max-width: 600px) {
-    .home-hero {
-      width: calc(100% - 2 * var(--website-page-gutter-mobile));
-      margin: 0 auto 1.5rem;
-      border-radius: 14px 14px 0 0;
-      border-bottom: 1px solid var(--website-border);
-    }
-    .home-hero__inner {
-      padding: 1.75rem 1.5rem 2.5rem;
-      gap: 1.25rem;
-    }
-    .home-hero__media {
-      margin-left: -1.5rem;
-      margin-right: -1.5rem;
-      width: calc(100% + 3rem);
-      max-height: none;
-      aspect-ratio: 4 / 3;
-      border-top-left-radius: 14px;
-      border-top-right-radius: 14px;
-      border-bottom-left-radius: 0;
-      border-bottom-right-radius: 0;
-    }
   }
 
   // ── DefaultFooter ───────────────────────────────────────────────────────────

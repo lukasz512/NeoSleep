@@ -7,7 +7,8 @@ const hook = readFileSync(fileURLToPath(new URL("../../.husky/pre-push", import.
 
 test("@CORE-517 AC1 a new spec importing ./credentials is dropped from the harness repeat-run", () => {
   const filter = hook.match(/HARNESS_E2E=""[\s\S]*?NEW_E2E="\$HARNESS_E2E"/)?.[0] ?? "";
-  assert.match(filter, /if ! grep -q 'from "\\\.\/credentials"'/);
+  // CORE-616: a spec aimed at the web app (localhost:5174) is dropped too, so the pattern is an alternation.
+  assert.match(filter, /if ! grep -qE 'from "\\\.\/credentials"\|localhost:5174'/);
   assert.ok(hook.indexOf('NEW_E2E="$HARNESS_E2E"') < hook.indexOf("repeating them 3x in parallel"));
 });
 

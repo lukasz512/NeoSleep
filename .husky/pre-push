@@ -72,7 +72,8 @@ NEW_E2E="$(git diff --name-only --diff-filter=A "origin/dev...HEAD" 2>/dev/null 
 # can only fail there with "E2E_USER_PASSWORD is unset". CI runs those with the real backend; leave them out here.
 HARNESS_E2E=""
 for f in $NEW_E2E; do
-  if ! grep -q 'from "\./credentials"' "$REPO_ROOT/apps/pwa/$f" 2>/dev/null; then
+  # A spec aimed at the public web app (port 5174, served by apps/web) has no home in the PWA harness either.
+  if ! grep -qE 'from "\./credentials"|localhost:5174' "$REPO_ROOT/apps/pwa/$f" 2>/dev/null; then
     HARNESS_E2E="${HARNESS_E2E:+$HARNESS_E2E
 }$f"
   fi
