@@ -771,7 +771,7 @@ const cardAccentStyle = {
 .auth-view__app-version {
   margin: 12px 0 0;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 600;
   letter-spacing: 0.08em;
