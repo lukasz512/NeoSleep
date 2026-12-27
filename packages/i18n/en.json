@@ -3918,5 +3918,14 @@
   "app.ownerPanel.doctors.inactive": "Inactive",
   "app.ownerPanel.doctors.loadError": "Could not load the doctors summary.",
   "app.ownerPanel.development.showAll": "Show all {n}",
-  "app.ownerPanel.development.showFewer": "Show fewer"
+  "app.ownerPanel.development.showFewer": "Show fewer",
+  "app.patients.detail.appInvite.title": "Patient app",
+  "app.patients.detail.appInvite.send": "Send invite",
+  "app.patients.detail.appInvite.resend": "Send a new invite",
+  "app.patients.detail.appInvite.noEmail": "Add the patient's email to send the invite.",
+  "app.patients.detail.appInvite.error": "Could not send the invite. Try again.",
+  "app.patients.detail.appInvite.status.none": "The patient has not been invited yet.",
+  "app.patients.detail.appInvite.status.sent": "Invite sent to {to}. The link works once.",
+  "app.patients.detail.appInvite.status.used": "The patient opened the app.",
+  "app.patients.detail.appInvite.status.expired": "The invite expired. Send a new one."
 }

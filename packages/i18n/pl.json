@@ -3918,5 +3918,14 @@
   "app.ownerPanel.doctors.inactive": "Nieaktywni",
   "app.ownerPanel.doctors.loadError": "Nie udało się wczytać podsumowania lekarzy.",
   "app.ownerPanel.development.showAll": "Pokaż wszystkie ({n})",
-  "app.ownerPanel.development.showFewer": "Pokaż mniej"
+  "app.ownerPanel.development.showFewer": "Pokaż mniej",
+  "app.patients.detail.appInvite.title": "Aplikacja pacjenta",
+  "app.patients.detail.appInvite.send": "Wyślij zaproszenie",
+  "app.patients.detail.appInvite.resend": "Wyślij nowe zaproszenie",
+  "app.patients.detail.appInvite.noEmail": "Dodaj e-mail pacjenta, aby wysłać zaproszenie.",
+  "app.patients.detail.appInvite.error": "Nie udało się wysłać zaproszenia. Spróbuj ponownie.",
+  "app.patients.detail.appInvite.status.none": "Pacjent nie został jeszcze zaproszony.",
+  "app.patients.detail.appInvite.status.sent": "Zaproszenie wysłano na {to}. Link działa jednorazowo.",
+  "app.patients.detail.appInvite.status.used": "Pacjent otworzył aplikację.",
+  "app.patients.detail.appInvite.status.expired": "Zaproszenie wygasło. Wyślij nowe."
 }
