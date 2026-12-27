@@ -4,6 +4,8 @@ On a phone, pulling the login screen down shows white squares because the page b
 
 ## Acceptance criteria
 
+- AC2: The login card shows the app version at its bottom as flat embossed text (no label, plate or background), in prod too.
+
 - AC1: On the login screen at phone width, the page ground behind the layout has the layout's color (light and dark) and the bounce is off, so a pull-down shows no white. Leaving the login screen gives the app its own ground back.
 
 ## Notes
