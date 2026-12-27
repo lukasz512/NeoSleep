@@ -75,3 +75,12 @@ test("commentBody: marker, failing tests, attempt counter; exhausted says it nee
   assert.match(body, /Fix attempt 1 of 2/);
   assert.match(commentBody({ ...base, failedRuns: 3, exhausted: true }), /Stopped: still red after 2 fix attempt\(s\).*Needs Łukasz/);
 });
+
+test("@CORE-684 AC1 parseFailures: node:test top-level 'not ok' lines, subtests ignored", () => {
+  const log = [
+    "test\tstep\t2026-12-27T17:53:04.3Z ok 4 - fine",
+    "test\tstep\t2026-12-27T17:53:04.3Z not ok 5 - @CORE-547 AC1 pnpm audit reports no high or critical advisory",
+    "test\tstep\t2026-12-27T17:53:04.3Z     not ok 1 - inner subtest",
+  ].join("\n");
+  assert.deepEqual(parseFailures(log), ["@CORE-547 AC1 pnpm audit reports no high or critical advisory"]);
+});

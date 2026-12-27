@@ -44,6 +44,9 @@ export function parseFailures(log) {
       if (m) { out.add(m[1]); continue; }
       if (/^\s*\d+ (flaky|skipped|passed|did not run)/.test(line) || line.trim() === "") inPlaywrightList = false;
     }
+    // node:test (TAP): a top-level "not ok N - title"; indented ones are subtests of a failed parent.
+    const n = /^not ok \d+ - (.+?)(?:\s+#.*)?$/.exec(line);
+    if (n) { out.add(n[1]); continue; }
     const v = /^\s*(?:FAIL|×)\s+(\S+\.(?:spec|test)\.[cm]?[jt]sx?.*?)\s*(?:\d+ms)?$/.exec(line);
     if (v) out.add(v[1].replace(/\s+\[.*?\]$/, ""));
   }
