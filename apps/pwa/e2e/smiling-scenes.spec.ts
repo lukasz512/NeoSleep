@@ -9,6 +9,8 @@ test.skip(({ browserName }) => browserName !== "chromium", "app logic only, not 
 
 const LIST_API = /\/api\/v1\/patient(\?|$)/;
 const ROWS = ".app-entity-list__table tbody tr .v-data-table__td";
+/** First visit of a list: the dev server compiles the route and the suite runs in parallel, so the first rows can take longer than the 5 s default. */
+const FIRST_LOAD_MS = 20_000;
 
 async function signIn(page: Page): Promise<void> {
   await page.goto("/login");
@@ -23,7 +25,7 @@ test("@CORE-567 AC1 AC4 AC5 searching a list to nothing shows the smiling charac
 }) => {
   await signIn(page);
   await page.goto("/patients");
-  await expect(page.locator(ROWS).first()).toBeVisible();
+  await expect(page.locator(ROWS).first()).toBeVisible({ timeout: FIRST_LOAD_MS });
 
   await page.getByTestId("entity-list-search").locator("input").fill("zzz-nobody-567");
   const mascot = page.locator(".app-no-results-state .app-mascot--no-results");
@@ -67,7 +69,7 @@ test("@CORE-567 AC4 with reduced motion the character stands still", async ({ pa
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page);
   await page.goto("/patients");
-  await expect(page.locator(ROWS).first()).toBeVisible();
+  await expect(page.locator(ROWS).first()).toBeVisible({ timeout: FIRST_LOAD_MS });
   await page.getByTestId("entity-list-search").locator("input").fill("zzz-nobody-567");
   const breath = page.locator(".app-no-results-state .app-mascot__breath");
   await expect(breath).toBeAttached();

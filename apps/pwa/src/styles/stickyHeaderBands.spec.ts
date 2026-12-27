@@ -40,5 +40,7 @@ describe("sticky headers on the glass sheet", () => {
     expect(card).toMatch(/opacity: var\(--p, 0\)/);
     expect(card).toMatch(/inset: 0 6px/);
     expect(rule).not.toMatch(/backdrop-filter/);
+    // Dark theme gets its own card: no white lights on a dark page.
+    expect(vue).toMatch(/\.layout-root\.v-theme--dark:not\(\.layout-root--desktop\) \.layout-main__inner > \.layout-page-header::after \{[^}]*rgb\(0 0 0 \/ 0\.5\)/);
   });
 });
