@@ -186,6 +186,10 @@
   content: "\F1C2B";
 }
 
+.mdi-draw::before {
+  content: "\F0F49";
+}
+
 .mdi-eye-off::before {
   content: "\F0209";
 }
@@ -424,6 +428,10 @@
 
 .mdi-unfold-more-horizontal::before {
   content: "\F054F";
+}
+
+.mdi-video-outline::before {
+  content: "\F0BDC";
 }
 
 .mdi-view-headline::before {
