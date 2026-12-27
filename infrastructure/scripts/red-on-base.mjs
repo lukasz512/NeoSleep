@@ -28,14 +28,22 @@ export function groupByWorkspace(files) {
   return groups;
 }
 
+/** CORE-647: tooling tests (node:test, e.g. .claude/skills/**.test.mjs, infrastructure/scripts/*.test.mjs) have no workspace; they run from the repo root. */
+export function toolingTests(files) {
+  return files.filter((f) => isTestFile(f) && /\.test\.mjs$/.test(f) && !/^(?:apps|packages)\//.test(f));
+}
+
 function main() {
   const ticket = process.argv[2];
   if (!ticket) throw new Error("usage: red-on-base.mjs <TICKET> [--base dev]");
   const baseName = process.argv.includes("--base") ? process.argv[process.argv.indexOf("--base") + 1] : "dev";
   const root = git(["rev-parse", "--show-toplevel"]);
-  const base = git(["merge-base", "HEAD", `origin/${baseName}`], root);
+  // --base-ref <git ref>: an explicit base (a merged branch has an empty merge-base diff against dev).
+  const baseRef = process.argv.includes("--base-ref") ? process.argv[process.argv.indexOf("--base-ref") + 1] : null;
+  const base = baseRef ? git(["rev-parse", baseRef], root) : git(["merge-base", "HEAD", `origin/${baseName}`], root);
   const changed = git(["diff", "--name-only", "--diff-filter=AM", base, "HEAD"], root).split("\n").filter(Boolean);
   const groups = groupByWorkspace(changed);
+  const tooling = toolingTests(changed);
   const tmp = mkdtempSync(join(tmpdir(), "red-on-base-"));
   const wt = join(tmp, "wt");
   let exitCode = 0;
@@ -54,6 +62,15 @@ function main() {
       ran = true;
       if (res.status !== 0) exitCode = res.status ?? 1;
     }
+    if (tooling.length > 0) {
+      for (const spec of tooling) {
+        mkdirSync(dirname(join(wt, spec)), { recursive: true });
+        cpSync(join(root, spec), join(wt, spec));
+      }
+      const res = spawnSync("node", ["--test", ...tooling], { cwd: wt, stdio: "inherit" });
+      ran = true;
+      if (res.status !== 0) exitCode = res.status ?? 1;
+    }
   } finally {
     try {
       git(["worktree", "remove", "--force", wt], root);
@@ -66,7 +83,7 @@ function main() {
   mkdirSync(dirname(file), { recursive: true });
   const marker = existsSync(file) ? JSON.parse(readFileSync(file, "utf-8")) : {};
   writeFileSync(file, JSON.stringify({ ...marker, redOnBase: red }, null, 2));
-  console.log(`${ticket}: redOnBase = ${red}${ran ? "" : " (no vitest specs found to run on the base)"}`);
+  console.log(`${ticket}: redOnBase = ${red}${ran ? "" : " (no vitest or node:test specs found to run on the base)"}`);
   process.exit(red ? 0 : 1);
 }
 

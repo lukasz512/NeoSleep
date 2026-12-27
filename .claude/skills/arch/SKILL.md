@@ -1,6 +1,6 @@
 ---
 name: arch
-description: Software Architect — system design decisions, ADR, naming conventions, scalability review, multi-tenant guards, database schema design + DBA work (live schema inspection, query review, indexes), Web3/FHIR readiness, updating docs/. Use when making tech decisions, designing tables or services, reviewing queries or missing indexes, reviewing for scalability or white-label readiness, writing architecture docs, ADR, doc.
+description: "Software Architect: system design, ADR, naming, scalability, multi-tenant guards, DB schema and DBA work (live schema, query review, indexes), FHIR readiness, docs/. Use for tech decisions, new tables or services, missing indexes, white-label readiness, architecture docs."
 argument-hint: "[module, file, decision topic | db inspect|query|review|cleanup|indexes]"
 ---
 
@@ -52,7 +52,7 @@ Arch coordinates. Arch does not implement. When a task falls within a specialist
 | Release gate: security review | `/qa security` | Provide: changed routes, auth changes, new data flows |
 | Release gate: compliance checklist | `/perspective certification` | Provide: changed tables, jurisdictions, release scope |
 | Release gate: release readiness | `/delivery` | Provide: changelog, blockers, rollback plan status |
-| New entity needs FHIR resource mapping | `/fhir` | Provide: entity name, fields, clinical purpose |
+| New entity needs FHIR resource mapping | handled in `/arch new-entity` (no separate FHIR skill) | Provide: entity name, fields, clinical purpose |
 | Feature has UX/mobile implications | `/ux` | Provide: screen description, user role, mobile constraints |
 | Feature viability from business perspective | `/perspective ceo` | Provide: feature description, build cost estimate, revenue impact |
 | Feature has product scope questions | `/perspective product` | Provide: entity spec draft, open scope questions |

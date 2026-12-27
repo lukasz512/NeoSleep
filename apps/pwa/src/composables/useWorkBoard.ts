@@ -351,8 +351,11 @@ export async function fetchSessionTokens(): Promise<WorkSessionToken[]> {
 }
 
 /** The plaintext token is in this answer only; the board never shows it again. */
-export async function issueSessionToken(name: string): Promise<{ item: WorkSessionToken; token: string }> {
-  return request("useWorkBoard.issueToken", `${BASE}/session-tokens`, jsonInit("POST", { name }));
+export async function issueSessionToken(
+  name: string,
+  scope: "session" | "capture" = "session",
+): Promise<{ item: WorkSessionToken; token: string }> {
+  return request("useWorkBoard.issueToken", `${BASE}/session-tokens`, jsonInit("POST", scope === "capture" ? { name, scope } : { name }));
 }
 
 export async function revokeSessionToken(id: string): Promise<void> {
