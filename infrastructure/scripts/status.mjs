@@ -18,7 +18,7 @@ export function ticketOf(branch) {
 export function nextStep(s) {
   if (["dev", "prod"].includes(s.branch)) return "you are on a shared branch: start a worktree";
   if (s.dirty) return "commit your changes";
-  if (!s.pushed || s.ahead > 0) return "git push";
+  if (!s.pushed || s.unpushed > 0) return "git push";
   if (s.ci === "none" || s.ci === "in_progress") return "wait for CI (one ci-wait per push)";
   if (s.ci !== "success") return "fix CI (max 2 attempts), then push";
   if (!s.markerIndexed) return "publish the Artifact (/ship-artifact) and index it";
@@ -55,6 +55,7 @@ function collect() {
   const ticket = ticketOf(branch);
   const [behind, ahead] = (run("git", ["rev-list", "--left-right", "--count", "origin/dev...HEAD"]) || "0 0").split(/\s+/).map(Number);
   const remote = run("git", ["rev-parse", `origin/${branch}`]);
+  const unpushed = remote ? Number(run("git", ["rev-list", "--count", `origin/${branch}..HEAD`]) || 0) : 0;
   const ciJson = run("gh", ["run", "list", "--workflow", "ci.yml", "--branch", branch, "--commit", sha, "--json", "status,conclusion", "--limit", "1"]);
   let ci = "none";
   if (ciJson) {
@@ -71,6 +72,7 @@ function collect() {
     ahead: ahead || 0,
     behind: behind || 0,
     pushed: Boolean(remote),
+    unpushed,
     dirty: Boolean(run("git", ["status", "--porcelain"])),
     ci,
     pr,
