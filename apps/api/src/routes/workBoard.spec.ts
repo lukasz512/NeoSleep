@@ -209,6 +209,22 @@ describe("platform work board", () => {
   });
 
   describe("agent scope", () => {
+    it("@CORE-731 AC1 the agent files a CORE ticket as urgent Approved (so the worker fixes it) with the ci-red label, whatever it asked for; no other team", async () => {
+      const body = { title: "CI red on dev: audit", status: "backlog", priority: 0, labels: ["x"], done_when: "dev CI is green again" };
+      const other = await asAgent(request(app).post(`${BASE}/items`)).send({ ...body, team: TEAM });
+      expect(other.status).toBe(403);
+      const res = await asAgent(request(app).post(`${BASE}/items`)).send({ ...body, team: "CORE" });
+      expect(res.status).toBe(201);
+      try {
+        expect(res.body.item.status).toBe("approved");
+        expect(res.body.item.priority).toBe(1);
+        expect(res.body.item.labels).toEqual(["ci-red"]);
+      } finally {
+        const n = Number(String(res.body.item.key).split("-")[1]);
+        await getDb().query("DELETE FROM platform.work_item WHERE team_key = 'CORE' AND number = $1", [n]);
+      }
+    });
+
     it("never sees Triage", async () => {
       const { key } = (
         await create({ title: "Untriaged tester report", status: "triage" })
