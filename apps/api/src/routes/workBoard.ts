@@ -123,6 +123,11 @@ export const AGENT_MOVES: Readonly<
   needs_review: ["backlog"],
 };
 
+/** CORE-731: what the agent's one allowed create (a red-CI report) always looks like. */
+export const CI_RED_TEAM = "CORE";
+export const CI_RED_LABEL = "ci-red";
+const CI_RED_PRIORITY = 1;
+
 const AGENT_FIELDS = new Set([
   "status",
   "add_links",
@@ -734,13 +739,11 @@ workBoardRouter.post(
   }),
 );
 
-// POST /api/v1/platform/work/items — people and sessions; the agent works on existing items.
+// POST /api/v1/platform/work/items — people and sessions; the agent only files CI-red tickets (CORE-731).
 workBoardRouter.post(
   "/platform/work/items",
   asyncHandler(async (req, res) => {
     const actor = actorOf(res);
-    if (actor.kind === "agent")
-      throw new ForbiddenError("The agent cannot create work items");
     const team =
       typeof field(req.body, "team") === "string"
         ? (field(req.body, "team") as string).toUpperCase()
@@ -763,6 +766,14 @@ workBoardRouter.post(
     let labels = hasField(req.body, "labels")
       ? labelsValue(field(req.body, "labels"))
       : [];
+    if (actor.kind === "agent") {
+      // CORE-731: the only ticket the agent may file is a red-CI report for the platform team. It
+      // never lands in Approved (approving stays human) and carries the label the board filters on.
+      if (team !== CI_RED_TEAM)
+        throw new ForbiddenError("The agent can only create CI-red tickets in " + CI_RED_TEAM);
+      status = "backlog";
+      labels = [CI_RED_LABEL];
+    }
     if (actor.kind === "session") {
       // Decision core187-r1 Q2: the session is already working on it; the label makes it filterable.
       // A side ticket for later asks for Backlog (board-upkeep-r1 P1, CORE-223).
@@ -773,9 +784,12 @@ workBoardRouter.post(
           : "building";
       labels = [...new Set([...labels, SESSION_LABEL])];
     }
-    const priority = hasField(req.body, "priority")
-      ? priorityValue(field(req.body, "priority"))
-      : 0;
+    const priority =
+      actor.kind === "agent"
+        ? CI_RED_PRIORITY
+        : hasField(req.body, "priority")
+          ? priorityValue(field(req.body, "priority"))
+          : 0;
     if (status === "approved") requireReadyForApproved(priority, doneWhen);
     const item = await createWorkItem(
       {
