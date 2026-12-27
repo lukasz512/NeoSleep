@@ -1,6 +1,6 @@
 ---
 name: scrolltide-ai-studio
-description: Build scroll-driven websites (pinned scroll films, layered parallax scenes, paths that draw themselves, sideways reels) starting from the complete source of real Scrolltide builds, styled by Scrolltide's measured house style, and checked with screenshots at scroll checkpoints on desktop and phone. Also writes full-source prompts for Lovable, Bolt, v0 and Cursor. Use whenever the user asks for a website, landing page, hero section, portfolio, storefront, product page, scroll animation or scrollytelling, a redesign, or a prompt for an AI site builder.
+description: "Build scroll-driven websites (pinned scroll films, parallax scenes, self-drawing paths, sideways reels) from real Scrolltide source and house style, checked with screenshots on desktop and phone; also writes prompts for Lovable, Bolt, v0, Cursor. Use for a website, landing page, hero, scrollytelling or redesign request."
 ---
 
 # Scrolltide AI Studio
