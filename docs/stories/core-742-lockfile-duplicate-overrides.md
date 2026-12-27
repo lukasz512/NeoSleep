@@ -6,7 +6,7 @@
 ### As a developer, I want install and audit to work on dev, so that the dependency gate and every CI job can run.
 
 ### Decisions
-- Keep one copy of each override; decided without asking, a test settles it.
+- Dev already dropped the duplicate (f84b6ed) while this was in review; this ticket now adds the guard test only.
 
 ### Acceptance Criteria
 - [ ] AC1: `package.json` pnpm.overrides and the overrides block of `pnpm-lock.yaml` contain no duplicate key, and `pnpm audit` runs.
