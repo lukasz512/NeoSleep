@@ -1553,7 +1553,7 @@ describe("platform work board", () => {
       expect((await read(key)).item.fix_item).toBe(item.fix_item);
     });
 
-    it("one red run yields exactly one open fix card, however many tickets it fails (CORE-736)", async () => {
+    it("@CORE-736 AC1 one red run yields exactly one open fix card, however many tickets it fails", async () => {
       const a = await landed("Red together A");
       const b = await landed("Red together B");
       const c = await landed("Red together C");
