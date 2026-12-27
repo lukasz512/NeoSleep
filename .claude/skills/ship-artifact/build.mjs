@@ -41,6 +41,7 @@ import { COLLECTION, docId, toRow, importBatches } from "./index-rows.mjs";
 import { cardUrl, run as board } from "../../../infrastructure/scripts/board.mjs";
 import { acMapFromCoverage, artifactVersion, beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
 import { validateQuestions, widget } from "../decision-form/decisions.mjs";
+import { appBadge, bandCss, bandHtml, validateHeader } from "../decision-form/artifact-type.mjs";
 import { storyGate, coverageHtml, coverageMap } from "./coverage.mjs";
 import { cacheGet, cacheSet, defaultCachePath, isRateLimitError, noteRateLimit, rateLimitedUntil } from "../../../infrastructure/scripts/gh-cache.mjs";
 
@@ -288,7 +289,16 @@ function render(contentPath) {
   const previousDraft = readJson(DRAFT, {});
   const renders = artifactVersion(previousDraft, ticket);
   const version = `v${renders}`;
+  // CORE-695: the shared typed header. Type defaults from what changed; status from the PR and the open questions.
+  const type = c.type ?? (c.decisions?.length ? "decisions" : uiChanged ? "ui" : "change");
+  const status = c.status ?? (existing?.state === "merged" ? "done" : c.decisions?.length ? "waiting" : "working");
+  const header = { type, status, version: renders, change: c.change, ui: c.headerUi, pr: existing?.number };
+  const headerErrors = validateHeader(header);
+  if (headerErrors.length) throw new Error(`header: ${headerErrors.join("; ")}`);
+  const appPkg = readJson(join(ROOT, "apps/pwa/package.json"), {}).version;
   const slots = {
+    BAND: bandHtml(header, { build: git("rev-parse", "--short", "HEAD") || "local", app: appBadge({ channel: c.appChannel, version: appPkg, appBuild: c.appBuild }) }),
+    BAND_CSS: bandCss(),
     TITLE: esc(c.title),
     LINKS: links,
     TICKET: esc(ticket) + ` · ${version}`,
