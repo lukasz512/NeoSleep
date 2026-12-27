@@ -7,6 +7,7 @@
 
     <!-- NEO-338: the patient's pending visit request, answered in one tap. -->
     <PatientVisitRequests :patient-id="patient.id" :active="active" @answered="invalidatePatient(patient.id)" />
+    <PatientAppInvite :patient-id="patient.id" :email="patient.email" />
 
     <!-- A: what you read in five seconds. Each tile shows only when it has something to say. -->
     <section v-if="tiles.length" class="patient-details__tiles" :aria-label="t('app.patients.detail.summaryLabel')" data-testid="summary-strip">
@@ -291,6 +292,7 @@ import { useAppointments, appointmentResponseState, forbiddenMessageKey, type Ap
 import { useNotifications } from "../../composables/useNotifications";
 import NextVisitTile from "./NextVisitTile.vue";
 import PatientVisitRequests from "./PatientVisitRequests.vue";
+import PatientAppInvite from "./PatientAppInvite.vue";
 import NextVisitEmptyTile from "./NextVisitEmptyTile.vue";
 import type { EventFormInitialData, EventSubmitPayload } from "../EventForm.vue";
 import { useVisiblePolling } from "../../composables/useVisiblePolling";
