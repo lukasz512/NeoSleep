@@ -13,6 +13,9 @@
 //   pnpm board branch CORE-12 worktree-core-12-slug
 //   pnpm board move CORE-12 building|needs_review|approved [--before-after "- Change: was → is"] [--ac-map <json file>]
 //                     (approved: only a Backlog pick Łukasz clicked, 3 a week at most, CORE-234)
+//   pnpm board ship CORE-12 --url <artifact url> --comment "…" [--title "…"] [--pr <url>] [--before-after "…"]
+//                     → the handover chain in one command (CORE-747): link artifact (+ pr), comment, move to
+//                     needs_review, then build.mjs finalize; stops at the first step that fails
 //   pnpm board close CORE-12                    → runs the Definition-of-Done gate (done-gate.mjs); Done with evidence
 //                     when every item is met, otherwise comments the gap list and stays in Needs Review (CORE-388)
 //   pnpm board digest [--days 1]                → tickets the agent closed lately, with the verified sha and a
@@ -236,7 +239,11 @@ function need(value, what) {
 /** Facts only this checkout knows (git history, the ship marker); the board's own come from the item. */
 const localGateFacts = (ticket) => ({ ...markerFacts(ticket), ...gateGitFacts(ticket, "dev") });
 
-export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log = console.log, now = Date.now(), gateFacts = localGateFacts } = {}) {
+/** build.mjs finalize with the flags the chain just earned (CORE-747). */
+const runFinalize = (url) =>
+  execFileSync("node", [".claude/skills/ship-artifact/build.mjs", "finalize", "--url", url, "--board-linked", "--board-commented", "--board-status", "needs_review"], { stdio: "inherit" });
+
+export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log = console.log, now = Date.now(), gateFacts = localGateFacts, finalize = runFinalize } = {}) {
   const [command, ...rest] = argv;
   const { flags, positional } = parseArgs(rest);
   const key = positional[0]?.toUpperCase();
@@ -304,6 +311,22 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
           log(`${item.key}: could not freeze diff facts (${err.message})`);
         }
       }
+      return item;
+    }
+    case "ship": {
+      // CORE-747: link, comment, move, finalize in order; an error in one step stops the chain.
+      const ticket = need(key, "the ticket key");
+      const url = need(flags.url, "--url (the Artifact)");
+      const text = need(flags.comment, "--comment (the board comment)");
+      const sub = { config, fetchImpl, log, now, gateFacts, finalize };
+      const title = typeof flags.title === "string" ? ["--title", flags.title] : [];
+      await run(["link", ticket, "--kind", "artifact", "--url", url, ...title], sub);
+      if (typeof flags.pr === "string") await run(["link", ticket, "--kind", "pr", "--url", flags.pr], sub);
+      await run(["comment", ticket, text], sub);
+      const baFlag = typeof flags["before-after"] === "string" ? ["--before-after", flags["before-after"]] : [];
+      const item = await run(["move", ticket, "needs_review", ...baFlag], sub);
+      finalize(url);
+      log(`${ticket} shipped: now add the Change Index row (build.mjs index) and run board close`);
       return item;
     }
     case "close": {
@@ -390,7 +413,7 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       return url;
     }
     default:
-      throw new Error("usage: board create|get|comment|link|branch|move|close|waiting|picks|review|teams|url … (see the header of infrastructure/scripts/board.mjs)");
+      throw new Error("usage: board create|get|comment|link|branch|move|ship|close|waiting|picks|review|teams|url … (see the header of infrastructure/scripts/board.mjs)");
   }
 }
 
