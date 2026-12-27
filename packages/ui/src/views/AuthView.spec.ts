@@ -690,11 +690,4 @@ describe("AuthView — app version under the badge (NEO-12)", () => {
     await flushPromises();
     expect(versionText(wrapper).classes()).toContain("auth-view__app-version--dark");
   });
-
-  it("@CORE-732 AC2 shows the version inside the card, flat, with no plate", async () => {
-    const { wrapper } = await mountAuthView(vi.fn(), "/login", { version: "1.0.0", build: 12, channel: "prod" });
-    const card = wrapper.find(".auth-view__card");
-    expect(card.find(".auth-view__app-version").exists()).toBe(true);
-    expect(card.find(".auth-view__app-version").text()).toBe("Version 1.0.0.12");
-  });
 });

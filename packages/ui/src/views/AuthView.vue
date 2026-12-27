@@ -123,19 +123,6 @@
             {{ t('user.login.forgotPassword') }}
           </VBtn>
         </div>
-
-        <!-- CORE-732: flat, pressed into the glass: no plate, no pill. -->
-        <p
-          v-if="appVersionLabel"
-          class="auth-view__app-version"
-          :class="{
-            'auth-view__app-version--visible': badgeVisible,
-            'auth-view__app-version--dark': themeStore.mode === 'dark',
-          }"
-          data-testid="login-version"
-        >
-          {{ appVersionLabel }}
-        </p>
       </div>
 
       <div v-else-if="step === 'forgot'" class="auth-view__body">
@@ -277,6 +264,16 @@
         class="auth-view__pwa-badge"
         />
       </div>
+      <p
+        v-if="appVersionLabel"
+        class="auth-view__app-version"
+        :class="{
+          'auth-view__app-version--visible': badgeVisible,
+          'auth-view__app-version--dark': themeStore.mode === 'dark',
+        }"
+      >
+        {{ appVersionLabel }}
+      </p>
     </div>
   </div>
 </template>
@@ -769,30 +766,23 @@ const cardAccentStyle = {
 /* Same ink as the badge's P/A letters in each theme (white in light,
    #3d3d3d in dark — see packages/brand/logos/pwa/), same 70% and fade-in. */
 .auth-view__app-version {
-  margin: 12px 0 0;
-  text-align: center;
+  margin: 0;
   font-size: 12px;
   line-height: 1.4;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
-  /* Embossed: light edge under the glyphs, dark edge above, no box around. */
-  color: rgb(var(--v-theme-on-surface), 0.42);
-  text-shadow:
-    0 1px 0 rgb(255 255 255 / 0.9),
-    0 -1px 0 rgb(0 0 0 / 0.16);
+  color: #ffffff;
   opacity: 0;
   transition: opacity 0.3s ease-out;
 }
 
 .auth-view__app-version--dark {
-  text-shadow:
-    0 1px 0 rgb(255 255 255 / 0.1),
-    0 -1px 0 rgb(0 0 0 / 0.7);
+  color: #3d3d3d;
 }
 
 .auth-view__app-version--visible {
-  opacity: 1;
+  opacity: 0.7;
 }
 
 @media (prefers-reduced-motion: reduce) {
