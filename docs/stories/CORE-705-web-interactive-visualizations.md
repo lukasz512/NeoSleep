@@ -10,7 +10,6 @@
 ## Five lenses
 - User: patients and referring doctors understanding the therapy. Client: n/a. Patient: wrong anatomy or claims could mislead; clinical review. Platform: component must be reusable across tenants and locales (copy in i18n JSON). Compliance: no efficacy claims beyond the approved protocol.
 
-## Draft criteria for the follow-up build tickets (they get their ACs and tests there)
-- C1: shortlist of placements with the reason each beats a photo.
-- C2: one pilot explainer published as an artifact, copy in EN plus PL or MX.
-- C3: respects reduced-motion and works on a phone.
+## Acceptance criteria
+- AC1: the pilot explainer exists with the same steps in EN and PL.
+- AC2: the pilot respects reduced motion and is labeled as a draft awaiting accuracy and native-language review.

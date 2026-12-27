@@ -11,10 +11,14 @@
 ## Five lenses
 - User (patients, HCPs finding us via search): need indexable PL/MX pages. Client: not applicable (marketing site). Patient: no clinical effect, but tracking must never touch health data. Platform: any tracker must keep the API as the only trust boundary, no secrets in frontend. Compliance: consent required before non-essential tracking (GDPR/ePrivacy, LFPDPPP); needs `/perspective legal`.
 
-## Draft criteria for the follow-up build tickets (they get their ACs and tests there)
+## Acceptance criteria (this decision ticket)
+- AC1: the record lists all five decisions D1 to D5 with the chosen option.
+- AC2: the record names the four follow-up build tickets, which get their own ACs and tests.
+
+## Draft criteria for the build tickets
 - C1: a crawler without JS gets the title, description, hreflang and content of every SEO-listed page.
 - C2: no tracking request is sent before the visitor consents.
-- C3: usage events from web (and PWA, if chosen) reach the chosen store with no secrets in the client.
+- C3: usage events from web and PWA reach our database through the API, with no secrets in the client.
 - C4: sitemap.xml and robots.txt list the chosen pages in PL and MX.
 
 ## Open questions
