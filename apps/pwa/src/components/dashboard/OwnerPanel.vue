@@ -122,13 +122,17 @@ onMounted(() => {
   .owner-panel__table :deep(tbody) { display: block; width: 100%; }
   .owner-panel__table :deep(tr) {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 4px 8px;
     padding: 8px 0;
     border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
   }
-  .owner-panel__table :deep(td) { display: block; height: auto; padding: 0; border: 0; }
+  .owner-panel__table :deep(td) { display: block; height: auto; min-width: 0; padding: 0; border: 0; }
+  .owner-panel__row-title { overflow-wrap: anywhere; }
+  .owner-panel__action { white-space: normal; }
+  .owner-panel__head { min-width: 0; }
+  .owner-panel__section { min-width: 0; }
   .owner-panel__row-title { grid-column: 1 / -1; grid-row: 2; width: auto; }
   .owner-panel__age { justify-self: end; }
   .owner-panel__action { grid-column: 1 / -1; grid-row: 3; text-align: left; }

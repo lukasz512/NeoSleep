@@ -59,8 +59,14 @@ test.describe("phone", () => {
     await page.goto("/dashboard");
     const row = page.getByTestId("owner-development-row").first();
     await expect(row).toBeVisible({ timeout: 20_000 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    const wide = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      return Array.from(document.querySelectorAll("body *"))
+        .filter((el) => el.getBoundingClientRect().right > vw + 0.5)
+        .slice(0, 6)
+        .map((el) => `${el.tagName}.${String(el.className).slice(0, 60)} right=${Math.round(el.getBoundingClientRect().right)} vw=${vw}`);
+    });
+    expect(wide, "elements wider than the phone viewport").toEqual([]);
     const [title, action] = await Promise.all([row.locator(".owner-panel__row-title").boundingBox(), row.locator(".owner-panel__action").boundingBox()]);
     expect(title && action && action.y > title.y).toBe(true);
     await page.waitForTimeout(4000); // let the entry splash clear for the screenshot
