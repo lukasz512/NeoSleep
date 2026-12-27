@@ -403,7 +403,7 @@ test("@CORE-388 AC4 close refuses a ticket with a hold label", async () => {
 test("ship chains link, pr link, comment, move and finalize in order (CORE-747)", async () => {
   const { calls, impl } = fakeFetch({ item: { key: "CORE-9", status: "needs_review" } });
   const finalized = [];
-  await run(["ship", "CORE-9", "--url", "https://a.test/x", "--pr", "https://gh.test/pr", "--comment", "done"], {
+  await run(["ship", "CORE-9", "--url", "https://a.test/x", "--pr", "https://gh.test/pr", "--ci", "https://gh.test/run", "--comment", "done"], {
     config: CONFIG,
     fetchImpl: impl,
     log: () => {},
@@ -411,11 +411,12 @@ test("ship chains link, pr link, comment, move and finalize in order (CORE-747)"
   });
   assert.deepEqual(
     calls.map((c) => `${c.init.method} ${c.url.replace(/^.*work/, "")}`),
-    ["PATCH /items/CORE-9", "PATCH /items/CORE-9", "POST /items/CORE-9/comments", "PATCH /items/CORE-9"],
+    ["PATCH /items/CORE-9", "PATCH /items/CORE-9", "PATCH /items/CORE-9", "POST /items/CORE-9/comments", "PATCH /items/CORE-9"],
   );
   assert.equal(calls[0].body.add_links[0].kind, "artifact");
   assert.equal(calls[1].body.add_links[0].kind, "pr");
-  assert.equal(calls[3].body.status, "needs_review");
+  assert.equal(calls[2].body.add_links[0].kind, "ci");
+  assert.equal(calls[4].body.status, "needs_review");
   assert.deepEqual(finalized, ["https://a.test/x"]);
 });
 

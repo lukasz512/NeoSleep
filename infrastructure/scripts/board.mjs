@@ -13,7 +13,7 @@
 //   pnpm board branch CORE-12 worktree-core-12-slug
 //   pnpm board move CORE-12 building|needs_review|approved [--before-after "- Change: was → is"] [--ac-map <json file>]
 //                     (approved: only a Backlog pick Łukasz clicked, 3 a week at most, CORE-234)
-//   pnpm board ship CORE-12 --url <artifact url> --comment "…" [--title "…"] [--pr <url>] [--before-after "…"]
+//   pnpm board ship CORE-12 --url <artifact url> --comment "…" [--title "…"] [--pr <url>] [--ci <green run url>] [--before-after "…"]
 //                     → the handover chain in one command (CORE-747): link artifact (+ pr), comment, move to
 //                     needs_review, then build.mjs finalize; stops at the first step that fails
 //   pnpm board close CORE-12                    → runs the Definition-of-Done gate (done-gate.mjs); Done with evidence
@@ -322,6 +322,7 @@ export async function run(argv, { config = loadConfig(), fetchImpl = fetch, log 
       const title = typeof flags.title === "string" ? ["--title", flags.title] : [];
       await run(["link", ticket, "--kind", "artifact", "--url", url, ...title], sub);
       if (typeof flags.pr === "string") await run(["link", ticket, "--kind", "pr", "--url", flags.pr], sub);
+      if (typeof flags.ci === "string") await run(["link", ticket, "--kind", "ci", "--state", "passed", "--url", flags.ci], sub);
       await run(["comment", ticket, text], sub);
       const baFlag = typeof flags["before-after"] === "string" ? ["--before-after", flags["before-after"]] : [];
       const item = await run(["move", ticket, "needs_review", ...baFlag], sub);
