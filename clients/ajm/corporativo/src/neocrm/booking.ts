@@ -29,6 +29,23 @@ export function apiBase(): string {
   return ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(/\/+$/, "");
 }
 
+/** The booking API answered with a status the page can explain to the visitor. */
+export class BookingError extends Error {
+  constructor(readonly status: number) {
+    super(`booking ${status}`);
+  }
+}
+
+export type SubmitProblem = "invalid" | "taken" | "limit" | "other";
+
+export function problemOf(err: unknown): SubmitProblem {
+  const status = err instanceof BookingError ? err.status : 0;
+  if (status === 400) return "invalid";
+  if (status === 409) return "taken";
+  if (status === 429) return "limit";
+  return "other";
+}
+
 export async function loadSlots(): Promise<Slot[]> {
   const res = await fetch(`${apiBase()}/api/v1/booking/slots`);
   if (!res.ok) throw new Error(`slots ${res.status}`);
@@ -53,7 +70,7 @@ export async function bookDemo(input: BookingInput): Promise<{ meetLink?: string
       brief: input.brief,
     }),
   });
-  if (!res.ok) throw new Error(`book ${res.status}`);
+  if (!res.ok) throw new BookingError(res.status);
   return (await res.json()) as { meetLink?: string };
 }
 

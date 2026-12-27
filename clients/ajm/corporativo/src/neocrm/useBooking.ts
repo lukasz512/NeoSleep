@@ -1,5 +1,5 @@
 import { computed, ref, type Ref } from "vue";
-import { bookDemo, groupByDay, loadSlots, type DayOfSlots, type Slot } from "./booking";
+import { bookDemo, groupByDay, loadSlots, problemOf, type DayOfSlots, type Slot, type SubmitProblem } from "./booking";
 
 /** State of the demo booking on the page (CORE-627). Nothing is requested until show() is called. */
 export function useBooking(locale: string, brief: Ref<readonly string[]>) {
@@ -12,7 +12,7 @@ export function useBooking(locale: string, brief: Ref<readonly string[]>) {
   const email = ref("");
   const company = ref("");
   const sending = ref(false);
-  const submitFailed = ref(false);
+  const problem = ref<SubmitProblem | null>(null);
   const meetLink = ref<string | undefined>();
 
   const daySlots = computed(() => days.value.find((d) => d.key === dayKey.value)?.slots ?? []);
@@ -37,18 +37,28 @@ export function useBooking(locale: string, brief: Ref<readonly string[]>) {
   async function submit() {
     if (!picked.value || sending.value) return;
     sending.value = true;
-    submitFailed.value = false;
+    problem.value = null;
     try {
       const result = await bookDemo({ slot: picked.value, name: name.value, email: email.value, company: company.value, lang: locale, brief: brief.value });
       meetLink.value = result.meetLink;
       status.value = "done";
-    } catch {
+    } catch (err) {
       // keep the form and what was typed; only the slot load has its own error view
-      submitFailed.value = true;
+      problem.value = problemOf(err);
+      if (problem.value === "taken") {
+        // someone else took the slot: refresh the free ones and let the visitor pick again
+        picked.value = null;
+        try {
+          days.value = groupByDay(await loadSlots(), locale);
+          dayKey.value = days.value.find((d) => d.key === dayKey.value)?.key ?? days.value[0]?.key ?? "";
+        } catch {
+          /* the message stays; the old list remains */
+        }
+      }
     } finally {
       sending.value = false;
     }
   }
 
-  return { open, status, days, dayKey, daySlots, picked, name, email, company, sending, submitFailed, meetLink, show, pickDay, submit };
+  return { open, status, days, dayKey, daySlots, picked, name, email, company, sending, problem, meetLink, show, pickDay, submit };
 }
