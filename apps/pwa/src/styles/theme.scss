@@ -388,6 +388,11 @@ $pwa-avatar-patient-tints: (
   --mobile-nav-scrim: rgb(0 0 0 / 0.45);
 }
 
+/* CORE-675: no grey flash on tap, the pressed states are ours. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   font-family: var(--pwa-font-sans);
   background: var(--pwa-bg);

@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 });
 
-test("@CORE-584 AC1 @CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut steps and its capture lands in Backlog", async ({
+test("@CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token shows the Shortcut steps and its capture lands in Backlog", async ({
   page,
   request,
 }) => {
@@ -49,8 +49,10 @@ test("@CORE-584 AC1 @CORE-589 AC1 @CORE-589 AC2 @CORE-589 AC5 a phone token show
 
   const res = await request.post("/api/v1/work-capture", {
     headers: { "X-Capture-Token": token },
-    // Text only: CI has no file storage. The image path is covered in workCapture.spec.ts.
-    multipart: { text: `E2E phone capture ${Date.now()}` },
+    // Text only: CI's backend has no file Storage; the image path is proven by the API spec (AC2).
+    multipart: {
+      text: `E2E phone capture ${Date.now()}`,
+    },
   });
   expect(res.status()).toBe(201);
   const { key } = (await res.json()) as { key: string };

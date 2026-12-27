@@ -960,7 +960,9 @@ const moduleIcon = computed(() => {
   outline: none;
 }
 
-.layout-main__inner > * {
+/* CORE-656: AppLayout loads lazily, after the routed view's CSS. :where() keeps this a default the view can
+   override (display: grid on the calendar) whatever order the two stylesheets arrive in. */
+:where(.layout-main__inner) > * {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
