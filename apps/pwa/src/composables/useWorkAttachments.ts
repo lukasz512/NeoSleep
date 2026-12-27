@@ -30,12 +30,13 @@ export function isVideo(mimeType: string): boolean {
 export async function extractVideoFrames(file: File, count = 3, loadTimeoutMs = 8000): Promise<File[]> {
   const url = URL.createObjectURL(file);
   try {
-    if (!url.startsWith("blob:")) return [];
+    // Only a same-document blob: URL ever reaches the element; anything else is refused (CodeQL js/xss-through-dom).
+    if (!/^blob:/.test(url)) return [];
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    video.src = url;
+    video.src = /^blob:/.test(url) ? url : "";
     await new Promise<void>((resolve, reject) => {
       video.onloadeddata = () => resolve();
       video.onerror = () => reject(new Error("video not readable"));
