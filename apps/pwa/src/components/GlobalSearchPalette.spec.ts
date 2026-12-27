@@ -538,8 +538,8 @@ describe("GlobalSearchPalette on a phone: field under the thumb (CORE-557)", () 
   });
 
   it("@CORE-557 AC4 the phone field has a ring that keeps turning while busy", () => {
-    expect(css).toMatch(/\.gs-root--phone \.gs-box::before \{[^}]*conic-gradient/);
-    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box::before \{[^}]*infinite/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-box::before,\s*\.gs-root--phone \.gs-ai::before \{[^}]*conic-gradient/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box::before,\s*\.gs-root--phone \.gs-panel--busy \.gs-ai::before \{[^}]*infinite/);
   });
 
   it("@CORE-557 AC5 the panel follows the visible area above the keyboard", async () => {
@@ -602,8 +602,8 @@ describe("GlobalSearchPalette on a phone: round 2 (CORE-664)", () => {
     const rest = css.match(/\.gs-root--phone \.gs-box \{[^}]*\}/)?.[0] ?? "";
     expect(rest).not.toMatch(/conic-gradient|box-shadow/);
     expect(rest).toMatch(/border: 2px solid rgba\(var\(--v-theme-on-surface\)/);
-    expect(css).toMatch(/\.gs-root--phone \.gs-box::before,\s*\.gs-root--phone \.gs-box::after \{[^}]*opacity: 0/);
-    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box::before,\s*\.gs-root--phone \.gs-panel--busy \.gs-box::after \{[^}]*opacity: 1/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-box::before,\s*\.gs-root--phone \.gs-box::after,\s*\.gs-root--phone \.gs-ai::before,\s*\.gs-root--phone \.gs-ai::after \{[^}]*opacity: 0/);
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-box::before,\s*\.gs-root--phone \.gs-panel--busy \.gs-box::after,\s*\.gs-root--phone \.gs-panel--busy \.gs-ai::before,\s*\.gs-root--phone \.gs-panel--busy \.gs-ai::after \{[^}]*opacity: 1/);
   });
 
   it("@CORE-664 AC1 the busy class is on while results load and off at rest", async () => {
@@ -619,6 +619,20 @@ describe("GlobalSearchPalette on a phone: round 2 (CORE-664)", () => {
     finish(reply(200, groups));
     await flushPromises();
     expect(w.get(".gs-panel").classes()).not.toContain("gs-panel--busy");
+  });
+
+  it("@CORE-664 AC8 the Ask AI panel glows while the answer loads and is calm before and after", async () => {
+    let done: (r: { ok: true; answer: string }) => void = () => undefined;
+    vi.mocked(askNeoSleepAi).mockImplementation(() => new Promise((resolve) => (done = resolve)));
+    const w = mountPalette("admin");
+    await typeTerm(w, "ana");
+    await w.get('[data-testid="gs-ai-entry"]').trigger("click");
+    await flushPromises();
+    expect(w.get(".gs-panel").classes()).toContain("gs-panel--busy");
+    done({ ok: true, answer: "ok" });
+    await flushPromises();
+    expect(w.get(".gs-panel").classes()).not.toContain("gs-panel--busy");
+    expect(css).toMatch(/\.gs-root--phone \.gs-panel--busy \.gs-ai::before,\s*\.gs-root--phone \.gs-panel--busy \.gs-ai::after/);
   });
 
   it("@CORE-664 AC2 every group header carries its count and sticks", async () => {

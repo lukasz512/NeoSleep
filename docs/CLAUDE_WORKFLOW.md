@@ -4,7 +4,7 @@ Moved out of CLAUDE.md on 2026-10-03 (CORE-103): CLAUDE.md is loaded into every 
 
 ## Git / PR Workflow
 - Never push directly to `dev`, `prod`, or any shared branch — always branch, commit, `git push -u origin <branch>`, and give the user the GitHub "create a pull request" link GitHub prints after the push (`https://github.com/<org>/<repo>/pull/new/<branch>`).
-- **The PR itself is always created by the user, never by Claude/CI tooling on their behalf** — this holds even if `gh` is authenticated; review happens before a PR exists, not just before merge.
+- **The PR is opened by Claude, the merge is always the user's (CORE-688, Łukasz 2026-12-20, replaces "the PR itself is always created by the user").** `pnpm pr:open` creates it only when CI on HEAD is green, the branch merges cleanly into dev and no PR exists; the body is the filled template. Claude never merges, never pushes to `dev`/`prod`, never force-pushes.
   - **One exception (Łukasz, 2026-09-25): Renovate** (`renovate.json`) opens dependency-upgrade PRs into `dev` by itself — one grouped minor/patch PR a week, majors only after a tick in its Dependency Dashboard issue, security fixes immediately. It never merges anything (`automerge: false`); merging stays Łukasz's call.
 - This repo enforces the above with a GitHub ruleset that rejects direct pushes (`GH013: Repository rule violations — Changes must be made through a pull request`) — expect this on `git push` and don't try to route around it (no force-push, no branch-name workaround).
 - This is an interim policy, not the final CI/CD design — a fuller flow (environments, required checks, promotion) is still to be worked out.

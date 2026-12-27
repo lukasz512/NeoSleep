@@ -1163,3 +1163,12 @@ button.app-entity-list__card-title:focus-visible {
   background: rgb(255 255 255 / 0.4);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7);
 }
+
+/* Dark theme: the resting search circle is a faint lifted disc, not a white one. */
+.v-theme--dark
+  .app-entity-list__toolbar--compact-search:not(.app-entity-list__toolbar--search-open):not(.app-entity-list__toolbar--has-query):not(.app-entity-list__toolbar--overlay-open)
+  .app-entity-list__search
+  :deep(.v-field) {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}

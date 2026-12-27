@@ -6,6 +6,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useFocusIntoView } from "./composables/useFocusIntoView";
 import { useI18n } from "vue-i18n";
 import { PublicLayout, AppLayout, PatientLayout } from "./router";
 import { useDocumentLang } from "@i18n/useDocumentLang";
@@ -42,6 +43,7 @@ watch(targetLayout, async (next) => {
 // underneath the static HTML boot splash (src/boot/splash.ts) by now — fade
 // the splash off the top of it.
 onMounted(dismissBootSplash);
+useFocusIntoView();
 
 // CORE-498: the one splash logo is claimed by the login screen or the app bar.
 // Any other page (patient links, partner sign-up, ...) has neither: fade it out.
