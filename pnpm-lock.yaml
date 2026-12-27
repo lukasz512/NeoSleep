@@ -92,6 +92,8 @@ catalogs:
       version: 4.6.7
 
 overrides:
+  parse5@>=7.0.0 <8.1.1: '>=8.1.1'
+  domutils@<4.1.0: '>=4.1.0'
   serialize-javascript@<=7.0.2: '>=7.0.3'
   serialize-javascript@>=5.0.0 <7.0.5: '>=7.0.5'
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
@@ -109,8 +111,8 @@ overrides:
   glob@<=14.0.5: '>=14.0.6'
   semver@>=7.0.0 <7.8.6: ^7.8.6
   semver@>=6.0.0 <6.3.2: ^6.3.2
-  parse5@>=7.0.0 <8.1.1: ^8.1.1
-  domutils@<4.1.0: ^4.1.0
+  parse5@<8.1.1: '>=8.1.1'
+  domutils@<4.1.0: '>=4.1.0'
 
 importers:
 
