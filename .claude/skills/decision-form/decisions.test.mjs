@@ -127,3 +127,10 @@ test("@CORE-636 checklist: widget renders one switch per row that starts on", ()
   assert.match(w.script, /"checklist":\[/);
   assert.match(w.css, /\.dw-sw/);
 });
+
+test("@CORE-695 AC3 answers are saved in the browser and sent to the Claude session", () => {
+  const w = widget({ id: "persist-r1", ticket: "CORE-695", title: "t", questions: [{ id: "Q1", short: "s", text: "q", before: "b", after: "a", options: [{ kind: "yes", label: "Y", recommended: true }, { kind: "no", label: "N" }, { kind: "more", label: "M", expert: "UX", detail: "d" }] }] });
+  assert.match(w.script, /localStorage\.setItem/);
+  assert.match(w.script, /localStorage\.getItem/);
+  assert.match(w.script, /comments\.sendToClaude/);
+});

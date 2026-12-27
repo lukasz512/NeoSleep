@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { validateQuestions, validateChecklist, widget } from "./decisions.mjs";
+import { appBadge, bandCss, bandHtml, validateHeader } from "./artifact-type.mjs";
 import { headerLinks } from "./header-links.mjs";
 import { ticketFromBranch } from "../ship-artifact/ticket.mjs";
 
@@ -46,6 +47,7 @@ const branch = (() => { try { return execFileSync("git", ["rev-parse", "--abbrev
 data.ticket ??= ticketFromBranch(branch) ?? undefined;
 const header = headerLinks({ ticket: data.ticket, sessionId: process.env.CLAUDE_CODE_SESSION_ID ?? "", prUrl: data.prUrl, extra: data.links ?? [] });
 errors.push(...header.errors);
+if (data.type) errors.push(...validateHeader(data));
 errors.push(...validateChecklist(data.checklist));
 for (const d of data.defaults ?? []) {
   if (!d.text || !d.test) errors.push(`defaults: each item needs text + test (the test that proves it): ${JSON.stringify(d).slice(0, 60)}`);
@@ -62,7 +64,11 @@ const defaults = data.defaults?.length
       .map((d) => `<li>${esc(d.text)} <code>${esc(d.test)}</code></li>`)
       .join("")}</ul></div>`
   : "";
+const build = (() => { try { return execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf-8" }).trim(); } catch { return "local"; } })();
+const appPkgVersion = (() => { try { return JSON.parse(readFileSync(join(ROOT, "apps/pwa/package.json"), "utf-8")).version; } catch { return ""; } })();
 const slots = {
+  BAND: data.type ? bandHtml(data, { build, app: appBadge({ channel: data.appChannel, version: appPkgVersion, appBuild: data.appBuild }) }) : "",
+  BAND_CSS: data.type ? bandCss() : "",
   TITLE: esc(data.title),
   EYEBROW: esc([data.ticket, data.kind].filter(Boolean).join(" · ")),
   SUMMARY: esc(data.summary ?? ""),

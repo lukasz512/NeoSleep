@@ -15,6 +15,10 @@
       "Bash(./infrastructure/scripts/worktree-clean.sh*)"
     ]
   },
+  "statusLine": {
+    "type": "command",
+    "command": "node infrastructure/scripts/statusline.mjs"
+  },
   "hooks": {
     "SessionEnd": [
       {
