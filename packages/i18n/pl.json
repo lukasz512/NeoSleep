@@ -942,6 +942,8 @@
   "email.neocrmBooking.title": "Spotkanie umówione!",
   "email.neocrmBooking.body": "Dziękujemy za umówienie demo neoCRM. Oto szczegóły:",
   "email.neocrmBooking.cta": "Dołącz przez Google Meet",
+  "email.neocrmBooking.tagline": "neoCRM — CRM, z którego Twój zespół naprawdę korzysta",
+  "email.neocrmBooking.copyright": "© {year} neoCRM. Wszelkie prawa zastrzeżone.",
   "documents.common.page": "Strona",
   "documents.common.of": "z",
   "documents.common.category.agreement": "Umowa · Partner medyczny",
