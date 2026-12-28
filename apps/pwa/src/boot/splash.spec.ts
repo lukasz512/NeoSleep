@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { injectBootSplash, BOOT_SPLASH_ID, DEFERRED_CSS_ATTR } from "./splash";
+import { injectBootSplash, safeJson, BOOT_SPLASH_ID, DEFERRED_CSS_ATTR } from "./splash";
 
 /**
  * NEO-52: the auth backdrop must paint from static HTML before any JS or the
@@ -132,5 +132,15 @@ describe("bootSplash runtime hand-off", () => {
     dismissBootSplash();
     await vi.advanceTimersByTimeAsync(10_500);
     expect(document.getElementById(BOOT_SPLASH_ID)).toBeNull();
+  });
+});
+
+describe("safeJson (values interpolated into the inline boot script)", () => {
+  it("keeps </script>, &, U+2028 and U+2029 inert and round-trips", () => {
+    const value = { copy: "a</script><b>&c\u2028d\u2029e" };
+    const out = safeJson(value);
+    expect(out).not.toMatch(/[<>&\u2028\u2029]/);
+    expect(out).toContain("\\u003c/script\\u003e");
+    expect(JSON.parse(out)).toEqual(value);
   });
 });

@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onMounted, nextTick, provide } from "vue";
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick, provide } from "vue";
 import { useRouter } from "vue-router";
 import { useThemeStore } from "@stores";
 import { brandColors } from "@brand/colors";
@@ -204,6 +204,25 @@ const THEME_COLOR = { light: "#e8f5f4", dark: "#111111" } as const;
 
 const themeStore = useThemeStore();
 useThemeColorMeta(() => THEME_COLOR[themeStore.mode]);
+
+// CORE-732: pulling the screen down on a phone (rubber-band overscroll) shows
+// what sits behind this layout, the <html>/<body> ground, which is white. Paint
+// that ground with the layout's own color while it is mounted and switch the
+// bounce off, so no white squares show at the edges.
+const rootEl = document.documentElement;
+function paintRoot() {
+  rootEl.style.backgroundColor = THEME_COLOR[themeStore.mode];
+  document.body.style.backgroundColor = THEME_COLOR[themeStore.mode];
+  rootEl.style.overscrollBehavior = "none";
+}
+function restoreRoot() {
+  rootEl.style.removeProperty("background-color");
+  document.body.style.removeProperty("background-color");
+  rootEl.style.removeProperty("overscroll-behavior");
+}
+paintRoot();
+watch(() => themeStore.mode, paintRoot);
+onBeforeUnmount(restoreRoot);
 </script>
 
 <style scoped>
