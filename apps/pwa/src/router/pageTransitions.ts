@@ -52,6 +52,8 @@ type StartViewTransition = (update: () => Promise<void>) => { finished: Promise<
 
 function startViewTransition(): StartViewTransition | undefined {
   if (typeof document === "undefined") return undefined;
+  // CORE-676: reduced-motion users get no page transition (the CSS also guards it).
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
   const fn = (document as Document & { startViewTransition?: StartViewTransition }).startViewTransition;
   return typeof fn === "function" ? fn.bind(document) : undefined;
 }
