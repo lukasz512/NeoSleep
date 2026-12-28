@@ -774,7 +774,7 @@ const cardAccentStyle = {
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   opacity: 0;
   transition: opacity 0.3s ease-out;
 }
