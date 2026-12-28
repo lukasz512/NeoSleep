@@ -3945,5 +3945,15 @@
   "patientNotices.none": "No notices yet.",
   "patientNotices.markRead": "Mark as read",
   "patientNotices.unread": "New",
-  "patientNotices.error": "We couldn't load your notices. Try again."
+  "patientNotices.error": "We couldn't load your notices. Try again.",
+  "patientNav.tasks": "Tasks",
+  "patientTasks.title": "Tasks",
+  "patientTasks.none": "You're all caught up. Nothing to fill in.",
+  "patientTasks.intro": "Complete these before your visit. It takes a few minutes.",
+  "patientTasks.kindConsent": "Sign",
+  "patientTasks.kindForm": "Questionnaire",
+  "patientTasks.start": "Start",
+  "patientTasks.startAll": "Start all",
+  "patientTasks.error": "We couldn't load your tasks. Try again.",
+  "patientTasks.startError": "We couldn't open the form. Try again."
 }

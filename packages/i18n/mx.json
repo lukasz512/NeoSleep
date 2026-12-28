@@ -3945,5 +3945,15 @@
   "patientNotices.none": "Aún no hay avisos.",
   "patientNotices.markRead": "Marcar como leído",
   "patientNotices.unread": "Nuevo",
-  "patientNotices.error": "No pudimos cargar tus avisos. Inténtalo de nuevo."
+  "patientNotices.error": "No pudimos cargar tus avisos. Inténtalo de nuevo.",
+  "patientNav.tasks": "Tareas",
+  "patientTasks.title": "Tareas",
+  "patientTasks.none": "Todo listo. No hay nada por llenar.",
+  "patientTasks.intro": "Complétalas antes de tu cita. Toma unos minutos.",
+  "patientTasks.kindConsent": "Firma",
+  "patientTasks.kindForm": "Cuestionario",
+  "patientTasks.start": "Empezar",
+  "patientTasks.startAll": "Empezar todo",
+  "patientTasks.error": "No pudimos cargar tus tareas. Inténtalo de nuevo.",
+  "patientTasks.startError": "No pudimos abrir el formulario. Inténtalo de nuevo."
 }

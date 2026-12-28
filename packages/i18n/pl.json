@@ -3945,5 +3945,15 @@
   "patientNotices.none": "Brak powiadomień.",
   "patientNotices.markRead": "Oznacz jako przeczytane",
   "patientNotices.unread": "Nowe",
-  "patientNotices.error": "Nie udało się załadować powiadomień. Spróbuj ponownie."
+  "patientNotices.error": "Nie udało się załadować powiadomień. Spróbuj ponownie.",
+  "patientNav.tasks": "Zadania",
+  "patientTasks.title": "Zadania",
+  "patientTasks.none": "Wszystko gotowe. Nic do wypełnienia.",
+  "patientTasks.intro": "Wypełnij je przed wizytą. Zajmie to kilka minut.",
+  "patientTasks.kindConsent": "Podpis",
+  "patientTasks.kindForm": "Ankieta",
+  "patientTasks.start": "Zacznij",
+  "patientTasks.startAll": "Zacznij wszystko",
+  "patientTasks.error": "Nie udało się wczytać zadań. Spróbuj ponownie.",
+  "patientTasks.startError": "Nie udało się otworzyć formularza. Spróbuj ponownie."
 }

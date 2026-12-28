@@ -83,3 +83,13 @@ export interface PatientNotices {
 }
 export const fetchNotices = (): Promise<PatientNotices> => json("notifications");
 export const markNoticeRead = (id: string): Promise<PatientNotice> => json(`notifications/${id}/read`, { method: "POST" });
+
+export interface PatientTask {
+  key: string;
+  label: string;
+  kind: "consent" | "form";
+}
+export const fetchTasks = (): Promise<{ items: PatientTask[] }> => json("tasks");
+/** Issues the single-use link into the clinic's questionnaire flow; `keys` narrows it, none = everything open. */
+export const startTasks = (keys?: string[]): Promise<{ token: string }> =>
+  json("tasks/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys }) });

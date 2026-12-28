@@ -23,8 +23,29 @@ import {
   listPatientNotifications,
   markPatientNotificationRead,
 } from "../db/patientOwned.js";
+import { listPatientTasks, startPatientTasks } from "../patientApp/tasks.js";
 
 const router: RouterType = Router();
+
+/** What the patient can still fill in or sign (NEO-347), and a single-use link into the same flow the clinic QR opens. */
+router.get(
+  "/patient-app/tasks",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const items = await withPatient(req, (ctx, client) => listPatientTasks(client, ctx.patient.id));
+    res.json({ items });
+  })
+);
+router.post(
+  "/patient-app/tasks/start",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const raw: unknown = req.body?.keys;
+    const keys = Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : null;
+    const out = await withPatient(req, (ctx, client) => startPatientTasks(client, ctx.patient.id, keys));
+    res.json(out);
+  })
+);
 
 /** The patient's notices, newest first, with the unread count (NEO-346). */
 router.get(
