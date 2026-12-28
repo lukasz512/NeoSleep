@@ -678,14 +678,16 @@ describe("AuthView — app version under the badge (NEO-12)", () => {
     expect(versionText(wrapper).exists()).toBe(false);
   });
 
-  it("keeps one readable chip style in both themes (CORE-657: the per-theme ink read 2:1 on the teal ground)", async () => {
+  it("uses the dark-ink style in dark mode and the white style in light mode, like the badge", async () => {
     const { wrapper } = await mountAuthView(vi.fn(), "/login", { version: "1.0.0", build: 1, channel: "prod" });
     const themeStore = useThemeStore();
 
-    for (const mode of ["light", "dark"] as const) {
-      themeStore.setPreference(mode);
-      await flushPromises();
-      expect(versionText(wrapper).classes()).not.toContain("auth-view__app-version--dark");
-    }
+    themeStore.setPreference("light");
+    await flushPromises();
+    expect(versionText(wrapper).classes()).not.toContain("auth-view__app-version--dark");
+
+    themeStore.setPreference("dark");
+    await flushPromises();
+    expect(versionText(wrapper).classes()).toContain("auth-view__app-version--dark");
   });
 });

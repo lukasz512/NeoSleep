@@ -57,8 +57,9 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/login");
     const label = page.locator(".auth-view__app-version");
     await expect(label).toHaveCount(1);
-    await expect(label).toHaveCSS("opacity", "1");
-    expect(await versionContrast(page)).toBeGreaterThanOrEqual(4.5);
+    await expect(label).toHaveCSS("opacity", "0.9");
+    const ratio = await versionContrast(page);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
     await ctx.close();
   });
 }
