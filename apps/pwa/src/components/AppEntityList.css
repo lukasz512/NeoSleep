@@ -1172,3 +1172,14 @@ button.app-entity-list__card-title:focus-visible {
   background: rgb(255 255 255 / 0.08);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
 }
+
+/* CORE-761: the list follows the finger while it is pulled down from the top. */
+.app-entity-list {
+  transform: translateY(var(--pull-offset, 0px));
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-entity-list {
+    transition: none;
+  }
+}

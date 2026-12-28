@@ -391,6 +391,8 @@ $pwa-avatar-patient-tints: (
 /* CORE-675: no grey flash on tap, the pressed states are ours. */
 html {
   -webkit-tap-highlight-color: transparent;
+  /* CORE-761: the area a bounce reveals above/below the sheet is the app desk, not white. */
+  background: var(--pwa-desk);
 }
 
 body {

@@ -57,6 +57,7 @@
   "app.update.offline": "Estás sin conexión — esta página aún no se ha cargado. Inténtalo de nuevo cuando vuelvas a tener conexión.",
   "app.common.offlineShowingCached": "Estás sin conexión — mostrando datos cargados anteriormente.",
   "app.common.notFoundSubtitle": "Puede que se haya movido o eliminado, o que no tengas acceso a él",
+  "common.refreshing": "Actualizando",
   "common.error.network.title": "No se puede conectar con el servidor",
   "common.error.network.body": "Revisa tu conexión a internet e inténtalo de nuevo.",
   "common.error.unavailable.title": "Servicio temporalmente no disponible",
