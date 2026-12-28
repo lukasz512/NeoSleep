@@ -3927,5 +3927,17 @@
   "app.patients.detail.appInvite.status.none": "El paciente aún no ha sido invitado.",
   "app.patients.detail.appInvite.status.sent": "Invitación enviada a {to}. El enlace funciona una sola vez.",
   "app.patients.detail.appInvite.status.used": "El paciente abrió la app.",
-  "app.patients.detail.appInvite.status.expired": "La invitación venció. Envía una nueva."
+  "app.patients.detail.appInvite.status.expired": "La invitación venció. Envía una nueva.",
+  "patientNav.more": "Más",
+  "patientMore.title": "Más",
+  "patientMore.studies": "Mi camino",
+  "patientMore.studiesNone": "Aún no hay estudios.",
+  "patientMore.studyFallback": "Estudio del sueño",
+  "patientMore.documents": "Documentos",
+  "patientMore.documentsNone": "Aún no hay documentos.",
+  "patientMore.consents": "Consentimientos",
+  "patientMore.consentsNone": "Aún no hay consentimientos.",
+  "patientMore.withdrawn": "Retirado",
+  "patientMore.granted": "Otorgado {date}",
+  "patientMore.error": "No pudimos cargar esto. Inténtalo de nuevo."
 }
