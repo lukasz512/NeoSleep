@@ -76,7 +76,7 @@ onMounted(refreshUnreadNotices);
   border-radius: 9px;
   background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 18px;
   text-align: center;
