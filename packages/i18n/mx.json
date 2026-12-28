@@ -3939,5 +3939,11 @@
   "patientMore.consentsNone": "Aún no hay consentimientos.",
   "patientMore.withdrawn": "Retirado",
   "patientMore.granted": "Otorgado {date}",
-  "patientMore.error": "No pudimos cargar esto. Inténtalo de nuevo."
+  "patientMore.error": "No pudimos cargar esto. Inténtalo de nuevo.",
+  "patientNav.notices": "Avisos",
+  "patientNotices.title": "Avisos",
+  "patientNotices.none": "Aún no hay avisos.",
+  "patientNotices.markRead": "Marcar como leído",
+  "patientNotices.unread": "Nuevo",
+  "patientNotices.error": "No pudimos cargar tus avisos. Inténtalo de nuevo."
 }

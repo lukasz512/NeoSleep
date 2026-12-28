@@ -120,6 +120,12 @@ async function seed(): Promise<void> {
         `INSERT INTO sleep_study (patient_id) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM sleep_study WHERE patient_id = $1)`,
         [id],
       );
+      // NEO-346: one unread notice per run, so the Avisos tab and its badge have something to show.
+      await client.query(`DELETE FROM notification WHERE identity_id = (SELECT identity_id FROM patient WHERE id = $1) AND title = 'E2E notice'`, [id]);
+      await client.query(
+        `INSERT INTO notification (identity_id, type, title, body) SELECT identity_id, 'system', 'E2E notice', 'Your visit is confirmed.' FROM patient WHERE id = $1`,
+        [id],
+      );
       patientInvites[browser] = [];
       for (let i = 0; i < PATIENT_INVITES; i++) {
         const token = generateToken();

@@ -67,3 +67,19 @@ export const dateLocale = (locale: string): string => (locale === "mx" ? "es-MX"
 export const fetchStudies = (): Promise<PatientStudy[]> => json("studies");
 export const fetchDocuments = (): Promise<PatientDocument[]> => json("documents");
 export const fetchConsents = (): Promise<PatientConsent[]> => json("consents");
+
+export interface PatientNotice {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  action_url: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+export interface PatientNotices {
+  items: PatientNotice[];
+  unread: number;
+}
+export const fetchNotices = (): Promise<PatientNotices> => json("notifications");
+export const markNoticeRead = (id: string): Promise<PatientNotice> => json(`notifications/${id}/read`, { method: "POST" });
