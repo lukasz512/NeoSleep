@@ -41,6 +41,7 @@ import { COLLECTION, docId, toRow, importBatches } from "./index-rows.mjs";
 import { cardUrl, run as board } from "../../../infrastructure/scripts/board.mjs";
 import { acMapFromCoverage, artifactVersion, beforeAfterLines, lightComment, normalizeBeforeAfter, postLight, renderWarning } from "./handover.mjs";
 import { validateQuestions, widget } from "../decision-form/decisions.mjs";
+import { liveSlots } from "./live.mjs";
 import { storyGate, coverageHtml, coverageMap } from "./coverage.mjs";
 import { cacheGet, cacheSet, defaultCachePath, isRateLimitError, noteRateLimit, rateLimitedUntil } from "../../../infrastructure/scripts/gh-cache.mjs";
 
@@ -233,6 +234,7 @@ function render(contentPath) {
   const gate = storyGate(ROOT, ticket, files);
   if (gate.problems.length) throw new Error(`story coverage (CORE-182):\n- ${gate.problems.join("\n- ")}\nCheck: node infrastructure/scripts/story-coverage.mjs --ticket ${ticket}`);
 
+  const live = liveSlots(c, dirname(resolve(contentPath)));
   const sessionId = SESSION_ID;
   const pushed = isPushed();
   const existing = existingPr();
@@ -299,6 +301,9 @@ function render(contentPath) {
     DECISIONS: decisions + defaults,
     DECISION_CSS: dw?.css ?? "",
     DECISION_SCRIPT: dw?.script ?? "",
+    LIVE: live.LIVE,
+    LIVE_CSS: live.LIVE_CSS,
+    LIVE_SCRIPT: live.LIVE_SCRIPT,
     WHAT_CHANGED: [table, images, mockup, code, notes, fileList].join("\n"),
     RUN: esc(run.join("\n")),
     RUN_NOTE: c.runNote ? `<p class="muted">${c.runNote}</p>` : "",
@@ -326,6 +331,7 @@ function render(contentPath) {
 
   console.log(`page: ${out} (${version}; link title: "Artifact ${version}: ${c.title}")`);
   if (renderWarning(renders)) console.log(`WARNING: ${renderWarning(renders)}`);
+  if (live.capabilities) console.log(`live demo: publish with capabilities ${JSON.stringify(live.capabilities)}`);
   if (dw) console.log('decisions: publish with capabilities {"comments": {}} so "Send to Claude" works');
   console.log(`marker: ${markerPath(ticket)} (written by finalize)`);
   console.log(
