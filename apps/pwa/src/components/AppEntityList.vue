@@ -289,11 +289,7 @@
     <!-- One element at a time (error / empty / skeleton / no results / list),
          cross-faded so nothing pops in or snaps between states (CORE-566). -->
     <Transition name="app-entity-list-swap" mode="out-in">
-      <div
-        v-if="viewState === 'error'"
-        key="error"
-        class="app-entity-list__error-wrap"
-      >
+      <div v-if="viewState === 'error'" key="error" class="app-entity-list__error-wrap">
         <AppErrorState
           :error="loadFailure"
           :subtitle="loadError"
@@ -401,7 +397,11 @@
           :row-props="tableRowProps"
           @update:options="onOptionsUpdate"
         >
-          <template v-for="(_, name) in $slots" :key="name" #[name]="slotData">
+          <template
+            v-for="(_, name) in $slots"
+            :key="name"
+            #[name]="slotData"
+          >
             <slot :name="name" v-bind="slotData" />
           </template>
           <template #footer.prepend>
@@ -415,7 +415,10 @@
               {{ t("app.list.resetView") }}
             </button>
           </template>
-          <template v-if="$slots['feed-card-actions']" #item.actions="{ item }">
+          <template
+            v-if="$slots['feed-card-actions']"
+            #item.actions="{ item }"
+          >
             <div class="app-entity-list__table-actions" @click.stop>
               <slot name="feed-card-actions" :item="item" />
             </div>
@@ -462,11 +465,7 @@
                   <component
                     :is="heroKey(item) ? 'button' : 'div'"
                     :type="heroKey(item) ? 'button' : undefined"
-                    :disabled="
-                      heroKey(item) && isOtherItemLoading(item)
-                        ? true
-                        : undefined
-                    "
+                    :disabled="heroKey(item) && isOtherItemLoading(item) ? true : undefined"
                     class="text-body-large font-weight-medium app-entity-list__card-title"
                     data-page-hero-name
                   >
@@ -975,16 +974,13 @@ const noResults = ref(false);
 watch(
   [loading, total],
   () => {
-    if (!loading.value)
-      noResults.value =
-        !loadError.value && total.value === 0 && hasActiveFiltersOrSearch.value;
+    if (!loading.value) noResults.value = !loadError.value && total.value === 0 && hasActiveFiltersOrSearch.value;
   },
   { immediate: true },
 );
 
 const viewState = computed(() => {
-  if (initialGate.holding.value)
-    return initialGate.visible.value ? "skeleton" : "pending";
+  if (initialGate.holding.value) return initialGate.visible.value ? "skeleton" : "pending";
   if (loadError.value) return "error";
   // Before isTrulyEmpty: a just-cleared search has no filters and no rows until its reload starts.
   if (noResults.value && total.value === 0) return "no-results";
@@ -992,8 +988,7 @@ const viewState = computed(() => {
 });
 /* Rows coming back after a message fade in again; only the skeleton's rows fill in place. */
 watch(viewState, (state) => {
-  if (state === "empty" || state === "error" || state === "no-results")
-    skeletonWasShown.value = false;
+  if (state === "empty" || state === "error" || state === "no-results") skeletonWasShown.value = false;
 });
 const SKELETON_ROWS = 10;
 
