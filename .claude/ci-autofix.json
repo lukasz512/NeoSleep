@@ -15,5 +15,6 @@
     "workerStatus": "approved",
     "exhaustedStatus": "needs_review"
   },
-  "commentMarker": "<!-- ci-autofix -->"
+  "commentMarker": "<!-- ci-autofix -->",
+  "sessionIdleMinutes": 30
 }

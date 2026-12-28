@@ -3927,5 +3927,17 @@
   "app.patients.detail.appInvite.status.none": "The patient has not been invited yet.",
   "app.patients.detail.appInvite.status.sent": "Invite sent to {to}. The link works once.",
   "app.patients.detail.appInvite.status.used": "The patient opened the app.",
-  "app.patients.detail.appInvite.status.expired": "The invite expired. Send a new one."
+  "app.patients.detail.appInvite.status.expired": "The invite expired. Send a new one.",
+  "patientNav.more": "More",
+  "patientMore.title": "More",
+  "patientMore.studies": "My path",
+  "patientMore.studiesNone": "No studies yet.",
+  "patientMore.studyFallback": "Sleep study",
+  "patientMore.documents": "Documents",
+  "patientMore.documentsNone": "No documents yet.",
+  "patientMore.consents": "Consents",
+  "patientMore.consentsNone": "No consents yet.",
+  "patientMore.withdrawn": "Withdrawn",
+  "patientMore.granted": "Given {date}",
+  "patientMore.error": "We couldn't load this. Try again."
 }

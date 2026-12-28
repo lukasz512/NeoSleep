@@ -162,6 +162,7 @@ export function presentWorkItem(row: WorkItemRow): PresentedWorkItem {
 
 /** Priority of the fix ticket a failed verification creates (1 = urgent … 4 = low; 0 = none). */
 export const VERIFY_FIX_PRIORITY = 2;
+export const VERIFY_FIX_TITLE_PREFIX = "Fix failed verification of ";
 
 /** Keeps a ticket where it is when the board closes or tidies tickets (CORE-221, CORE-223). */
 export const HOLD_LABEL = "hold";
@@ -1127,6 +1128,26 @@ export async function recordWorkVerifyResult(
       return current;
 
     let fixKey = current.fix_item;
+    // Circuit breaker (CORE-736): one red run fails every ticket it verified, but needs one fix.
+    // While a verify-fix card is still open in the team, later failures join it instead of opening more.
+    if (outcome.state === "fail" && !fixKey) {
+      const open = (
+        await client.query<WorkItemRow>(
+          `SELECT ${ITEM_COLUMNS} FROM platform.work_item
+            WHERE team_key = $1 AND source = 'agent' AND title LIKE $2
+              AND status NOT IN ('done', 'canceled')
+            ORDER BY number LIMIT 1 FOR UPDATE`,
+          [current.team_key, `${VERIFY_FIX_TITLE_PREFIX}%`],
+        )
+      ).rows[0];
+      if (open) {
+        fixKey = open.key;
+        await insertEvent(client, open.id, actor, {
+          kind: "comment",
+          body: `${current.key} also failed verification (${outcome.run_url}). No separate fix card: this one covers it.`,
+        });
+      }
+    }
     if (outcome.state === "fail" && !fixKey) {
       const failing = outcome.results.filter((r) => r.status === "fail");
       const fix = await insertWorkItem(
@@ -1134,7 +1155,7 @@ export async function recordWorkVerifyResult(
         {
           team: current.team_key,
           title:
-            `Fix failed verification of ${current.key}: ${current.title}`.slice(
+            `${VERIFY_FIX_TITLE_PREFIX}${current.key}: ${current.title}`.slice(
               0,
               200,
             ),
