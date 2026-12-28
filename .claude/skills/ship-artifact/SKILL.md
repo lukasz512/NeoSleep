@@ -1,6 +1,6 @@
 ---
 name: ship-artifact
-description: Builds, publishes and hands over the per-change Artifact (the one deliverable Łukasz reads after every session) from a fixed template — fills ticket/branch/PR/session links automatically, links it on the board ticket, comments there, moves the ticket to Needs Review and writes the quality-gate marker. Use at the end of any change, ticket or not, or when asked to show/refresh/redo the artifact for a branch.
+description: "Builds, publishes and hands over the per-change Artifact from a fixed template: links ticket, branch, PR and session, comments on the board, moves the ticket to Needs Review and writes the quality-gate marker. Use at the end of any change, or to refresh the artifact for a branch."
 argument-hint: "[content.json path]"
 ---
 
@@ -93,6 +93,8 @@ Prints the page path and a ready board comment (summary + the 3 links + PR). The
 `Artifact` tool with the printed page path (`icon` on first publish only, one-sentence `description`). With `decisions`, also pass `capabilities: {"comments": {}}` so "Send to Claude" works, and check that the session watches it with auto-replies armed. Re-render + republish the same path to update — same URL.
 
 ## Step 4 — Board (ticket branches only)
+
+**Shortcut (CORE-747):** once pushed, `pnpm board ship <KEY> --url <artifact url> --pr <PR or compare url> --comment "<text>" [--before-after "…"]` runs steps 4.1–4.3 and 5 (finalize) in order and stops at the first failure. The Change Index row (5b) and `board close` stay separate.
 
 1. `pnpm board link <KEY> --kind artifact --url <artifact url> --title "Artifact v<N>: <title>"` (<N> = the version `render` prints; a repeated URL is ignored, safe to repeat); once pushed also `--kind pr --url <PR or compare url>`.
 2. `pnpm board comment <KEY> "<the text Step 2 printed, <ARTIFACT_URL> replaced>"`. A refresh adds a short new comment (the history is append-only).

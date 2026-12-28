@@ -1,0 +1,196 @@
+<title>How sleep apnea blocks airflow</title>
+<meta name="claude:search" content="Interactive five-step explainer showing how the airway narrows and closes during obstructive sleep apnea, with a side view and a cross-section, airflow and oxygen level. Pilot for a patient website, available in English and Polish. Also called a step-through visualization or scrollytelling lesson.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{
+  /* Layout: one stage (side view + cross-section) above a step rail; text beside on wide screens */
+  --bg:#f3f6f8; --panel:#ffffff; --fg:#14232e; --muted:#51636f; --line:#d5dee4;
+  --tissue:#e7a79b; --tissue-edge:#c9776a; --air:#2a9db5; --alert:#c2412f; --accent:#0f6f86; --accent-fg:#ffffff;
+  --font-d:"Fraunces",Georgia,serif; --font-b:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1a22; --panel:#16262f; --fg:#e8f0f4; --muted:#9db0bb; --line:#2a3d48;
+  --tissue:#b86f64; --tissue-edge:#e49a8d; --air:#4fc3dc; --alert:#ff7a66; --accent:#4fc3dc; --accent-fg:#06222b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1a22; --panel:#16262f; --fg:#e8f0f4; --muted:#9db0bb; --line:#2a3d48;
+  --tissue:#b86f64; --tissue-edge:#e49a8d; --air:#4fc3dc; --alert:#ff7a66; --accent:#4fc3dc; --accent-fg:#06222b; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 var(--font-b);padding-block:24px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:20px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+h1{font:600 clamp(1.6rem,4vw,2.4rem)/1.15 var(--font-d);margin:0;text-wrap:balance}
+.lang{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.lang button{border:0;background:none;color:var(--muted);font:600 .8rem var(--font-b);padding:6px 12px;border-radius:999px;cursor:pointer;letter-spacing:.04em}
+.lang button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;min-width:0}
+.views{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:center}
+svg{width:100%;height:auto;display:block}
+.cap{font:600 .72rem var(--font-b);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.o2{display:grid;gap:6px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--air);border-radius:5px;transition:width .6s,background .6s}
+.o2 .row{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted)}
+.copy{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.copy .n{font:600 .75rem var(--font-b);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.copy h2{font:600 1.35rem/1.25 var(--font-d);margin:0;text-wrap:balance}
+.copy p{margin:0;max-width:65ch}
+.state{margin-top:auto;display:inline-block;align-self:flex-start;font:600 .8rem var(--font-b);padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.state.bad{color:var(--alert);border-color:var(--alert)}
+nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav .dots{display:flex;gap:8px;flex:1;min-width:140px}
+nav .dots button{flex:1;height:8px;border:0;border-radius:4px;background:var(--line);cursor:pointer;padding:0}
+nav .dots button[aria-current="step"]{background:var(--accent)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--fg);font:600 .9rem var(--font-b);padding:10px 16px;border-radius:10px;cursor:pointer;min-height:44px}
+.btn.p{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.draft{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.fl{fill:var(--air)}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap">
+
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-l="en" aria-pressed="true">EN</button>
+      <button data-l="pl" aria-pressed="false">PL</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="stage" aria-live="off">
+      <div class="views">
+        <div>
+          <p class="cap" id="capSide"></p>
+          <svg viewBox="0 0 600 200" role="img" id="sideSvg">
+            <rect x="20" y="40" width="560" height="120" rx="14" fill="none" stroke="var(--line)"/>
+            <path id="topT" fill="var(--tissue)" stroke="var(--tissue-edge)" stroke-width="2"/>
+            <path id="botT" fill="var(--tissue)" stroke="var(--tissue-edge)" stroke-width="2"/>
+            <g id="flow"></g>
+            <text x="34" y="30" font-size="13" fill="var(--muted)" id="lblIn"></text>
+            <text x="566" y="30" font-size="13" fill="var(--muted)" text-anchor="end" id="lblLungs"></text>
+            <text x="300" y="184" font-size="13" fill="var(--muted)" text-anchor="middle" id="lblTongue"></text>
+          </svg>
+        </div>
+        <div>
+          <p class="cap" id="capCross"></p>
+          <svg viewBox="0 0 120 120" role="img" id="crossSvg">
+            <circle cx="60" cy="60" r="52" fill="var(--tissue)" stroke="var(--tissue-edge)" stroke-width="3"/>
+            <ellipse id="hole" cx="60" cy="60" rx="30" ry="30" fill="var(--bg)" stroke="var(--air)" stroke-width="2"/>
+          </svg>
+        </div>
+      </div>
+      <div class="o2">
+        <div class="row"><span id="o2Label"></span><span id="o2Val"></span></div>
+        <div class="bar"><i id="o2Bar"></i></div>
+      </div>
+    </div>
+
+    <section class="copy" aria-live="polite">
+      <span class="n" id="stepN"></span>
+      <h2 id="stepH"></h2>
+      <p id="stepP"></p>
+      <span class="state" id="stepS"></span>
+    </section>
+  </div>
+
+  <nav aria-label="Steps">
+    <button class="btn" id="prev"></button>
+    <div class="dots" id="dots"></div>
+    <button class="btn p" id="next"></button>
+  </nav>
+  <p class="draft" id="draft"></p>
+</div>
+
+<script>
+const T={
+en:{title:"How sleep apnea blocks airflow",side:"Side view of the throat",cross:"Cross-section",in:"Air in",lungs:"To the lungs",tongue:"Tongue and soft palate",
+ o2:"Blood oxygen",prev:"Back",next:"Next",of:"Step {n} of {t}",
+ draft:"Draft for review. Simplified illustration for education, not a diagnosis. Copy awaits an accuracy check and native-language review.",
+ lv:["Normal","Normal","Slightly lower","Low","Recovering"],
+ steps:[
+ {h:"Awake: the airway stays open",p:"While you are awake, muscles around the throat hold it open. Air flows freely from nose and mouth to the lungs.",s:"Airflow: normal"},
+ {h:"Falling asleep: muscles relax",p:"In sleep the throat muscles loosen. The tongue and soft palate start to sag toward the back of the throat, and the passage gets a little narrower.",s:"Airflow: normal"},
+ {h:"The passage narrows",p:"In sleep apnea the tissue sags further. Air has to squeeze through a small gap, and the tissue vibrates. This is the sound of snoring.",s:"Airflow: reduced"},
+ {h:"The airway closes",p:"The tissue touches and blocks the passage. Breathing efforts continue, but almost no air reaches the lungs. This pause is the apnea, and oxygen in the blood starts to drop.",s:"Airflow: blocked",bad:1},
+ {h:"The brain wakes you briefly",p:"Low oxygen makes the brain trigger a short arousal. Muscle tone returns, the airway opens, and you gasp or snort. You usually do not remember it, and the cycle can start again.",s:"Airflow: restored"}]},
+pl:{title:"Jak bezdech senny blokuje przepływ powietrza",side:"Widok boczny gardła",cross:"Przekrój",in:"Powietrze",lungs:"Do płuc",tongue:"Język i podniebienie miękkie",
+ o2:"Tlen we krwi",prev:"Wstecz",next:"Dalej",of:"Krok {n} z {t}",
+ draft:"Wersja robocza do weryfikacji. Uproszczona ilustracja edukacyjna, nie diagnoza. Tekst czeka na sprawdzenie merytoryczne i korektę językową.",
+ lv:["Prawidłowy","Prawidłowy","Nieco niższy","Niski","Wraca do normy"],
+ steps:[
+ {h:"Czuwanie: drogi oddechowe są otwarte",p:"Gdy nie śpisz, mięśnie gardła utrzymują je otwarte. Powietrze swobodnie płynie z nosa i ust do płuc.",s:"Przepływ: prawidłowy"},
+ {h:"Zasypianie: mięśnie się rozluźniają",p:"Podczas snu mięśnie gardła słabną. Język i podniebienie miękkie opadają ku tyłowi gardła, a przejście robi się nieco węższe.",s:"Przepływ: prawidłowy"},
+ {h:"Przejście się zwęża",p:"W bezdechu sennym tkanki opadają jeszcze bardziej. Powietrze musi przeciskać się przez wąską szczelinę, a tkanki drgają. To właśnie chrapanie.",s:"Przepływ: zmniejszony"},
+ {h:"Drogi oddechowe się zamykają",p:"Tkanki stykają się i blokują przejście. Wysiłek oddechowy trwa, ale do płuc prawie nie dociera powietrze. Ta przerwa to bezdech, a poziom tlenu we krwi zaczyna spadać.",s:"Przepływ: zablokowany",bad:1},
+ {h:"Mózg krótko Cię wybudza",p:"Niski poziom tlenu sprawia, że mózg wywołuje krótkie wybudzenie. Napięcie mięśni wraca, drogi oddechowe się otwierają, a Ty głośno wciągasz powietrze. Zwykle tego nie pamiętasz, a cykl może się powtórzyć.",s:"Przepływ: przywrócony"}]}
+};
+/* open: 1 = fully open, 0 = closed. o2: bar width percent. */
+const V=[{open:1,o2:100,c:0},{open:.72,o2:100,c:1},{open:.32,o2:92,c:2},{open:.02,o2:62,c:3},{open:.9,o2:78,c:4}];
+const $=id=>document.getElementById(id);
+let lang="en",step=0,cur=1,raf=0;
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function tissue(open){
+  const g=(1-open)*30;           // how far each side bulges into the channel
+  const top=`M 20 40 H 580 V 70 H 470 C 420 70 400 ${70+g} 300 ${70+g} C 200 ${70+g} 180 70 130 70 H 20 Z`;
+  const bot=`M 20 160 H 580 V 130 H 470 C 420 130 400 ${130-g} 300 ${130-g} C 200 ${130-g} 180 130 130 130 H 20 Z`;
+  $("topT").setAttribute("d",top);$("botT").setAttribute("d",bot);
+  const r=Math.max(1.5,30*open);
+  const h=$("hole");h.setAttribute("rx",r);h.setAttribute("ry",open<.1?1.5:r);
+}
+function flowDots(open){
+  const f=$("flow");f.innerHTML="";
+  for(let i=0;i<9;i++){const c=document.createElementNS("http://www.w3.org/2000/svg","circle");c.setAttribute("class","fl");c.setAttribute("r","4");c.dataset.i=i;f.appendChild(c)}
+}
+let t0=0;
+function frame(ts){
+  const open=cur,dots=$("flow").children;
+  const speed=open<.05?0:.00018+open*.0004;
+  t0+=16*speed*(reduce?0:1);
+  for(let i=0;i<dots.length;i++){
+    let p=((i/dots.length)+t0)%1;
+    // blocked: dots pile up before the obstruction instead of passing
+    const blocked=open<.05;
+    let x=40+p*520, y=100+Math.sin(i*2+p*6)*(open*18);
+    if(blocked){x=40+ (i/dots.length)*230;y=100+Math.sin(i*2)*14}
+    else if(x>230&&x<370){y=100+Math.sin(i*2+p*6)*Math.max(2,open*14)}
+    dots[i].setAttribute("cx",x);dots[i].setAttribute("cy",y);
+    dots[i].setAttribute("opacity",blocked&&x>230?0:Math.min(1,.25+open));
+  }
+  raf=requestAnimationFrame(frame);
+}
+function tween(to){
+  cancelAnimationFrame(tw);const from=cur;const s=performance.now();const d=reduce?0:600;
+  (function s2(n){const k=d?Math.min(1,(n-s)/d):1;cur=from+(to-from)*k;tissue(cur);if(k<1)tw=requestAnimationFrame(s2)})(s);
+}
+let tw=0;
+function render(){
+  const L=T[lang],S=L.steps[step],v=V[step];
+  document.documentElement.lang=lang;
+  $("title").textContent=L.title;document.title=L.title;
+  $("capSide").textContent=L.side;$("capCross").textContent=L.cross;
+  $("lblIn").textContent=L.in;$("lblLungs").textContent=L.lungs;$("lblTongue").textContent=L.tongue;
+  $("o2Label").textContent=L.o2;$("o2Val").textContent=L.lv[v.c];
+  $("o2Bar").style.width=v.o2+"%";$("o2Bar").style.background=v.o2<70?"var(--alert)":"var(--air)";
+  $("stepN").textContent=L.of.replace("{n}",step+1).replace("{t}",V.length);
+  $("stepH").textContent=S.h;$("stepP").textContent=S.p;$("stepS").textContent=S.s;
+  $("stepS").className="state"+(S.bad?" bad":"");
+  $("prev").textContent=L.prev;$("next").textContent=L.next;$("draft").textContent=L.draft;
+  $("prev").disabled=step===0;$("next").disabled=step===V.length-1;
+  document.querySelectorAll("#dots button").forEach((b,i)=>{b.toggleAttribute("aria-current",i===step);if(i===step)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current");b.setAttribute("aria-label",L.of.replace("{n}",i+1).replace("{t}",V.length)+": "+L.steps[i].h)});
+  $("sideSvg").setAttribute("aria-label",L.side+". "+S.s);
+  $("crossSvg").setAttribute("aria-label",L.cross+". "+S.s);
+  tween(v.open);
+}
+V.forEach((_,i)=>{const b=document.createElement("button");b.onclick=()=>go(i);$("dots").appendChild(b)});
+function go(i){step=Math.max(0,Math.min(V.length-1,i));render()}
+$("prev").onclick=()=>go(step-1);$("next").onclick=()=>go(step+1);
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(step+1);if(e.key==="ArrowLeft")go(step-1)});
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>{lang=b.dataset.l;document.querySelectorAll(".lang button").forEach(x=>x.setAttribute("aria-pressed",x===b));render()});
+flowDots();cur=1;tissue(1);render();
+if(reduce){frame(0);cancelAnimationFrame(raf)}else raf=requestAnimationFrame(frame);
+</script>

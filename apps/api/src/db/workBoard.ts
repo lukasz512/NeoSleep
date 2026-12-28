@@ -162,6 +162,7 @@ export function presentWorkItem(row: WorkItemRow): PresentedWorkItem {
 
 /** Priority of the fix ticket a failed verification creates (1 = urgent … 4 = low; 0 = none). */
 export const VERIFY_FIX_PRIORITY = 2;
+export const VERIFY_FIX_TITLE_PREFIX = "Fix failed verification of ";
 
 /** Keeps a ticket where it is when the board closes or tidies tickets (CORE-221, CORE-223). */
 export const HOLD_LABEL = "hold";
@@ -1127,6 +1128,26 @@ export async function recordWorkVerifyResult(
       return current;
 
     let fixKey = current.fix_item;
+    // Circuit breaker (CORE-736): one red run fails every ticket it verified, but needs one fix.
+    // While a verify-fix card is still open in the team, later failures join it instead of opening more.
+    if (outcome.state === "fail" && !fixKey) {
+      const open = (
+        await client.query<WorkItemRow>(
+          `SELECT ${ITEM_COLUMNS} FROM platform.work_item
+            WHERE team_key = $1 AND source = 'agent' AND title LIKE $2
+              AND status NOT IN ('done', 'canceled')
+            ORDER BY number LIMIT 1 FOR UPDATE`,
+          [current.team_key, `${VERIFY_FIX_TITLE_PREFIX}%`],
+        )
+      ).rows[0];
+      if (open) {
+        fixKey = open.key;
+        await insertEvent(client, open.id, actor, {
+          kind: "comment",
+          body: `${current.key} also failed verification (${outcome.run_url}). No separate fix card: this one covers it.`,
+        });
+      }
+    }
     if (outcome.state === "fail" && !fixKey) {
       const failing = outcome.results.filter((r) => r.status === "fail");
       const fix = await insertWorkItem(
@@ -1134,7 +1155,7 @@ export async function recordWorkVerifyResult(
         {
           team: current.team_key,
           title:
-            `Fix failed verification of ${current.key}: ${current.title}`.slice(
+            `${VERIFY_FIX_TITLE_PREFIX}${current.key}: ${current.title}`.slice(
               0,
               200,
             ),
@@ -1492,10 +1513,12 @@ export interface WorkSessionTokenRow {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  /** `capture` tokens (CORE-589) only create a ticket through /work-capture. */
+  scope: "session" | "capture";
 }
 
 const TOKEN_COLUMNS =
-  "id, name, created_by, created_at, last_used_at, revoked_at";
+  "id, name, created_by, created_at, last_used_at, revoked_at, scope";
 
 /** Stores only the token's SHA-256; the caller hands the plaintext out once (CORE-187). */
 /** Issuing and revoking a token are platform-admin actions: each leaves a platform.audit row (CORE-213). */
@@ -1504,18 +1527,19 @@ export async function insertSessionToken(
   tokenSha256: string,
   createdBy: string,
   actor: PlatformAuditActor,
+  scope: "session" | "capture" = "session",
 ): Promise<WorkSessionTokenRow> {
   return inPlatformTransaction(async (client) => {
     const { rows } = await client.query<WorkSessionTokenRow>(
-      `INSERT INTO platform.work_session_token (name, token_sha256, created_by) VALUES ($1, $2, $3) RETURNING ${TOKEN_COLUMNS}`,
-      [name, tokenSha256, createdBy],
+      `INSERT INTO platform.work_session_token (name, token_sha256, created_by, scope) VALUES ($1, $2, $3, $4) RETURNING ${TOKEN_COLUMNS}`,
+      [name, tokenSha256, createdBy, scope],
     );
     const row = rows[0]!;
     await insertPlatformAudit(client, actor, {
       action: "board.session_token.issue",
       targetType: "work_session_token",
       targetId: row.id,
-      after: { name },
+      after: scope === "capture" ? { name, scope } : { name },
     });
     return row;
   });
@@ -1552,11 +1576,12 @@ export async function revokeSessionToken(
 /** The live token with this hash (touching last_used_at), or null. */
 export async function touchSessionToken(
   tokenSha256: string,
+  scope: "session" | "capture" = "session",
 ): Promise<WorkSessionTokenRow | null> {
   const { rows } = await getDb().query<WorkSessionTokenRow>(
     `UPDATE platform.work_session_token SET last_used_at = now()
-      WHERE token_sha256 = $1 AND revoked_at IS NULL RETURNING ${TOKEN_COLUMNS}`,
-    [tokenSha256],
+      WHERE token_sha256 = $1 AND scope = $2 AND revoked_at IS NULL RETURNING ${TOKEN_COLUMNS}`,
+    [tokenSha256, scope],
   );
   return rows[0] ?? null;
 }

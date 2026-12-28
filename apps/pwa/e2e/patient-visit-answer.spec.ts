@@ -93,3 +93,12 @@ test("@NEO-338 AC4 @NEO-338 AC7 a declined request tells the patient to ask agai
   await expect(page.getByTestId("patient-request-declined")).toBeVisible();
   await expect(page.getByTestId("patient-request-form")).toBeVisible();
 });
+
+test("@NEO-344 AC1 the patient card shows the app invite status and a send button (no mail provider in e2e: the send reports an error)", async ({ page }) => {
+  await staffLogin(page);
+  await page.goto(`/patients/${process.env.E2E_PATIENT_ID}`);
+  await expect(page.getByTestId("app-invite")).toBeVisible();
+  await expect(page.getByTestId("app-invite-status")).toBeVisible();
+  await page.getByTestId("app-invite-send").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not send the invite" })).toBeVisible();
+});

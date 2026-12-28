@@ -1553,6 +1553,26 @@ describe("platform work board", () => {
       expect((await read(key)).item.fix_item).toBe(item.fix_item);
     });
 
+    it("@CORE-736 AC1 one red run yields exactly one open fix card, however many tickets it fails", async () => {
+      const a = await landed("Red together A");
+      const b = await landed("Red together B");
+      const c = await landed("Red together C");
+      for (const key of [a, b, c]) await failTwice(key);
+      const fixes = new Set(
+        await Promise.all(
+          [a, b, c].map(async (k) => (await read(k)).item.fix_item as string),
+        ),
+      );
+      expect(fixes.size).toBe(1);
+      const [fixKey] = [...fixes];
+      expect((await read(fixKey!)).item.status).toBe("approved");
+      const notes = (await read(fixKey!)).events
+        .map((e: { body: string | null }) => e.body ?? "")
+        .join("\n");
+      expect(notes).toContain(b);
+      expect(notes).toContain(c);
+    });
+
     describe("voiding a run (CORE-300 D1)", () => {
       const voidRun = (
         run: unknown,
