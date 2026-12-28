@@ -80,6 +80,8 @@ test("@CORE-657 AC3 the page has a meta description", async ({ page }) => {
   await page.goto("/login");
   const content = await page.locator('meta[name="description"]').getAttribute("content");
   expect((content ?? "").length).toBeGreaterThan(40);
+  // White label: the shared shell names no tenant or brand.
+  expect(content ?? "").not.toMatch(/neosleep/i);
 });
 
 test("@CORE-657 AC4 robots.txt is plain text and allows /login", async ({ request }) => {
