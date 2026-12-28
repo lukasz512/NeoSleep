@@ -26,6 +26,13 @@ test("@CORE-761 AC1 the ring fills while pulling and the list reloads on release
   await page.evaluate(touch("touchmove", 245));
   const ring = page.getByTestId("pull-refresh-ring");
   await expect(ring).toBeVisible();
+  // The whole sheet (title included) follows the finger, the ring sits above it in the desk gap.
+  const sheet = page.locator(".layout-main__inner");
+  await expect(sheet).toHaveAttribute("data-pulling", "");
+  await page.waitForTimeout(400); // let the 250 ms follow transition finish
+  const ringBox = await ring.boundingBox();
+  const titleBox = await page.locator(".layout-page-header").first().boundingBox();
+  expect(ringBox!.y + ringBox!.height).toBeLessThanOrEqual(titleBox!.y);
   const reloaded = page.waitForRequest((r) => r.url().includes("/api/v1/patient") && r.method() === "GET");
   await page.evaluate(touch("touchmove", 320));
   await page.evaluate(touch("touchend", 320));

@@ -55,9 +55,17 @@ export function usePullToRefresh(
   let startY = 0;
   let tracking = false;
 
-  /** The list follows the finger by --pull-offset; the ring sits in the gap it opens. */
-  const setOffset = (px: number) =>
-    document.documentElement.style.setProperty("--pull-offset", `${px}px`);
+  /** The sheet follows the finger by --pull-offset; the ring sits in the gap it opens. */
+  let clearTimer: ReturnType<typeof setTimeout> | undefined;
+  const setOffset = (px: number) => {
+    const sheet = document.querySelector<HTMLElement>(".layout-main__inner");
+    if (!sheet) return;
+    clearTimeout(clearTimer);
+    if (px > 0) sheet.setAttribute("data-pulling", "");
+    sheet.style.setProperty("--pull-offset", `${px}px`);
+    // Keep the attribute until the settle-back transition has played.
+    if (px === 0) clearTimer = setTimeout(() => sheet.removeAttribute("data-pulling"), 300);
+  };
   const reset = () => {
     progress.value = 0;
     travel.value = 0;
@@ -68,7 +76,7 @@ export function usePullToRefresh(
     tracking = !!t && window.scrollY <= 0 && !refreshing.value;
     if (tracking)
       anchorTop.value =
-        document.querySelector(".app-entity-list")?.getBoundingClientRect()
+        document.querySelector(".layout-main__inner")?.getBoundingClientRect()
           .top ?? 0;
     if (t) {
       startX = t.clientX;

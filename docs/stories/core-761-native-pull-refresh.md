@@ -6,5 +6,5 @@
 ### As a rep on a phone, I want to see the pull working, like in a native app.
 
 ### Acceptance Criteria
-- [ ] While a list is pulled down from the top, a ring under the bar fills with the pull; letting go past the threshold reloads the list and the ring spins until it is done.
+- [ ] While a list is pulled down from the top, the whole sheet follows the finger and a ring above the page title, in the gap under the bar, fills with the pull; letting go past the threshold reloads the list and the ring spins until it is done.
 - [ ] The area a bounce reveals above and below the sheet is the app background (the desk colour), not white.

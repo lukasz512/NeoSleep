@@ -956,6 +956,19 @@ const moduleIcon = computed(() => {
   );
 }
 
+/* CORE-761: while a list is pulled down the whole sheet (title included) follows the finger, the
+   refresh ring sits in the desk gap above it. Only while pulling: a transform on the sheet would
+   otherwise be the containing block of every position:fixed descendant. */
+.layout-main__inner[data-pulling] {
+  transform: translateY(var(--pull-offset, 0px));
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .layout-main__inner[data-pulling] {
+    transition: none;
+  }
+}
+
 .layout-main__inner:focus {
   outline: none;
 }
