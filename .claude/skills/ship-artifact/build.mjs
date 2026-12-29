@@ -323,7 +323,7 @@ function render(contentPath) {
   writeFileSync(
     DRAFT,
     JSON.stringify(
-      { ticket, title: c.title, headline: plainText(c.headline), sessionId, prUrl: pr, uiChanged, hoisting: c.hoisting, testCoverageMap: gate.c.story ? coverageMap(gate.c) : c.testCoverageMap, visualComparison: c.visualComparison, uxReview: c.uxReview, renders },
+      { ticket, title: c.title, headline: plainText(c.headline), sessionId, prUrl: pr, uiChanged, hoisting: c.hoisting, testCoverageMap: gate.c.story ? coverageMap(gate.c) : c.testCoverageMap, visualComparison: c.visualComparison, mobileComparison: c.mobileComparison, uxReview: c.uxReview, renders },
       null,
       2
     )
@@ -379,6 +379,7 @@ function finalize(argv) {
     ...(draft.hoisting ? { hoisting: draft.hoisting } : {}),
     ...(draft.testCoverageMap ? { testCoverageMap: draft.testCoverageMap } : {}),
     ...(draft.uiChanged && draft.visualComparison ? { visualComparison: draft.visualComparison } : {}),
+    ...(draft.uiChanged && draft.mobileComparison ? { mobileComparison: draft.mobileComparison } : {}),
     ...(draft.uiChanged && draft.uxReview ? { uxReview: draft.uxReview } : {}),
     ...(draft.prUrl ? { prUrl: draft.prUrl } : {}),
     ticket: draft.ticket,
