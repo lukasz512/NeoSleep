@@ -1738,6 +1738,9 @@ export async function fetchOrthoApneaTreatmentStatus(
   const validationReport = validatePartnerResponse("status_poll", responsePayload);
 
   const outcome = await withTenant(tenantSlug, async (client) => {
+    // Lock the link first. The transaction-log insert below takes a shared lock on the link row (foreign key),
+    // so two syncs that both logged first would each wait on the other's shared lock to upgrade it: a deadlock.
+    await client.query("SELECT 1 FROM partner_link WHERE id = $1 FOR UPDATE", [link.id]);
     await logPartnerTransaction(client, {
       partner_link_id: link.id,
       action: "status_poll",
