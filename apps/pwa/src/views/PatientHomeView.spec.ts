@@ -121,9 +121,15 @@ describe("PatientHomeView", () => {
   it("@CORE-771 AC10 count-up reaches the calm value when motion is allowed", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     nights.items = [{ date: "2026-12-28", calm_pct: 82 }];
+    // Drive the animation frames by hand: a real clock makes this test depend on CI speed.
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
     const w = await mountHome();
     expect(Number(w.get('[data-testid="patient-gauge-calm-val"]').text())).toBeLessThanOrEqual(82);
-    await vi.waitFor(() => expect(w.get('[data-testid="patient-gauge-calm-val"]').text()).toBe("82"), { timeout: 5000 });
+    for (let i = 0; i < 20 && frames.length; i++) frames.splice(0).forEach((cb) => cb(performance.now() + 10_000));
+    await w.vm.$nextTick();
+    expect(w.get('[data-testid="patient-gauge-calm-val"]').text()).toBe("82");
     vi.unstubAllGlobals();
   });
 
