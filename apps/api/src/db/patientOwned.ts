@@ -79,3 +79,36 @@ export async function getPatientStudy(client: PoolClient, patientId: string, id:
   );
   return r.rows[0] ?? null;
 }
+
+export interface PatientNotificationRow {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  action_url: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+const NOTICE_COLS = "n.id, n.type, n.title, n.body, n.action_url, n.read_at, n.created_at";
+
+/** The patient's inbox. Notices are keyed by identity, so the patient id from the token is resolved to its identity in the query. */
+export async function listPatientNotifications(client: PoolClient, patientId: string): Promise<PatientNotificationRow[]> {
+  const r = await client.query<PatientNotificationRow>(
+    `SELECT ${NOTICE_COLS} FROM notification n JOIN patient p ON p.identity_id = n.identity_id
+      WHERE p.id = $1 ORDER BY n.created_at DESC LIMIT 100`,
+    [patientId],
+  );
+  return r.rows;
+}
+
+/** Marks one of the patient's own notices read. Null when the id is not theirs (or does not exist). */
+export async function markPatientNotificationRead(client: PoolClient, patientId: string, id: string): Promise<PatientNotificationRow | null> {
+  const r = await client.query<PatientNotificationRow>(
+    `UPDATE notification n SET read_at = COALESCE(n.read_at, now())
+       FROM patient p WHERE p.id = $1 AND p.identity_id = n.identity_id AND n.id = $2
+     RETURNING ${NOTICE_COLS}`,
+    [patientId, id],
+  );
+  return r.rows[0] ?? null;
+}

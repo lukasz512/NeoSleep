@@ -225,6 +225,79 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # CORE-763: e2e is its own job, split into parallel shards. It used to be the last step of
+  # `test` (13 min of setup + api tests first, then 30-35 min of 760 tests on 2 workers), so a
+  # failure showed only at the very end and two of three runs hit the 35 min step timeout.
+  # Now lint/typecheck/unit (`test`) and the e2e shards start together; the first failure of
+  # either shows in minutes. Each shard has its own Postgres and runs 1/N of the tests.
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 45 || 30 }}
+    strategy:
+      # Every shard reports its own failures: a red shard must not hide the others' names.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      DEFAULT_TENANT_SLUG: neosleep
+      SESSION_SECRET: ci-test-session-secret-not-for-production-use
+      ORTHOAPNEA_EMAIL: qa-orthoapnea@neosleepcare.com
+      ORTHOAPNEA_PASSWORD: test-only-not-a-real-credential
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # ci-scope.mjs diffs the branch against origin/dev
+
+      - name: Scope
+        id: scope
+        env:
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: node infrastructure/scripts/ci-scope.mjs
+
+      - name: Setup pnpm
+        if: steps.scope.outputs.run_app == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        if: steps.scope.outputs.run_app == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        if: steps.scope.outputs.run_app == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The API the e2e webServer starts needs the compiled workspace packages (see `test`).
+      - name: Build workspace packages
+        if: steps.scope.outputs.run_app == 'true'
+        run: |
+          pnpm --filter @neo/email build
+          pnpm --filter @neo/documents build
+          pnpm --filter @neo/device-order build
+          pnpm --filter @neo/contracts build
+
+      - name: Run DB migrations
+        if: steps.scope.outputs.run_app == 'true'
+        run: pnpm --filter @neo/api migrate
+
       # apps/pwa/e2e/ (Playwright, ADR-020) — real browser engines only for the
       # auth behaviors jsdom/Postgres-integration tests genuinely can't cover
       # (reload/JS-realm teardown, bfcache, multi-context storage). New,
@@ -254,14 +327,20 @@ jobs:
         # CORE-528: the full 584-test Chromium + WebKit run takes ~21 min on a good runner (green dev
         # runs 2026-12-14), so 25 min cut it on any slower one. 30 still fits the job's 45 min
         # after ~14 min of setup; a hung spec is still caught by its own per-test timeout.
-        timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 50 || 35 }}
+        timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 40 || 25 }}
         env:
           E2E_BROWSERS: ${{ steps.scope.outputs.browsers }}
           E2E_SPECS: ${{ steps.scope.outputs.e2e_specs }}
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report.json
         run: |
           echo "e2e browsers: $E2E_BROWSERS · specs: ${E2E_SPECS:-all}"
-          pnpm --filter @neo/pwa test:e2e --reporter=github,json $(for b in $E2E_BROWSERS; do printf -- '--project=%s ' "$b"; done) $E2E_SPECS
+          # On red, print "e2e-failed: <test> | <error>" into this step's log: ci-status.mjs reads it
+          # via `gh run view --log-failed`, so the quality gate and the CI handoff name the tests.
+          pnpm --filter @neo/pwa test:e2e --reporter=github,json --shard=${{ matrix.shard }}/4 --max-failures=10 --pass-with-no-tests $(for b in $E2E_BROWSERS; do printf -- '--project=%s ' "$b"; done) $E2E_SPECS || {
+            code=$?
+            node infrastructure/scripts/e2e-failures.mjs apps/pwa/e2e-report.json --log || true
+            exit $code
+          }
 
       # A test that passed only on its retry is green but unreliable — say so (CORE-152).
       - name: Flaky e2e tests
@@ -274,9 +353,76 @@ jobs:
         if: failure() && steps.scope.outputs.run_app == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: pwa-e2e-test-results
+          name: pwa-e2e-test-results-${{ matrix.shard }}
           path: apps/pwa/test-results/
           retention-days: 7
+
+      # The merged failure report (e2e-report job) reads these, one per shard.
+      - name: Upload e2e report
+        if: always() && steps.scope.outputs.run_app == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report-${{ matrix.shard }}
+          path: apps/pwa/e2e-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One comment with the failed test names and the log link (CORE-763), instead of silence
+  # until the last shard ends. Runs whenever an e2e shard did not succeed (failed, timed out,
+  # cancelled or broke in setup) and updates its own comment; on a green rerun it removes it.
+  e2e-report:
+    needs: e2e
+    if: always() && needs.e2e.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+      - uses: actions/download-artifact@v4
+        # A shard that died in setup uploads nothing: the report counts it as missing.
+        continue-on-error: true
+        with:
+          pattern: e2e-report-*
+          path: e2e-reports
+      - name: Failed e2e tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [ "$E2E_RESULT" = "success" ]; then : > report.md; else node infrastructure/scripts/e2e-failures.mjs e2e-reports --expect 4 > report.md; fi
+          # A fork's token is read-only: its PR still gets the step summary, just no comment.
+          if [ -n "$PR" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
+            { echo "<!-- e2e-failures -->"; cat report.md; } > comment.md
+            ID=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --jq '[.[] | select(.body | startswith("<!-- e2e-failures -->"))][0].id // empty')
+            if [ "$E2E_RESULT" = "success" ]; then
+              if [ -n "$ID" ]; then gh api -X DELETE "repos/${{ github.repository }}/issues/comments/$ID"; fi
+            elif [ -n "$ID" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$ID" -F body=@comment.md >/dev/null
+            else gh pr comment "$PR" --body-file comment.md; fi
+          fi
+
+  # One required check for the four shards (CORE-763). e2e used to be a step of `test`, so
+  # `test` blocked the merge; as a matrix job its shards are separate checks. Require this
+  # one (ci-health.mjs --require does it) and a red, cancelled or timed-out shard blocks merge.
+  e2e-gate:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every e2e shard must have passed
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "e2e shards: $E2E_RESULT"
+          # `skipped` = the scope found no app change to test (mirror/docs-only): nothing to gate.
+          [ "$E2E_RESULT" = "success" ] || [ "$E2E_RESULT" = "skipped" ]
+
 
   # The API ships as a Docker image to Cloud Run (NEO-45, deploy-api.yml). Build it on
   # every PR/push so a broken Dockerfile fails here, not during a deploy. Build only,

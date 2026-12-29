@@ -2,6 +2,10 @@
 export const APP_STORAGE_KEYS = {
   /** Single key for all app settings (theme, locale, sidebar, filters). Later can sync to backend. */
   settings: "app-settings",
+  /** Epoch ms of the previous boot; a reload within SPLASH_QUICK_RELOAD_MS skips the entry animation (CORE-594). */
+  lastBoot: "app-last-boot",
+  /** The New item draft of the work board, kept until it is created or discarded (CORE-595). */
+  workDraft: "app-work-draft",
   /** Admin-only "view as" nav preview (see stores/rolePreview.ts) — separate key, not a general app setting. */
   rolePreview: "app-role-preview",
   /** Refresh token only (ADR-020) — localStorage, so a reload/backgrounded PWA doesn't

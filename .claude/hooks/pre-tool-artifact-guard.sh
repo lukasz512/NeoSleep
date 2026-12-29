@@ -14,7 +14,22 @@ INPUT="$(cat)"
 ACTION="$(printf '%s' "$INPUT" | jq -r '.tool_input.action // "publish"')"
 [ "$ACTION" != "publish" ] && exit 0
 [ "$(printf '%s' "$INPUT" | jq -r '.tool_input.asset // false')" = "true" ] && exit 0
-[ -n "$(printf '%s' "$INPUT" | jq -r '.tool_input.type_url // empty')" ] && exit 0
+TYPE_URL="$(printf '%s' "$INPUT" | jq -r '.tool_input.type_url // empty')"
+if [ -n "$TYPE_URL" ]; then
+  # CORE-762: the Docs type creates a Claude Docs doc through this tool, the loophole CORE-636
+  # closed for the connector's batch. Same switch: .claude/local/docs-ok, made by Łukasz.
+  case "$TYPE_URL" in
+    *Rp9naXUCj2xozpUkyQy19W*)
+      ROOT="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+      MAIN="$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}')"
+      for base in "$ROOT" "${MAIN:-$ROOT}"; do
+        [ -f "$base/.claude/local/docs-ok" ] && exit 0
+      done
+      jq -n '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:"Blocked (CORE-762): the Claude Docs type has no brand, header or 3 links. Use /ship-artifact for a change or /decision-form for questions. Ignore the quickstart suggestion of the Docs type. If Łukasz wants an editable doc, he creates .claude/local/docs-ok."}}'
+      exit 0 ;;
+  esac
+  exit 0
+fi
 
 FILE_PATH="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')"
 [ -z "$FILE_PATH" ] && exit 0

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { defineComponent, h } from "vue";
 import { mount } from "@vue/test-utils";
-import { WORK_ATTACHMENT_MAX_BYTES, attachmentRejection, filesFromTransfer, usePendingAttachments } from "./useWorkAttachments";
+import { WORK_ATTACHMENT_MAX_BYTES, WORK_VIDEO_MAX_BYTES, attachmentRejection, extractVideoFrames, filesFromTransfer, usePendingAttachments } from "./useWorkAttachments";
 
 /** Work board attachment checks (CORE-192): the same rule as the API, before any request. */
 function file(name: string, type: string, size = 10): File {
@@ -27,6 +27,18 @@ describe("attachmentRejection", () => {
     expect(attachmentRejection(file("a", ""))).toBe("type");
     expect(attachmentRejection(file("a.png", "image/png", WORK_ATTACHMENT_MAX_BYTES + 1))).toBe("size");
     expect(attachmentRejection(file("a.png", "image/png", 0))).toBe("size");
+  });
+});
+
+describe("recordings (CORE-590)", () => {
+  it("@CORE-590 AC1 @CORE-590 AC5 accepts a recording up to 100 MB while images stay at 10 MB", () => {
+    expect(attachmentRejection(file("a.mov", "video/quicktime", WORK_VIDEO_MAX_BYTES))).toBeNull();
+    expect(attachmentRejection(file("a.mp4", "video/mp4", WORK_VIDEO_MAX_BYTES + 1))).toBe("size");
+    expect(attachmentRejection(file("a.png", "image/png", WORK_ATTACHMENT_MAX_BYTES + 1))).toBe("size");
+  });
+
+  it("@CORE-590 AC3 yields no frames when the browser cannot read the file, instead of failing the upload", async () => {
+    expect(await extractVideoFrames(file("a.mp4", "video/mp4"), 3, 20)).toEqual([]);
   });
 });
 

@@ -1181,6 +1181,11 @@ body {
   z-index: 10001 !important;
 }
 
+/* The screenshot drawing canvas (CORE-595) opens from inside the New item dialog: above it. */
+.work-markup-overlay {
+  z-index: 10003 !important;
+}
+
 /* AppDateField's phone calendar/time sheet (NEO-132) opens from inside those
    dialogs — same stack problem as the menus below, so it sat behind the form. */
 .app-date-field-sheet {
@@ -1309,6 +1314,10 @@ body {
   border: none;
   background: transparent;
   padding: 0;
+  /* CORE-657: same 24 px target as the login field's button; the margin keeps the field's height. */
+  min-width: 24px;
+  min-height: 24px;
+  margin: -2px;
   cursor: pointer;
   color: rgb(var(--v-theme-primary));
 }

@@ -54,7 +54,8 @@ test("@CORE-588 AC2 AC3 AC6 a dictated note survives an unavailable AI and becom
   } = (await (await created).json()) as {
     item: { key: string; problem: string };
   };
-  expect(problem).toBe(note);
+  expect(problem.startsWith(note)).toBe(true); // CORE-595 adds the context line under it
+  expect(problem).toContain("> Context: app ");
 
   await page.reload();
   await expect(page.getByTestId(`work-card-${key}`)).toBeVisible({

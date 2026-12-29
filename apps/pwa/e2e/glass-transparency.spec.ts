@@ -87,10 +87,13 @@ test("@NEO-311 AC2 the colour washes sit inside the sheet, the desk is plain, an
 
 test("@CORE-432 AC2 the main content sheet is translucent, blurred glass", async ({ page }) => {
   await signIn(page);
+  // CORE-718: the blur sits on the sheet's ::before, so the sheet itself is not a backdrop root.
+  await page.locator(".layout-main__inner").waitFor();
   const sheet = await page.evaluate(() => {
-    const cs = getComputedStyle(document.querySelector(".layout-main__inner")!);
-    return { blur: cs.backdropFilter, bg: cs.backgroundColor };
+    const el = document.querySelector(".layout-main__inner")!;
+    return { blur: getComputedStyle(el, "::before").backdropFilter, own: getComputedStyle(el).backdropFilter, bg: getComputedStyle(el).backgroundColor };
   });
   expect(sheet.blur).toContain("blur");
+  expect(sheet.own).toBe("none");
   expect(sheet.bg).not.toMatch(/^rgb\(/);
 });

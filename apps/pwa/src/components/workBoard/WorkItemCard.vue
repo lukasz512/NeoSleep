@@ -154,6 +154,15 @@
         ><VIcon :icon="linkIcon(link)" size="16" aria-hidden="true" /><VTooltip :text="linkText(link)" activator="parent" location="top" /></a>
       </span>
     </span>
+    <a
+      v-if="artifactLink && item.status === 'needs_review'"
+      :href="artifactLink.url"
+      target="_blank"
+      rel="noopener"
+      class="work-card__artifact-button"
+      data-testid="work-card-artifact-button"
+      @click.stop
+    ><VIcon icon="mdi-shape-outline" size="20" aria-hidden="true" />{{ t("workBoard.card.openArtifact") }}</a>
   </article>
 </template>
 
@@ -219,6 +228,8 @@ const held = computed(() => props.item.status === "needs_review" && props.item.l
 const noArtifact = computed(() => missingArtifact(props.item));
 
 const links = computed(() => cardLinks(props.item));
+/** The artifact to read, as a thumb-sized button in Needs Review (CORE-597 P10). */
+const artifactLink = computed(() => links.value.find((link) => link.kind === "artifact") ?? null);
 const labels = computed(() => shownLabels(props.item));
 const fromSession = computed(() => props.item.labels.includes(SESSION_LABEL));
 const live = computed(() => isLive(props.item.session_active_at, board.now.value));
@@ -461,6 +472,20 @@ function onKeydown(event: KeyboardEvent): void {
 .work-card__days--stale {
   color: rgb(var(--v-theme-warning-ink));
   font-weight: 600;
+}
+
+.work-card__artifact-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  font-weight: 600;
+  color: rgb(var(--v-theme-on-primary));
+  text-decoration: none;
+  background: rgb(var(--v-theme-primary));
+  border-radius: 8px;
 }
 
 .work-card__links {
