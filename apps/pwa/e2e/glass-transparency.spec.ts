@@ -87,6 +87,8 @@ test("@NEO-311 AC2 the colour washes sit inside the sheet, the desk is plain, an
 
 test("@CORE-432 AC2 the main content sheet is translucent, blurred glass", async ({ page }) => {
   await signIn(page);
+  // The shell renders after sign-in; wait for the sheet instead of racing it (querySelector returned null on a loaded CI runner).
+  await page.locator(".layout-main__inner").waitFor();
   const sheet = await page.evaluate(() => {
     const cs = getComputedStyle(document.querySelector(".layout-main__inner")!);
     return { blur: cs.backdropFilter, bg: cs.backgroundColor };
