@@ -36,6 +36,15 @@ export function failedTests(reports) {
   return { failed, flaky, errors };
 }
 
+/**
+ * One line per failed test, "e2e-failed: <test> | <first error line>". Printed into the failing
+ * step's own log, so `gh run view --log-failed` (ci-status.mjs, the quality gate, the CI handoff)
+ * carries test names plus the reason without opening a trace (CORE-763).
+ */
+export function logLines({ failed, errors = {} }) {
+  return failed.map((t) => `e2e-failed: ${t}${errors[t] ? ` | ${errors[t]}` : ""}`);
+}
+
 export function renderReport({ failed, flaky, errors = {}, missing = 0, missingShards = [] }, runUrl) {
   const lines = [];
   if (failed.length) {
@@ -68,7 +77,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const i = args.indexOf("--expect");
   const expect = i >= 0 ? Number(args.splice(i, 2)[1]) : 0;
-  const files = args.flatMap(reportFiles);
+  const logMode = args.includes("--log");
+  const files = args.filter((a) => a !== "--log").flatMap(reportFiles);
   const runUrl = `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${process.env.GITHUB_REPOSITORY ?? ""}/actions/runs/${process.env.GITHUB_RUN_ID ?? ""}`;
   // A report that is not valid JSON (killed mid-write) counts as missing, never as green.
   const reports = [];
@@ -84,6 +94,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const missingShards = Array.from({ length: expect }, (_, k) => k + 1).filter((n) => !seen.has(n));
   const missing = Math.max(missingShards.length, expect - reports.length, 0);
+  if (logMode) {
+    const r = failedTests(reports);
+    const lines = logLines(r);
+    console.log(lines.length ? lines.join("\n") : "e2e-failed: (no failed test in this shard's report; see the step above)");
+    process.exit(0);
+  }
   const md = renderReport({ ...failedTests(reports), missing, missingShards: seen.size ? missingShards : [] }, runUrl);
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);

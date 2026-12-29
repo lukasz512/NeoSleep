@@ -334,7 +334,13 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-report.json
         run: |
           echo "e2e browsers: $E2E_BROWSERS · specs: ${E2E_SPECS:-all}"
-          pnpm --filter @neo/pwa test:e2e --reporter=github,json --shard=${{ matrix.shard }}/4 --max-failures=10 --pass-with-no-tests $(for b in $E2E_BROWSERS; do printf -- '--project=%s ' "$b"; done) $E2E_SPECS
+          # On red, print "e2e-failed: <test> | <error>" into this step's log: ci-status.mjs reads it
+          # via `gh run view --log-failed`, so the quality gate and the CI handoff name the tests.
+          pnpm --filter @neo/pwa test:e2e --reporter=github,json --shard=${{ matrix.shard }}/4 --max-failures=10 --pass-with-no-tests $(for b in $E2E_BROWSERS; do printf -- '--project=%s ' "$b"; done) $E2E_SPECS || {
+            code=$?
+            node infrastructure/scripts/e2e-failures.mjs apps/pwa/e2e-report.json --log || true
+            exit $code
+          }
 
       # A test that passed only on its retry is green but unreliable — say so (CORE-152).
       - name: Flaky e2e tests

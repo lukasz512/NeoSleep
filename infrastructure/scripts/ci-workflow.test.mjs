@@ -43,3 +43,7 @@ test("@CORE-763 AC2 one e2e-gate check fails on any shard that did not pass, and
   const health = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "ci-health.mjs"), "utf-8");
   assert.match(health, /WANTED_CHECKS = \[[^\]]*"e2e-gate"/);
 });
+
+test("@CORE-763 AC3 the e2e step prints e2e-failed lines into its own log so the quality gate and CI handoff name the tests", () => {
+  assert.match(job("e2e"), /e2e-failures\.mjs apps\/pwa\/e2e-report\.json --log/);
+});

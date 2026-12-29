@@ -28,6 +28,8 @@ const MAX_FAILURES = 30;
 const ANSI = /\x1b\[[0-9;]*m/g;
 const LOG_PREFIX = /^[^\t]*\t[^\t]*\t\d{4}-\d{2}-\d{2}T[\d:.]+Z ?/;
 
+const E2E_FAILED = "\u0000e2e:";
+
 /**
  * Failing test names out of `gh run view --log-failed` text: Playwright's
  * end-of-run list ("[webkit] › e2e/x.spec.ts:57:3 › title") and Vitest's
@@ -44,10 +46,18 @@ export function parseFailures(log) {
       if (m) { out.add(m[1]); continue; }
       if (/^\s*\d+ (flaky|skipped|passed|did not run)/.test(line) || line.trim() === "") inPlaywrightList = false;
     }
+    const e = /^\s*e2e-failed: (.+?)\s*$/.exec(line);
+    if (e) { out.add(E2E_FAILED + e[1]); continue; }
     const v = /^\s*(?:FAIL|×)\s+(\S+\.(?:spec|test)\.[cm]?[jt]sx?.*?)\s*(?:\d+ms)?$/.exec(line);
     if (v) out.add(v[1].replace(/\s+\[.*?\]$/, ""));
   }
-  return [...out].slice(0, MAX_FAILURES);
+  // CORE-763: the e2e step prints its own "e2e-failed: <test> | <error>" lines (e2e-failures.mjs
+  // --log); they carry the reason, so they replace the bare Playwright list for the same tests.
+  const all = [...out];
+  const withReason = all.filter((f) => f.startsWith(E2E_FAILED)).map((f) => f.slice(E2E_FAILED.length));
+  if (!withReason.length) return all.slice(0, MAX_FAILURES);
+  // Keep other runners' failures (Vitest); drop only the bare Playwright list, now covered.
+  return [...withReason, ...all.filter((f) => !f.startsWith(E2E_FAILED) && !f.startsWith("["))].slice(0, MAX_FAILURES);
 }
 
 /**

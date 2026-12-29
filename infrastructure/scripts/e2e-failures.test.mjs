@@ -1,7 +1,7 @@
 // e2e-failures — one readable report of the failed e2e tests (CORE-763).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failedTests, renderReport } from "./e2e-failures.mjs";
+import { failedTests, logLines, renderReport } from "./e2e-failures.mjs";
 
 const spec = (title, status, projectName = "chromium", file = "a.spec.ts") => ({ title, file, tests: [{ status, projectName }] });
 const shard1 = { suites: [{ title: "a.spec.ts", file: "a.spec.ts", specs: [spec("opens", "unexpected"), spec("ok", "expected"), spec("racy", "flaky")] }] };
@@ -38,4 +38,9 @@ test("@CORE-763 AC3 when every shard is missing the heading says e2e did not com
   assert.match(md, /e2e did not complete/);
   assert.doesNotMatch(md, /No failed e2e tests/);
   assert.match(md, /shard 1, 2, 3, 4/);
+});
+
+test("@CORE-763 AC3 the failing step logs one parseable line per failed test with its reason", () => {
+  const r = { failed: ["a.spec.ts › opens [chromium]", "b.spec.ts › x [webkit]"], flaky: [], errors: { "a.spec.ts › opens [chromium]": "Error: boom" } };
+  assert.deepEqual(logLines(r), ["e2e-failed: a.spec.ts › opens [chromium] | Error: boom", "e2e-failed: b.spec.ts › x [webkit]"]);
 });
