@@ -11,3 +11,11 @@ test("@CORE-771 AC3 a patient tab shows the sky and glass cards", async ({ page,
   await expect(page.getByTestId("patient-progress")).toBeVisible();
   await expect(page.getByTestId("glass-card").first().or(page.locator(".pk-card").first())).toBeVisible();
 });
+
+test("@CORE-771 AC4 the splash logo does not stay in the middle of a patient tab", async ({ page, browserName }) => {
+  await signInAsPatient(page, browserName);
+  await page.goto("/p/progreso");
+  await expect(page.getByTestId("patient-progress")).toBeVisible();
+  await expect(page.locator("#neo-flying-logo")).toHaveCount(0, { timeout: 10000 });
+});
+

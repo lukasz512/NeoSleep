@@ -9,6 +9,7 @@
 - [ ] AC1: The sky shows the part of the day (morning, day, night) for the current time and lights only that layer.
 - [ ] AC2: A glass card shows its content and enters with a staggered order.
 - [ ] AC3: A real-backend e2e opens a patient tab and sees the sky and glass cards.
+- [ ] AC4: The NeoSleep splash logo fades out on patient tabs and does not stay in the middle of the screen.
 
 ### Out of scope
 Charts, shared motion composables, hero redesign of Home.

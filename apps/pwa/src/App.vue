@@ -50,7 +50,8 @@ useFocusIntoView();
 const router = useRouter();
 const LOGO_CLAIMING_ROUTES = new Set(["login", "forgot-password", "reset-password"]);
 void router.isReady().then(() => {
-  if (route.meta.layout === "app" || route.meta.layout === "patient" || LOGO_CLAIMING_ROUTES.has(String(route.name))) return;
+  // The patient layout has no app bar to land the logo in, so it fades out like any other page.
+  if (route.meta.layout === "app" || LOGO_CLAIMING_ROUTES.has(String(route.name))) return;
   fadeOutLogo();
 });
 </script>
