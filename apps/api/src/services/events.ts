@@ -1,7 +1,6 @@
 import type { Request } from "express";
 import { getDb } from "../db/connection.js";
 import { DEPLOY_ENV } from "../env.js";
-import { tenantSlugFromHost } from "../db.js";
 import type { RequestWithId } from "../middleware/requestId.js";
 import { redactValue } from "./redact.js";
 
@@ -64,10 +63,10 @@ export async function recordEvent(input: EventInput): Promise<void> {
 }
 
 /** The envelope fields every request-bound event shares. */
-export function requestEnvelope(req: Request): Pick<EventInput, "tenant_slug" | "actor_id" | "actor_role" | "request_id" | "duration_ms"> {
+export function requestEnvelope(req: Request, tenantSlug: string): Pick<EventInput, "tenant_slug" | "actor_id" | "actor_role" | "request_id" | "duration_ms"> {
   const r = req as RequestWithId;
   return {
-    tenant_slug: tenantSlugFromHost(req.hostname),
+    tenant_slug: tenantSlug,
     actor_id: req.user?.sub ?? null,
     actor_role: req.user?.role ?? null,
     request_id: r.requestId ?? null,
