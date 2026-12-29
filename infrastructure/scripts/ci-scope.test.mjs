@@ -74,3 +74,38 @@ test("CORE-554: a work-branch PR copies the push run of its branch instead of re
   assert.deepEqual([r.runApp, r.mirror, r.mirrorBranch], [false, true, "worktree-core-1-x"]);
   assert.equal(scope({ event: "pull_request", branch: "dev", headRef: "dev", changed: [] }).mirrorBranch, "dev");
 });
+
+test("@CORE-763 AC1 a PR from an own branch with any name runs only the related specs on Chromium, not every spec on two engines", () => {
+  const r = scope({
+    event: "pull_request",
+    branch: "core-670-owner-panel",
+    headRef: "core-670-owner-panel",
+    changed: ["apps/pwa/src/utils/calendarLayout.ts"],
+  });
+  assert.deepEqual([r.runApp, r.mirror, r.browsers], [true, false, "chromium"]);
+  assert.ok(r.specs.includes("apps/pwa/e2e/calendar.spec.ts"), r.specs.join(" "));
+  assert.ok(!r.specs.includes("apps/pwa/e2e/breadcrumbs.spec.ts"));
+});
+
+test("@CORE-763 AC1 an own-branch PR that only touches docs runs no app tests; shared code runs every spec on Chromium only", () => {
+  const own = (changed) => scope({ event: "pull_request", branch: "core-1-x", headRef: "core-1-x", changed });
+  assert.equal(own(["docs/a.md"]).runApp, false);
+  const shared = own(["packages/ui/src/AppButton.vue"]);
+  assert.deepEqual([shared.browsers, shared.specs], ["chromium", []]);
+});
+
+test("@CORE-763 AC1 a fork PR still runs for real on both engines", () => {
+  const r = scope({ event: "pull_request", branch: "x", headRef: "x", fork: true, changed: ["apps/pwa/src/utils/calendarLayout.ts"] });
+  assert.deepEqual([r.runApp, r.browsers, r.specs], [true, "chromium webkit", []]);
+});
+
+import { isOwnPr } from "./ci-scope.mjs";
+test("@CORE-763 AC1 only an own branch into dev counts as an own-branch PR (not bots, forks, other bases, promotion)", () => {
+  const pr = { event: "pull_request", headRef: "core-670-owner-panel" };
+  assert.equal(isOwnPr(pr), true);
+  assert.equal(isOwnPr({ ...pr, fork: true }), false);
+  assert.equal(isOwnPr({ ...pr, base: "feature-x" }), false);
+  assert.equal(isOwnPr({ ...pr, headRef: "dependabot/npm/x" }), false);
+  assert.equal(isOwnPr({ ...pr, headRef: "dev" }), false);
+  assert.equal(isOwnPr({ event: "push", headRef: "core-670-owner-panel" }), false);
+});

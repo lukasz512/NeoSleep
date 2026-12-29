@@ -67,6 +67,7 @@ Save it to the session scratchpad (not the repo), for example `<scratchpad>/arti
   "hoisting": "platform",
   "testCoverageMap": [{"ac": "…", "tests": ["file › test name"]}],  // the light handover also stores it on the board card as ac_map (status pass), CORE-329
   "visualComparison": "Only when UI changed: what before/after evidence exists.",
+  "mobileComparison": "Only when UI changed: what the 390 px phone screenshot (in images, labeled Phone) shows. Web and phone ship together, always.",
   "uxReview": "Only when UI changed: one-sentence verdict of the /ux review (destructive red only on the destructive action, Cancel/No neutral, order, labels, touch targets, states, sibling consistency)."
 }
 ```

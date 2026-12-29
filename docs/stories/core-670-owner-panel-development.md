@@ -20,6 +20,7 @@ Mockup approved by Łukasz (CORE-669 Artifact https://claude.ai/artifact/BduWqgq
 - [ ] AC5: An admin who is not platform staff sees no Development section and no error; a doctor still sees the Doctor Panel.
 - [ ] AC6: At the very end of the Panel a Doctors section shows totals: all doctors, new (added in the last 30 days), active (referred a patient in the last 30 days) and inactive (the rest), each as a number.
 - [ ] AC7: Platform-staff admins see the Doctors section below Development; a doctor never sees it.
+- [ ] AC8: On a phone (390 px) the Panel has no sideways scroll and each queue row stacks: chip, key and age, then the title, then the action.
 
 Doctors defaults (a test settles them, not asked): "new" = `practitioner` created within 30 days; "active" = referred a patient within 30 days (patient.practitioner_id); counts come from one API endpoint on the tenant `practitioner` table. Added by Łukasz 2026-12-19 ("na samym końcu").
 

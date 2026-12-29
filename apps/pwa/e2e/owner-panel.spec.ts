@@ -47,3 +47,32 @@ test("@CORE-670 AC1 AC2 AC3 AC6 the Panel lists what waits for the owner and end
   await cancel(review);
   await cancel(decision);
 });
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("@CORE-670 AC8 on a phone the Panel has no sideways scroll and each queue row stacks", async ({ page }) => {
+    const headers = { Authorization: `Bearer ${await login(page)}` };
+    const res = await page.request.post("/api/v1/platform/work/items", { data: { team: "CORE", title: `E2E phone ${Date.now().toString(36)}`, status: "needs_review", labels: [] }, headers });
+    expect(res.status(), await res.text()).toBe(201);
+    const key = ((await res.json()) as { item: { key: string } }).item.key;
+    await page.goto("/dashboard");
+    const row = page.getByTestId("owner-development-row").first();
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    const wide = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      return Array.from(document.querySelectorAll("body *"))
+        .filter((el) => el.getBoundingClientRect().right > vw + 0.5)
+        .slice(0, 6)
+        .map((el) => `${el.tagName}.${String(el.className).slice(0, 60)} right=${Math.round(el.getBoundingClientRect().right)} vw=${vw}`);
+    });
+    expect(wide, "elements wider than the phone viewport").toEqual([]);
+    const [title, action] = await Promise.all([row.locator(".owner-panel__row-title").boundingBox(), row.locator(".owner-panel__action").boundingBox()]);
+    expect(title && action && action.y > title.y).toBe(true);
+    await page.waitForTimeout(4000); // let the entry splash clear for the screenshot
+    await page.getByTestId("owner-development").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await page.screenshot({ path: "../../docs/worker-screenshots/CORE-670/after-390.png" });
+    await page.request.patch(`/api/v1/platform/work/items/${key}`, { data: { status: "canceled" }, headers });
+  });
+});
