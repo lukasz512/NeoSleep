@@ -21,9 +21,9 @@
     <section v-if="!consented" class="patient-assistant__card pk-card pk-card--enter" data-testid="assistant-privacy">
       <h2>{{ t("patientAssistant.privacyTitle") }}</h2>
       <p>{{ t("patientAssistant.privacyBody") }}</p>
-      <AppButton color="primary" size="large" block class="text-none" data-testid="assistant-accept" @click="consented = true">
+      <button type="button" class="pk-cta" data-testid="assistant-accept" @click="consented = true">
         {{ t("patientAssistant.accept") }}
-      </AppButton>
+      </button>
     </section>
 
     <section v-else-if="!entry" class="patient-assistant__suggestions" data-testid="assistant-suggestions">
@@ -125,7 +125,7 @@ onBeforeUnmount(stopTyping);
 </script>
 
 <style scoped>
-.patient-assistant { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.patient-assistant { padding: 16px 16px 112px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .patient-assistant > * { width: 100%; }
 .patient-assistant > .patient-demo-chip { width: auto; }
 .patient-assistant__search { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 16px; }

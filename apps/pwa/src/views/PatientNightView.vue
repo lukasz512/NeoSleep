@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.patient-night { display: flex; flex-direction: column; gap: 16px; padding: 16px; color: var(--pk-ink); }
+.patient-night { display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 112px; color: var(--pk-ink); }
 .patient-night__title { margin: 0; font-size: 32px; letter-spacing: -0.9px; line-height: 1.1; }
 .patient-night h2 { margin: 0; font-size: 16px; }
 .patient-night__record { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 32px 24px; text-align: center; }
