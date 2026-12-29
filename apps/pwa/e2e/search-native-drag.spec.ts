@@ -36,11 +36,13 @@ test("@CORE-773 AC1 the page behind the search does not scroll", async ({ page }
 test("@CORE-773 AC2 dragging down on the backdrop follows the finger and closes the search", async ({ page }) => {
   await openSearch(page);
   const scrim = '[data-testid="gs-scrim"]';
+  await page.screenshot({ path: "../../docs/worker-screenshots/CORE-773/open.png" });
   await page.evaluate(touch("touchstart", 200, 200, scrim));
   await page.evaluate(touch("touchmove", 200, 240, scrim));
   await page.evaluate(touch("touchmove", 200, 330, scrim));
   const moved = await page.evaluate(() => document.querySelector<HTMLElement>(".gs-panel")!.style.transform);
   expect(moved).toContain("translateY(130px)");
+  await page.screenshot({ path: "../../docs/worker-screenshots/CORE-773/dragging.png" });
   await page.evaluate(touch("touchend", 200, 330, scrim));
   await expect(page.getByTestId("gs-input")).toHaveCount(0);
 });
