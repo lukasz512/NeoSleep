@@ -15,23 +15,39 @@
     </p>
 
     <section class="patient-pain__note pk-card pk-card--enter">
-      <label for="patient-note" class="patient-pain__label">{{ t("patientPain.noteTitle") }}</label>
-      <VTextarea
-        id="patient-note"
-        v-model="note"
-        rows="4"
-        auto-grow
-        density="comfortable"
-        :placeholder="t('patientPain.notePlaceholder')"
-        hide-details
-        data-testid="patient-pain-note"
-      />
-      <p class="patient-pain__private">{{ t("patientPain.private") }}</p>
-      <AppButton color="primary" size="large" block class="text-none" data-testid="patient-pain-save" @click="save">
-        {{ t("patientPain.save") }}
+      <span class="patient-pain__label">{{ t("patientPain.noteTitle") }}</span>
+      <p v-if="note" class="patient-pain__preview" data-testid="patient-pain-preview">{{ note }}</p>
+      <AppButton color="primary" size="large" block class="text-none" data-testid="patient-pain-open" @click="open = true">
+        {{ t(note ? "patientPain.noteEdit" : "patientPain.noteOpen") }}
       </AppButton>
-      <p v-if="saved" role="status" data-testid="patient-pain-saved">{{ t("patientPain.saved") }}</p>
     </section>
+
+    <Transition name="pain-sheet">
+      <div v-if="open" class="patient-pain__overlay" data-testid="patient-pain-sheet">
+        <div class="patient-pain__backdrop" data-testid="patient-pain-backdrop" @click="open = false" />
+        <section class="patient-pain__sheet pk-card" role="dialog" aria-modal="true" :aria-label="t('patientPain.noteTitle')">
+          <label for="patient-note" class="patient-pain__label">{{ t("patientPain.noteTitle") }}</label>
+          <VTextarea
+            id="patient-note"
+            v-model="note"
+            rows="4"
+            auto-grow
+            density="comfortable"
+            :placeholder="t('patientPain.notePlaceholder')"
+            hide-details
+            data-testid="patient-pain-note"
+          />
+          <p class="patient-pain__private">{{ t("patientPain.private") }}</p>
+          <AppButton color="primary" size="large" block class="text-none" data-testid="patient-pain-save" @click="save">
+            {{ t("patientPain.save") }}
+          </AppButton>
+          <p v-if="saved" role="status" data-testid="patient-pain-saved">{{ t("patientPain.saved") }}</p>
+          <button type="button" class="patient-pain__close" data-testid="patient-pain-close" @click="open = false">
+            {{ t("patientPain.close") }}
+          </button>
+        </section>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -59,6 +75,7 @@ function readNote(): string {
 const note = ref(readNote());
 const saved = ref(false);
 const told = ref(false);
+const open = ref(false);
 
 function save(): void {
   try {
@@ -110,6 +127,37 @@ function tell(): void {
 .patient-pain__label {
   font-size: 20px;
   font-weight: 700;
+}
+.patient-pain__preview { white-space: pre-wrap; }
+.patient-pain__overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+.patient-pain__backdrop { position: absolute; inset: 0; background: rgba(8, 42, 39, 0.4); }
+.patient-pain__sheet {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  padding: 16px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 24px 24px 0 0;
+}
+.patient-pain__close {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--pk-soft, rgba(11, 107, 98, 0.13));
+  color: var(--pk-ink, #0b2a27);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pain-sheet-enter-active, .pain-sheet-leave-active { transition: opacity 0.25s ease; }
+.pain-sheet-enter-active .patient-pain__sheet, .pain-sheet-leave-active .patient-pain__sheet { transition: transform 0.35s cubic-bezier(0.34, 1.2, 0.5, 1); }
+.pain-sheet-enter-from, .pain-sheet-leave-to { opacity: 0; }
+.pain-sheet-enter-from .patient-pain__sheet, .pain-sheet-leave-to .patient-pain__sheet { transform: translateY(100%); }
+@media (prefers-reduced-motion: reduce) {
+  .pain-sheet-enter-active, .pain-sheet-leave-active, .pain-sheet-enter-active .patient-pain__sheet, .pain-sheet-leave-active .patient-pain__sheet { transition: none; }
 }
 .patient-pain__private,
 .patient-pain__note p {

@@ -16,6 +16,7 @@
 - [ ] AC8: Ask the assistant (/p/pregunta): quick questions, answers, privacy note and disclaimer, with marked sample data.
 - [ ] AC9: Treatment path (/p/camino) and jaw pain advice with a private note of the day (/p/dolor).
 - [ ] AC10: Home shows greeting, calm-night gauge, mood, night strip and links to the new screens.
+- [ ] AC11: The More tab links night, assistant, path and pain (config in patient/nav.ts).
 
 ### Out of scope
 Real backend for recording, assistant, path and notes (sample data marked); shop and search (parked).

@@ -2,6 +2,7 @@
   <div class="patient-progress" data-testid="patient-progress">
     <h1>{{ t("patientProgress.title") }}</h1>
     <p class="patient-progress__intro">{{ t("patientProgress.intro") }}</p>
+    <RouterLink class="patient-progress__night-link" to="/p/noche?view=detail" data-testid="patient-progress-night-link">{{ t("patientProgress.openNight") }}</RouterLink>
     <AppLoadingState v-if="loading" />
     <p v-else-if="failed" role="alert" data-testid="patient-progress-error">{{ t("patientProgress.error") }}</p>
     <template v-else>

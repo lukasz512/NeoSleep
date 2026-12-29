@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { createRouter, createMemoryHistory } from "vue-router";
 import PatientAssistantView from "./PatientAssistantView.vue";
@@ -34,12 +34,19 @@ const messages = {
   "patientAssistant.act.visit": "See my appointment",
   "patientAssistant.again": "Another question",
   "patientAssistant.disclaimer": "AI can make mistakes and does not diagnose. In an emergency, call 911.",
+  "patientAssistant.quickLabel": "Shortcuts",
+  "patientAssistant.quick.appointments": "Appointments",
+  "patientAssistant.quick.tasks": "Tasks",
+  "patientAssistant.quick.orders": "Orders",
+  "patientAssistant.quick.pain": "It hurts",
   "patientDemo.chip": "Sample"
 };
 
+let routerRef: ReturnType<typeof createRouter>;
 function mountView() {
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en: messages } });
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<i/>" } }] });
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/:p(.*)*", component: { template: "<i/>" } }] });
+  routerRef = router;
   return mount(PatientAssistantView, {
     global: { plugins: [i18n, router], stubs: { AppButton: { template: "<button><slot /></button>" } } },
   });
@@ -78,5 +85,19 @@ describe("PatientAssistantView", () => {
     await w.get("form").trigger("submit");
     await vi.advanceTimersByTimeAsync(5000);
     expect(w.get('[data-testid="assistant-answer"]').text()).toContain("pass this to your clinic");
+  });
+
+  it("@CORE-771 AC8 shows the quick row only after consent and each icon navigates", async () => {
+    const w = mountView();
+    expect(w.find('[data-testid="assistant-quickrow"]').exists()).toBe(false);
+    await accept(w);
+    expect(w.findAll('[data-testid="assistant-quickrow"] button')).toHaveLength(4);
+    const targets: Record<string, string> = { appointments: "/p/cita", tasks: "/p/tareas", orders: "/p/mas", pain: "/p/dolor" };
+    for (const [id, to] of Object.entries(targets)) {
+      await w.get(`[data-testid="assistant-qa-${id}"]`).trigger("click");
+      await flushPromises();
+      expect(routerRef.currentRoute.value.path).toBe(to);
+    }
+    expect(w.get('[data-testid="assistant-qa-orders"]').find('[data-testid="patient-demo-chip"]').exists()).toBe(true);
   });
 });

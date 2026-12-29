@@ -26,13 +26,35 @@
             <b>{{ t(`patientPath.stage.${s.key}`) }}</b>
             <span class="patient-path__when">{{ i < current ? t("patientPath.done") : i === current ? t("patientPath.now") : t("patientPath.later") }}</span>
           </span>
+          <span
+            v-if="i <= current"
+            class="patient-path__ring"
+            role="img"
+            :aria-label="t('patientPath.progress', { done: doneCount(s), total: s.steps.length })"
+            :data-testid="`patient-path-ring-${s.key}`"
+          >
+            <svg viewBox="0 0 36 36" width="44" height="44" aria-hidden="true">
+              <circle class="patient-path__ring-bg" cx="18" cy="18" r="15" />
+              <circle class="patient-path__ring-fg" cx="18" cy="18" r="15" :stroke-dasharray="`${(doneCount(s) / s.steps.length) * RING_LEN} ${RING_LEN}`" />
+            </svg>
+            <small>{{ doneCount(s) }}/{{ s.steps.length }}</small>
+          </span>
         </div>
         <ul v-if="i <= current" class="patient-path__steps">
-          <li v-for="st in s.steps" :key="st.key" class="patient-path__step" :class="{ 'patient-path__step--done': st.done }">
-            <span class="patient-path__tick" aria-hidden="true">
-              <svg v-if="st.done" viewBox="0 0 24 24" width="16" height="16"><path d="M5 13l4 4L19 7" /></svg>
-            </span>
-            {{ t(`patientPath.step.${st.key}`) }}
+          <li v-for="st in s.steps" :key="st.key" class="patient-path__step" :class="{ 'patient-path__step--done': isDone(st) }">
+            <button
+              type="button"
+              class="patient-path__toggle"
+              role="checkbox"
+              :aria-checked="isDone(st)"
+              :data-testid="`patient-path-step-${st.key}`"
+              @click="toggle(st)"
+            >
+              <span class="patient-path__tick" aria-hidden="true">
+                <svg v-if="isDone(st)" viewBox="0 0 24 24" width="16" height="16"><path d="M5 13l4 4L19 7" /></svg>
+              </span>
+              {{ t(`patientPath.step.${st.key}`) }}
+            </button>
           </li>
         </ul>
         <p v-else class="patient-path__locked" data-testid="patient-path-locked">
@@ -54,16 +76,49 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import AppButton from "../components/AppButton.vue";
 import PatientDemoChip from "../components/PatientDemoChip.vue";
-import { CURRENT_STAGE, PATH_IS_SAMPLE, PATH_STAGES, SAMPLE_ORDER } from "../patient/pathSample";
+import { CURRENT_STAGE, PATH_IS_SAMPLE, PATH_STAGES, SAMPLE_ORDER, type PathStage, type PathStep } from "../patient/pathSample";
 
 /** Treatment path: stages with done/current/upcoming marks. Sample data until the backend exists (CORE-771). */
 const { t } = useI18n();
 const stages = PATH_STAGES;
 const current = CURRENT_STAGE;
 const order = SAMPLE_ORDER;
+
+const STEPS_KEY = "patient-path-steps";
+const RING_LEN = 2 * Math.PI * 15;
+
+function readOverrides(): Record<string, boolean> {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(STEPS_KEY) ?? "{}");
+    return raw && typeof raw === "object" ? (raw as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Taps are stored as overrides of the sample defaults, so untouched steps keep their sample state. */
+const overrides = ref<Record<string, boolean>>(readOverrides());
+
+function isDone(st: PathStep): boolean {
+  return overrides.value[st.key] ?? st.done;
+}
+
+function doneCount(s: PathStage): number {
+  return s.steps.filter(isDone).length;
+}
+
+function toggle(st: PathStep): void {
+  overrides.value = { ...overrides.value, [st.key]: !isDone(st) };
+  try {
+    localStorage.setItem(STEPS_KEY, JSON.stringify(overrides.value));
+  } catch {
+    // benign: private mode, the tap still works for this session
+  }
+}
 
 // Ordering is not in v1; the button is a placeholder for the prototype.
 function goOrder(): void {}
@@ -153,12 +208,41 @@ function goOrder(): void {}
   padding: 0;
 }
 .patient-path__step {
+  font-size: 16px;
+  font-weight: 600;
+}
+.patient-path__toggle {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   min-height: 48px;
-  font-size: 16px;
-  font-weight: 600;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.patient-path__ring {
+  margin-left: auto;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.patient-path__ring svg { transform: rotate(-90deg); }
+.patient-path__ring-bg { stroke: var(--pk-soft, rgba(11, 107, 98, 0.13)); }
+.patient-path__ring-fg { stroke: var(--pk-pri, #0b6b62); transition: stroke-dasharray 0.4s ease; }
+.patient-path__ring small {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
 }
 .patient-path__tick {
   width: 28px;
@@ -202,6 +286,9 @@ function goOrder(): void {}
 @media (prefers-reduced-motion: reduce) {
   .patient-path__stage {
     animation: none;
+  }
+  .patient-path__ring-fg {
+    transition: none;
   }
 }
 </style>

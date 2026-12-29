@@ -42,4 +42,15 @@ describe("PatientMoreView", () => {
     await flushPromises();
     expect(failed.find("[data-testid=patient-more-error]").exists()).toBe(true);
   });
+
+  it("@CORE-771 AC11 links every built patient screen from the More tab", async () => {
+    vi.spyOn(api, "fetchStudies").mockResolvedValue([]);
+    vi.spyOn(api, "fetchDocuments").mockResolvedValue([]);
+    vi.spyOn(api, "fetchConsents").mockResolvedValue([]);
+    const w = mountView();
+    await flushPromises();
+    for (const key of ["progress", "night", "assistant", "path", "pain"]) {
+      expect(w.find(`[data-testid=patient-more-${key}]`).exists()).toBe(true);
+    }
+  });
 });

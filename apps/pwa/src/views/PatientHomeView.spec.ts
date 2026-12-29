@@ -39,6 +39,13 @@ const messages = {
     "patientHome.path": "Path",
     "patientHome.jawPain": "Jaw",
     "patientHome.signOut": "Out",
+    "patientHome.gaugesTitle": "Your week",
+    "patientHome.gauge.calm": "Calm",
+    "patientHome.gauge.usage": "Use",
+    "patientHome.gauge.jaw": "Jaw",
+    "patientHome.gauge.energy": "Energy",
+    "patientHome.moreQuestions": "2 more questions",
+    "patientHome.stageOf": "Stage {n} of {total}",
     "patientDemo.chip": "Sample",
   },
 };
@@ -56,8 +63,12 @@ describe("PatientHomeView", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     nights.items = [];
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it("@CORE-771 AC10 greets by time of day", async () => {
     vi.setSystemTime(new Date(2026, 11, 29, 8));
@@ -94,5 +105,40 @@ describe("PatientHomeView", () => {
     expect(href("patient-link-dolor")).toBe("/p/dolor");
     expect(w.findAll('[data-testid="patient-demo-chip"]').length).toBeGreaterThanOrEqual(3);
     expect(w.get('[data-testid="patient-before"]').text()).toContain("48");
+  });
+
+  it("@CORE-771 AC10 shows four gauges, final values at once with reduced motion", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    nights.items = [{ date: "2026-12-28", calm_pct: 82 }];
+    const w = await mountHome();
+    expect(w.findAll('[data-testid^="patient-gauge-"]:not([data-testid$="-val"])').length).toBe(4);
+    expect(w.get('[data-testid="patient-gauge-calm-val"]').text()).toBe("82");
+    expect(w.get('[data-testid="patient-gauge-usage-val"]').text()).toBe("6/7");
+    expect(w.get('[data-testid="patient-calm-pct"]').text()).toContain("82");
+    vi.unstubAllGlobals();
+  });
+
+  it("@CORE-771 AC10 count-up reaches the calm value when motion is allowed", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    nights.items = [{ date: "2026-12-28", calm_pct: 82 }];
+    const w = await mountHome();
+    expect(Number(w.get('[data-testid="patient-gauge-calm-val"]').text())).toBeLessThanOrEqual(82);
+    await new Promise((r) => setTimeout(r, 1500));
+    await flushPromises();
+    expect(w.get('[data-testid="patient-gauge-calm-val"]').text()).toBe("82");
+    vi.unstubAllGlobals();
+  });
+
+  it("@CORE-771 AC10 mood choice reveals the 2 more questions button", async () => {
+    const w = await mountHome();
+    expect(w.find('[data-testid="patient-mood-more"]').exists()).toBe(false);
+    await w.get('[data-testid="patient-mood-tired"]').trigger("click");
+    expect(w.get('[data-testid="patient-mood-more"]').attributes("href")).toBe("/p/pregunta");
+  });
+
+  it("@CORE-771 AC10 stage card links to the path", async () => {
+    const w = await mountHome();
+    expect(w.get('[data-testid="patient-stage-card"]').attributes("href")).toBe("/p/camino");
+    expect(w.get('[data-testid="patient-stage-card"]').text()).toContain("Stage 4 of 5");
   });
 });

@@ -7,13 +7,13 @@
       </h1>
 
       <section class="patient-home__gauge pk-card pk-card--enter" :style="{ '--o': 1 }" :aria-label="t('patientHome.calmLabel')" data-testid="patient-calm-gauge">
-        <div class="patient-home__ring" role="img" :aria-label="`${calmValue}% ${t('patientHome.calmLabel')}`">
+        <div class="patient-home__ring" role="img" :aria-label="`${calmValue}% ${t('patientHome.calmLabel')}`" data-testid="patient-calm-ring">
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <circle cx="60" cy="60" r="50" fill="none" stroke="var(--pk-soft)" stroke-width="8" />
-            <circle class="patient-home__arc" cx="60" cy="60" r="50" fill="none" stroke="var(--pk-pri)" stroke-width="8" stroke-linecap="round" stroke-dasharray="314" :stroke-dashoffset="314 - (314 * calmValue) / 100" transform="rotate(-90 60 60)" />
+            <circle class="patient-home__arc" cx="60" cy="60" r="50" fill="none" stroke="var(--pk-pri)" stroke-width="8" stroke-linecap="round" stroke-dasharray="314" :stroke-dashoffset="314 - (314 * calmShown) / 100" transform="rotate(-90 60 60)" />
           </svg>
           <div class="patient-home__ring-text">
-            <span class="patient-home__pct" data-testid="patient-calm-pct">{{ calmValue }}<small>%</small></span>
+            <span class="patient-home__pct" data-testid="patient-calm-pct">{{ calmShown }}<small>%</small></span>
             <span class="patient-home__ring-label">{{ t("patientHome.calmLabel") }}</span>
           </div>
         </div>
@@ -24,6 +24,20 @@
         </p>
       </section>
 
+      <section class="pk-card pk-card--enter patient-home__minis" :style="{ '--o': 2 }" :aria-label="t('patientHome.gaugesTitle')" data-testid="patient-gauges">
+        <component :is="g.to ? 'RouterLink' : 'div'" v-for="g in gauges" :key="g.key" :to="g.to" class="patient-home__mini" :data-testid="`patient-gauge-${g.key}`">
+          <span class="patient-home__mini-ring">
+            <svg viewBox="0 0 120 120" width="64" height="64" aria-hidden="true">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--pk-soft)" stroke-width="9" />
+              <circle cx="60" cy="60" r="50" fill="none" :stroke="g.color" stroke-width="9" stroke-linecap="round" stroke-dasharray="314" :stroke-dashoffset="314 - 314 * g.fill * gaugeProgress" transform="rotate(-90 60 60)" />
+            </svg>
+            <span class="patient-home__mini-val" :data-testid="`patient-gauge-${g.key}-val`">{{ g.text }}</span>
+          </span>
+          <span class="patient-home__mini-label">{{ t(`patientHome.gauge.${g.key}`) }}</span>
+        </component>
+        <PatientDemoChip class="patient-home__minis-chip" />
+      </section>
+
       <section class="pk-card pk-card--enter patient-home__card" :style="{ '--o': 2 }" :aria-label="t('patientHome.moodTitle')" data-testid="patient-mood">
         <h2>{{ t("patientHome.moodTitle") }} <PatientDemoChip /></h2>
         <div class="patient-home__moods">
@@ -31,6 +45,7 @@
             {{ t(`patientHome.mood.${m}`) }}
           </button>
         </div>
+        <RouterLink v-if="mood" to="/p/pregunta" class="pk-cta patient-home__more-q" data-testid="patient-mood-more">{{ t("patientHome.moreQuestions") }} ›</RouterLink>
       </section>
 
       <RouterLink to="/p/noche" class="patient-home__link" data-testid="patient-link-noche">
@@ -72,6 +87,18 @@
         </section>
       </RouterLink>
 
+      <RouterLink to="/p/camino" class="patient-home__link" data-testid="patient-stage-card">
+        <section class="pk-card pk-card--enter patient-home__card" :style="{ '--o': 6 }">
+          <div class="patient-home__row">
+            <h2>{{ t("patientHome.path") }} <PatientDemoChip /></h2>
+            <span class="patient-home__more">{{ t("patientHome.stageOf", { n: STAGE_NOW, total: STAGE_TOTAL }) }} ›</span>
+          </div>
+          <div class="patient-home__stagebar" aria-hidden="true">
+            <span v-for="i in STAGE_TOTAL" :key="i" class="patient-home__stagedot" :class="{ 'patient-home__stagedot--on': i <= STAGE_NOW }" />
+          </div>
+        </section>
+      </RouterLink>
+
       <div class="patient-home__links pk-card--enter" :style="{ '--o': 6 }">
         <RouterLink to="/p/pregunta" class="pk-card patient-home__tile" data-testid="patient-link-pregunta">{{ t("patientHome.askAssistant") }}</RouterLink>
         <RouterLink to="/p/camino" class="pk-card patient-home__tile" data-testid="patient-link-camino">{{ t("patientHome.path") }}</RouterLink>
@@ -87,6 +114,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useCountUp } from "../patient/useCountUp";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { reportCaught } from "@api";
@@ -109,6 +137,15 @@ const STRIP = [22, 30, 46, 58, 40, 64, 72, 54, 38, 50, 68, 80, 62, 44, 36, 52, 7
 const MOODS = ["good", "ok", "tired"] as const;
 type Mood = (typeof MOODS)[number];
 
+/** Sample values for the small gauges and the stage card: no API backs them yet (marked with the demo chip). */
+const STAGE_NOW = 4;
+const STAGE_TOTAL = 5;
+const GAUGE_SAMPLE = [
+  { key: "usage", text: "6/7", fill: 6 / 7, color: "#2F7FD8", to: undefined },
+  { key: "jaw", text: "1", fill: 0.2, color: "#3F7F8C", to: "/p/dolor" },
+  { key: "energy", text: "4/5", fill: 0.8, color: "#D08A1E", to: undefined },
+] as const;
+
 const loading = ref(true);
 const me = ref<PatientMe | null>(null);
 const appointments = ref<PatientAppointment[]>([]);
@@ -126,6 +163,10 @@ const next = computed(() => {
 /** Nights come newest first. */
 const latestNight = computed(() => nights.value[0] ?? null);
 const calmValue = computed(() => latestNight.value?.calm_pct ?? CALM_SAMPLE);
+const calmCount = useCountUp(() => calmValue.value);
+const calmShown = calmCount.value;
+const gaugeProgress = calmCount.progress;
+const gauges = computed(() => [{ key: "calm", text: `${calmShown.value}`, fill: calmValue.value / 100, color: "var(--pk-pri)", to: "/p/noche" as string | undefined }, ...GAUGE_SAMPLE]);
 const formsDone = computed(() => Math.max(0, FORMS_TOTAL - tasks.value.length));
 
 const greeting = computed(() => {
@@ -150,6 +191,7 @@ onMounted(async () => {
     reportCaught(err, { where: "patient.home", level: "warn" });
   } finally {
     loading.value = false;
+    calmCount.start();
   }
 });
 
@@ -362,6 +404,76 @@ async function signOut(): Promise<void> {
   text-decoration: none;
   font-size: 14px;
   font-weight: 600;
+}
+
+.patient-home__minis {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: var(--space-4, 16px) var(--space-3, 12px) var(--space-6, 24px);
+}
+
+.patient-home__mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.patient-home__mini-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.patient-home__mini-val {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.patient-home__mini-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pk-sub);
+}
+
+.patient-home__minis-chip {
+  position: absolute;
+  right: 12px;
+  bottom: 4px;
+}
+
+.patient-home__more-q {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 8px;
+  text-decoration: none;
+}
+
+.patient-home__stagebar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.patient-home__stagedot {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--pk-soft);
+}
+
+.patient-home__stagedot--on {
+  background: var(--pk-pri);
 }
 
 @media (prefers-reduced-motion: reduce) {

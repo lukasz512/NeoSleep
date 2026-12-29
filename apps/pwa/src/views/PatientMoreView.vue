@@ -1,8 +1,14 @@
 <template>
   <div class="patient-more" data-testid="patient-more">
     <h1>{{ t("patientMore.title") }}</h1>
-    <RouterLink to="/p/progreso" class="patient-more__card patient-more__link" data-testid="patient-more-progress">
-      <strong>{{ t("patientMore.progress") }}</strong>
+    <RouterLink
+      v-for="link in PATIENT_MORE_LINKS"
+      :key="link.key"
+      :to="link.to"
+      class="patient-more__card patient-more__link"
+      :data-testid="`patient-more-${link.key}`"
+    >
+      <strong>{{ t(link.labelKey) }}</strong>
     </RouterLink>
     <AppLoadingState v-if="loading" />
     <p v-else-if="failed" role="alert" data-testid="patient-more-error">{{ t("patientMore.error") }}</p>
@@ -46,6 +52,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { reportCaught } from "@api";
 import AppLoadingState from "../components/AppLoadingState.vue";
+import { PATIENT_MORE_LINKS } from "../patient/nav";
 import {
   dateLocale,
   fetchConsents,

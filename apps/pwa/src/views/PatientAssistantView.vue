@@ -18,6 +18,21 @@
       </button>
     </form>
 
+    <nav v-if="consented" class="patient-assistant__quick" :aria-label="t('patientAssistant.quickLabel')" data-testid="assistant-quickrow">
+      <button
+        v-for="q in QUICK_LINKS"
+        :key="q.id"
+        type="button"
+        class="patient-assistant__qa pk-card"
+        :data-testid="`assistant-qa-${q.id}`"
+        @click="router.push(q.to)"
+      >
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path :d="q.icon" /></svg>
+        <span>{{ t(`patientAssistant.quick.${q.id}`) }}</span>
+        <PatientDemoChip v-if="q.sample" />
+      </button>
+    </nav>
+
     <section v-if="!consented" class="patient-assistant__card pk-card pk-card--enter" data-testid="assistant-privacy">
       <h2>{{ t("patientAssistant.privacyTitle") }}</h2>
       <p>{{ t("patientAssistant.privacyBody") }}</p>
@@ -72,6 +87,14 @@ import { ASSISTANT_ENTRIES, ASSISTANT_IS_SAMPLE, matchAssistantEntry, type Assis
 
 const { t } = useI18n();
 const router = useRouter();
+
+/** Quick links shown after consent. Orders has no screen yet: it lands on More and is marked as sample. */
+const QUICK_LINKS = [
+  { id: "appointments", to: "/p/cita", sample: false, icon: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4" },
+  { id: "tasks", to: "/p/tareas", sample: false, icon: "M5 7l2 2 3-3M13 8h6M5 16l2 2 3-3M13 17h6" },
+  { id: "orders", to: "/p/mas", sample: true, icon: "M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2" },
+  { id: "pain", to: "/p/dolor", sample: false, icon: "M12 4c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z" },
+] as const;
 
 const consented = ref(false);
 const query = ref("");
@@ -136,6 +159,9 @@ onBeforeUnmount(stopTyping);
 .patient-assistant__card p { font-size: 14px; line-height: 1.55; margin: 0; }
 .patient-assistant__hint { font-size: 12px; font-weight: 600; color: var(--pk-sub); margin: 0; }
 .patient-assistant__suggestions, .patient-assistant__thread { display: flex; flex-direction: column; gap: 12px; }
+.patient-assistant__quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.patient-assistant__qa { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-height: 76px; min-width: 44px; padding: 12px 4px; font-size: 12px; font-weight: 600; color: var(--pk-ink); border: 0; text-align: center; }
+.patient-assistant__qa svg { fill: none; stroke: var(--pk-pri); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .patient-assistant__chip { text-align: left; padding: 16px; font-size: 16px; font-weight: 600; color: var(--pk-ink); border: 0; }
 .patient-assistant__asked { align-self: flex-end; max-width: 85%; padding: 12px 16px; border-radius: 20px 20px 4px 20px; background: var(--pk-pri); color: var(--pk-onpri); font-size: 16px; font-weight: 600; }
 .patient-assistant__answer { padding: 16px; font-size: 16px; line-height: 1.55; color: var(--pk-ink); }
