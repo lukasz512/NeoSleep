@@ -3947,5 +3947,11 @@
   "patientMore.consentsNone": "Brak zgód.",
   "patientMore.withdrawn": "Wycofana",
   "patientMore.granted": "Udzielona {date}",
-  "patientMore.error": "Nie udało się załadować. Spróbuj ponownie."
+  "patientMore.error": "Nie udało się załadować. Spróbuj ponownie.",
+  "patientNav.notices": "Powiadomienia",
+  "patientNotices.title": "Powiadomienia",
+  "patientNotices.none": "Brak powiadomień.",
+  "patientNotices.markRead": "Oznacz jako przeczytane",
+  "patientNotices.unread": "Nowe",
+  "patientNotices.error": "Nie udało się załadować powiadomień. Spróbuj ponownie."
 }

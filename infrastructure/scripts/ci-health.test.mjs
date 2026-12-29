@@ -50,14 +50,14 @@ test("signals: 10 green runs with checks still optional tells CORE-63 how to mak
   const [signal] = signals({ runs: greens(GREEN_TARGET), required: ["test"], apiFailed: [], latestNights: 0 });
   assert.equal(signal.ticket, TICKETS.required);
   assert.match(signal.body, /10 CI runs in a row on dev are green/);
-  assert.match(signal.body, /tooling, api-image/);
+  assert.match(signal.body, /tooling, api-image, e2e-gate/);
   assert.match(signal.body, /ci-health\.mjs --require/);
   assert.match(signal.body, /github\.test\/runs\/100/);
 });
 
 test("signals: nothing below the target, nothing once the checks are required, nothing while the rules are unknown", () => {
   assert.deepEqual(signals({ runs: greens(GREEN_TARGET - 1), required: ["test"], apiFailed: [], latestNights: 0 }), []);
-  assert.deepEqual(signals({ runs: greens(GREEN_TARGET), required: ["test", "tooling", "api-image"], apiFailed: [], latestNights: 0 }), []);
+  assert.deepEqual(signals({ runs: greens(GREEN_TARGET), required: ["test", "tooling", "api-image", "e2e-gate"], apiFailed: [], latestNights: 0 }), []);
   assert.deepEqual(signals({ runs: greens(GREEN_TARGET), required: null, apiFailed: [], latestNights: 0 }), []);
 });
 

@@ -225,7 +225,9 @@ ci_green_check() {
       WARNS+=("GitHub is rate limiting the API until $(printf '%s' "$status" | jq -r '.until') (shared limit for all sessions, CORE-128) — CI for '${BRANCH}' is unknown. Don't retry sooner; check CI on github.com before handing over the PR link.") ;;
     failure)
       local failures attempt max
-      failures="$(printf '%s' "$status" | jq -r '(if (.failures | length) > 0 then .failures else .failedSteps end) | .[:15] | map("    · " + .) | join("\n")')"
+      # CORE-763: names come with their reason ("<test> | <error>"); show every one (cap 30) and say
+      # how many were cut, so a session fixes all of them in one pass instead of one per CI round.
+      failures="$(printf '%s' "$status" | jq -r '(if (.failures | length) > 0 then .failures else .failedSteps end) as $f | ($f | .[:30] | map("    · " + .) | join("\n")) + (if ($f | length) > 30 then "\n    · … and \(($f | length) - 30) more (open the run log)" else "" end)')"
       max="$(printf '%s' "$status" | jq -r '.maxFixAttempts')"
       attempt="$(printf '%s' "$status" | jq -r '.failedRuns')"
       if [ "$(printf '%s' "$status" | jq -r '.exhausted')" = "true" ]; then
@@ -235,7 +237,7 @@ ${failures}")
       else
         FAILS+=("CI failed on '${BRANCH}' @ ${head:0:7} ($(printf '%s' "$status" | jq -r '.runUrl')) — fix attempt ${attempt} of ${max}. Failing:
 ${failures}
-Scope ($(jq -r '.allowedFixScope' .claude/ci-autofix.json)). Reproduce locally (gh run view $(printf '%s' "$status" | jq -r '.runId') --log-failed), fix, push, then wait for CI again.")
+Fix every failing test listed in this one pass (CORE-763: each line is test | reason; flaky ones are in the run summary and the e2e-failures PR comment). Scope ($(jq -r '.allowedFixScope' .claude/ci-autofix.json)). Reproduce locally (gh run view $(printf '%s' "$status" | jq -r '.runId') --log-failed), fix, push, then wait for CI again.")
       fi ;;
   esac
 }

@@ -24,7 +24,7 @@ import { parseArgs } from "./board.mjs";
 
 export const GREEN_TARGET = 10;
 export const NIGHTS_TARGET = 3;
-export const WANTED_CHECKS = ["tooling", "api-image"];
+export const WANTED_CHECKS = ["tooling", "api-image", "e2e-gate"];
 export const TICKETS = { required: "CORE-63", api: "CORE-35", pin: "CORE-242" };
 
 const API_STEP = /^Test — api\b/;

@@ -20,9 +20,30 @@ import {
   getPatientDocument,
   listPatientStudies,
   getPatientStudy,
+  listPatientNotifications,
+  markPatientNotificationRead,
 } from "../db/patientOwned.js";
 
 const router: RouterType = Router();
+
+/** The patient's notices, newest first, with the unread count (NEO-346). */
+router.get(
+  "/patient-app/notifications",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const items = await withPatient(req, (ctx, client) => listPatientNotifications(client, ctx.patient.id));
+    res.json({ items, unread: items.filter((n) => n.read_at === null).length });
+  })
+);
+router.post(
+  "/patient-app/notifications/:id/read",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const row = await withPatient(req, (ctx, client) => markPatientNotificationRead(client, ctx.patient.id, String(req.params.id)));
+    if (!row) throw new NotFoundError("Notification not found");
+    res.json(row);
+  })
+);
 
 /** The caller's own identity — the first patient-app route (ADR-030). */
 router.get(

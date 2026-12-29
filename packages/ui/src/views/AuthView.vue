@@ -763,8 +763,9 @@ const cardAccentStyle = {
   opacity: 1;
 }
 
-/* Same ink as the badge's P/A letters in each theme (white in light,
-   #3d3d3d in dark — see packages/brand/logos/pwa/), same 70% and fade-in. */
+/* Same ink as the badge's P/A letters in each theme (white in light, #3d3d3d in dark — see
+   packages/brand/logos/pwa/), same fade-in. CORE-657: lifted from 70% to 90% with a soft shadow for
+   contrast; the label stays light, no chip. */
 .auth-view__app-version {
   margin: 0;
   font-size: 12px;
@@ -773,16 +774,18 @@ const cardAccentStyle = {
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   opacity: 0;
   transition: opacity 0.3s ease-out;
 }
 
 .auth-view__app-version--dark {
-  color: #3d3d3d;
+  color: #2b2b2b;
+  text-shadow: none;
 }
 
 .auth-view__app-version--visible {
-  opacity: 0.7;
+  opacity: 0.9;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -871,6 +874,10 @@ const cardAccentStyle = {
   border: none;
   background: transparent;
   padding: 0;
+  /* CORE-657: a 24 px target (Lighthouse), the negative margin keeps the field's height. */
+  min-width: 24px;
+  min-height: 24px;
+  margin: -2px;
   cursor: pointer;
   color: rgb(var(--v-theme-primary));
 }

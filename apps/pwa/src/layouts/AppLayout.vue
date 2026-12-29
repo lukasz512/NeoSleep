@@ -748,8 +748,8 @@ const moduleIcon = computed(() => {
    sheet's own width (so the other page cannot show at its sides) and follows the sheet's top
    corners while at rest. It is always tinted: light at rest, nearly solid as --p goes 0 to 1, so
    rows scrolling under the title stay unreadable. Its lower edge fades to nothing: no 1 px cut.
-   No backdrop-filter on purpose: inside the sheet (itself a backdrop root) Chromium does not blur
-   the rows behind it, so the tint alone carries the legibility. */
+   CORE-718: the sheet is no longer a backdrop root (its blur is on its ::before), so the card's own
+   backdrop-filter blurs the rows under it. Without backdrop-filter support the tint alone carries it. */
 .layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header {
   margin-inline: calc(-1 * var(--layout-card-inset));
   padding-inline: var(--layout-card-inset);
@@ -807,6 +807,39 @@ const moduleIcon = computed(() => {
     inset 0 1px 0 rgb(255 255 255 / 0.18),
     0 0 0 1px rgb(0 0 0 / 0.4),
     0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+/* CORE-718 fallbacks: no backdrop-filter support, or the user asked for less transparency. The card
+   keeps its rim and shadow and becomes a nearly solid surface, so rows under it stay unreadable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.6), rgba(var(--v-theme-primary), 0.07)),
+      rgba(var(--v-theme-surface), 0.97);
+  }
+  .layout-root.v-theme--dark:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)),
+      rgba(var(--v-theme-surface), 0.98);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .layout-root:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.6), rgba(var(--v-theme-primary), 0.07)),
+      rgb(var(--v-theme-surface));
+  }
+  .layout-root.v-theme--dark:not(.layout-root--desktop) .layout-main__inner > .layout-page-header::after {
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02)),
+      rgb(var(--v-theme-surface));
+  }
+  .layout-main__inner::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* NEO-115 title steps on phones: 1 — a main page title, 24 px bold. */
@@ -924,8 +957,9 @@ const moduleIcon = computed(() => {
   flex-direction: column;
   /* CORE-432: the sheet is liquid glass, driven by the same --glass-* tokens (and Transparency slider) as dialogs. */
   background: var(--glass-sheet-sheen), var(--glass-surface);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  /* CORE-718: no backdrop-filter on the sheet itself. A filter makes it a backdrop root, and then the sticky
+     header card inside it (::after below) cannot blur the rows scrolling under it in WebKit. The blur of the
+     desk behind the sheet lives on ::before instead, a sibling layer under the rows. */
   border-radius: var(--pwa-sheet-radius);
   box-shadow: var(--glass-sheet-rim), var(--glass-sheet-shadow);
   /* The one element page changes animate (router/pageTransitions.ts). */
@@ -942,6 +976,8 @@ const moduleIcon = computed(() => {
   z-index: -1;
   border-radius: inherit;
   background: var(--glass-backdrop);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   opacity: var(--glass-t);
   pointer-events: none;
 }

@@ -1314,6 +1314,10 @@ body {
   border: none;
   background: transparent;
   padding: 0;
+  /* CORE-657: same 24 px target as the login field's button; the margin keeps the field's height. */
+  min-width: 24px;
+  min-height: 24px;
+  margin: -2px;
   cursor: pointer;
   color: rgb(var(--v-theme-primary));
 }
