@@ -16,28 +16,41 @@ import { fileURLToPath } from "node:url";
 export function failedTests(reports) {
   const failed = [];
   const flaky = [];
+  /** First line of the error of each failed test, so the report says why, not only which. */
+  const errors = {};
   const walk = (suite, titles) => {
     for (const spec of suite.specs ?? []) {
       for (const t of spec.tests ?? []) {
         const name = `${spec.file ?? suite.file} › ${[...titles, spec.title].join(" › ")} [${t.projectName}]`;
-        if (t.status === "unexpected") failed.push(name);
+        if (t.status === "unexpected") {
+          failed.push(name);
+          const msg = t.results?.map((r) => r.error?.message ?? r.errors?.[0]?.message).find(Boolean);
+          if (msg) errors[name] = msg.replace(/\u001b\[[0-9;]*m/g, "").split("\n").find((l) => l.trim()).trim().slice(0, 200);
+        }
         else if (t.status === "flaky") flaky.push(name);
       }
     }
     for (const child of suite.suites ?? []) walk(child, child.title && child.title !== child.file ? [...titles, child.title] : titles);
   };
   for (const report of reports) for (const s of report.suites ?? []) walk(s, []);
-  return { failed, flaky };
+  return { failed, flaky, errors };
 }
 
-export function renderReport({ failed, flaky, missing = 0 }, runUrl) {
+export function renderReport({ failed, flaky, errors = {}, missing = 0, missingShards = [] }, runUrl) {
   const lines = [];
   if (failed.length) {
-    lines.push(`### ${failed.length} e2e test(s) failed`, "", ...failed.map((t) => `- ${t}`));
+    lines.push(`### ${failed.length} e2e test(s) failed`, "");
+    for (const t of failed) lines.push(`- ${t}`, ...(errors[t] ? [`  - ${errors[t]}`] : []));
+  } else if (missing) {
+    // No test failed in a report, but a shard never wrote one: the run broke before or during the tests.
+    lines.push("### e2e did not complete");
   } else {
     lines.push("### No failed e2e tests in the reports");
   }
-  if (missing) lines.push("", `${missing} shard(s) produced no report (crashed or timed out): open the log.`);
+  if (missing) {
+    const which = missingShards.length ? ` (shard ${missingShards.join(", ")})` : "";
+    lines.push("", `${missing} shard(s) produced no report${which}: setup failed, it crashed or hit the timeout. Its tests are NOT covered; open the log.`);
+  }
   if (flaky.length) lines.push("", "Passed only on a retry (flaky):", ...flaky.map((t) => `- ${t}`));
   lines.push("", `[Full log](${runUrl})`);
   return lines.join("\n");
@@ -57,7 +70,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const expect = i >= 0 ? Number(args.splice(i, 2)[1]) : 0;
   const files = args.flatMap(reportFiles);
   const runUrl = `${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${process.env.GITHUB_REPOSITORY ?? ""}/actions/runs/${process.env.GITHUB_RUN_ID ?? ""}`;
-  const md = renderReport({ ...failedTests(files.map((f) => JSON.parse(readFileSync(f, "utf-8")))), missing: Math.max(0, expect - files.length) }, runUrl);
+  // A report that is not valid JSON (killed mid-write) counts as missing, never as green.
+  const reports = [];
+  const seen = new Set();
+  for (const f of files) {
+    try {
+      reports.push(JSON.parse(readFileSync(f, "utf-8")));
+      const n = /e2e-report-(\d+)/.exec(f)?.[1];
+      if (n) seen.add(Number(n));
+    } catch {
+      /* counted as missing below */
+    }
+  }
+  const missingShards = Array.from({ length: expect }, (_, k) => k + 1).filter((n) => !seen.has(n));
+  const missing = Math.max(missingShards.length, expect - reports.length, 0);
+  const md = renderReport({ ...failedTests(reports), missing, missingShards: seen.size ? missingShards : [] }, runUrl);
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
 }

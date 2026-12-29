@@ -65,7 +65,15 @@ function apiSpecs(root) {
  * @param {{event: string, branch: string, headRef?: string, changed: string[], root?: string}} input
  *   branch = the pushed branch (push) or the PR head (pull_request).
  */
-export function scope({ event, branch, headRef = "", fork = false, changed, root = ROOT }) {
+/**
+ * CORE-763: a PR from an own branch of this repo into dev, under any name. Bots (dependabot/,
+ * renovate/ has its own rule), forks, PRs into other bases and the promotion PR are not.
+ */
+export function isOwnPr({ event, headRef = "", fork = false, base = "dev" }) {
+  return event === "pull_request" && !fork && base === "dev" && headRef !== "" && headRef !== "dev" && headRef !== "prod" && !headRef.startsWith("dependabot/");
+}
+
+export function scope({ event, branch, headRef = "", fork = false, base = "dev", changed, root = ROOT }) {
   const full = (browsers, reason) => ({ runApp: true, mirror: false, browsers, specs: [], reason });
   if (event === "pull_request" && headRef === "dev") {
     return { runApp: false, mirror: true, browsers: "", specs: [], mirrorBranch: "dev", reason: "promote PR: copies the result of the dev push run of this commit" };
@@ -78,7 +86,7 @@ export function scope({ event, branch, headRef = "", fork = false, changed, root
   if (event === "schedule" || event === "workflow_dispatch") return full(ALL_BROWSERS, "nightly/manual: every spec, 3 engines");
   // CORE-763: a PR from an own branch under any name (core-670-owner-panel, not only worktree-*)
   // has no push run to copy, so it runs for real, but only what its diff can break, on Chromium.
-  const ownPr = event === "pull_request" && !fork && headRef !== "" && headRef !== "prod";
+  const ownPr = isOwnPr({ event, headRef, fork, base });
   if (!ownPr && (event !== "push" || !isWorkBranch(branch))) return full(MERGE_BROWSERS, `${event} ${branch || headRef}: every spec, Chromium + WebKit`);
 
   if (!changed.length) return full("chromium", "work branch with no diff against dev: every spec, Chromium");
@@ -96,8 +104,7 @@ export function scope({ event, branch, headRef = "", fork = false, changed, root
   return { runApp: true, mirror: false, browsers: "chromium", specs: list, reason: `${ownPr ? "own-branch PR" : "work branch"}: ${list.length} related spec(s), Chromium` };
 }
 
-function changedFiles(event, branch) {
-  const ownPr = event === "pull_request" && !!branch && branch !== "prod" && branch !== "dev";
+function changedFiles(event, branch, ownPr) {
   if (!ownPr && (event !== "push" || !isWorkBranch(branch))) return [];
   const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf-8" }).trim();
   const base = git("merge-base", "origin/dev", "HEAD");
@@ -110,7 +117,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const branch = headRef || process.env.GITHUB_REF_NAME || "";
   // A PR from a fork has no push run in this repo to copy, so it runs for real.
   const fork = process.env.PR_FROM_FORK === "true";
-  const result = scope({ event, branch, headRef, fork, changed: changedFiles(event, branch) });
+  const base = process.env.GITHUB_BASE_REF || "dev";
+  const result = scope({ event, branch, headRef, fork, base, changed: changedFiles(event, branch, isOwnPr({ event, headRef, fork, base })) });
   const lines = [
     `run_app=${result.runApp}`,
     `mirror=${result.mirror}`,

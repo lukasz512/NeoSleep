@@ -362,10 +362,11 @@ jobs:
           retention-days: 7
 
   # One comment with the failed test names and the log link (CORE-763), instead of silence
-  # until the last shard ends. Runs only when an e2e shard failed; updates its own comment.
+  # until the last shard ends. Runs whenever an e2e shard did not succeed (failed, timed out,
+  # cancelled or broke in setup) and updates its own comment; on a green rerun it removes it.
   e2e-report:
     needs: e2e
-    if: always() && needs.e2e.result == 'failure'
+    if: always() && needs.e2e.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -377,6 +378,8 @@ jobs:
         with:
           node-version-file: ".nvmrc"
       - uses: actions/download-artifact@v4
+        # A shard that died in setup uploads nothing: the report counts it as missing.
+        continue-on-error: true
         with:
           pattern: e2e-report-*
           path: e2e-reports
@@ -384,14 +387,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          E2E_RESULT: ${{ needs.e2e.result }}
         run: |
-          node infrastructure/scripts/e2e-failures.mjs e2e-reports --expect 4 > report.md
-          if [ -n "$PR" ]; then
+          if [ "$E2E_RESULT" = "success" ]; then : > report.md; else node infrastructure/scripts/e2e-failures.mjs e2e-reports --expect 4 > report.md; fi
+          # A fork's token is read-only: its PR still gets the step summary, just no comment.
+          if [ -n "$PR" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ]; then
             { echo "<!-- e2e-failures -->"; cat report.md; } > comment.md
             ID=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --jq '[.[] | select(.body | startswith("<!-- e2e-failures -->"))][0].id // empty')
-            if [ -n "$ID" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$ID" -F body=@comment.md >/dev/null
+            if [ "$E2E_RESULT" = "success" ]; then
+              if [ -n "$ID" ]; then gh api -X DELETE "repos/${{ github.repository }}/issues/comments/$ID"; fi
+            elif [ -n "$ID" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$ID" -F body=@comment.md >/dev/null
             else gh pr comment "$PR" --body-file comment.md; fi
           fi
+
+  # One required check for the four shards (CORE-763). e2e used to be a step of `test`, so
+  # `test` blocked the merge; as a matrix job its shards are separate checks. Require this
+  # one (ci-health.mjs --require does it) and a red, cancelled or timed-out shard blocks merge.
+  e2e-gate:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every e2e shard must have passed
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "e2e shards: $E2E_RESULT"
+          # `skipped` = the scope found no app change to test (mirror/docs-only): nothing to gate.
+          [ "$E2E_RESULT" = "success" ] || [ "$E2E_RESULT" = "skipped" ]
 
 
   # The API ships as a Docker image to Cloud Run (NEO-45, deploy-api.yml). Build it on

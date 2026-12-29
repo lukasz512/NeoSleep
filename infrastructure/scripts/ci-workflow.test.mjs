@@ -30,6 +30,16 @@ test("@CORE-763 AC2 the lint/typecheck/unit job no longer waits for e2e, and e2e
 
 test("@CORE-763 AC3 a red e2e posts one failure report from the shard reports", () => {
   const report = job("e2e-report");
-  assert.match(report, /needs\.e2e\.result == 'failure'/);
+  assert.match(report, /needs\.e2e\.result != 'skipped'/); // failed, timed out, cancelled or setup broke
+  assert.match(report, /--expect 4/);
   assert.match(report, /e2e-failures\.mjs/);
+});
+
+test("@CORE-763 AC2 one e2e-gate check fails on any shard that did not pass, and ci-health requires it", () => {
+  const gate = job("e2e-gate");
+  assert.match(gate, /needs: e2e/);
+  assert.match(gate, /if: always\(\)/);
+  assert.match(gate, /"\$E2E_RESULT" = "success"/);
+  const health = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "ci-health.mjs"), "utf-8");
+  assert.match(health, /WANTED_CHECKS = \[[^\]]*"e2e-gate"/);
 });

@@ -98,3 +98,14 @@ test("@CORE-763 AC1 a fork PR still runs for real on both engines", () => {
   const r = scope({ event: "pull_request", branch: "x", headRef: "x", fork: true, changed: ["apps/pwa/src/utils/calendarLayout.ts"] });
   assert.deepEqual([r.runApp, r.browsers, r.specs], [true, "chromium webkit", []]);
 });
+
+import { isOwnPr } from "./ci-scope.mjs";
+test("@CORE-763 AC1 only an own branch into dev counts as an own-branch PR (not bots, forks, other bases, promotion)", () => {
+  const pr = { event: "pull_request", headRef: "core-670-owner-panel" };
+  assert.equal(isOwnPr(pr), true);
+  assert.equal(isOwnPr({ ...pr, fork: true }), false);
+  assert.equal(isOwnPr({ ...pr, base: "feature-x" }), false);
+  assert.equal(isOwnPr({ ...pr, headRef: "dependabot/npm/x" }), false);
+  assert.equal(isOwnPr({ ...pr, headRef: "dev" }), false);
+  assert.equal(isOwnPr({ event: "push", headRef: "core-670-owner-panel" }), false);
+});

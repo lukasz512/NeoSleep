@@ -25,3 +25,17 @@ test("@CORE-763 AC3 the report names each failed test and links the log; a green
 test("@CORE-763 AC3 a shard that died before writing a report is called out, not silently green", () => {
   assert.match(renderReport({ failed: [], flaky: [], missing: 1 }, "u"), /1 shard\(s\) produced no report/);
 });
+
+test("@CORE-763 AC3 each failed test carries the first line of its error", () => {
+  const withError = { suites: [{ title: "a.spec.ts", file: "a.spec.ts", specs: [{ title: "opens", file: "a.spec.ts", tests: [{ status: "unexpected", projectName: "chromium", results: [{ error: { message: "\u001b[31mError: expect(locator).toBeVisible()\u001b[39m\nTimeout 5000ms" } }] }] }] }] };
+  const r = failedTests([withError]);
+  assert.equal(r.errors["a.spec.ts › opens [chromium]"], "Error: expect(locator).toBeVisible()");
+  assert.match(renderReport(r, "u"), /- a\.spec\.ts › opens \[chromium\]\n  - Error: expect/);
+});
+
+test("@CORE-763 AC3 when every shard is missing the heading says e2e did not complete, not 'no failures'", () => {
+  const md = renderReport({ failed: [], flaky: [], missing: 4, missingShards: [1, 2, 3, 4] }, "u");
+  assert.match(md, /e2e did not complete/);
+  assert.doesNotMatch(md, /No failed e2e tests/);
+  assert.match(md, /shard 1, 2, 3, 4/);
+});
