@@ -475,3 +475,21 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: node infrastructure/scripts/story-coverage.mjs --branch "$BRANCH" --changed-from origin/dev --all --summary "$GITHUB_STEP_SUMMARY"
+
+  # CORE-775: on a red run, the failing tests and failed steps go to the run summary page.
+  red-summary:
+    needs: [test, api-image, tooling]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node infrastructure/scripts/ci-red-summary.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
