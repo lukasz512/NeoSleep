@@ -573,8 +573,15 @@ function onVisibility(): void {
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;
+/** `?new=1` (the home-screen shortcut, CORE-595) opens the New item dialog and drops itself from the URL. */
+function openNewFromQuery(): void {
+  if (route.query.new !== "1") return;
+  creating.value = true;
+  patchQuery({ new: undefined });
+}
 onMounted(() => {
   void load();
+  openNewFromQuery();
   window.addEventListener("keydown", onKeydown);
   document.addEventListener("visibilitychange", onVisibility);
   timer = setInterval(onVisibility, REFRESH_MS);
