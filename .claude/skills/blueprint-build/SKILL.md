@@ -22,3 +22,9 @@ Ship at once with sample data that is visibly marked (a "Demo" chip) and listed 
 ## 5. Checks before handover
 Screenshots of EVERY screen from the manifest next to the prototype (`design-panel`), the story ACs tagged `@<TICKET> ACn`, `/ux` review, then `/ship-artifact`.
 Built on: `view-designer`, `ios-glass-design`, `motion-wow`, `design-panel`, `ship-artifact`.
+
+## Hooks that enforce this (no memory needed)
+- `prompt-submit-blueprint.sh`: a prompt like "build the app from this artifact" injects these rules.
+- `post-edit-blueprint.sh`: after every edit of a patient view, route, layout or manifest, runs `node infrastructure/scripts/blueprint-check.mjs` and hands the findings straight back.
+- `.husky/pre-push`: the same check; a push with a todo screen, a missing route, a sample screen without the Demo chip, unguarded animation, a font under 12px or a layout without the shell is blocked.
+- Self-tests: `blueprint-check.test.mjs`, `blueprint-hooks.test.sh` (both in `pnpm tooling:test`).

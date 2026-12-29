@@ -16,6 +16,7 @@
 - [ ] AC8: Ask the assistant (/p/pregunta): quick questions, answers, privacy note and disclaimer, with marked sample data.
 - [ ] AC9: Treatment path (/p/camino) and jaw pain advice with a private note of the day (/p/dolor).
 - [ ] AC10: Home shows greeting, calm-night gauge, mood, night strip and links to the new screens.
+- [ ] AC12: The harness checks an app against its blueprint by itself: a checker script, a hook after every edit, a prompt hook and a pre-push step.
 - [ ] AC11: The More tab links night, assistant, path and pain (config in patient/nav.ts).
 
 ### Out of scope
