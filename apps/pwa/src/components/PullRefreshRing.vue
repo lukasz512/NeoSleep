@@ -10,7 +10,7 @@
       :style="{
         top: `${anchorTop + RING_TOP}px`,
         opacity: refreshing ? 1 : appear,
-        transform: `scale(${refreshing ? 1 : 0.6 + 0.4 * appear})`,
+        transform: `scale(${refreshing ? 1 : 0.35 + 0.65 * appear})`,
       }"
       role="status"
       :aria-label="$t('common.refreshing')"
@@ -59,7 +59,7 @@ const appear = computed(() =>
   position: fixed;
   left: 50%;
   margin-left: -18px;
-  z-index: 1004;
+  z-index: 1; /* behind the sheet (z-index 2 while pulling): the sheet uncovers the ring */
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -72,9 +72,10 @@ const appear = computed(() =>
   -webkit-backdrop-filter: blur(10px) saturate(1.6);
   backdrop-filter: blur(10px) saturate(1.6);
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.7),
-    inset 0 -1px 2px rgb(0 0 0 / 0.08),
-    0 4px 12px rgb(0 0 0 / 0.14);
+    inset 0 2px 2px rgb(255 255 255 / 0.85),
+    inset 0 -3px 5px rgb(0 0 0 / 0.14),
+    0 1px 0 rgb(255 255 255 / 0.6),
+    0 6px 14px rgb(0 0 0 / 0.2);
   pointer-events: none;
   display: grid;
   place-items: center;
