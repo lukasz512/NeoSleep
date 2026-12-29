@@ -3,6 +3,8 @@ import type { Request, Response, NextFunction } from "express";
 
 export interface RequestWithId extends Request {
   requestId: string;
+  /** Date.now() when the request arrived; the event table's duration_ms (CORE-776). */
+  startedAt?: number;
 }
 
 export const REQUEST_ID_HEADER = "X-Request-ID";
@@ -25,6 +27,7 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
   const incoming = req.headers["x-request-id"];
   const requestId = typeof incoming === "string" && SAFE_REQUEST_ID.test(incoming) ? incoming : randomUUID();
   (req as RequestWithId).requestId = requestId;
+  (req as RequestWithId).startedAt = Date.now();
   res.setHeader(REQUEST_ID_HEADER, requestId);
   next();
 }

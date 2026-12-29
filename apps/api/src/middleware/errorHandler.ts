@@ -5,6 +5,7 @@ import { insertDiagnostic, tenantSlugFromHost, type DiagnosticInsert } from "../
 import { notifyNewErrorKind } from "../services/issueNotifications.js";
 import { queueErrorTicket } from "../services/errorTickets.js";
 import { DEPLOY_ENV } from "../env.js";
+import { recordEvent, requestEnvelope } from "../services/events.js";
 
 function isDiagnosticsEnabled(): boolean {
   return process.env.ENABLE_DIAGNOSTICS_DB === "1" || process.env.NODE_ENV === "production";
@@ -36,6 +37,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
 
   if (err instanceof AppError) {
     console.error(`[${requestId}] ${err.code}: ${err.message}`, err.cause ?? "");
+    void recordEvent({ ...requestEnvelope(req), module: "api", type: "api.error", status: err.statusCode, payload: { code: err.code, message: err.message, method: req.method, path: req.path } });
 
     if (isDiagnosticsEnabled() && err.statusCode >= 500) {
       recordApiError(req, requestId, {
@@ -61,6 +63,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   const message = err instanceof Error ? err.message : String(err);
   const stack = err instanceof Error ? err.stack : undefined;
   console.error(`[${requestId}] Unhandled error:`, message, stack ?? "");
+  void recordEvent({ ...requestEnvelope(req), module: "api", type: "api.error", status: 500, payload: { code: "UNHANDLED", message, method: req.method, path: req.path } });
 
   if (isDiagnosticsEnabled()) {
     recordApiError(req, requestId, { message: `Unhandled: ${message}`, stack: stack ?? null, metadata: { path: req.path } });
