@@ -43,4 +43,31 @@ describe("sticky headers on the glass sheet", () => {
     // Dark theme gets its own card: no white lights on a dark page.
     expect(vue).toMatch(/\.layout-root\.v-theme--dark:not\(\.layout-root--desktop\) \.layout-main__inner > \.layout-page-header::after \{[^}]*rgb\(0 0 0 \/ 0\.5\)/);
   });
+
+  it("@CORE-718 AC1 the content sheet is not a backdrop root; its desk blur lives on ::before", () => {
+    const vue = read("../layouts/AppLayout.vue");
+    const sheet = vue.match(/\n\.layout-main__inner \{[^}]*\}/)?.[0] ?? "";
+    expect(sheet).not.toMatch(/\n\s*(-webkit-)?backdrop-filter:/);
+    const before = vue.match(/\n\.layout-main__inner::before \{[^}]*\}/)?.[0] ?? "";
+    expect(before).toMatch(/backdrop-filter: var\(--glass-blur\)/);
+  });
+
+  it("@CORE-718 AC2 the scrolled header card blurs what scrolls under it", () => {
+    const vue = read("../layouts/AppLayout.vue");
+    const card = vue.match(/\.layout-page-header::after \{[^}]*\}/)?.[0] ?? "";
+    expect(card).toMatch(/backdrop-filter: blur\(14px\) saturate\(1\.6\)/);
+  });
+
+  it("@CORE-718 AC3 without backdrop-filter support the card is a nearly solid tint", () => {
+    const vue = read("../layouts/AppLayout.vue");
+    expect(vue).toMatch(/@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/);
+  });
+
+  it("@CORE-718 AC4 reduced transparency removes the blur and makes the card solid", () => {
+    const vue = read("../layouts/AppLayout.vue");
+    const block = vue.match(/@media \(prefers-reduced-transparency: reduce\) \{[\s\S]*?\n\}\n/)?.[0] ?? "";
+    expect(block).toMatch(/backdrop-filter: none/);
+    expect(block).toMatch(/rgb\(var\(--v-theme-surface\)\)/);
+    expect(block).toMatch(/\.layout-main__inner::before/);
+  });
 });

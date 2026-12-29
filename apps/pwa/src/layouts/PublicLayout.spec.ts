@@ -53,3 +53,12 @@ describe("PublicLayout", () => {
     });
   });
 });
+
+describe("PublicLayout overscroll ground", () => {
+  const source = readFileSync(path.resolve(__dirname, "PublicLayout.vue"), "utf-8");
+  it("@CORE-732 AC1 paints html/body with the layout color and restores them", () => {
+    expect(source).toContain("paintRoot");
+    expect(source).toContain('overscrollBehavior = "none"');
+    expect(source).toContain("onBeforeUnmount(restoreRoot)");
+  });
+});

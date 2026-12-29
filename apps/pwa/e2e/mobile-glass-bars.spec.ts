@@ -77,3 +77,18 @@ test("@CORE-663 AC4 the bottom blur starts above the nav and lets taps through",
   expect(f!.height).toBeGreaterThanOrEqual(64 + 20 + 60);
   expect(await fade.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
 });
+
+test("@CORE-718 AC1 AC2 the sheet is not a backdrop root and the scrolled header card blurs what is under it", async ({ page }) => {
+  await signInToPatients(page);
+  const filters = await page.locator(".layout-main__inner > .layout-page-header").evaluate((el) => {
+    const sheet = el.parentElement as HTMLElement;
+    return {
+      sheet: getComputedStyle(sheet).backdropFilter,
+      desk: getComputedStyle(sheet, "::before").backdropFilter,
+      card: getComputedStyle(el, "::after").backdropFilter,
+    };
+  });
+  expect(filters.sheet).toBe("none");
+  expect(filters.desk).toContain("blur");
+  expect(filters.card).toContain("blur");
+});

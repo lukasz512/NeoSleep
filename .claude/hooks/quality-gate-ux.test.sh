@@ -29,8 +29,8 @@ git push -q -u origin worktree-core-9999-ux-gate
 
 marker=.claude/local/artifacts/CORE-9999.json
 write_marker() {
-  jq -n --arg ux "$1" '{url:"https://claude.ai/artifact/x", sections:["summary","run-locally","qa-checklist"],
-    prUrl:"https://github.com/o/r/compare/dev...b", visualComparison:"mockup", uxReview:$ux}' >"$marker"
+  jq -n --arg ux "$1" --arg mob "${2-Phone 390 px screenshot: rows stack, no sideways scroll.}" '{url:"https://claude.ai/artifact/x", sections:["summary","run-locally","qa-checklist"],
+    prUrl:"https://github.com/o/r/compare/dev...b", visualComparison:"mockup", mobileComparison:$mob, uxReview:$ux}' >"$marker"
 }
 run_gate() { bash .claude/hooks/quality-gate.sh </dev/null 2>/dev/null; }
 
@@ -41,5 +41,11 @@ write_marker "too short"
 ok "a verdict under 20 chars is blocked" "$(run_gate | jq -r '.reason' | grep -c "uxReview")" 1
 write_marker "Checked against sibling confirm dialogs: Cancel grey, destructive red."
 ok "a real verdict passes the uxReview check" "$(run_gate | jq -r '.reason // ""' | grep -c "uxReview")" 0
+
+echo "@CORE-670 AC8 mobileComparison gate"
+write_marker "Checked against sibling confirm dialogs: Cancel grey, destructive red." ""
+ok "UI change without a phone view is blocked" "$(run_gate | jq -r '.reason' | grep -c "mobileComparison")" 1
+write_marker "Checked against sibling confirm dialogs: Cancel grey, destructive red."
+ok "a phone screenshot note passes" "$(run_gate | jq -r '.reason // ""' | grep -c "mobileComparison")" 0
 
 [ "$FAILS" -eq 0 ] && echo "all ok" || { echo "$FAILS failed"; exit 1; }

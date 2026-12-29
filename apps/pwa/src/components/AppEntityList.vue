@@ -532,6 +532,7 @@ import {
   useIntersectionObserver,
   useWindowScroll,
 } from "@vueuse/core";
+import { usePullToRefresh } from "../composables/usePullToRefresh";
 import AppButton from "./AppButton.vue";
 import AppEmptyState from "./AppEmptyState.vue";
 import AppErrorState from "./AppErrorState.vue";
@@ -695,6 +696,9 @@ const {
       }
     : undefined,
 });
+
+// CORE-676: pull down from the top of the page to reload the list (touch screens).
+usePullToRefresh(() => loadData({ quiet: true }));
 
 const queueOptions = computed<AppSegmentedTabOption[]>(() =>
   (props.queues?.options ?? []).map((o) => ({

@@ -75,3 +75,13 @@ test("commentBody: marker, failing tests, attempt counter; exhausted says it nee
   assert.match(body, /Fix attempt 1 of 2/);
   assert.match(commentBody({ ...base, failedRuns: 3, exhausted: true }), /Stopped: still red after 2 fix attempt\(s\).*Needs Łukasz/);
 });
+
+test("@CORE-763 AC3 e2e-failed lines carry the reason and replace the bare Playwright list; Vitest failures stay", () => {
+  const log = [
+    "e2e (2)\tTest\t2026-12-29T10:00:00.0Z   1 failed",
+    "e2e (2)\tTest\t2026-12-29T10:00:00.1Z     [chromium] › e2e/x.spec.ts:5:3 › opens",
+    "e2e (2)\tTest\t2026-12-29T10:00:01.0Z e2e-failed: e2e/x.spec.ts › opens [chromium] | Error: expect(locator).toBeVisible()",
+    "test\tTest\t2026-12-29T10:00:02.0Z  FAIL  src/y.spec.ts > suite > saves",
+  ].join("\n");
+  assert.deepEqual(parseFailures(log), ["e2e/x.spec.ts › opens [chromium] | Error: expect(locator).toBeVisible()", "src/y.spec.ts > suite > saves"]);
+});

@@ -67,6 +67,20 @@
           data-testid="work-item-note"
         />
         <VAlert
+          v-if="draftRestored"
+          type="info"
+          variant="tonal"
+          density="compact"
+          data-testid="work-item-draft-restored"
+          :text="t('workBoard.draftSaved.restored')"
+        >
+          <template #append>
+            <AppButton variant="text" size="small" data-testid="work-item-draft-discard" @click="discardDraft">
+              {{ t("workBoard.draftSaved.discard") }}
+            </AppButton>
+          </template>
+        </VAlert>
+        <VAlert
           v-if="draftFailure"
           type="warning"
           variant="tonal"
@@ -294,7 +308,7 @@
         <li v-for="file in itemAttachments" :key="file.id" class="work-dialog__file" data-testid="work-item-attachment">
           <button type="button" class="work-dialog__thumb" :aria-label="file.filename" @click="openAttachment(file)">
             <img v-if="isImage(file.mime_type) && urls[file.id]" :src="urls[file.id]" :alt="file.filename" />
-            <VIcon v-else :icon="isImage(file.mime_type) ? 'mdi-image-outline' : 'mdi-file-pdf-box'" size="28" />
+            <VIcon v-else :icon="isImage(file.mime_type) ? 'mdi-image-outline' : isVideo(file.mime_type) ? 'mdi-video-outline' : 'mdi-file-pdf-box'" size="28" />
           </button>
           <span class="work-dialog__file-name">{{ file.filename }}</span>
           <button
@@ -309,10 +323,20 @@
         <li v-for="file in stripQueue" :key="`p${file.id}`" class="work-dialog__file work-dialog__file--pending" data-testid="work-item-pending">
           <span class="work-dialog__thumb">
             <img v-if="file.preview" :src="file.preview" :alt="file.file.name" />
-            <VIcon v-else icon="mdi-file-pdf-box" size="28" />
+            <VIcon v-else :icon="isVideo(file.file.type) ? 'mdi-video-outline' : 'mdi-file-pdf-box'" size="28" />
             <AppSpinner v-if="uploading.has(file.id)" class="work-dialog__thumb-spinner" size="20" width="2" />
           </span>
           <span class="work-dialog__file-name">{{ file.file.name }}</span>
+          <button
+            v-if="file.preview"
+            type="button"
+            class="work-dialog__file-remove work-dialog__file-draw"
+            :aria-label="t('workBoard.markup.draw', { name: file.file.name })"
+            data-testid="work-item-draw"
+            @click="markup = file"
+          >
+            <VIcon icon="mdi-draw" size="16" />
+          </button>
           <button
             type="button"
             class="work-dialog__file-remove"
@@ -477,6 +501,7 @@
           <img :src="preview.url" :alt="preview.alt" :title="t('workBoard.image.closePreview')" @click="preview = null" />
         </div>
       </AppFormDialog>
+      <WorkImageMarkup v-if="markup" :file="markup.file" @cancel="markup = null" @save="onMarked" />
     </div>
     <template #actions>
       <p v-if="approvedText" class="work-dialog__rejected" role="alert" data-testid="work-item-approved-blocker">{{ approvedText }}</p>
@@ -490,7 +515,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { APP_VERSION_KEY, formatAppNumber } from "@stores";
 import { useVoiceInput } from "../../composables/useVoiceInput";
 import { useI18n } from "vue-i18n";
 import AppFormDialog from "../AppFormDialog.vue";
@@ -527,7 +553,11 @@ import {
   workFailureReason,
   type WorkItemDetail,
 } from "../../composables/useWorkBoard";
-import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
+import { WORK_ATTACHMENT_ACCEPT, filesFromTransfer, isImage, isVideo, usePendingAttachments, type PendingAttachment } from "../../composables/useWorkAttachments";
+import { clearWorkDraft, loadWorkDraft, saveWorkDraft } from "../../composables/useWorkDraft";
+import { currentCaptureContext, withCaptureContext } from "../../composables/useWorkCaptureContext";
+import WorkImageMarkup from "./WorkImageMarkup.vue";
+import { haptic } from "../../composables/useHaptics";
 import WorkMarkdownEditor from "./WorkMarkdownEditor.vue";
 import WorkLabelPicker from "./WorkLabelPicker.vue";
 import WorkStatusGlyph from "./WorkStatusGlyph.vue";
@@ -619,6 +649,17 @@ const micCaption = computed(() => {
 });
 const drafting = ref(false);
 const draftFailure = ref("");
+/** CORE-595: the New item text is kept on the phone while it is typed; true when it came back from there. */
+const draftRestored = ref(false);
+/** The queued screenshot being drawn on (CORE-595, P6). */
+const markup = ref<PendingAttachment | null>(null);
+function onMarked(file: File): void {
+  if (markup.value) itemQueue.replace(markup.value.id, file);
+  markup.value = null;
+}
+const appInfo = inject(APP_VERSION_KEY, undefined);
+let draftTimer: ReturnType<typeof setTimeout> | undefined;
+
 
 function reasonOf(err: unknown): string {
   return workFailureReason(err, (key, params) => t(key, params ?? {}));
@@ -666,6 +707,24 @@ interface Form {
   labels: string[];
 }
 const form = reactive<Form>(blankForm());
+
+function discardDraft(): void {
+  clearTimeout(draftTimer);
+  clearWorkDraft();
+  draftRestored.value = false;
+  note.value = "";
+  Object.assign(form, { title: "", problem: "", change: "", done_when: "" });
+}
+
+watch(
+  () => [session.creating, form.team, note.value, form.title, form.problem, form.change, form.done_when] as const,
+  ([creating, team, noteText, title, problem, change, done_when]) => {
+    clearTimeout(draftTimer);
+    if (!creating) return;
+    draftTimer = setTimeout(() => saveWorkDraft({ team, note: noteText, title, problem, change, done_when }), 400);
+  },
+);
+onBeforeUnmount(() => clearTimeout(draftTimer));
 
 function blankForm(): Form {
   return {
@@ -954,6 +1013,7 @@ function reset(): void {
   saveFailure.value = "";
   note.value = "";
   draftFailure.value = "";
+  draftRestored.value = false;
   comment.value = "";
   Object.assign(form, blankForm());
   shown.change = false;
@@ -971,6 +1031,16 @@ watch(
     reset();
     session.key = creating ? null : key;
     session.creating = creating;
+    if (creating) {
+      const saved = loadWorkDraft();
+      if (saved) {
+        note.value = saved.note;
+        Object.assign(form, { title: saved.title, problem: saved.problem, change: saved.change, done_when: saved.done_when });
+        shown.change = !!saved.change;
+        shown.done_when = !!saved.done_when;
+        draftRestored.value = true;
+      }
+    }
     if (!creating && props.initialItem?.key === key) {
       seed.value = props.initialItem;
       showItem(props.initialItem);
@@ -1114,11 +1184,13 @@ async function removeAttachment(file: WorkAttachment): Promise<void> {
  * (CORE-586): the files and the description's image links are saved on a best-effort basis and a
  * failure is said together with the key.
  */
-async function finishCreate(item: WorkItem): Promise<void> {
+async function finishCreate(item: WorkItem, problemText: string): Promise<void> {
+  clearTimeout(draftTimer);
+  clearWorkDraft();
   const { ids, failure: uploadFailure } = await uploadQueued(item.key, [...itemQueue.pending.value]);
   let failure = uploadFailure;
   let saved = item;
-  const problem = dropPendingImages(rewriteAttachmentRefs(form.problem, ids)).trim() || null;
+  const problem = dropPendingImages(rewriteAttachmentRefs(problemText, ids)).trim() || null;
   if (problem !== item.problem) {
     try {
       saved = await patchWorkItem(item.key, { problem });
@@ -1126,6 +1198,7 @@ async function finishCreate(item: WorkItem): Promise<void> {
       failure ??= err;
     }
   }
+  haptic(failure ? "error" : "success");
   if (failure) show(t("workBoard.createdPartial", { key: item.key, reason: reasonOf(failure) }), "warning");
   else show(t("workBoard.created", { key: item.key }), "success");
   emit("saved", saved);
@@ -1137,11 +1210,13 @@ async function save(): Promise<void> {
   const creating = session.creating;
   try {
     if (creating) {
+      // CORE-595: where and on what the ticket was filed, so it can be reproduced.
+      const problemText = form.problem.trim() ? withCaptureContext(form.problem, currentCaptureContext(appInfo ? formatAppNumber(appInfo) : "unknown")) : form.problem;
       await finishCreate(
         await createWorkItem({
           team: form.team,
           title: form.title.trim(),
-          problem: form.problem.trim() || null,
+          problem: problemText.trim() || null,
           change: form.change.trim() || null,
           done_when: form.done_when.trim() || null,
           status: form.status,
@@ -1150,6 +1225,7 @@ async function save(): Promise<void> {
           due_date: form.due_date || null,
           ...(form.labels.length ? { labels: form.labels } : {}),
         }),
+        problemText,
       );
       return;
     }
@@ -1477,6 +1553,12 @@ function eventText(event: WorkItemEvent): string {
   border-radius: 50%;
   background: rgb(var(--v-theme-surface));
   box-shadow: 0 0 0 1px rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.work-dialog__file-draw {
+  top: 48px;
+  color: rgb(var(--v-theme-on-primary));
+  background: rgb(var(--v-theme-primary));
 }
 
 .work-dialog__verify-rows {

@@ -27,8 +27,9 @@ test("@NEO-336 AC7 the patient picks times, sends the request and still sees it 
   await expect(page.getByTestId("patient-request-form").or(cancel)).toBeVisible({ timeout: 15_000 });
   if (await cancel.isVisible()) await cancel.click();
 
+  // Cancelling a leftover request is an API call plus a re-render: wait for it, not for the default 5 s.
   const form = page.getByTestId("patient-request-form");
-  await expect(form).toBeVisible();
+  await expect(form).toBeVisible({ timeout: 15_000 });
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 11) + "10:00";
   await page.getByTestId("patient-slot-0").locator("input").fill(day(2));
   await page.getByTestId("patient-add-slot").click();

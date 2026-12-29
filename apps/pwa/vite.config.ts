@@ -102,6 +102,8 @@ function neoPwaPlugin(opts: NeoPwaOptions): ReturnType<typeof VitePWA> {
       display:          "standalone",
       theme_color:      opts.themeColor      ?? "#128F83",
       background_color: opts.backgroundColor ?? "#082A27",
+      // Long-press on the home-screen icon: straight into a new board ticket (CORE-595).
+      shortcuts: [{ name: "New ticket", short_name: "New ticket", url: "/platform/board?new=1", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] }],
       icons: [
         { src: opts.icon192 ?? "/icon-192.png", sizes: "192x192", type: "image/png" },
         { src: opts.icon512 ?? "/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -250,7 +252,9 @@ export default defineConfig(mergeConfig(sharedViteConfig(__dirname), {
     // Pre-transform the entry's import graph as soon as the dev server starts,
     // instead of on the first page load — a cold first load was ~22s of
     // on-demand transforms (600+ module requests) otherwise.
-    warmup: { clientFiles: ["./src/main.ts", "./src/App.vue", "./src/layouts/*.vue"] },
+    // CORE-763: every routed view too — the e2e specs that opened a route nobody had opened yet
+    // (patient app, inbox, documents, 404) lost their 5 s expect to the compiler.
+    warmup: { clientFiles: ["./src/main.ts", "./src/App.vue", "./src/layouts/*.vue", "./src/views/*.vue"] },
     proxy: {
       "/api":    { target: devApiTarget, changeOrigin: true, secure: devApiIsHttps },
       "/auth":   { target: devApiTarget, changeOrigin: true, secure: devApiIsHttps },
