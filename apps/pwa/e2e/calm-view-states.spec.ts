@@ -98,7 +98,9 @@ test("@CORE-566 AC3 AC4 a slow list shows the skeleton late, keeps it long enoug
   const toolbar = page.getByTestId("entity-list-toolbar");
   await expect(toolbar).toBeVisible();
   await expect(page.locator(ROWS)).toHaveCount(0);
-  // Measure once the toolbar has stopped settling in (page entrance), not mid-animation under load.
+  // Measure once the page entrance (a 10 px lift) is over. Two equal samples are not enough: under CI load the
+  // compositor can hold the first frame, so the box looks settled before the lift has even started.
+  await expect(page.locator('[class*="view-fade-lift-enter"]')).toHaveCount(0);
   let last = "";
   await expect
     .poll(async () => {
