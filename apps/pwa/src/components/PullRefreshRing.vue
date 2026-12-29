@@ -8,8 +8,9 @@
         'pull-ring--ready': progress >= 1,
       }"
       :style="{
-        top: `${anchorTop + (refreshing ? 36 : travel) / 2 - 18}px`,
-        opacity: Math.min(progress * 1.6, 1),
+        top: `${anchorTop + RING_TOP}px`,
+        opacity: refreshing ? 1 : appear,
+        transform: `scale(${refreshing ? 1 : 0.6 + 0.4 * appear})`,
       }"
       role="status"
       :aria-label="$t('common.refreshing')"
@@ -33,14 +34,24 @@
 </template>
 
 <script setup lang="ts">
-/** CORE-761: the ring that fills while a list is pulled down; spins while it reloads. */
-defineProps<{
+import { computed } from "vue";
+
+/**
+ * CORE-761: the ring that fills while a list is pulled down; spins while it reloads.
+ * It stays at one fixed spot in the gap above the sheet; the sheet slides down
+ * and uncovers it, so it fades/scales in as the gap opens.
+ */
+const props = defineProps<{
   progress: number;
   travel: number;
   refreshing: boolean;
   anchorTop: number;
 }>();
 const CIRCUMFERENCE = 2 * Math.PI * 14;
+const RING_TOP = 18; // centred in the 72 px maximum gap
+const appear = computed(() =>
+  Math.min(Math.max((props.travel - 12) / 30, 0), 1),
+);
 </script>
 
 <style scoped>
@@ -52,8 +63,18 @@ const CIRCUMFERENCE = 2 * Math.PI * 14;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  /* Glass: translucent body, blur, bright rim and a soft drop shadow for depth. */
+  background: radial-gradient(
+    circle at 30% 25%,
+    rgb(255 255 255 / 0.55),
+    rgb(255 255 255 / 0.12) 70%
+  );
+  -webkit-backdrop-filter: blur(10px) saturate(1.6);
+  backdrop-filter: blur(10px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.7),
+    inset 0 -1px 2px rgb(0 0 0 / 0.08),
+    0 4px 12px rgb(0 0 0 / 0.14);
   pointer-events: none;
   display: grid;
   place-items: center;

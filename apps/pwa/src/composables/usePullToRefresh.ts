@@ -5,6 +5,8 @@ export const PULL_THRESHOLD_PX = 90;
 
 /** The ring never travels further than this, however far the finger goes. */
 export const PULL_MAX_TRAVEL_PX = 72;
+/** Sheet offset while refreshing: the fixed ring (36 px) plus margin fits above it. */
+export const PULL_HOLD_PX = 56;
 
 /**
  * CORE-676: a pull counts only from the very top of the page, downwards,
@@ -108,7 +110,8 @@ export function usePullToRefresh(
     }
     refreshing.value = true;
     progress.value = 1;
-    setOffset(PULL_MAX_TRAVEL_PX / 2);
+    // Hold the sheet low enough that the fixed ring sits fully in the gap.
+    setOffset(PULL_HOLD_PX);
     try {
       await refresh();
     } finally {
