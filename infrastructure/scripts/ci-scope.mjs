@@ -10,6 +10,8 @@
 // - PR from a work branch (CORE-554): the push run of the same head commit already tested it
 //   (the session waits for that run before it hands over the PR link), so the PR check copies
 //   its result instead of running every spec on two engines a second time.
+// - PR from an own branch under any other name (CORE-763, e.g. core-670-owner-panel): there is no push
+//   run to copy, so it runs the specs its diff can break on Chromium, same as a work-branch push.
 // - Nightly / manual run: everything on Chromium, Firefox and WebKit (D1).
 // - dev / prod push, other PRs (renovate): everything on Chromium + WebKit.
 // - Work branch push: docs/.md/.claude-only → no app tests. Shared code (UI kit, brand,
@@ -74,7 +76,10 @@ export function scope({ event, branch, headRef = "", fork = false, changed, root
   // CORE-554: a dependency bump is checked on Chromium only; dev's push run after the merge covers WebKit too.
   if (event === "pull_request" && headRef.startsWith("renovate/")) return full("chromium", `renovate PR ${headRef}: every spec, Chromium (dev's run after the merge adds WebKit)`);
   if (event === "schedule" || event === "workflow_dispatch") return full(ALL_BROWSERS, "nightly/manual: every spec, 3 engines");
-  if (event !== "push" || !isWorkBranch(branch)) return full(MERGE_BROWSERS, `${event} ${branch || headRef}: every spec, Chromium + WebKit`);
+  // CORE-763: a PR from an own branch under any name (core-670-owner-panel, not only worktree-*)
+  // has no push run to copy, so it runs for real, but only what its diff can break, on Chromium.
+  const ownPr = event === "pull_request" && !fork && headRef !== "" && headRef !== "prod";
+  if (!ownPr && (event !== "push" || !isWorkBranch(branch))) return full(MERGE_BROWSERS, `${event} ${branch || headRef}: every spec, Chromium + WebKit`);
 
   if (!changed.length) return full("chromium", "work branch with no diff against dev: every spec, Chromium");
   if (changed.every((f) => DOCS_ONLY.test(f))) {
@@ -88,11 +93,12 @@ export function scope({ event, branch, headRef = "", fork = false, changed, root
   for (const f of changed) if (f.startsWith(`${E2E}/`) && f.endsWith(".spec.ts")) specs.add(f);
   if (changed.some((f) => f.startsWith("apps/api/"))) for (const s of apiSpecs(root)) specs.add(s);
   const list = [...specs].sort();
-  return { runApp: true, mirror: false, browsers: "chromium", specs: list, reason: `work branch: ${list.length} related spec(s), Chromium` };
+  return { runApp: true, mirror: false, browsers: "chromium", specs: list, reason: `${ownPr ? "own-branch PR" : "work branch"}: ${list.length} related spec(s), Chromium` };
 }
 
 function changedFiles(event, branch) {
-  if (event !== "push" || !isWorkBranch(branch)) return [];
+  const ownPr = event === "pull_request" && !!branch && branch !== "prod" && branch !== "dev";
+  if (!ownPr && (event !== "push" || !isWorkBranch(branch))) return [];
   const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf-8" }).trim();
   const base = git("merge-base", "origin/dev", "HEAD");
   return git("diff", "--name-only", base, "HEAD").split("\n").filter(Boolean);
