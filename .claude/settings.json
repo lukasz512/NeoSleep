@@ -72,6 +72,11 @@
             "type": "command",
             "command": "bash .claude/hooks/context-guard.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/prompt-submit-blueprint.sh",
+            "timeout": 10
           }
         ]
       }
@@ -145,6 +150,16 @@
             "type": "command",
             "command": "bash .claude/hooks/post-push.sh",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/post-edit-blueprint.sh",
+            "timeout": 20
           }
         ]
       }

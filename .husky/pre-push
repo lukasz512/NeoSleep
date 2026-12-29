@@ -39,6 +39,12 @@ if ! node "$REPO_ROOT/infrastructure/scripts/story-coverage.mjs" --branch "$(git
   exit 1
 fi
 
+# CORE-771: an app built from a prototype matches its blueprint manifest.
+if ! node "$REPO_ROOT/infrastructure/scripts/blueprint-check.mjs"; then
+  echo "pre-push: the app does not match its blueprint (above) — build or park the screen, then push." >&2
+  exit 1
+fi
+
 if [ -z "$AFFECTED_DIRS" ]; then
   exit 0
 fi

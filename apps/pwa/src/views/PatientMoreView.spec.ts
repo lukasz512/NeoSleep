@@ -11,7 +11,7 @@ vi.mock("@api", async (orig) => ({ ...(await orig<Record<string, unknown>>()), r
 
 function mountView(locale: "en" | "pl" | "mx" = "en") {
   const i18n = createI18n({ legacy: false, locale, messages: { en, pl, mx } });
-  return mount(PatientMoreView, { global: { plugins: [i18n], stubs: { AppLoadingState: { template: "<div />" } } } });
+  return mount(PatientMoreView, { global: { plugins: [i18n], stubs: { AppLoadingState: { template: "<div />" }, RouterLink: { template: "<a><slot /></a>" } } } });
 }
 
 /** NEO-337 AC2: three read-only lists with an empty state each, and an error state, in every language. */
@@ -41,5 +41,16 @@ describe("PatientMoreView", () => {
     const failed = mountView();
     await flushPromises();
     expect(failed.find("[data-testid=patient-more-error]").exists()).toBe(true);
+  });
+
+  it("@CORE-771 AC11 links every built patient screen from the More tab", async () => {
+    vi.spyOn(api, "fetchStudies").mockResolvedValue([]);
+    vi.spyOn(api, "fetchDocuments").mockResolvedValue([]);
+    vi.spyOn(api, "fetchConsents").mockResolvedValue([]);
+    const w = mountView();
+    await flushPromises();
+    for (const key of ["progress", "night", "assistant", "path", "pain"]) {
+      expect(w.find(`[data-testid=patient-more-${key}]`).exists()).toBe(true);
+    }
   });
 });

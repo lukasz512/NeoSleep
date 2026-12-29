@@ -171,10 +171,14 @@ async function loadSources(client: PoolClient, patientId: string) {
 export async function GetPatientChecklistQuery(ctx: TenantContext, patientId: string): Promise<PatientChecklist> {
   const patient = await GetPatientByIdQuery(ctx, patientId);
   if (!patient) throw new NotFoundError("Patient", patientId);
+  return buildPatientChecklist(ctx.client, patientId);
+}
 
-  const config = await withPlatform((client) => listPatientChecklistConfig(client));
-  const src = await loadSources(ctx.client, patientId);
-  const sleepStudyCreators = await getCreatorsFromAudit(ctx.client, "SleepStudy", src.sleepStudies.map((s) => s.id));
+/** The checklist for a patient id the caller already proved access to: the staff query above, or the patient's own token (NEO-347). */
+export async function buildPatientChecklist(client: PoolClient, patientId: string): Promise<PatientChecklist> {
+  const config = await withPlatform((c) => listPatientChecklistConfig(c));
+  const src = await loadSources(client, patientId);
+  const sleepStudyCreators = await getCreatorsFromAudit(client, "SleepStudy", src.sleepStudies.map((s) => s.id));
 
   const uploads = src.files.filter((f) => f.metadata?.document_type === "study_upload");
   const uploadsFor = (key: string) => uploads.filter((f) => f.metadata?.checklist_item === key).map(uploadEntry);
