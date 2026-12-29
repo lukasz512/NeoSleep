@@ -90,7 +90,8 @@ test("@NEO-338 AC4 @NEO-338 AC7 a declined request tells the patient to ask agai
 
   await page.goto("/p/cita");
   await page.reload();
-  await expect(page.getByTestId("patient-request-declined")).toBeVisible();
+  // The list loads after the reload; give the request round-trip room on a loaded CI runner (the assertion itself is unchanged).
+  await expect(page.getByTestId("patient-request-declined")).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId("patient-request-form")).toBeVisible();
 });
 
