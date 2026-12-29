@@ -5,7 +5,7 @@
     <AppLoadingState v-if="loading" />
     <p v-else-if="failed" role="alert" data-testid="patient-progress-error">{{ t("patientProgress.error") }}</p>
     <template v-else>
-      <section class="patient-progress__card" data-testid="patient-progress-trend">
+      <section class="patient-progress__card pk-card pk-card--enter" data-testid="patient-progress-trend">
         <p v-if="trend.recent === null">{{ t("patientProgress.none") }}</p>
         <template v-else>
           <strong>{{ t("patientProgress.recent", { pct: trend.recent }) }}</strong>
@@ -14,7 +14,7 @@
         </template>
       </section>
 
-      <form class="patient-progress__card" novalidate data-testid="patient-night-form" @submit.prevent="save">
+      <form class="patient-progress__card pk-card pk-card--enter" novalidate data-testid="patient-night-form" @submit.prevent="save">
         <h2>{{ t("patientProgress.formTitle") }}</h2>
         <VTextField v-model="date" type="date" density="comfortable" :label="t('patientProgress.date')" data-testid="patient-night-date" />
         <VTextField v-model.number="calm" type="number" min="0" max="100" density="comfortable" :label="t('patientProgress.calm')" data-testid="patient-night-calm" />
@@ -32,7 +32,7 @@
       <section v-if="nights.length > 0" class="patient-progress__list" :aria-label="t('patientProgress.listTitle')">
         <h2>{{ t("patientProgress.listTitle") }}</h2>
         <ul>
-          <li v-for="n in nights" :key="n.date" class="patient-progress__item" data-testid="patient-night-item">
+          <li v-for="n in nights" :key="n.date" class="patient-progress__item pk-card pk-card--enter" data-testid="patient-night-item">
             <strong>{{ formatDate(n.date) }}</strong>
             <span>{{ t("patientProgress.nightLine", { pct: n.calm_pct, hours: n.hours_slept }) }}</span>
             <span class="patient-progress__meta">
@@ -140,16 +140,13 @@ onMounted(async () => {
   margin: 0;
 }
 .patient-progress__intro {
-  color: rgba(var(--v-theme-on-surface), 0.72);
+  color: var(--pk-sub);
 }
 .patient-progress__card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3, 12px);
   padding: var(--space-5, 20px);
-  border-radius: 24px;
-  background: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .patient-progress__list ul {
   margin: 0;
@@ -164,12 +161,9 @@ onMounted(async () => {
   flex-direction: column;
   gap: 2px;
   padding: var(--space-4, 16px) var(--space-5, 20px);
-  border-radius: 24px;
-  background: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .patient-progress__meta {
-  color: rgba(var(--v-theme-on-surface), 0.72);
+  color: var(--pk-sub);
   font-size: 0.8125rem;
 }
 </style>

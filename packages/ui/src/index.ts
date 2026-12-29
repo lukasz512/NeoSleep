@@ -32,3 +32,7 @@ export { default as AppSegmentedTabs, type AppSegmentedTabOption } from "./compo
 export { default as AppChipTabs } from "./components/AppChipTabs.vue";
 export { useErrorText, useErrorTextFor } from "./errors/errorMessage";
 export { default as AppMascot, type MascotScene, type MascotTone } from "./components/AppMascot.vue";
+
+export { default as PatientSky } from "./patient-kit/PatientSky.vue";
+export { default as GlassCard } from "./patient-kit/GlassCard.vue";
+export { dayPartAt, type DayPart } from "./patient-kit/dayPart";

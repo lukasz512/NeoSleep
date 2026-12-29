@@ -6,7 +6,7 @@
         {{ me?.first_name ? t("patientHome.greeting", { name: me.first_name }) : t("patientHome.greetingNoName") }}
       </h1>
 
-      <section class="patient-home__card" :aria-label="t('patientHome.nextVisit')" data-testid="patient-next-visit">
+      <section class="patient-home__card pk-card pk-card--enter" :aria-label="t('patientHome.nextVisit')" data-testid="patient-next-visit">
         <h2>{{ t("patientHome.nextVisit") }}</h2>
         <template v-if="next">
           <p class="patient-home__when">{{ formatWhen(next.start_at, next.timezone) }}</p>
@@ -96,16 +96,13 @@ async function signOut(): Promise<void> {
   flex-direction: column;
   gap: var(--space-2, 8px);
   padding: var(--space-5, 20px);
-  border-radius: 24px;
-  background: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .patient-home__card h2 {
   font-size: 0.9375rem;
   font-weight: 600;
   margin: 0;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  color: var(--pk-sub);
 }
 
 .patient-home__card p {

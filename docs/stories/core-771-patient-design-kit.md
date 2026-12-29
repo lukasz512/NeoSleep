@@ -1,0 +1,14 @@
+## Refined User Story: Patient app design kit (CORE-771)
+
+**As a** patient, **I want** the app to feel like the clickable prototype (a sky that follows the time of day, glass cards that pour in, a glass tab bar), **so that** the app is calm and pleasant to open every day.
+
+### Design
+`@neo/ui` gets a small patient kit: `PatientSky` (three skies: morning 05-11, day 11-19, night 19-05, cross-fading, stars at night), `GlassCard` and the `pk-*` tokens. The patient layout shows the sky behind every tab; Home, Tareas, Avisos and Progreso use the glass cards; the tab bar is glass. Motion is switched off for people who ask for reduced motion.
+
+### Acceptance Criteria
+- [ ] AC1: The sky shows the part of the day (morning, day, night) for the current time and lights only that layer.
+- [ ] AC2: A glass card shows its content and enters with a staggered order.
+- [ ] AC3: A real-backend e2e opens a patient tab and sees the sky and glass cards.
+
+### Out of scope
+Charts, shared motion composables, hero redesign of Home.

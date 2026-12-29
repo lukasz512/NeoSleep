@@ -5,7 +5,7 @@
     <p v-else-if="failed" role="alert" data-testid="patient-notices-error">{{ t("patientNotices.error") }}</p>
     <p v-else-if="items.length === 0" data-testid="patient-notices-none">{{ t("patientNotices.none") }}</p>
     <ul v-else class="patient-notices__list">
-      <li v-for="n in items" :key="n.id" class="patient-notices__card" :class="{ 'patient-notices__card--unread': !n.read_at }" data-testid="patient-notice-item">
+      <li v-for="n in items" :key="n.id" class="patient-notices__card pk-card pk-card--enter" :class="{ 'patient-notices__card--unread': !n.read_at }" data-testid="patient-notice-item">
         <div class="patient-notices__head">
           <strong>{{ n.title }}</strong>
           <span v-if="!n.read_at" class="patient-notices__new" data-testid="patient-notice-unread">{{ t("patientNotices.unread") }}</span>
@@ -91,9 +91,6 @@ onMounted(async () => {
   flex-direction: column;
   gap: var(--space-2, 8px);
   padding: var(--space-5, 20px);
-  border-radius: 24px;
-  background: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .patient-notices__card--unread {
   border-color: rgba(var(--v-theme-primary), 0.4);
@@ -113,7 +110,7 @@ onMounted(async () => {
   font-weight: 600;
 }
 .patient-notices__date {
-  color: rgba(var(--v-theme-on-surface), 0.72);
+  color: var(--pk-sub);
   font-size: 0.8125rem;
 }
 </style>

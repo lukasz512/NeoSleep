@@ -8,7 +8,7 @@
       <p class="patient-tasks__intro">{{ t("patientTasks.intro") }}</p>
       <p v-if="startFailed" role="alert" data-testid="patient-tasks-start-error">{{ t("patientTasks.startError") }}</p>
       <ul class="patient-tasks__list">
-        <li v-for="task in items" :key="task.key" class="patient-tasks__card" data-testid="patient-task-item">
+        <li v-for="task in items" :key="task.key" class="patient-tasks__card pk-card pk-card--enter" data-testid="patient-task-item">
           <div class="patient-tasks__text">
             <strong>{{ task.label }}</strong>
             <span class="patient-tasks__kind">{{ t(task.kind === "consent" ? "patientTasks.kindConsent" : "patientTasks.kindForm") }}</span>
@@ -88,7 +88,7 @@ onMounted(async () => {
   margin: 0;
 }
 .patient-tasks__intro {
-  color: rgba(var(--v-theme-on-surface), 0.72);
+  color: var(--pk-sub);
 }
 .patient-tasks__list {
   margin: 0;
@@ -104,9 +104,6 @@ onMounted(async () => {
   justify-content: space-between;
   gap: var(--space-3, 12px);
   padding: var(--space-5, 20px);
-  border-radius: 24px;
-  background: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .patient-tasks__text {
   display: flex;
@@ -115,7 +112,7 @@ onMounted(async () => {
   min-width: 0;
 }
 .patient-tasks__kind {
-  color: rgba(var(--v-theme-on-surface), 0.72);
+  color: var(--pk-sub);
   font-size: 0.8125rem;
 }
 </style>

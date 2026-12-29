@@ -32,11 +32,10 @@ onMounted(refreshUnreadNotices);
   gap: 4px;
   padding: 6px;
   border-radius: 28px;
-  background: rgba(var(--v-theme-surface), 0.82);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  background: var(--pk-glass, rgba(var(--v-theme-surface), 0.82));
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: inset 0 1px 0 var(--pk-edge, transparent), inset 0 0 0 1px var(--pk-line, rgba(var(--v-theme-on-surface), 0.08)), 0 18px 40px -22px var(--pk-shade, rgba(0, 0, 0, 0.2));
 }
 
 .patient-tabs__tab {
@@ -48,17 +47,27 @@ onMounted(refreshUnreadNotices);
   justify-content: center;
   gap: 2px;
   border-radius: 22px;
-  color: rgba(var(--v-theme-on-surface), 0.72);
+  color: var(--pk-sub, rgba(var(--v-theme-on-surface), 0.72));
   text-decoration: none;
   font-size: 0.8125rem;
   font-weight: 500;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.25s ease, scale 0.5s var(--pk-spring, ease);
 }
 
 .patient-tabs__tab.router-link-exact-active,
 .patient-tabs__tab[aria-current="page"] {
-  background: rgba(var(--v-theme-primary), 0.14);
-  color: rgb(var(--v-theme-primary));
+  background: var(--pk-soft, rgba(var(--v-theme-primary), 0.14));
+  color: var(--pk-pri, rgb(var(--v-theme-primary)));
+}
+
+.patient-tabs__tab:active {
+  scale: 0.94;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-tabs__tab {
+    transition: none;
+  }
 }
 
 .patient-tabs__icon-wrap {
