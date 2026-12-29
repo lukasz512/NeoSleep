@@ -15,3 +15,14 @@ describe("isPullToRefresh", () => {
     expect(isPullToRefresh(0, 150, 100)).toBe(false);
   });
 });
+
+describe("@CORE-761 AC1 the ring fills while pulling", () => {
+  it("progress grows with finger travel and caps at 1", async () => {
+    const { pullProgress, pullTravel, PULL_MAX_TRAVEL_PX } = await import("./usePullToRefresh");
+    expect(pullProgress(0)).toBe(0);
+    expect(pullProgress(45)).toBeCloseTo(0.5);
+    expect(pullProgress(400)).toBe(1);
+    expect(pullTravel(400)).toBeCloseTo(PULL_MAX_TRAVEL_PX);
+    expect(pullTravel(45)).toBeGreaterThan(pullTravel(20));
+  });
+});

@@ -57,6 +57,7 @@
   "app.update.offline": "Jesteś offline — ta strona nie została jeszcze wczytana. Spróbuj ponownie po odzyskaniu połączenia.",
   "app.common.offlineShowingCached": "Jesteś offline — pokazujemy wcześniej wczytane dane.",
   "app.common.notFoundSubtitle": "Mogło zostać przeniesione lub usunięte, albo nie masz do niego dostępu",
+  "common.refreshing": "Odświeżanie",
   "common.error.network.title": "Nie można połączyć się z serwerem",
   "common.error.network.body": "Sprawdź połączenie z internetem i spróbuj ponownie.",
   "common.error.unavailable.title": "Usługa jest chwilowo niedostępna",

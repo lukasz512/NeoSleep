@@ -1,5 +1,11 @@
 <template>
   <div class="app-entity-list">
+    <PullRefreshRing
+      :progress="pull.progress.value"
+      :travel="pull.travel.value"
+      :refreshing="pull.refreshing.value"
+      :anchor-top="pull.anchorTop.value"
+    />
     <!-- NEO-55: the toolbar sits in AppLayout's page header, on the same row
          as the module title (usePageHeader.ts) — on phones too since NEO-113,
          where Filter / + fold into "⋯" when the title would be cut. -->
@@ -533,6 +539,7 @@ import {
   useWindowScroll,
 } from "@vueuse/core";
 import { usePullToRefresh } from "../composables/usePullToRefresh";
+import PullRefreshRing from "./PullRefreshRing.vue";
 import AppButton from "./AppButton.vue";
 import AppEmptyState from "./AppEmptyState.vue";
 import AppErrorState from "./AppErrorState.vue";
@@ -698,7 +705,7 @@ const {
 });
 
 // CORE-676: pull down from the top of the page to reload the list (touch screens).
-usePullToRefresh(() => loadData({ quiet: true }));
+const pull = usePullToRefresh(() => loadData({ quiet: true }));
 
 const queueOptions = computed<AppSegmentedTabOption[]>(() =>
   (props.queues?.options ?? []).map((o) => ({
