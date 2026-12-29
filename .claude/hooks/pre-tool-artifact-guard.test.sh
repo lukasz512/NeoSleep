@@ -25,6 +25,12 @@ ok "a template-built page passes"         "$(verdict "$(pub "$TMP/built.html")")
 ok "a read passes"                        "$(verdict '{"tool_input":{"action":"read","url":"https://claude.ai/artifact/x"}}')" allow
 ok "an asset upload passes"               "$(verdict "$(jq -nc --arg f "$TMP/raw.html" '{tool_input:{file_path:$f,asset:true,url:"u"}}')")" allow
 ok "a typed artifact create passes"       "$(verdict '{"tool_input":{"type_url":"https://claude.ai/artifact/t","title":"x"}}')" allow
+# CORE-762: creating a Claude Docs doc through the Artifact tool is the CORE-636 loophole.
+DOCS_TYPE='https://claude.ai/artifact/Rp9naXUCj2xozpUkyQy19W'
+ok "a Docs-type create is denied @CORE-762 AC1"         "$(CLAUDE_PROJECT_DIR="$TMP" verdict "$(jq -nc --arg t "$DOCS_TYPE" '{tool_input:{type_url:$t,title:"x"}}')")" deny
+mkdir -p "$TMP/.claude/local"; : > "$TMP/.claude/local/docs-ok"
+ok "a Docs-type create passes with docs-ok @CORE-762 AC2" "$(CLAUDE_PROJECT_DIR="$TMP" verdict "$(jq -nc --arg t "$DOCS_TYPE" '{tool_input:{type_url:$t,title:"x"}}')")" allow
+rm "$TMP/.claude/local/docs-ok"
 # CORE-431: filling a typed artifact (Slides) publishes data files, not a page.
 printf '{"v":5,"order":["cover"]}' > "$TMP/deck.json"
 printf '# Hand made' > "$TMP/raw.md"
