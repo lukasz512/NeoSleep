@@ -93,3 +93,15 @@ export const fetchTasks = (): Promise<{ items: PatientTask[] }> => json("tasks")
 /** Issues the single-use link into the clinic's questionnaire flow; `keys` narrows it, none = everything open. */
 export const startTasks = (keys?: string[]): Promise<{ token: string }> =>
   json("tasks/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keys }) });
+
+export interface PatientNight {
+  date: string;
+  calm_pct: number;
+  hours_slept: number;
+  device_worn: boolean;
+  sleepiness: number;
+  jaw_pain: boolean;
+}
+export const fetchNights = (): Promise<{ items: PatientNight[] }> => json("nights");
+export const saveNightEntry = (night: PatientNight): Promise<PatientNight> =>
+  json("nights", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(night) });

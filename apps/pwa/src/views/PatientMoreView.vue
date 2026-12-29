@@ -1,6 +1,9 @@
 <template>
   <div class="patient-more" data-testid="patient-more">
     <h1>{{ t("patientMore.title") }}</h1>
+    <RouterLink to="/p/progreso" class="patient-more__card patient-more__link" data-testid="patient-more-progress">
+      <strong>{{ t("patientMore.progress") }}</strong>
+    </RouterLink>
     <AppLoadingState v-if="loading" />
     <p v-else-if="failed" role="alert" data-testid="patient-more-error">{{ t("patientMore.error") }}</p>
     <template v-else>
@@ -106,6 +109,10 @@ onMounted(async () => {
   border-radius: 24px;
   background: rgba(var(--v-theme-surface), 0.9);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+.patient-more__link {
+  text-decoration: none;
+  color: inherit;
 }
 .patient-more__card ul {
   margin: 0;

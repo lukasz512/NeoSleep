@@ -24,6 +24,7 @@ import {
   markPatientNotificationRead,
 } from "../db/patientOwned.js";
 import { listPatientTasks, startPatientTasks } from "../patientApp/tasks.js";
+import { listNights, parseNight, saveNight } from "../patientApp/nights.js";
 
 const router: RouterType = Router();
 
@@ -186,6 +187,23 @@ router.post(
     const row = await withPatient(req, (ctx, client) => cancelAppointmentRequest(client, ctx.patient.id, String(req.params.id)));
     if (!row) throw new NotFoundError("Request not found");
     res.json(row);
+  })
+);
+
+/** Self-reported nights (NEO-348): one row per date, last write wins. */
+router.get(
+  "/patient-app/nights",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    res.json({ items: await withPatient(req, (ctx, client) => listNights(client, ctx.patient.id)) });
+  })
+);
+router.post(
+  "/patient-app/nights",
+  requirePatientAuth,
+  asyncHandler(async (req, res) => {
+    const night = parseNight(req.body);
+    res.status(201).json(await withPatient(req, (ctx, client) => saveNight(client, ctx.patient.id, night)));
   })
 );
 
