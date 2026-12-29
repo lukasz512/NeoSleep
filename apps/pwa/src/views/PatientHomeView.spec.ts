@@ -123,9 +123,7 @@ describe("PatientHomeView", () => {
     nights.items = [{ date: "2026-12-28", calm_pct: 82 }];
     const w = await mountHome();
     expect(Number(w.get('[data-testid="patient-gauge-calm-val"]').text())).toBeLessThanOrEqual(82);
-    await new Promise((r) => setTimeout(r, 1500));
-    await flushPromises();
-    expect(w.get('[data-testid="patient-gauge-calm-val"]').text()).toBe("82");
+    await vi.waitFor(() => expect(w.get('[data-testid="patient-gauge-calm-val"]').text()).toBe("82"), { timeout: 5000 });
     vi.unstubAllGlobals();
   });
 
