@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
+import { useSheetDragClose } from "../composables/useSheetDragClose";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import AppIcon from "./AppIcon.vue";
@@ -536,6 +537,18 @@ watch(
   { flush: "post" },
 );
 
+/** CORE-773: the whole phone sheet is draggable, and the page behind stays put. */
+const rootEl = ref<HTMLElement | null>(null);
+useSheetDragClose({
+  root: rootEl,
+  scroller: scrollEl,
+  enabled: computed(() => props.open && isPhone.value),
+  onOffset: (px) => {
+    dragY.value = px;
+  },
+  onClose: () => close(),
+});
+
 function onDragStart(e: PointerEvent): void {
   dragOrigin = e.clientY;
   dragY.value = 0;
@@ -557,7 +570,7 @@ function onDragEnd(e: PointerEvent): void {
 <template>
   <Teleport to="body">
     <Transition name="gs">
-      <div v-if="open" class="gs-root" :class="{ 'gs-root--phone': isPhone, 'gs-root--kbd': keyboardNav }">
+      <div v-if="open" ref="rootEl" class="gs-root" :class="{ 'gs-root--phone': isPhone, 'gs-root--kbd': keyboardNav }">
         <div class="gs-scrim" data-testid="gs-scrim" @click="close" />
         <div
           ref="dialogEl"
