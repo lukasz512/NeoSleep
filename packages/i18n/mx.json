@@ -3979,5 +3979,7 @@
   "patientProgress.wornNo": "Sin dispositivo",
   "patientProgress.jawYes": "Dolor de mandíbula",
   "patientProgress.sleepinessShort": "Somnolencia {n}/5",
-  "patientMore.progress": "Mi progreso"
+  "patientMore.progress": "Mi progreso",
+  "patientTop.home": "Inicio de NeoSleep",
+  "patientTop.account": "Mi cuenta"
 }

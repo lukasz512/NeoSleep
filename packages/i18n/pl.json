@@ -3979,5 +3979,7 @@
   "patientProgress.wornNo": "Bez urządzenia",
   "patientProgress.jawYes": "Ból szczęki",
   "patientProgress.sleepinessShort": "Senność {n}/5",
-  "patientMore.progress": "Mój postęp"
+  "patientMore.progress": "Mój postęp",
+  "patientTop.home": "Strona główna NeoSleep",
+  "patientTop.account": "Moje konto"
 }

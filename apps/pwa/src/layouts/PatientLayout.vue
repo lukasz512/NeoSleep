@@ -1,6 +1,7 @@
 <template>
   <VApp class="patient-layout pk" :class="{ 'pk--night': part === 'night' }">
     <PatientSky :part="part" />
+    <PatientAppBar v-if="route.meta.patientTabs" :night="part === 'night'" />
     <VMain id="main-content" class="patient-layout__main" role="main">
       <RouterView />
     </VMain>
@@ -12,6 +13,7 @@
 import { useRoute } from "vue-router";
 import { PatientSky, dayPartAt } from "@neo/ui";
 import { computed } from "vue";
+import PatientAppBar from "../components/PatientAppBar.vue";
 import PatientTabBar from "../components/PatientTabBar.vue";
 
 const route = useRoute();

@@ -10,6 +10,8 @@
 - [ ] AC2: A glass card shows its content and enters with a staggered order.
 - [ ] AC3: A real-backend e2e opens a patient tab and sees the sky and glass cards.
 - [ ] AC4: The NeoSleep splash logo fades out on patient tabs and does not stay in the middle of the screen.
+- [ ] AC5: Every patient tab has a top bar with the app logo and an avatar (patient initial) that opens Más.
+- [ ] AC6: The patient blueprint (docs/blueprints/patient-app/manifest.json) has a route for every built or sample screen and no screen left as todo.
 
 ### Out of scope
 Charts, shared motion composables, hero redesign of Home.

@@ -3979,5 +3979,7 @@
   "patientProgress.wornNo": "Device not worn",
   "patientProgress.jawYes": "Jaw pain",
   "patientProgress.sleepinessShort": "Sleepiness {n}/5",
-  "patientMore.progress": "My progress"
+  "patientMore.progress": "My progress",
+  "patientTop.home": "NeoSleep home",
+  "patientTop.account": "My account"
 }

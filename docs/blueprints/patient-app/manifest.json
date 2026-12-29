@@ -1,0 +1,24 @@
+{
+  "blueprint": "patient-app",
+  "prototype": "https://claude.ai/artifact/BrUtoCYYCihsxwXB16SYpN",
+  "shell": ["app bar with logo and avatar", "bottom tab bar from config", "sky by time of day", "glass cards", "reduced motion"],
+  "statuses": "built = real data; sample = screen ships with marked sample data; later = parked by a decision; todo = not built yet",
+  "screens": [
+    { "id": "today", "title": "Home: greeting, calm night, mood, night strip", "route": "/p", "status": "built" },
+    { "id": "agenda", "title": "Visit: date, confirm, how to get there", "route": "/p/cita", "status": "built" },
+    { "id": "visit", "title": "Visit details", "route": "/p/cita", "status": "built" },
+    { "id": "reschedule", "title": "Pick up to 3 new times", "route": "/p/cita", "status": "built" },
+    { "id": "forms", "title": "Forms list", "route": "/p/tareas", "status": "built" },
+    { "id": "sign", "title": "Consent and finger signature", "route": "/p/tareas", "status": "built" },
+    { "id": "done", "title": "All done screen", "route": "/p/tareas", "status": "built" },
+    { "id": "inbox", "title": "Notices", "route": "/p/avisos", "status": "built" },
+    { "id": "me", "title": "More: studies, documents, consents", "route": "/p/mas", "status": "built" },
+    { "id": "progress", "title": "Progress: trend and night log", "route": "/p/progreso", "status": "built" },
+    { "id": "record", "title": "Record my night and night moment by moment", "route": "/p/noche", "status": "todo" },
+    { "id": "question", "title": "Ask the assistant", "route": "/p/pregunta", "status": "todo" },
+    { "id": "pain", "title": "Jaw pain advice and note of the day", "route": "/p/dolor", "status": "todo" },
+    { "id": "path", "title": "Treatment path by stage", "route": "/p/camino", "status": "todo" },
+    { "id": "shop", "title": "Accessories shop", "route": "/p/tienda", "status": "later", "reason": "Patient ordering is later; the doctor orders in v1 (decision 2026-12-29)" },
+    { "id": "search", "title": "Search", "route": "/p/buscar", "status": "later", "reason": "Part of the assistant; not in v1" }
+  ]
+}
