@@ -12,6 +12,10 @@
 - [ ] AC4: The NeoSleep splash logo fades out on patient tabs and does not stay in the middle of the screen.
 - [ ] AC5: Every patient tab has a top bar with the app logo and an avatar (patient initial) that opens Más.
 - [ ] AC6: The patient blueprint (docs/blueprints/patient-app/manifest.json) has a route for every built or sample screen and no screen left as todo.
+- [ ] AC7: Record my night and night moment by moment (/p/noche), with marked sample data.
+- [ ] AC8: Ask the assistant (/p/pregunta): quick questions, answers, privacy note and disclaimer, with marked sample data.
+- [ ] AC9: Treatment path (/p/camino) and jaw pain advice with a private note of the day (/p/dolor).
+- [ ] AC10: Home shows greeting, calm-night gauge, mood, night strip and links to the new screens.
 
 ### Out of scope
-Charts, shared motion composables, hero redesign of Home.
+Real backend for recording, assistant, path and notes (sample data marked); shop and search (parked).

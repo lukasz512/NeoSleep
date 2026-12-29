@@ -14,10 +14,10 @@
     { "id": "inbox", "title": "Notices", "route": "/p/avisos", "status": "built" },
     { "id": "me", "title": "More: studies, documents, consents", "route": "/p/mas", "status": "built" },
     { "id": "progress", "title": "Progress: trend and night log", "route": "/p/progreso", "status": "built" },
-    { "id": "record", "title": "Record my night and night moment by moment", "route": "/p/noche", "status": "todo" },
-    { "id": "question", "title": "Ask the assistant", "route": "/p/pregunta", "status": "todo" },
-    { "id": "pain", "title": "Jaw pain advice and note of the day", "route": "/p/dolor", "status": "todo" },
-    { "id": "path", "title": "Treatment path by stage", "route": "/p/camino", "status": "todo" },
+    { "id": "record", "title": "Record my night and night moment by moment", "route": "/p/noche", "status": "sample" },
+    { "id": "question", "title": "Ask the assistant", "route": "/p/pregunta", "status": "sample" },
+    { "id": "pain", "title": "Jaw pain advice and note of the day", "route": "/p/dolor", "status": "sample" },
+    { "id": "path", "title": "Treatment path by stage", "route": "/p/camino", "status": "sample" },
     { "id": "shop", "title": "Accessories shop", "route": "/p/tienda", "status": "later", "reason": "Patient ordering is later; the doctor orders in v1 (decision 2026-12-29)" },
     { "id": "search", "title": "Search", "route": "/p/buscar", "status": "later", "reason": "Part of the assistant; not in v1" }
   ]
