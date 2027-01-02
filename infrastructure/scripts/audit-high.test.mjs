@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-test("@CORE-547 AC1 pnpm audit reports no high or critical advisory", (t) => {
+test("@CORE-547 AC1 @CORE-726 AC1 pnpm audit reports no high or critical advisory", (t) => {
   const r = spawnSync("pnpm", ["audit", "--audit-level", "high", "--json"], { cwd: root, encoding: "utf-8" });
   let report;
   try {
